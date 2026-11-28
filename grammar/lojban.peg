@@ -1,0 +1,751 @@
+# ==============================================================================
+# Lojban PEG Grammar (ロジバン PEG 構文・形態論パーサー定義)
+# ==============================================================================
+# 標準的な PEG (Parsing Expression Grammar) 記法によるロジバン文法定義。
+# CLL (The Complete Lojban Language) および camxes / ilmentufa に準拠した
+# 構文解析 (Syntax) と形態素解析 (Morphology) を1つの文法として記述しています。
+#
+# 記法:
+#   <-   規則の定義
+#   /    順序付き選択 (Ordered Choice)
+#   &    肯定先読み (Positive Lookahead)
+#   !    否定先読み (Negative Lookahead)
+#   *    0回以上の繰り返し
+#   +    1回以上の繰り返し
+#   ?    省略可能 (0回または1回)
+#   #    コメント
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. テキスト全体の構造 (Text & Paragraphs)
+# ------------------------------------------------------------------------------
+
+lojban_text     <- text EOF
+text            <- intro_null NAI_clause* text_part_2 (!text_1 joik_jek)? text_1? si_clause? faho_clause
+intro_null      <- initial_spaces? su_clause*
+text_part_2     <- (CMENE_clause+ / indicators?) free*
+
+text_1          <- I_clause (jek / joik)? (stag? BO_clause)? free* text_1?
+                 / NIhO_clause+ free* su_clause* paragraphs
+                 / paragraphs
+
+paragraphs      <- paragraph (NIhO_clause+ free* su_clause* paragraphs)?
+paragraph       <- (statement / fragment) (I_clause !jek !joik !joik_jek free* (statement / fragment)?)*
+
+statement       <- statement_1
+                 / prenex statement
+
+statement_1     <- statement_2 (I_clause joik_jek statement_2?)*
+statement_2     <- statement_3 (I_clause (jek / joik)? stag? BO_clause free* statement_2)?
+statement_3     <- sentence
+                 / tag? TUhE_clause free* text_1 TUhU_elidable? free*
+
+fragment        <- ek free*
+                 / gihek free*
+                 / quantifier
+                 / NA_clause !JA_clause free*
+                 / terms VAU_elidable? free*
+                 / prenex
+                 / relative_clauses
+                 / links
+                 / linkargs
+
+prenex          <- terms ZOhU_clause free*
+
+# ------------------------------------------------------------------------------
+# 2. 文 (Sentence) と述語関係 (Bridi)
+# ------------------------------------------------------------------------------
+
+sentence        <- (terms CU_elidable? free*)? bridi_tail
+
+subsentence     <- sentence
+                 / prenex subsentence
+
+bridi_tail      <- bridi_tail_1 (gihek stag? KE_clause free* bridi_tail KEhE_elidable? free* tail_terms)?
+bridi_tail_1    <- bridi_tail_2 (gihek !(stag? BO_clause) !(stag? KE_clause) free* bridi_tail_2 tail_terms)*
+bridi_tail_2    <- bridi_tail_3 (gihek stag? BO_clause free* bridi_tail_2 tail_terms)?
+bridi_tail_3    <- selbri tail_terms
+                 / gek_sentence
+
+gek_sentence    <- gek subsentence gik subsentence tail_terms
+                 / tag? KE_clause free* gek_sentence KEhE_elidable? free*
+                 / NA_clause free* gek_sentence
+
+tail_terms      <- terms? VAU_elidable? free*
+
+# ------------------------------------------------------------------------------
+# 3. 項 (Terms & Sumti)
+# ------------------------------------------------------------------------------
+
+terms           <- terms_1+
+terms_1         <- terms_2 (PEhE_clause free* joik_jek terms_2)*
+terms_2         <- term (CEhE_clause free* term)*
+
+term            <- term_1
+term_1          <- sumti
+                 / !gek (tag / FA_clause free*) (sumti / KU_elidable? free*)
+                 / termset
+                 / NA_clause KU_clause free*
+
+termset         <- NUhI_clause free* gek terms NUhU_elidable? free* gik terms NUhU_elidable? free*
+                 / NUhI_clause free* terms NUhU_elidable? free*
+
+sumti           <- sumti_1 (VUhO_clause free* relative_clauses)?
+sumti_1         <- sumti_2 (joik_ek stag? KE_clause free* sumti KEhE_elidable? free*)?
+sumti_2         <- sumti_3 (joik_ek sumti_3)*
+sumti_3         <- sumti_4 (joik_ek stag? BO_clause free* sumti_3)?
+
+sumti_4         <- sumti_5
+                 / gek sumti gik sumti_4
+
+sumti_5         <- quantifier? sumti_6 relative_clauses?
+                 / quantifier selbri KU_elidable? free* relative_clauses?
+
+sumti_6         <- ZO_clause free*
+                 / ZOI_clause free*
+                 / LOhU_clause free*
+                 / lerfu_string !MOI_clause BOI_elidable? free*
+                 / LU_clause text LIhU_elidable? free*
+                 / (LAhE_clause free* / NAhE_clause BO_clause free*) relative_clauses? sumti LUhU_elidable? free*
+                 / KOhA_clause free*
+                 / LA_clause free* relative_clauses? CMENE_clause+ free*
+                 / (LA_clause / LE_clause) free* sumti_tail KU_elidable? free*
+                 / LI_clause free* mex LOhO_elidable? free*
+
+sumti_tail      <- (sumti_6 relative_clauses?)? sumti_tail_1
+                 / relative_clauses sumti_tail_1
+
+sumti_tail_1    <- selbri relative_clauses?
+                 / quantifier selbri relative_clauses?
+                 / quantifier sumti
+
+# ------------------------------------------------------------------------------
+# 4. 関係節 (Relative Clauses)
+# ------------------------------------------------------------------------------
+
+relative_clauses <- relative_clause (ZIhE_clause free* relative_clause)*
+relative_clause  <- GOI_clause free* term GEhU_elidable? free*
+                  / NOI_clause free* subsentence KUhO_elidable? free*
+
+# ------------------------------------------------------------------------------
+# 5. 述語 (Selbri & Tanru)
+# ------------------------------------------------------------------------------
+
+selbri          <- tag? selbri_1
+selbri_1        <- selbri_2
+                 / NA_clause free* selbri
+
+selbri_2        <- selbri_3 (CO_clause free* selbri_2)?
+selbri_3        <- selbri_4+
+selbri_4        <- selbri_5 (joik_jek selbri_5 / joik stag? KE_clause free* selbri_3 KEhE_elidable? free*)*
+selbri_5        <- selbri_6 ((jek / joik) stag? BO_clause free* selbri_5)?
+selbri_6        <- tanru_unit (BO_clause free* selbri_6)?
+                 / NAhE_clause? free* guhek selbri gik selbri_6
+
+tanru_unit      <- tanru_unit_1 (CEI_clause free* tanru_unit_1)*
+tanru_unit_1    <- tanru_unit_2 linkargs?
+tanru_unit_2    <- GOhA_clause RAhO_clause? free*
+                 / BRIVLA_clause free*
+                 / KE_clause free* selbri_3 KEhE_elidable? free*
+                 / ME_clause free* (sumti / lerfu_string) MEhU_elidable? free* MOI_clause? free*
+                 / (number / lerfu_string) MOI_clause free*
+                 / NUhA_clause free* mex_operator
+                 / SE_clause free* tanru_unit_2
+                 / JAI_clause free* tag? tanru_unit_2
+                 / NAhE_clause free* tanru_unit_2
+                 / NU_clause NAI_clause? free* (joik_jek NU_clause NAI_clause? free*)* subsentence KEI_elidable? free*
+
+linkargs        <- BE_clause free* term links? BEhO_elidable? free*
+links           <- BEI_clause free* term links?
+
+# ------------------------------------------------------------------------------
+# 6. 接続詞・時制・法制 (Connectives, Tenses & Modals)
+# ------------------------------------------------------------------------------
+
+quantifier      <- number !MOI_clause BOI_elidable? free*
+                 / VEI_clause free* mex VEhO_elidable? free*
+
+mex             <- mex_1 (operator mex_1)*
+                 / rp_clause
+
+mex_1           <- mex_2 (BIhE_clause free* operator mex_1)?
+mex_2           <- operand
+                 / PEhO_clause? free* operator mex_2+ KUhE_elidable? free*
+
+rp_clause       <- FUhA_clause free* rp_expression
+rp_expression   <- operand (rp_expression operator)*
+
+operator        <- operator_1 (joik_jek operator_1 / joik stag? KE_clause free* operator KEhE_elidable? free*)*
+operator_1      <- operator_2
+                 / guhek operator_1 gik operator_2
+                 / operator_2 (jek / joik) stag? BO_clause free* operator_1
+
+operator_2      <- mex_operator
+                 / KE_clause free* operator KEhE_elidable? free*
+
+mex_operator    <- SE_clause free* mex_operator
+                 / NAhE_clause free* mex_operator
+                 / MAhO_clause free* mex TEhU_elidable? free*
+                 / NAhU_clause free* selbri TEhU_elidable? free*
+                 / VUhU_clause free*
+
+operand         <- operand_1 (joik_ek stag? KE_clause free* operand KEhE_elidable? free*)?
+operand_1       <- operand_2 (joik_ek operand_2)*
+operand_2       <- operand_3 (joik_ek stag? BO_clause free* operand_2)?
+operand_3       <- quantifier
+                 / lerfu_string !MOI_clause BOI_elidable? free*
+                 / NIhE_clause free* selbri TEhU_elidable? free*
+                 / MOhE_clause free* sumti TEhU_elidable? free*
+                 / JOhI_clause free* mex_2+ TEhU_elidable? free*
+                 / gek operand gik operand_3
+                 / (LAhE_clause free* / NAhE_clause BO_clause free*) operand LUhU_elidable? free*
+
+number          <- PA_clause (PA_clause / lerfu_word)*
+lerfu_string    <- lerfu_word (PA_clause / lerfu_word)*
+lerfu_word      <- BY_clause
+                 / LAU_clause lerfu_word
+                 / TEI_clause lerfu_string FOI_clause
+
+ek              <- NA_clause? SE_clause? A_clause NAI_clause?
+gihek           <- NA_clause? SE_clause? GIhA_clause NAI_clause?
+jek             <- NA_clause? SE_clause? JA_clause NAI_clause?
+joik            <- SE_clause? JOI_clause NAI_clause?
+                 / interval
+                 / GAhO_clause interval GAhO_clause
+
+interval        <- SE_clause? BIhI_clause NAI_clause?
+joik_ek         <- joik free* / ek free*
+joik_jek        <- joik free* / jek free*
+gek             <- SE_clause? GA_clause NAI_clause? free*
+                 / joik GI_clause free*
+                 / stag gik
+guhek           <- SE_clause? GUhA_clause NAI_clause? free*
+gik             <- GI_clause NAI_clause? free*
+
+tag             <- tense_modal (joik_jek tense_modal)*
+stag            <- simple_tense_modal ((jek / joik) simple_tense_modal)*
+                 / tense_modal (joik_jek tense_modal)*
+
+tense_modal     <- simple_tense_modal free*
+                 / FIhO_clause free* selbri FEhU_elidable? free*
+
+simple_tense_modal <- NAhE_clause? SE_clause? BAI_clause NAI_clause? (KI_clause)?
+                    / NAhE_clause? (time space? / space time?) CAhA_clause?
+                    / NAhE_clause? (time space? / space time?)? CAhA_clause
+                    / KI_clause
+                    / CUhE_clause
+
+time            <- ZI_clause time_offset* (ZEhA_clause (PU_clause NAI_clause?)?)? interval_property*
+                 / ZI_clause? time_offset+ (ZEhA_clause (PU_clause NAI_clause?)?)? interval_property*
+                 / ZI_clause? time_offset* ZEhA_clause (PU_clause NAI_clause?)? interval_property*
+                 / ZI_clause? time_offset* (ZEhA_clause (PU_clause NAI_clause?)?)? interval_property+
+
+time_offset     <- PU_clause NAI_clause? ZI_clause?
+space           <- VA_clause space_offset* space_interval? (MOhI_clause space_offset)?
+                 / VA_clause? space_offset+ space_interval? (MOhI_clause space_offset)?
+                 / VA_clause? space_offset* space_interval (MOhI_clause space_offset)?
+                 / VA_clause? space_offset* space_interval? MOhI_clause space_offset
+
+space_offset    <- FAhA_clause NAI_clause? VA_clause?
+space_interval  <- (VEhA_clause VIhA_clause? / VIhA_clause) (FAhA_clause NAI_clause?)? space_int_props?
+                 / space_int_props
+
+space_int_props <- (FEhE_clause interval_property)+
+interval_property <- number ROI_clause NAI_clause?
+                   / TAhE_clause NAI_clause?
+                   / ZAhO_clause NAI_clause?
+
+# ------------------------------------------------------------------------------
+# 7. 自由修飾子・心態詞・呼びかけ・メタ言語 (Free, Indicators, Vocatives)
+# ------------------------------------------------------------------------------
+
+free            <- SEI_clause free* (terms CU_elidable? free*)? selbri SEhU_elidable?
+                 / SOI_clause free* sumti sumti? SEhU_elidable?
+                 / vocative relative_clauses? selbri relative_clauses? DOhU_elidable?
+                 / vocative relative_clauses? CMENE_clause+ free* relative_clauses? DOhU_elidable?
+                 / vocative sumti? DOhU_elidable?
+                 / (number / lerfu_string) MAI_clause
+                 / TO_clause text TOI_elidable?
+                 / XI_clause free* (number / lerfu_string) BOI_elidable?
+                 / XI_clause free* VEI_clause free* mex VEhO_elidable?
+
+vocative        <- (COI_clause NAI_clause?)+ DOI_clause?
+                 / (COI_clause NAI_clause?)* DOI_clause
+
+indicators      <- FUhE_clause? indicator+
+indicator       <- (UI_clause / CAI_clause) NAI_clause?
+                 / DAhO_clause
+                 / FUhO_clause
+
+# ------------------------------------------------------------------------------
+# 8. 魔法語・消去・引用 (Magic Words: BAhE, SI, SA, SU, ZEI, BU)
+# ------------------------------------------------------------------------------
+
+pre_clause      <- sa_clause? si_clause? BAhE_clause*
+post_clause     <- spaces? !ZEI_clause !BU_clause indicators*
+
+su_clause       <- (erasable_clause / !SU_clause any_word)* SU_clause
+sa_word         <- !SA !SU erasable_clause
+sa_clause       <- ( &BRIVLA sa_word+ SA spaces? &BRIVLA
+                   / &CMEVLA sa_word+ SA spaces? &CMEVLA
+                   / &LE     sa_word+ SA spaces? &LE
+                   / &LA     sa_word+ SA spaces? &LA
+                   / &KOhA   sa_word+ SA spaces? &KOhA
+                   / &I      sa_word+ SA spaces? &I
+                   / &NIhO   sa_word+ SA spaces? &NIhO
+                   / &NU     sa_word+ SA spaces? &NU
+                   / &NOI    sa_word+ SA spaces? &NOI
+                   / &GOI    sa_word+ SA spaces? &GOI
+                   / &FA     sa_word+ SA spaces? &FA
+                   / &PU     sa_word+ SA spaces? &PU
+                   / &BAI    sa_word+ SA spaces? &BAI
+                   / &A      sa_word+ SA spaces? &A
+                   / &JA     sa_word+ SA spaces? &JA
+                   / &GIhA   sa_word+ SA spaces? &GIhA
+                   / &JOI    sa_word+ SA spaces? &JOI
+                   / &GA     sa_word+ SA spaces? &GA
+                   / &KE     sa_word+ SA spaces? &KE
+                   / &TO     sa_word+ SA spaces? &TO
+                   / &SEI    sa_word+ SA spaces? &SEI
+                   / &LU     sa_word+ SA spaces? &LU
+                   / &ZO     sa_word+ SA spaces? &ZO
+                   / &ZOI    sa_word+ SA spaces? &ZOI
+                   / &LOhU   sa_word+ SA spaces? &LOhU
+                   / &COI    sa_word+ SA spaces? &COI
+                   / &PA     sa_word+ SA spaces? &PA
+                   / &LI     sa_word+ SA spaces? &LI
+                   / &PEhO   sa_word+ SA spaces? &PEhO
+                   / &VEI    sa_word+ SA spaces? &VEI
+                   / &NUhI   sa_word+ SA spaces? &NUhI
+                   / &FIhO   sa_word+ SA spaces? &FIhO
+                   / &TUhE   sa_word+ SA spaces? &TUhE )+
+si_clause       <- (erasable_clause si_clause? SI spaces?)+
+erasable_clause <- !SI !SU (ZO spaces? any_word / ZOI spaces? zoi_open zoi_word* zoi_close / LOhU spaces? (!LEhU any_word)* LEhU spaces? / zei_clause / bu_clause / !ZO !ZOI !LOhU any_word)
+
+faho_clause     <- (FAhO_clause (!EOF .)*)?
+
+# ------------------------------------------------------------------------------
+# 9. 形態論 (Morphology: 単語の切り出しと品詞分類)
+# ------------------------------------------------------------------------------
+
+lojban_word     <- CMEVLA / CMAVO / BRIVLA
+
+any_word        <- lojban_word spaces?
+
+# --- 名称語 (cmevla) ---
+# 子音で終わり、内部に休止なしの "la" / "lai" / "doi" を含まない語
+CMENE_clause    <- CMEVLA_clause
+CMEVLA_clause   <- pre_clause CMEVLA post_clause
+CMEVLA          <- cmevla
+cmevla          <- !h !cmevla_forbidden cmevla_char* consonant &pause
+cmevla_char     <- (nucleus / h) !cmevla_forbidden
+                 / glide
+                 / consonant !pause
+cmevla_forbidden <- (l a i / l a / d o i) !nucleus
+
+# --- 内容語 (brivla: gismu / lujvo / fu'ivla) ---
+BRIVLA_clause   <- pre_clause (zei_clause / BRIVLA) post_clause
+zei_tail        <- (ZEI spaces? (!ZEI !BU any_word))+
+bu_tail         <- (BU spaces?)+
+zei_clause      <- (!ZEI !BU any_word) bu_tail? zei_tail
+BRIVLA          <- gismu / lujvo / fuhivla
+
+gismu           <- (initial_pair stressed_vowel / consonant stressed_vowel consonant) &final_syllable consonant vowel &post_word
+
+lujvo           <- !gismu !fuhivla !cmavo initial_rafsi* (brivla_core / stressed_brivla_rafsi (brivla_core / short_final_rafsi)) &post_word
+
+fuhivla         <- &has_cluster_in_5 fuhivla_head stressed_syllable consonantal_syllable* final_syllable &post_word
+has_cluster_in_5 <- y_or_h* (cluster / c_or_v y_or_h* (cluster / c_or_v y_or_h* (cluster / c_or_v y_or_h* cluster)))
+y_or_h          <- y / h / comma
+c_or_v          <- consonant / vowel
+fuhivla_head    <- !rafsi_string brivla_head
+
+brivla_head     <- !cmavo !slinkuhi !h &onset unstressed_syllable*
+brivla_core     <- fuhivla / gismu / CVV_final_rafsi / stressed_brivla_rafsi short_final_rafsi
+
+slinkuhi        <- !rafsi_string consonant rafsi_string
+rafsi_string    <- (y_rafsi / y_less_rafsi)* (gismu / CVV_final_rafsi / stressed_brivla_rafsi (gismu / CVV_final_rafsi / short_final_rafsi) / short_final_rafsi) &post_word
+
+stressed_brivla_rafsi <- stressed_y_rafsi / stressed_y_less_rafsi
+stressed_y_rafsi      <- (stressed_long_rafsi / stressed_CVC_rafsi) y
+stressed_y_less_rafsi <- stressed_CVC_rafsi !y / stressed_CCV_rafsi / stressed_CVV_rafsi
+
+stressed_long_rafsi   <- initial_pair stressed_vowel consonant / consonant stressed_vowel consonant consonant
+stressed_CVC_rafsi    <- consonant stressed_vowel consonant
+stressed_CCV_rafsi    <- initial_pair stressed_vowel
+stressed_CVV_rafsi    <- consonant (unstressed_vowel h stressed_vowel / stressed_diphthong) r_hyphen?
+
+y_rafsi         <- (long_rafsi / CVC_rafsi) y h?
+y_less_rafsi    <- !y_rafsi !stressed_y_rafsi !stressed_y_less_rafsi (CVC_rafsi / CCV_rafsi / CVV_rafsi)
+long_rafsi      <- initial_pair unstressed_vowel consonant / consonant unstressed_vowel consonant consonant
+CVC_rafsi       <- consonant unstressed_vowel consonant
+CCV_rafsi       <- initial_pair unstressed_vowel
+CVV_rafsi       <- consonant (unstressed_vowel h unstressed_vowel / unstressed_diphthong) r_hyphen?
+CVV_final_rafsi <- consonant (stressed_vowel h unstressed_vowel / stressed_diphthong) &post_word
+
+r_hyphen        <- r !r &consonant / n &r
+
+# --- 機能語 (cmavo) ---
+CMAVO           <- !cmevla !CVCy_lujvo cmavo_form &post_word
+cmavo_form      <- !h !cluster onset? (nucleus h)* (!stressed nucleus / nucleus !cluster) / y+
+CVCy_lujvo      <- CVC_rafsi y h? initial_rafsi* brivla_core / stressed_CVC_rafsi y short_final_rafsi
+
+initial_rafsi   <- y_rafsi / !any_fuhivla_head y_less_rafsi
+any_fuhivla_head <- fuhivla_head
+short_final_rafsi <- &final_syllable (consonant falling_diphthong / initial_pair vowel) &post_word
+
+# ------------------------------------------------------------------------------
+# 10. 音韻論 (Phonology: 音節・母音・子音・二重母音)
+# ------------------------------------------------------------------------------
+
+final_syllable  <- onset !y !stressed nucleus !cmevla &post_word
+stressed_syllable <- &stressed syllable / syllable &stress
+stressed_diphthong <- &stressed falling_diphthong / falling_diphthong &stress
+stressed_vowel  <- &stressed vowel / vowel &stress
+unstressed_syllable <- onset !y !stressed nucleus !stress coda? / consonantal_syllable
+unstressed_diphthong <- !stressed falling_diphthong !stress
+unstressed_vowel <- !stressed vowel !stress
+
+stress          <- (!syllable (consonant / glide))* y? syllable pause
+any_syllable    <- onset? nucleus coda? / consonantal_syllable
+syllable        <- onset !y nucleus coda?
+consonantal_syllable <- consonant &syllabic coda
+coda            <- !any_syllable consonant &any_syllable / syllabic? consonant? &pause
+
+onset           <- comma? (h / glide / initial)
+initial         <- (initial_triple / initial_pair / consonant) !consonant !glide
+initial_triple  <- &consonant sibilant &initial_pair consonant consonant
+initial_pair    <- ( b l / b r / c f / c k / c l / c m / c n / c p / c r / c t
+                   / d j / d r / d z / f l / f r / g l / g r
+                   / j b / j d / j g / j m / j v / k l / k r / m l / m r / p l / p r
+                   / s f / s k / s l / s m / s n / s p / s r / s t
+                   / t c / t r / t s / v l / v r / x l / x r
+                   / z b / z d / z g / z m / z v ) !consonant
+
+nucleus         <- vowel / diphthong / y !nucleus
+glide           <- (i / u) &nucleus !glide
+falling_diphthong <- (a i / a u / e i / o i) !nucleus !glide
+diphthong       <- falling_diphthong
+                 / (i a / i e / i i / i o / i u / u a / u e / u i / u o / u u) !nucleus !glide
+
+vowel           <- (a / e / i / o / u) !nucleus
+a               <- [aA]
+e               <- [eE]
+i               <- [iI]
+o               <- [oO]
+u               <- [uU]
+y               <- [yY] !(!y nucleus)
+
+# 子音クラスタと禁止パターン
+cluster         <- consonant consonant+
+forbidden_pair  <- b b / c c / d d / f f / g g / j j / k k / l l / m m / n n / p p / r r / s s / t t / v v / x x / z z
+                 / voiced unvoiced / unvoiced voiced
+                 / c x / k x / x c / x k / m z
+                 / c s / s c / j z / z j
+forbidden_triple <- n d j / n d z / n t c / n t s
+consonant       <- comma? !forbidden_triple !forbidden_pair (voiced / unvoiced / syllabic)
+syllabic        <- l / m / n / r
+voiced          <- b / d / g / j / v / z
+unvoiced        <- c / f / k / p / s / t / x
+sibilant        <- c / s / j / z
+
+b <- [bB] ; c <- [cC] ; d <- [dD] ; f <- [fF] ; g <- [gG]
+j <- [jJ] ; k <- [kK] ; l <- [lL] ; m <- [mM] ; n <- [nN]
+p <- [pP] ; r <- [rR] ; s <- [sS] ; t <- [tT] ; v <- [vV]
+x <- [xX] ; z <- [zZ]
+
+h               <- comma? ['hH] &nucleus
+stressed        <- [AEIOU]
+
+post_word       <- pause / !nucleus lojban_word
+pause           <- comma* space_char+ / EOF
+initial_spaces  <- (comma* space_char)+
+spaces          <- (initial_spaces / Y_clause)+
+
+comma           <- [,]
+space_char      <- [.\t\n\r?!\u0020]
+EOF             <- !.
+
+
+# ------------------------------------------------------------------------------
+# 11. selma'o (cmavo 品詞クラス定義)
+# ------------------------------------------------------------------------------
+
+A_clause        <- pre_clause A post_clause
+BAI_clause      <- pre_clause BAI post_clause
+BAhE_clause     <- BAhE post_clause
+BE_clause       <- pre_clause BE post_clause
+BEI_clause      <- pre_clause BEI post_clause
+BEhO_clause     <- pre_clause BEhO post_clause
+BIhE_clause     <- pre_clause BIhE post_clause
+BIhI_clause     <- pre_clause BIhI post_clause
+BO_clause       <- pre_clause BO post_clause
+BOI_clause      <- pre_clause BOI post_clause
+BU_clause       <- pre_clause BU post_clause
+BY_clause       <- pre_clause (bu_clause / BY / ybu) post_clause
+bu_clause       <- (!ZEI !BU any_word) zei_tail? bu_tail
+CAhA_clause     <- pre_clause CAhA post_clause
+CAI_clause      <- pre_clause CAI post_clause
+CEI_clause      <- pre_clause CEI post_clause
+CEhE_clause     <- pre_clause CEhE post_clause
+CO_clause       <- pre_clause CO post_clause
+COI_clause      <- pre_clause COI post_clause
+CU_clause       <- pre_clause CU post_clause
+CUhE_clause     <- pre_clause CUhE post_clause
+DAhO_clause     <- pre_clause DAhO post_clause
+DOI_clause      <- pre_clause DOI post_clause
+DOhU_clause     <- pre_clause DOhU post_clause
+FA_clause       <- pre_clause FA post_clause
+FAhA_clause     <- pre_clause FAhA post_clause
+FAhO_clause     <- pre_clause FAhO post_clause
+FEhE_clause     <- pre_clause FEhE post_clause
+FEhU_clause     <- pre_clause FEhU post_clause
+FIhO_clause     <- pre_clause FIhO post_clause
+FOI_clause      <- pre_clause FOI post_clause
+FUhA_clause     <- pre_clause FUhA post_clause
+FUhE_clause     <- pre_clause FUhE spaces?
+FUhO_clause     <- pre_clause FUhO post_clause
+GA_clause       <- pre_clause GA post_clause
+GAhO_clause     <- pre_clause GAhO post_clause
+GEhU_clause     <- pre_clause GEhU post_clause
+GI_clause       <- pre_clause GI post_clause
+GIhA_clause     <- pre_clause GIhA post_clause
+GOI_clause      <- pre_clause GOI post_clause
+GOhA_clause     <- pre_clause GOhA post_clause
+GUhA_clause     <- pre_clause GUhA post_clause
+I_clause        <- pre_clause I post_clause
+JA_clause       <- pre_clause JA post_clause
+JAI_clause      <- pre_clause JAI post_clause
+JOhI_clause     <- pre_clause JOhI post_clause
+JOI_clause      <- pre_clause JOI post_clause
+KE_clause       <- pre_clause KE post_clause
+KEhE_clause     <- pre_clause KEhE post_clause
+KEI_clause      <- pre_clause KEI post_clause
+KI_clause       <- pre_clause KI post_clause
+KOhA_clause     <- pre_clause KOhA post_clause
+KU_clause       <- pre_clause KU post_clause
+KUhE_clause     <- pre_clause KUhE post_clause
+KUhO_clause     <- pre_clause KUhO post_clause
+LA_clause       <- pre_clause LA post_clause
+LAhE_clause     <- pre_clause LAhE post_clause
+LAU_clause      <- pre_clause LAU post_clause
+LE_clause       <- pre_clause LE post_clause
+LEhU_clause     <- pre_clause LEhU post_clause
+LI_clause       <- pre_clause LI post_clause
+LIhU_clause     <- pre_clause LIhU post_clause
+LOhO_clause     <- pre_clause LOhO post_clause
+LOhU_clause     <- pre_clause LOhU spaces? (!LEhU any_word)* LEhU_clause post_clause
+LU_clause       <- pre_clause LU post_clause
+LUhU_clause     <- pre_clause LUhU post_clause
+MAI_clause      <- pre_clause MAI post_clause
+MAhO_clause     <- pre_clause MAhO post_clause
+ME_clause       <- pre_clause ME post_clause
+MEhU_clause     <- pre_clause MEhU post_clause
+MOhE_clause     <- pre_clause MOhE post_clause
+MOhI_clause     <- pre_clause MOhI post_clause
+MOI_clause      <- pre_clause MOI post_clause
+NA_clause       <- pre_clause NA post_clause
+NAI_clause      <- pre_clause NAI post_clause
+NAhE_clause     <- pre_clause NAhE post_clause
+NAhU_clause     <- pre_clause NAhU post_clause
+NIhE_clause     <- pre_clause NIhE post_clause
+NIhO_clause     <- pre_clause NIhO post_clause
+NOI_clause      <- pre_clause NOI post_clause
+NU_clause       <- pre_clause NU post_clause
+NUhA_clause     <- pre_clause NUhA post_clause
+NUhI_clause     <- pre_clause NUhI post_clause
+NUhU_clause     <- pre_clause NUhU post_clause
+PA_clause       <- pre_clause PA post_clause
+PEhE_clause     <- pre_clause PEhE post_clause
+PEhO_clause     <- pre_clause PEhO post_clause
+PU_clause       <- pre_clause PU post_clause
+RAhO_clause     <- pre_clause RAhO post_clause
+ROI_clause      <- pre_clause ROI post_clause
+SE_clause       <- pre_clause SE post_clause
+SEI_clause      <- pre_clause SEI post_clause
+SEhU_clause     <- pre_clause SEhU post_clause
+SOI_clause      <- pre_clause SOI post_clause
+SU_clause       <- pre_clause SU post_clause
+TAhE_clause     <- pre_clause TAhE post_clause
+TEI_clause      <- pre_clause TEI post_clause
+TEhU_clause     <- pre_clause TEhU post_clause
+TO_clause       <- pre_clause TO post_clause
+TOI_clause      <- pre_clause TOI post_clause
+TUhE_clause     <- pre_clause TUhE post_clause
+TUhU_clause     <- pre_clause TUhU post_clause
+UI_clause       <- pre_clause UI post_clause
+VA_clause       <- pre_clause VA post_clause
+VAU_clause      <- pre_clause VAU post_clause
+VEhA_clause     <- pre_clause VEhA post_clause
+VEI_clause      <- pre_clause VEI post_clause
+VEhO_clause     <- pre_clause VEhO post_clause
+VIhA_clause     <- pre_clause VIhA post_clause
+VUhO_clause     <- pre_clause VUhO post_clause
+VUhU_clause     <- pre_clause VUhU post_clause
+XI_clause       <- pre_clause XI post_clause
+Y_clause        <- y+ !h !BU &pause initial_spaces?
+ZAhO_clause     <- pre_clause ZAhO post_clause
+ZEI_clause      <- pre_clause ZEI post_clause
+ZEhA_clause     <- pre_clause ZEhA post_clause
+ZI_clause       <- pre_clause ZI post_clause
+ZIhE_clause     <- pre_clause ZIhE post_clause
+ZO_clause       <- pre_clause ZO spaces? any_word post_clause
+ZOI_clause      <- pre_clause ZOI spaces? zoi_open zoi_word* zoi_close post_clause
+ZOhU_clause     <- pre_clause ZOhU post_clause
+
+# 省略可能な終端詞 (Elidable Terminators)
+BEhO_elidable   <- BEhO_clause?
+BOI_elidable    <- BOI_clause?
+CU_elidable     <- CU_clause?
+DOhU_elidable   <- DOhU_clause?
+FEhU_elidable   <- FEhU_clause?
+GEhU_elidable   <- GEhU_clause?
+KEI_elidable    <- KEI_clause?
+KEhE_elidable   <- KEhE_clause?
+KU_elidable     <- KU_clause?
+KUhE_elidable   <- KUhE_clause?
+KUhO_elidable   <- KUhO_clause?
+LIhU_elidable   <- LIhU_clause?
+LOhO_elidable   <- LOhO_clause?
+LUhU_elidable   <- LUhU_clause?
+MEhU_elidable   <- MEhU_clause?
+NUhU_elidable   <- NUhU_clause?
+SEhU_elidable   <- SEhU_clause?
+TEhU_elidable   <- TEhU_clause?
+TOI_elidable    <- TOI_clause?
+TUhU_elidable   <- TUhU_clause?
+VAU_elidable    <- VAU_clause?
+VEhO_elidable   <- VEhO_clause?
+
+# ZOI 引用デリミタ (camxes.rs 互換の #: PUSH / #: PEEK-DIFF / #: POP-EQ 注釈付き)
+# 純粋PEGエンジンでは # 以降がコメントとして無視され、拡張エンジンでは正規化後の同一語一致を強制する
+zoi_open        <- lojban_word pause spaces?              #: PUSH
+zoi_word        <- !zoi_close (!space_char .)+ pause spaces? #: PEEK-DIFF
+zoi_close       <- lojban_word pause spaces?              #: POP-EQ
+
+# --- 主要な cmavo 語彙定義 ---
+A     <- &cmavo ( a / e / j i / o / u ) &post_word
+BAI   <- &cmavo ( d u h o / s i h u / z a u / k i h i / d u h i / c u h u / t u h i / t i h u / d i h o / j i h u / r i h a / n i h i / m u h i / k i h u / v a h u / k o i / c a h i / t a h i / p u h e / j a h i / k a i / b a i / f i h e / d e h i / c i h o / m a u / m u h u / r i h i / r a h i / k a h a / p a h u / p a h a / l e h a / k u h u / t a i / b a u / m a h i / c i h e / f a u / p o h i / c a u / m a h e / c i h u / r a h a / p u h a / l i h e / l a h u / b a h i / k a h i / s a u / f a h e / b e h i / t i h i / j a h e / g a h a / v a h o / j i h o / m e h a / d o h e / j i h e / p i h o / g a u / z u h e / m e h e / r a i ) &post_word
+BAhE  <- &cmavo ( b a h e / z a h e ) &post_word
+BE    <- &cmavo ( b e ) &post_word
+BEI   <- &cmavo ( b e i ) &post_word
+BEhO  <- &cmavo ( b e h o ) &post_word
+BIhE  <- &cmavo ( b i h e ) &post_word
+BIhI  <- &cmavo ( m i h i / b i h o / b i h i ) &post_word
+BO    <- &cmavo ( b o ) &post_word
+BOI   <- &cmavo ( b o i ) &post_word
+BU    <- &cmavo ( b u ) &post_word
+BY    <- &cmavo ( j o h o / r u h o / g e h o / j e h o / l o h a / n a h a / s e h e / t o h a / g a h e / y h y / b y / c y / d y / f y / g y / j y / k y / l y / m y / n y / p y / r y / s y / t y / v y / x y / z y ) &post_word
+CAhA  <- &cmavo ( c a h a / p u h i / n u h o / k a h e ) &post_word
+CAI   <- &cmavo ( p e i / c a i / c u h i / s a i / r u h e ) &post_word
+CEI   <- &cmavo ( c e i ) &post_word
+CEhE  <- &cmavo ( c e h e ) &post_word
+CO    <- &cmavo ( c o ) &post_word
+COI   <- &cmavo ( j u h i / c o i / f i h i / t a h a / m u h o / f e h o / c o h o / p e h u / k e h o / n u h e / r e h i / b e h e / j e h e / m i h e / k i h e / v i h o ) &post_word
+CU    <- &cmavo ( c u ) &post_word
+CUhE  <- &cmavo ( c u h e / n a u ) &post_word
+DAhO  <- &cmavo ( d a h o ) &post_word
+DOI   <- &cmavo ( d o i ) &post_word
+DOhU  <- &cmavo ( d o h u ) &post_word
+FA    <- &cmavo ( f a i / f a / f e / f o / f u / f i h a / f i ) &post_word
+FAhA  <- &cmavo ( d u h a / b e h a / n e h u / v u h a / g a h u / t i h a / n i h a / c a h u / z u h a / r i h u / r u h u / r e h o / t e h e / b u h u / n e h a / p a h o / n e h i / t o h o / z o h i / z e h o / z o h a / f a h a ) &post_word
+FAhO  <- &cmavo ( f a h o ) &post_word
+FEhE  <- &cmavo ( f e h e ) &post_word
+FEhU  <- &cmavo ( f e h u ) &post_word
+FIhO  <- &cmavo ( f i h o ) &post_word
+FOI   <- &cmavo ( f o i ) &post_word
+FUhA  <- &cmavo ( f u h a ) &post_word
+FUhE  <- &cmavo ( f u h e ) &post_word
+FUhO  <- &cmavo ( f u h o ) &post_word
+GA    <- &cmavo ( g e h i / g e / g o / g a / g u ) &post_word
+GAhO  <- &cmavo ( k e h i / g a h o ) &post_word
+GEhU  <- &cmavo ( g e h u ) &post_word
+GI    <- &cmavo ( g i ) &post_word
+GIhA  <- &cmavo ( g i h e / g i h i / g i h o / g i h a / g i h u ) &post_word
+GOI   <- &cmavo ( n o h u / n e / g o i / p o h u / p e / p o h e / p o ) &post_word
+GOhA  <- &cmavo ( m o / n e i / g o h u / g o h o / g o h i / n o h a / g o h e / g o h a / d u / b u h a / b u h e / b u h i / c o h e ) &post_word
+       / &gismu ( b r o d a / b r o d e / b r o d i / b r o d o / b r o d u ) &post_word
+GUhA  <- &cmavo ( g u h e / g u h i / g u h o / g u h a / g u h u ) &post_word
+I     <- &cmavo ( i ) &post_word
+JA    <- &cmavo ( j e h i / j e / j o / j a / j u ) &post_word
+JAI   <- &cmavo ( j a i ) &post_word
+JOhI  <- &cmavo ( j o h i ) &post_word
+JOI   <- &cmavo ( f a h u / p i h u / j o i / c e h o / c e / j o h u / j o h e / j u h e ) &post_word
+KE    <- &cmavo ( k e ) &post_word
+KEhE  <- &cmavo ( k e h e ) &post_word
+KEI   <- &cmavo ( k e i ) &post_word
+KI    <- &cmavo ( k i ) &post_word
+KOhA  <- &cmavo ( d a h u / d a h e / d i h u / d i h e / d e h u / d e h e / d e i / d o h i / m i h o / m a h a / m i h a / d o h o / k o h a / f o h u / k o h e / k o h i / k o h o / k o h u / f o h a / f o h e / f o h i / f o h o / v o h a / v o h e / v o h i / v o h o / v o h u / r u / r i / r a / t a / t u / t i / z i h o / k e h a / m a / z u h i / z o h e / c e h u / d a / d e / d i / k o / m i / d o ) &post_word
+KU    <- &cmavo ( k u ) &post_word
+KUhE  <- &cmavo ( k u h e ) &post_word
+KUhO  <- &cmavo ( k u h o ) &post_word
+LA    <- &cmavo ( l a i / l a h i / l a ) &post_word
+LAhE  <- &cmavo ( t u h a / l u h a / l u h o / l a h e / v u h i / l u h i / l u h e ) &post_word
+LAU   <- &cmavo ( c e h a / l a u / z a i / t a u ) &post_word
+LE    <- &cmavo ( l e i / l o i / l e h i / l o h i / l e h e / l o h e / l o / l e ) &post_word
+LEhU  <- &cmavo ( l e h u ) &post_word
+LI    <- &cmavo ( m e h o / l i ) &post_word
+LIhU  <- &cmavo ( l i h u ) &post_word
+LOhO  <- &cmavo ( l o h o ) &post_word
+LOhU  <- &cmavo ( l o h u ) &post_word
+LU    <- &cmavo ( l u ) &post_word
+LUhU  <- &cmavo ( l u h u ) &post_word
+MAI   <- &cmavo ( m o h o / m a i ) &post_word
+MAhO  <- &cmavo ( m a h o ) &post_word
+ME    <- &cmavo ( m e ) &post_word
+MEhU  <- &cmavo ( m e h u ) &post_word
+MOhE  <- &cmavo ( m o h e ) &post_word
+MOhI  <- &cmavo ( m o h i ) &post_word
+MOI   <- &cmavo ( m e i / m o i / s i h e / c u h o / v a h e ) &post_word
+NA    <- &cmavo ( j a h a / n a ) &post_word
+NAI   <- &cmavo ( n a i ) &post_word
+NAhE  <- &cmavo ( t o h e / j e h a / n a h e / n o h e ) &post_word
+NAhU  <- &cmavo ( n a h u ) &post_word
+NIhE  <- &cmavo ( n i h e ) &post_word
+NIhO  <- &cmavo ( n i h o / n o h i ) &post_word
+NOI   <- &cmavo ( v o i / n o i / p o i ) &post_word
+NU    <- &cmavo ( n i / d u h u / s i h o / n u / l i h i / k a / j e i / s u h u / z u h o / m u h e / p u h u / z a h i ) &post_word
+NUhA  <- &cmavo ( n u h a ) &post_word
+NUhI  <- &cmavo ( n u h i ) &post_word
+NUhU  <- &cmavo ( n u h u ) &post_word
+PA    <- &cmavo ( d a u / f e i / g a i / j a u / r e i / v a i / p i h e / p i / f i h u / z a h u / m e h i / n i h u / k i h o / c e h i / m a h u / r a h e / d a h a / s o h a / j i h i / s u h o / s u h e / r o / r a u / s o h u / s o h i / s o h e / s o h o / m o h a / d u h e / t e h o / k a h o / c i h i / t u h o / x o / p a i / n o h o / n o / p a / r e / c i / v o / m u / x a / z e / b i / s o ) &post_word
+PEhE  <- &cmavo ( p e h e ) &post_word
+PEhO  <- &cmavo ( p e h o ) &post_word
+PU    <- &cmavo ( b a / p u / c a ) &post_word
+RAhO  <- &cmavo ( r a h o ) &post_word
+ROI   <- &cmavo ( r e h u / r o i ) &post_word
+SA    <- &cmavo ( s a ) &post_word
+SE    <- &cmavo ( s e / t e / v e / x e ) &post_word
+SEI   <- &cmavo ( s e i / t i h o ) &post_word
+SEhU  <- &cmavo ( s e h u ) &post_word
+SI    <- &cmavo ( s i ) &post_word
+SOI   <- &cmavo ( s o i ) &post_word
+SU    <- &cmavo ( s u ) &post_word
+TAhE  <- &cmavo ( r u h i / t a h e / d i h i / n a h o ) &post_word
+TEI   <- &cmavo ( t e i ) &post_word
+TEhU  <- &cmavo ( t e h u ) &post_word
+TO    <- &cmavo ( t o h i / t o ) &post_word
+TOI   <- &cmavo ( t o i ) &post_word
+TUhE  <- &cmavo ( t u h e ) &post_word
+TUhU  <- &cmavo ( t u h u ) &post_word
+UI    <- &cmavo ( i h a / i e / a h e / u h i / i h o / i h e / a h a / i a / o h i / o h e / e h e / o i / u o / e h i / u h o / a u / u a / a h i / i h u / i i / u h a / u i / a h o / a i / a h u / i u / e i / o h o / e h a / u u / o h a / o h u / u h u / e h o / i o / e h u / u e / i h i / u h e / b a h a / j a h o / c a h e / s u h a / t i h e / k a h u / s e h o / z a h a / p e h i / r u h a / j u h a / t a h o / r a h u / l i h a / b a h u / m u h a / d o h a / t o h u / v a h i / p a h e / z u h u / s a h e / l a h a / k e h u / s a h u / d a h i / j e h u / s a h a / k a u / t a h u / n a h i / j o h a / b i h u / l i h o / p a u / m i h u / k u h i / j i h a / s i h a / p o h o / p e h a / r o h i / r o h e / r o h o / r o h u / r o h a / r e h e / l e h o / j u h o / f u h i / d a i / g a h i / z o h o / b e h u / r i h e / s e h i / s e h a / v u h e / k i h a / x u / g e h e / b u h o ) &post_word
+VA    <- &cmavo ( v i / v a / v u ) &post_word
+VAU   <- &cmavo ( v a u ) &post_word
+VEhA  <- &cmavo ( v e h u / v e h a / v e h i / v e h e ) &post_word
+VEI   <- &cmavo ( v e i ) &post_word
+VEhO  <- &cmavo ( v e h o ) &post_word
+VIhA  <- &cmavo ( v i h i / v i h a / v i h u / v i h e ) &post_word
+VUhO  <- &cmavo ( v u h o ) &post_word
+VUhU  <- &cmavo ( g e h a / f u h u / k u h a / p i h i / f e h i / v u h u / s u h i / j u h u / g e i / p a h i / f a h i / t e h a / c u h a / v a h a / n e h o / d e h o / f e h a / s a h o / r e h a / r i h o / s a h i / p i h a / s i h i ) &post_word
+XI    <- &cmavo ( x i ) &post_word
+ZAhO  <- &cmavo ( c o h i / p u h o / c o h u / m o h u / c a h o / c o h a / d e h a / b a h o / d i h a / z a h o ) &post_word
+ZEI   <- &cmavo ( z e i ) &post_word
+ZEhA  <- &cmavo ( z e h i / z e h a / z e h u / z e h e ) &post_word
+ZI    <- &cmavo ( z u / z a / z i ) &post_word
+ZIhE  <- &cmavo ( z i h e ) &post_word
+ZO    <- &cmavo ( z o ) &post_word
+ZOI   <- &cmavo ( z o i / l a h o ) &post_word
+ZOhU  <- &cmavo ( z o h u ) &post_word
+
+cmavo           <- CMAVO
+ybu             <- Y_clause BU_clause
