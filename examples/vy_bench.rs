@@ -21,7 +21,11 @@ fn main() {
                         *elapsed = start.elapsed().as_nanos();
                     }
                     times.sort_unstable();
-                    println!("n={n}, pattern={}, rule={rule:?}, ast={ast}, median_ns={}", std::str::from_utf8(pattern).unwrap(), times[2]);
+                    println!(
+                        "n={n}, pattern={}, rule={rule:?}, ast={ast}, median_ns={}",
+                        std::str::from_utf8(pattern).unwrap(),
+                        times[2]
+                    );
                 }
             }
         }

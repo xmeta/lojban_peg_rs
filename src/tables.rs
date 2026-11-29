@@ -963,7 +963,11 @@ pub(crate) const fn is_sibilant_byte(b: u8) -> bool {
 /// 母音・y 連続列に対する非再帰・O(1) 空間の厳密 DP（長さ 3 以上のレアケース用）。
 /// 戻り値: `(vowel_ok, y_ok, fd_ok, d_ok, nuc_len, glide_ok)`
 #[inline(never)]
-pub(crate) fn eval_vy_run(s: &[u8], pos: usize, audit: &mut crate::vy_cache::VyRunCache) -> (bool, bool, bool, bool, i32, bool) {
+pub(crate) fn eval_vy_run(
+    s: &[u8],
+    pos: usize,
+    audit: &mut crate::vy_cache::VyRunCache,
+) -> (bool, bool, bool, bool, i32, bool) {
     let len = s.len();
     let mut end = pos;
     while end < len && (CHAR_FLAGS[s[end] as usize] & F_VY) != 0 {

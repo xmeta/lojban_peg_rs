@@ -99,7 +99,7 @@ pub extern "C" fn parse_ast(len: i32, start_id: i32) -> i32 {
     run(len, start_id, true)
 }
 
- // Diagnostic exports exist only in audit-work builds, not the production ABI.
+// Diagnostic exports exist only in audit-work builds, not the production ABI.
 #[cfg(feature = "audit-work")]
 #[no_mangle]
 pub extern "C" fn audit_vy_work() -> u64 {

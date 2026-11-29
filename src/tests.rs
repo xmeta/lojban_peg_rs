@@ -371,7 +371,6 @@ fn atomic_leaf_is_emitted_on_cache_hit_and_overflow_is_transactional() {
     assert!(p.ast_mode);
 }
 
-
 #[test]
 fn token_cache_is_invalidated_on_generation_wrap() {
     let mut p = Box::new(LojbanParser::new());
@@ -419,7 +418,7 @@ fn y_fast_path_matches_suffix_dp() {
 fn assert_root_span(events: &[u32], len: usize) {
     assert!(events.len() >= 4);
     assert_eq!(&events[..2], &[180 << 1, 0]);
-    assert_eq!(&events[events.len()-2..], &[180 << 1 | 1, len as u32]);
+    assert_eq!(&events[events.len() - 2..], &[180 << 1 | 1, len as u32]);
     check_ast(events, len);
 }
 
@@ -429,16 +428,25 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
     let shallow = b"lu mi klama li'u";
     let deep = format!("{}mi klama{}", "lu ".repeat(64), " li'u".repeat(64));
     p.set_recursion_limit(DEFAULT_RECURSION_LIMIT);
-    assert_eq!(p.parse_bytes(shallow, StartRule::LojbanText), shallow.len() as i32);
+    assert_eq!(
+        p.parse_bytes(shallow, StartRule::LojbanText),
+        shallow.len() as i32
+    );
     assert_eq!(p.limit_error(), None);
-    assert_eq!(p.parse_bytes_ast(shallow, StartRule::LojbanText), shallow.len() as i32);
+    assert_eq!(
+        p.parse_bytes_ast(shallow, StartRule::LojbanText),
+        shallow.len() as i32
+    );
     assert_eq!(p.limit_error(), None);
     let expected = p.ast_slice().to_vec();
     assert_root_span(&expected, shallow.len());
     p.set_recursion_limit(8);
     assert_eq!(p.parse_bytes(deep.as_bytes(), StartRule::LojbanText), -1);
     assert_eq!(p.limit_error(), Some(ParseLimit::RecursionLimit));
-    assert_eq!(p.parse_bytes_ast(deep.as_bytes(), StartRule::LojbanText), -1);
+    assert_eq!(
+        p.parse_bytes_ast(deep.as_bytes(), StartRule::LojbanText),
+        -1
+    );
     assert_eq!(p.limit_error(), Some(ParseLimit::RecursionLimit));
     assert!(p.ast_slice().is_empty());
     assert!(!p.ast_truncated());
@@ -454,7 +462,10 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
             let plain_limit = p.limit_error();
             let ast = p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText);
             let ast_limit = p.limit_error();
-            for (mode, (result, error)) in [(plain, plain_limit), (ast, ast_limit)].into_iter().enumerate() {
+            for (mode, (result, error)) in [(plain, plain_limit), (ast, ast_limit)]
+                .into_iter()
+                .enumerate()
+            {
                 if error == Some(ParseLimit::RecursionLimit) {
                     exhausted[mode] += 1;
                 } else if error.is_none() && result == input.len() as i32 {
@@ -483,7 +494,10 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
             assert_eq!(p.recursion_depth, 0);
         }
         p.set_recursion_limit(DEFAULT_RECURSION_LIMIT);
-        assert_eq!(p.parse_bytes_ast(shallow, StartRule::LojbanText), shallow.len() as i32);
+        assert_eq!(
+            p.parse_bytes_ast(shallow, StartRule::LojbanText),
+            shallow.len() as i32
+        );
         assert_eq!(p.limit_error(), None);
         assert!(!p.ast_truncated());
         assert_eq!(p.ast_slice(), expected.as_slice());
@@ -494,7 +508,6 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
     assert!(exhausted.iter().all(|&n| n >= 1), "{exhausted:?}");
     eprintln!("Recursion limit audit: 35 cases, {asymmetry} asymmetric limits; successes={successes:?}, exhausted={exhausted:?}");
 }
-
 
 #[test]
 fn vowel_run_checkpoints_match_uncached_dp() {
@@ -514,8 +527,11 @@ fn vowel_run_checkpoints_match_uncached_dp() {
             input.extend_from_slice(b" klama");
             cache.clear();
             for pos in (3..3 + len).chain((3..3 + len).rev()) {
-                assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle),
-                    "len={len}, pos={pos}");
+                assert_eq!(
+                    cache.eval(&input, pos),
+                    eval_vy_run(&input, pos, &mut oracle),
+                    "len={len}, pos={pos}"
+                );
             }
         }
     }
@@ -524,13 +540,19 @@ fn vowel_run_checkpoints_match_uncached_dp() {
         let input: Vec<u8> = (0..len).map(|i| alphabet[i % alphabet.len()]).collect();
         cache.clear();
         for pos in [0, 255, 256, 257, 1023, len / 2, len - 257, len - 1] {
-            assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
+            assert_eq!(
+                cache.eval(&input, pos),
+                eval_vy_run(&input, pos, &mut oracle)
+            );
         }
     }
     cache.clear();
     let input = vec![b'y'; 1025];
     for pos in 0..input.len() {
-        assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
+        assert_eq!(
+            cache.eval(&input, pos),
+            eval_vy_run(&input, pos, &mut oracle)
+        );
     }
 }
 
@@ -549,7 +571,11 @@ fn public_vowel_run_work_is_bounded() {
                 let ast_error = p.limit_error();
                 let ast_work = p.vy_cache.work;
                 let ast_builds = p.vy_cache.builds;
-                assert_eq!((plain, plain_error), (ast, ast_error), "n={n}, {pattern:?}, {rule:?}");
+                assert_eq!(
+                    (plain, plain_error),
+                    (ast, ast_error),
+                    "n={n}, {pattern:?}, {rule:?}"
+                );
                 if pattern == b"y" && rule == StartRule::Cmavo {
                     assert_eq!(plain, n as i32);
                     assert_eq!(plain_error, None);
@@ -558,7 +584,10 @@ fn public_vowel_run_work_is_bounded() {
                 // contiguous run fits the fixed checkpoint layout at these sizes.
                 let budget = 1024 * n as u64 + 4096;
                 for (work, builds) in [(plain_work, plain_builds), (ast_work, ast_builds)] {
-                    assert!(work > 0 && work <= budget, "n={n}, {pattern:?}, {rule:?}, work={work}");
+                    assert!(
+                        work > 0 && work <= budget,
+                        "n={n}, {pattern:?}, {rule:?}, work={work}"
+                    );
                     assert!(builds <= 1, "n={n}, {pattern:?}, {rule:?}, builds={builds}");
                     if pattern != b"y" {
                         assert_eq!(builds, 1, "mixed input must exercise long-run cache");
@@ -569,7 +598,6 @@ fn public_vowel_run_work_is_bounded() {
         }
     }
 }
-
 
 #[test]
 fn uncached_vowel_dp_work_counts_actual_iterations() {
@@ -613,8 +641,11 @@ fn vowel_cache_full_traversal_and_block_switch_work_is_bounded() {
             assert_eq!(cache.builds, 1);
             // 2n queries + (2n-1) initial run scan/DP + <=2n
             // block refills + 32-byte probe. No quadratic rescans.
-            assert!(cache.work <= 6 * n as u64 + 32,
-                "n={n} pattern={pattern:?} work={}", cache.work);
+            assert!(
+                cache.work <= 6 * n as u64 + 32,
+                "n={n} pattern={pattern:?} work={}",
+                cache.work
+            );
             for pos in [0, 255, 256, n / 2, n - 1] {
                 assert_eq!(forward[pos], eval_vy_run(&input, pos, &mut oracle));
             }
@@ -631,8 +662,11 @@ fn vowel_cache_full_traversal_and_block_switch_work_is_bounded() {
                 assert_eq!(cache.eval(&input, pos), forward[pos]);
             }
             assert_eq!(cache.builds, 1);
-            assert_eq!(cache.work - before, queries * 257,
-                "n={n} pattern={pattern:?}");
+            assert_eq!(
+                cache.work - before,
+                queries * 257,
+                "n={n} pattern={pattern:?}"
+            );
         }
     }
 }

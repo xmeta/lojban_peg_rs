@@ -8,9 +8,9 @@
 mod grammar;
 mod phonology;
 mod tables;
-mod vy_cache;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
+mod vy_cache;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
