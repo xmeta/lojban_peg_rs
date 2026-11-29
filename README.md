@@ -91,3 +91,23 @@ node scripts/test_worker.mjs
 ```
 
 旧コミットとの比較は回帰検出用であり、PEG文法への完全な準拠を証明するものではありません。枝刈り無効版は一時コピーでゲートを開いた同じ実装です。Trieや音韻規則自体は無効化しません。比較対象は通常解析とAST解析の消費位置、リソース制限、ASTイベント全体です。Web Workerの回帰テストは実WasmとNode上のUIスケジューラ模擬環境を利用します。
+
+
+### PR #9 レビュー後の追加検証
+
+- `public_vowel_run_work_is_bounded` と `scripts/test_vy_work.mjs` は 1/4/16/64/256 KiB、純粋 y と混在2種、CMAVO/lojban_text、通常/AST を組み合わせる（各60解析）。計測量は y 判定呼出し、キャッシュ問い合わせ、連続列の走査位置および DP 遷移の作業単位であり、パーサー全体の実行命令数ではありません。単一列に対し `work <= 1024*n+4096` と再構築回数1以下を検査します。複数列の往復は別の残課題です。
+- 本番ビルドは計測フィールド・Wasm 診断エクスポートを含みません。Wasm 計測は `--features audit-work --target-dir target/audit-work` の別ビルドで実施します。実時間比較は `cargo run --release --example vy_bench` を使用し、CI の合否に時間閾値を用いません。
+- 差分コーパスは元の597語・乱択ケースを保持し、GOhAのgismu例外5語、大小文字・カンマ・hの変形積、全7開始規則、複数行・タブ・NUL・非UTF-8バイト・複雑な文を追加。通信は入力バイト列の16進表現です。
+- 再帰テストは浅い引用の全消費、深い引用の制限超過、両モードの成功/超過数、ASTルート範囲、失敗後のAST再利用を検査します。
+- Chromium統合試験は実HTTPサーバ・Wasm・Workerを使い、バッファ転送、イベントループ応答、キャンセル、10秒のwatchdog、HTTP 503からの復旧を検査します。意図的な無限ループ・HTTP 503はテストサーバだけで注入し、本番コードに追加しません。既存Node試験も維持します。
+
+```bash
+cargo run --release --example vy_bench
+cargo build --release --lib --target wasm32-unknown-unknown --features audit-work --target-dir target/audit-work
+node scripts/test_vy_work.mjs
+python3 -m pip install playwright==1.51.0
+python3 -m playwright install --with-deps chromium
+python3 scripts/test_browser.py
+```
+
+Playwright は開発・CI専用依存です。通常のRustライブラリは引き続き外部クレートなしでビルドできます。
