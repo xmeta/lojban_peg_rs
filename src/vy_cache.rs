@@ -16,6 +16,10 @@ pub(crate) struct VyRunCache {
     chunk_start: usize,
     chunk_end: usize,
     values: [u8; BLOCK],
+    #[cfg(any(test, feature = "audit-work"))]
+    pub(crate) work: u64,
+    #[cfg(any(test, feature = "audit-work"))]
+    pub(crate) builds: u64,
 }
 
 impl VyRunCache {
@@ -28,19 +32,34 @@ impl VyRunCache {
             chunk_start: 0,
             chunk_end: 0,
             values: [0; BLOCK],
+            #[cfg(any(test, feature = "audit-work"))]
+            work: 0,
+            #[cfg(any(test, feature = "audit-work"))]
+            builds: 0,
         }
     }
 
     // All queries until the next reset must refer to the same input slice.
     pub(crate) fn clear(&mut self) {
+        #[cfg(any(test, feature = "audit-work"))]
+        { self.work = 0; self.builds = 0; }
         self.start = 0;
         self.end = 0;
         self.chunk_start = 0;
         self.chunk_end = 0;
     }
 
+    #[inline(always)]
+    pub(crate) fn count(&mut self, n: usize) {
+        #[cfg(any(test, feature = "audit-work"))]
+        { self.work += n as u64; }
+        #[cfg(not(any(test, feature = "audit-work")))]
+        let _ = n;
+    }
+
     #[inline]
     pub(crate) fn eval(&mut self, s: &[u8], pos: usize) -> Result {
+        self.count(1);
         if pos >= s.len() || CHAR_FLAGS[s[pos] as usize] & F_VY == 0 {
             return eval_vy_run(s, pos);
         }
@@ -50,7 +69,10 @@ impl VyRunCache {
             while end < s.len() && end - pos < 32 && CHAR_FLAGS[s[end] as usize] & F_VY != 0 {
                 end += 1;
             }
+            self.count(end - pos);
             if end - pos < 32 {
+                // The uncached DP scans forward and backward over exactly this run.
+                self.count(2 * (end - pos));
                 return eval_vy_run(s, pos);
             }
             self.build(s, pos);
@@ -71,6 +93,10 @@ impl VyRunCache {
         while end < s.len() && CHAR_FLAGS[s[end] as usize] & F_VY != 0 {
             end += 1;
         }
+        #[cfg(any(test, feature = "audit-work"))]
+        { self.builds += 1; }
+        // Boundary scans plus one backward DP pass.
+        self.count(2 * (end - start));
         self.start = start;
         self.end = end;
         // For very large native inputs use wider blocks; within a block
@@ -97,6 +123,7 @@ impl VyRunCache {
         let right = self.end.min(left + self.stride);
         let chunk_start = left + ((pos - left) / BLOCK) * BLOCK;
         let chunk_end = right.min(chunk_start + BLOCK);
+        self.count(right - chunk_start);
         let mut state = self.states[block];
         for q in (chunk_end..right).rev() {
             state = step(s, q, self.end, state).0;
