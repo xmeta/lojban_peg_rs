@@ -3,7 +3,7 @@
 #![allow(non_snake_case)]
 
 use crate::tables::{
-    could_start_indicator, eval_vy_run, has_2_vowels_in_word, is_d_pair, is_fd_pair,
+    could_start_indicator, has_2_vowels_in_word, is_d_pair, is_fd_pair,
     is_sibilant_byte, selmao::*, CHAR_FLAGS, FORBIDDEN_PAIR_MASK, F_CONS, F_H, F_SPACE, F_STRESSED,
     F_SYLLABIC, F_VOWEL, F_VY, INITIAL_PAIR_MASK, TRIE_NODES, TRIE_ROOT, TRIE_SYM,
 };
@@ -675,7 +675,7 @@ impl LojbanParser {
                 -1
             };
         }
-        let n = eval_vy_run(s, p).4;
+        let n = self.vy_cache.eval(s, p).4;
         if n != 0 {
             pos + n
         } else {
@@ -699,7 +699,7 @@ impl LojbanParser {
         if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
             return pos + 1;
         }
-        if eval_vy_run(s, p).5 {
+        if self.vy_cache.eval(s, p).5 {
             pos + 1
         } else {
             -1
@@ -715,7 +715,7 @@ impl LojbanParser {
         if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
             return pos + 2;
         }
-        if eval_vy_run(s, p).2 {
+        if self.vy_cache.eval(s, p).2 {
             pos + 2
         } else {
             -1
@@ -734,7 +734,7 @@ impl LojbanParser {
         if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
             return -1;
         }
-        if eval_vy_run(s, p).0 {
+        if self.vy_cache.eval(s, p).0 {
             pos + 1
         } else {
             -1
@@ -758,7 +758,7 @@ impl LojbanParser {
         if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
             return -1;
         }
-        if eval_vy_run(s, p).1 {
+        if self.vy_cache.eval(s, p).1 {
             pos + 1
         } else {
             -1
