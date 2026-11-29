@@ -8,6 +8,7 @@
 mod grammar;
 mod phonology;
 mod tables;
+mod vy_cache;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
 #[cfg(target_arch = "wasm32")]
@@ -114,6 +115,7 @@ pub struct LojbanParser {
     pub(crate) recursion_depth: usize,
     pub(crate) recursion_limit: usize,
     cache: [Slot; 2048],
+    pub(crate) vy_cache: vy_cache::VyRunCache,
     pub(crate) ast_buf: [u32; AST_CAP],
 }
 
@@ -147,6 +149,7 @@ impl LojbanParser {
             recursion_depth: 0,
             recursion_limit: DEFAULT_RECURSION_LIMIT,
             cache: [Slot::ZERO; 2048],
+            vy_cache: vy_cache::VyRunCache::new(),
             ast_buf: [0u32; AST_CAP],
         }
     }
@@ -451,6 +454,7 @@ impl LojbanParser {
 
     fn parse_internal(&mut self, s: &[u8], rule: StartRule, record_ast: bool) -> i32 {
         self.begin_generation();
+        self.vy_cache.clear();
         self.max_pos = 0;
         self.ast_mode = false;
         self.ast_len = 0;
