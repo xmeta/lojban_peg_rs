@@ -21,7 +21,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             marker = "  const { id, bytes, rule } = data;"
             assert source.count(marker) == 1
             # Only sentinel inputs use an intentionally blocked real Worker.
-            source = source.replace(marker, marker + "\n  if (bytes[0] === 33) { while (true) {} }")
+            source = source.replace(marker, marker + "\n  if (bytes[0] === 33) { self.postMessage({id: -1, auditBusy: true}); while (true) {} }")
             data = source.encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/javascript")
@@ -41,10 +41,13 @@ def main():
                 browser = p.chromium.launch()
                 page = browser.new_page()
                 page.add_init_script("""
-                    window.audit = { posts: 0, detached: 0, terminated: 0, ticks: 0 };
+                    window.audit = { posts: 0, detached: 0, terminated: 0, ticks: 0, busy: 0 };
                     setInterval(() => audit.ticks++, 25);
                     const post = Worker.prototype.postMessage;
                     Worker.prototype.postMessage = function(data, transfer) {
+                        this.addEventListener("message", function onBusy(event) {
+                            if (event.data.auditBusy) { audit.busy++; this.removeEventListener("message", onBusy); }
+                        });
                         const result = post.call(this, data, transfer);
                         audit.posts++;
                         if (data.bytes.buffer.byteLength === 0) audit.detached++;
@@ -63,9 +66,9 @@ def main():
                 inp.fill("mi klama")
                 expect(status).to_contain_text("VALID (8/8 B)")
                 # Real transfer + cancellation of a synchronously busy Worker.
-                posts = page.evaluate("audit.posts")
+                busy = page.evaluate("audit.busy")
                 inp.fill("!busy")
-                page.wait_for_function("(n) => audit.posts > n", arg=posts)
+                page.wait_for_function("(n) => audit.busy > n", arg=busy)
                 ticks = page.evaluate("audit.ticks")
                 page.wait_for_function("(n) => audit.ticks >= n + 4", arg=ticks, timeout=2000)
                 expect(status).to_have_text("解析中...")
@@ -74,7 +77,9 @@ def main():
                 expect(status).to_contain_text("VALID (8/8 B)")
                 assert page.evaluate("audit.terminated") > terminated
                 # Actual 10s UI watchdog, not a mocked timer.
+                busy = page.evaluate("audit.busy")
                 inp.fill("!timeout")
+                page.wait_for_function("(n) => audit.busy > n", arg=busy)
                 expect(status).to_contain_text("解析時間上限超過", timeout=15000)
                 inp.fill("mi tavla do")
                 expect(status).to_contain_text("VALID (11/11 B)")
