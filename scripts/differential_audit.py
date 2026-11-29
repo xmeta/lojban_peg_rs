@@ -9,6 +9,7 @@ The legacy parser is a regression reference, not a grammar oracle.
 """
 import argparse
 import itertools
+import json
 import pathlib
 import random
 import re
@@ -125,11 +126,17 @@ def corpus(mode, pairs):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["legacy", "unpruned"], required=True)
+    ap.add_argument("--mode", choices=["legacy", "unpruned", "pr10-base"], required=True)
     ap.add_argument("--pairs", type=int, default=1000)
     ap.add_argument("--report-only", action="store_true", help="report differences without failing CI")
+    ap.add_argument("--snapshot", type=pathlib.Path, help="write pre-PR native reference results for Wasm validation")
     args = ap.parse_args()
-    cases = corpus(args.mode, args.pairs)
+    if args.snapshot and args.mode != "pr10-base":
+        ap.error("--snapshot requires pr10-base")
+    if args.mode == "pr10-base":
+        cases = [(0, line) for line in (ROOT / "scripts/vy_public_cases.txt").read_bytes().splitlines()]
+    else:
+        cases = corpus(args.mode, args.pairs)
     payload = "".join(f"{rule}\t{value.hex()}\n" for rule, value in cases)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
@@ -140,6 +147,16 @@ def main():
             old = run(["git", "show", f"{BASE}:src/lib.rs"], cwd=ROOT,
                       stdout=subprocess.PIPE).stdout
             (ref_src / "lib.rs").write_text(old, encoding="utf-8")
+        elif args.mode == "pr10-base":
+            base = "356b8cae58bb263846c3eee55918b40e3cee4205"
+            ref_src.mkdir()
+            paths = run(["git", "ls-tree", "-r", "--name-only", base, "src"],
+                        cwd=ROOT, stdout=subprocess.PIPE).stdout.splitlines()
+            for name in paths:
+                path = ref_src / pathlib.Path(name).relative_to("src")
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(run(["git", "show", f"{base}:{name}"], cwd=ROOT,
+                                    stdout=subprocess.PIPE).stdout, encoding="utf-8")
         else:
             shutil.copytree(ROOT / "src", ref_src)
             # Force gates open after the scan, in the temporary copy only.
@@ -162,6 +179,17 @@ def main():
     differences = [(case, a, b) for case, a, b in zip(cases, *outputs) if a != b]
     for case, a, b in differences[:30]:
         print(f"{case!r}\n  current: {a[:500]}\n  reference: {b[:500]}")
+    if args.snapshot and not differences:
+        errors = {"None": 0, "Some(InputTooLong)": 1, "Some(RecursionLimit)": 2}
+        records = []
+        for (rule, value), output in zip(cases, outputs[1]):
+            plain, plain_limit, ast, ast_limit, truncated, events = output.split("\t")
+            records.append({"rule": rule, "hex": value.hex(),
+                            "plain": [int(plain), errors[plain_limit]],
+                            "ast": [int(ast), errors[ast_limit]],
+                            "truncated": int(truncated == "true"),
+                            "events": json.loads(events)})
+        args.snapshot.write_text(json.dumps(records), encoding="utf-8")
     print(f"{args.mode}: {len(cases)} cases; {len(differences)} differences")
     return 0 if args.report_only or not differences else 1
 
