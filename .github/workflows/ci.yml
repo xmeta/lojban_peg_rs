@@ -2,7 +2,8 @@ name: Parser tests
 on: [push, pull_request]
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    # Playwright 1.51 supports Ubuntu 24.04, not the moving ubuntu-latest image.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,7 +28,8 @@ jobs:
           node scripts/test_vy_work.mjs
       - name: Install browser test dependencies
         run: |
-          python3 -m pip install playwright==1.51.0
-          python3 -m playwright install --with-deps chromium
+          python3 -m venv "$RUNNER_TEMP/lojban-browser-venv"
+          "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m pip install playwright==1.51.0
+          "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m playwright install --with-deps chromium
       - name: Chromium Worker integration
-        run: python3 scripts/test_browser.py
+        run: '"$RUNNER_TEMP/lojban-browser-venv/bin/python" scripts/test_browser.py'
