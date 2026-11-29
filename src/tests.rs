@@ -415,10 +415,36 @@ fn y_fast_path_matches_suffix_dp() {
     assert_eq!(p.limit_error(), None);
 }
 
+fn assert_root_span(events: &[u32], len: usize) {
+    assert!(events.len() >= 4);
+    assert_eq!(&events[..2], &[180 << 1, 0]);
+    assert_eq!(&events[events.len()-2..], &[180 << 1 | 1, len as u32]);
+    check_ast(events, len);
+}
+
 #[test]
 fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
     let mut p = Box::new(LojbanParser::new());
+    let shallow = b"lu mi klama li'u";
+    let deep = format!("{}mi klama{}", "lu ".repeat(64), " li'u".repeat(64));
+    p.set_recursion_limit(DEFAULT_RECURSION_LIMIT);
+    assert_eq!(p.parse_bytes(shallow, StartRule::LojbanText), shallow.len() as i32);
+    assert_eq!(p.limit_error(), None);
+    assert_eq!(p.parse_bytes_ast(shallow, StartRule::LojbanText), shallow.len() as i32);
+    assert_eq!(p.limit_error(), None);
+    let expected = p.ast_slice().to_vec();
+    assert_root_span(&expected, shallow.len());
+    p.set_recursion_limit(8);
+    assert_eq!(p.parse_bytes(deep.as_bytes(), StartRule::LojbanText), -1);
+    assert_eq!(p.limit_error(), Some(ParseLimit::RecursionLimit));
+    assert_eq!(p.parse_bytes_ast(deep.as_bytes(), StartRule::LojbanText), -1);
+    assert_eq!(p.limit_error(), Some(ParseLimit::RecursionLimit));
+    assert!(p.ast_slice().is_empty());
+    assert!(!p.ast_truncated());
+
     let mut asymmetry = 0;
+    let mut successes = [0; 2];
+    let mut exhausted = [0; 2];
     for limit in [8, 16, 32, 64, 128] {
         p.set_recursion_limit(limit);
         for depth in [1, 2, 4, 8, 16, 32, 64] {
@@ -427,6 +453,13 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
             let plain_limit = p.limit_error();
             let ast = p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText);
             let ast_limit = p.limit_error();
+            for (mode, (result, error)) in [(plain, plain_limit), (ast, ast_limit)].into_iter().enumerate() {
+                if error == Some(ParseLimit::RecursionLimit) {
+                    exhausted[mode] += 1;
+                } else if error.is_none() && result == input.len() as i32 {
+                    successes[mode] += 1;
+                }
+            }
             if plain_limit != ast_limit {
                 asymmetry += 1;
                 eprintln!("limit={limit}, depth={depth}: plain={plain_limit:?}, AST={ast_limit:?}");
@@ -443,15 +476,22 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
             if ast < 0 || p.ast_truncated() {
                 assert!(p.ast_slice().is_empty());
             } else {
-                check_ast(p.ast_slice(), input.len());
+                assert_eq!(ast, input.len() as i32);
+                assert_root_span(p.ast_slice(), input.len());
             }
             assert_eq!(p.recursion_depth, 0);
         }
         p.set_recursion_limit(DEFAULT_RECURSION_LIMIT);
+        assert_eq!(p.parse_bytes_ast(shallow, StartRule::LojbanText), shallow.len() as i32);
+        assert_eq!(p.limit_error(), None);
+        assert!(!p.ast_truncated());
+        assert_eq!(p.ast_slice(), expected.as_slice());
         assert!(p.accepts("mi klama"));
         assert_eq!(p.limit_error(), None);
     }
-    eprintln!("Recursion limit audit: 35 cases, {asymmetry} asymmetric limits");
+    assert!(successes.iter().all(|&n| n >= 1), "{successes:?}");
+    assert!(exhausted.iter().all(|&n| n >= 1), "{exhausted:?}");
+    eprintln!("Recursion limit audit: 35 cases, {asymmetry} asymmetric limits; successes={successes:?}, exhausted={exhausted:?}");
 }
 
 
