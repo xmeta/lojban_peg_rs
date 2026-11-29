@@ -418,6 +418,7 @@ fn y_fast_path_matches_suffix_dp() {
 #[test]
 fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
     let mut p = Box::new(LojbanParser::new());
+    let mut asymmetry = 0;
     for limit in [8, 16, 32, 64, 128] {
         p.set_recursion_limit(limit);
         for depth in [1, 2, 4, 8, 16, 32, 64] {
@@ -426,6 +427,10 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
             let plain_limit = p.limit_error();
             let ast = p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText);
             let ast_limit = p.limit_error();
+            if plain_limit != ast_limit {
+                asymmetry += 1;
+                eprintln!("limit={limit}, depth={depth}: plain={plain_limit:?}, AST={ast_limit:?}");
+            }
             if plain_limit.is_none() && ast_limit.is_none() {
                 assert_eq!(plain, ast, "limit={limit} depth={depth}");
             }
@@ -446,6 +451,7 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
         assert!(p.accepts("mi klama"));
         assert_eq!(p.limit_error(), None);
     }
+    eprintln!("Recursion limit audit: 35 cases, {asymmetry} asymmetric limits");
 }
 
 
