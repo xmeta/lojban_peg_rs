@@ -61,6 +61,7 @@ def corpus(mode, pairs):
                     for word in alts.split("/")})
     if len(words) != 597:
         raise RuntimeError(f"Expected 597 distinct cmavo, got {len(words)}; update corpus extraction")
+    original_words = words[:]
     words += ["broda", "brode", "brodi", "brodo", "brodu"]
     def variants(w):
         return sorted({w, w.upper(), w.replace("'", "h"), w.replace("'", ",'"),
@@ -79,14 +80,24 @@ def corpus(mode, pairs):
                 cases.add((0, av + bv))
                 cases.add((0, av + " " + bv))
             cases.add((6, b))
-    rng = random.Random(20261130)
+    # Preserve the pre-review randomized cases exactly.
+    original_rng = random.Random(20261130)
     for _ in range(pairs):
+        a, b = original_rng.choices(original_words, k=2)
+        cases.add((0, a + b))
+        cases.add((0, f"{a} {b}"))
+    rng = random.Random(20261130)
+    for i in range(pairs):
         a, b = rng.choices(words, k=2)
         cases.add((0, a + b))
         cases.add((0, f"{a} {b}"))
         av, bv = rng.choice(variants(a)), rng.choice(variants(b))
         for sep in ("", " ", "\n", "\t"):
             cases.add((0, av + sep + bv))
+        if i < 100:
+            for av, bv in itertools.product(variants(a), variants(b)):
+                for sep in ("", " ", "\n", "\t"):
+                    cases.add((0, av + sep + bv))
     # Every start rule receives valid, invalid, prefix and raw-byte inputs.
     samples = ("", "klama", "blanygerku", "rinsybakni", "nuntavla", "xagzmadu",
                "cidjrspageti", "djan", "mi", "broda", "brode", "brodi", "brodo",
