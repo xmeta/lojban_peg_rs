@@ -1,0 +1,372 @@
+use super::*;
+
+fn full(parser: &mut LojbanParser, input: &[u8], rule: StartRule) -> bool {
+    let end = parser.parse_bytes(input, rule);
+    end >= 0 && end as usize == input.len()
+}
+
+fn check_ast(events: &[u32], input_len: usize) {
+    assert_eq!(events.len() % 2, 0);
+    let mut stack = Vec::new();
+    for event in events.as_chunks::<2>().0.iter() {
+        let id = event[0] >> 1;
+        let pos = event[1] as usize;
+        assert!(pos <= input_len);
+        if event[0] & 1 == 0 {
+            if let Some(&(_, parent_start)) = stack.last() {
+                assert!(pos >= parent_start);
+            }
+            stack.push((id, pos));
+        } else {
+            let (open_id, start) = stack.pop().expect("unmatched exit");
+            assert_eq!(id, open_id);
+            assert!(pos >= start);
+        }
+    }
+    assert!(stack.is_empty(), "unmatched enter");
+}
+
+#[test]
+fn basic_text_and_ast_agree() {
+    let mut p = LojbanParser::new();
+    for input in [
+        "",
+        "mi klama",
+        "mi tavla do",
+        "le mlatu cu citka",
+        "mi y klama",
+        "coi do",
+    ] {
+        assert_eq!(
+            p.parse(input, StartRule::LojbanText),
+            input.len() as i32,
+            "{input}"
+        );
+        assert_eq!(
+            p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText),
+            input.len() as i32,
+            "{input}"
+        );
+        assert!(!p.ast_truncated());
+        check_ast(p.ast_slice(), input.len());
+    }
+}
+
+#[test]
+fn repeated_parse_and_invalid_input_clear_ast() {
+    let mut p = LojbanParser::new();
+    let good = b"mi klama";
+    assert_eq!(
+        p.parse_bytes_ast(good, StartRule::LojbanText),
+        good.len() as i32
+    );
+    let expected = p.ast_slice().to_vec();
+    assert!(!expected.is_empty());
+    assert_eq!(
+        p.parse_bytes_ast(b"zoi gy hello xy", StartRule::LojbanText),
+        -1
+    );
+    assert!(p.ast_slice().is_empty());
+    assert!(!p.ast_truncated());
+    assert_eq!(
+        p.parse_bytes(good, StartRule::LojbanText),
+        good.len() as i32
+    );
+    assert!(p.ast_slice().is_empty());
+    assert_eq!(
+        p.parse_bytes_ast(good, StartRule::LojbanText),
+        good.len() as i32
+    );
+    assert_eq!(p.ast_slice(), expected.as_slice());
+}
+
+#[test]
+fn quote_delimiter_is_not_truncated() {
+    let mut p = LojbanParser::new();
+    let a = format!("{}b", "ba".repeat(128));
+    let b = format!("{}d", "ba".repeat(128));
+    assert!(p.accepts(&format!("zoi {a} hi {a}")));
+    assert!(!p.accepts(&format!("zoi {a} hi {b}")));
+    assert!(p.accepts(&format!("zoi {a} hi {b} {a}")));
+    assert!(!LojbanParser::zoi_delimiters_equal(
+        a.as_bytes(),
+        b.as_bytes()
+    ));
+}
+
+#[test]
+fn quote_delimiter_normalization_and_spacing() {
+    let mut p = LojbanParser::new();
+    for input in [
+        "zoi gy hello GY",
+        "zoi gy y hello gy",
+        "zoi gy hello gy y",
+        "zoi gy 日本語 gy",
+        "zoi gy hello gy .i zoi xy world xy",
+    ] {
+        assert!(p.accepts(input), "{input}");
+        assert_eq!(
+            p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText),
+            input.len() as i32
+        );
+        check_ast(p.ast_slice(), input.len());
+    }
+    assert!(!p.accepts("zoi gy hello xy"));
+    assert!(LojbanParser::zoi_delimiters_equal(b"B,aH,a", b"ba'a"));
+}
+
+#[test]
+fn zoi_word_does_not_reuse_result_for_another_delimiter() {
+    let mut p = LojbanParser::new();
+    let input = b"gy ";
+    p.parse_bytes(input, StartRule::Cmavo);
+    assert_eq!(p.r_zoi_word(input, 0, b"gy"), -1);
+    assert_eq!(p.r_zoi_word(input, 0, b"xy"), input.len() as i32);
+    assert_eq!(p.r_zoi_word(input, 0, b"gy"), -1);
+}
+
+#[test]
+fn erase_scan_does_not_reject_unspaced_cluster() {
+    let mut p = LojbanParser::new();
+    for input in ["mi siklama", "mi si klama", "mi suklama", "mi su klama"] {
+        assert!(p.accepts(input), "{input}");
+    }
+}
+
+#[test]
+fn ast_records_y_clause_even_after_lookahead() {
+    let mut p = LojbanParser::new();
+    let input = b"mi y klama";
+    assert_eq!(
+        p.parse_bytes_ast(input, StartRule::LojbanText),
+        input.len() as i32
+    );
+    assert!(p
+        .ast_slice()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .any(|e| e[0] == (115 << 1) && e[1] == 3));
+    check_ast(p.ast_slice(), input.len());
+}
+
+#[test]
+fn ast_overflow_rolls_back_with_failed_branch() {
+    let mut p = LojbanParser::new();
+    p.ast_len = AST_CAP - 2;
+    let mark = p.ast_checkpoint();
+    p.ast_push_leaf(1, 0, 1);
+    assert!(p.ast_truncated());
+    p.ast_restore(mark);
+    assert!(!p.ast_truncated());
+    p.ast_push_enter(1, 0);
+    assert_eq!(p.ast_len, AST_CAP);
+}
+
+#[test]
+fn ast_overflow_never_exposes_unbalanced_tree() {
+    let mut p = LojbanParser::new();
+    let input = format!("mi klama{}", " .i mi klama".repeat(600));
+    assert_eq!(
+        p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText),
+        input.len() as i32
+    );
+    assert!(p.ast_truncated());
+    assert!(p.ast_slice().is_empty());
+    assert!(p.accepts("mi klama"));
+    assert!(!p.ast_truncated());
+}
+
+#[test]
+fn resource_limit_is_distinct_and_parser_is_reusable() {
+    let mut p = LojbanParser::new();
+    p.set_recursion_limit(1);
+    assert_eq!(p.parse("mi klama", StartRule::LojbanText), -1);
+    assert_eq!(p.limit_error(), Some(ParseLimit::RecursionLimit));
+    assert!(p.ast_slice().is_empty());
+    p.set_recursion_limit(DEFAULT_RECURSION_LIMIT);
+    assert!(p.accepts("mi klama"));
+    assert_eq!(p.limit_error(), None);
+}
+
+#[test]
+fn start_rule_names_and_memo_capacity() {
+    let mut p = LojbanParser::new();
+    for (name, rule) in [
+        ("brivla", StartRule::Brivla),
+        ("BRIVLA", StartRule::Brivla),
+        ("cmevla", StartRule::Cmevla),
+        ("CMAVO", StartRule::Cmavo),
+    ] {
+        assert_eq!(StartRule::from_name(name), Some(rule));
+        assert_eq!(StartRule::from_id(rule as i32), Some(rule));
+    }
+    assert!(StartRule::from_name("typo").is_none());
+    assert_eq!(p.memo_bytes(), 32 * 1024);
+    assert!(full(&mut p, b"klama", StartRule::Gismu));
+    assert!(full(&mut p, b"klama", StartRule::Brivla));
+    assert!(full(&mut p, b"mi", StartRule::Cmavo));
+}
+
+#[test]
+fn flat_paragraphs_do_not_consume_recursion_budget() {
+    let mut p = Box::new(LojbanParser::new());
+    let input = format!("mi klama{}", " ni'o mi klama".repeat(399));
+    assert!(p.accepts(&input));
+    assert_eq!(p.limit_error(), None);
+    let short = "mi klama ni'o do cadzu ni'o mi tavla";
+    assert_eq!(
+        p.parse_bytes_ast(short.as_bytes(), StartRule::LojbanText),
+        short.len() as i32
+    );
+    assert!(!p.ast_truncated());
+    check_ast(p.ast_slice(), short.len());
+    let enters = p
+        .ast_slice()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter(|e| e[0] == 154 << 1)
+        .count();
+    let exits = p
+        .ast_slice()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter(|e| e[0] == (154 << 1 | 1))
+        .count();
+    assert_eq!((enters, exits), (3, 3));
+}
+
+// The event stream must contain one adjacent enter/exit pair per atomic
+// lexical node, even when the recognizer uses a previously memoized result.
+fn assert_atomic_nodes(events: &[u32]) {
+    const ATOMIC: [u32; 8] = [16, 126, 132, 137, 147, 184, 185, 186];
+    for (i, event) in events.as_chunks::<2>().0.iter().enumerate() {
+        if event[0] & 1 == 0 && ATOMIC.contains(&(event[0] >> 1)) {
+            assert_eq!(
+                events.get(i * 2 + 2),
+                Some(&(event[0] | 1)),
+                "atomic node {} has a child",
+                event[0] >> 1
+            );
+        }
+    }
+}
+
+fn has_leaf(events: &[u32], id: u32, start: usize, end: usize) -> bool {
+    events.as_chunks::<2>().0.iter().enumerate().any(|(i, _)| {
+        events.get(i * 2..i * 2 + 4)
+            == Some(&[id << 1, start as u32, (id << 1) | 1, end as u32][..])
+    })
+}
+
+#[test]
+fn atomic_lexical_start_rules_cover_the_entire_word() {
+    let mut p = Box::new(LojbanParser::new());
+    for (word, rule, id) in [
+        ("blanygerku", StartRule::Lujvo, 147),
+        ("rinsybakni", StartRule::Lujvo, 147),
+        ("nuntavla", StartRule::Lujvo, 147),
+        ("xagzmadu", StartRule::Lujvo, 147),
+        ("klama", StartRule::Gismu, 137),
+        ("cidjrspageti", StartRule::Fuhivla, 132),
+        ("djan", StartRule::Cmevla, 16),
+    ] {
+        assert_eq!(p.parse(word, rule), word.len() as i32, "{word}");
+        assert_eq!(
+            p.parse_bytes_ast(word.as_bytes(), rule),
+            word.len() as i32,
+            "{word}"
+        );
+        assert_eq!(
+            p.ast_slice(),
+            &[id << 1, 0, (id << 1) | 1, word.len() as u32]
+        );
+        assert!(!p.ast_truncated());
+    }
+}
+
+#[test]
+fn lujvo_leaves_inside_sentences_keep_all_rafsi() {
+    let mut p = Box::new(LojbanParser::new());
+    for word in ["blanygerku", "rinsybakni", "nuntavla", "xagzmadu"] {
+        let input = format!("mi {word}");
+        assert!(p.accepts(&input));
+        assert_eq!(
+            p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText),
+            input.len() as i32
+        );
+        check_ast(p.ast_slice(), input.len());
+        assert_atomic_nodes(p.ast_slice());
+        assert!(has_leaf(p.ast_slice(), 147, 3, input.len()), "{input}");
+    }
+}
+
+#[test]
+fn zo_quotes_hesitation_instead_of_skipping_it() {
+    let mut p = Box::new(LojbanParser::new());
+    for (input, start, end) in [
+        ("zo y cu cmavo", 3, 5),
+        ("zo yy cu cmavo", 3, 6),
+        ("zo .Y. cu cmavo", 4, 7),
+        ("zo y", 3, 4),
+        ("zo klama cu valsi", 3, 9),
+    ] {
+        assert!(p.accepts(input), "{input}");
+        assert_eq!(
+            p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText),
+            input.len() as i32
+        );
+        assert_atomic_nodes(p.ast_slice());
+        assert!(
+            has_leaf(p.ast_slice(), 126, start, end),
+            "{input}: {:?}",
+            p.ast_slice()
+        );
+    }
+    assert!(!p.accepts("zo"));
+    // Erasure uses a second ZO production; the entire quotation is one unit.
+    assert!(p.accepts("zo y si mi klama"));
+    assert!(p.accepts("zo yy su mi klama"));
+}
+
+#[test]
+fn atomic_zoi_preserves_delimiter_and_utf8_body_spans() {
+    let mut p = Box::new(LojbanParser::new());
+    let input = "zoi blanygerku 日本語 blanygerku";
+    let body = input.find("日本語").unwrap();
+    let close = input.rfind("blanygerku").unwrap();
+    assert!(p.accepts(input));
+    assert_eq!(
+        p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText),
+        input.len() as i32
+    );
+    check_ast(p.ast_slice(), input.len());
+    assert_atomic_nodes(p.ast_slice());
+    assert!(has_leaf(p.ast_slice(), 185, 4, body));
+    assert!(has_leaf(p.ast_slice(), 186, body, close));
+    assert!(has_leaf(p.ast_slice(), 184, close, input.len()));
+    assert!(!p.accepts("zoi blanygerku 日本語 rinsybakni"));
+}
+
+#[test]
+fn atomic_leaf_is_emitted_on_cache_hit_and_overflow_is_transactional() {
+    let mut p = Box::new(LojbanParser::new());
+    let input = b"blanygerku";
+    assert_eq!(p.parse_bytes(input, StartRule::Lujvo), input.len() as i32);
+    p.ast_mode = true;
+    assert_eq!(p.r_lujvo(input, 0), input.len() as i32);
+    assert_eq!(
+        p.ast_slice(),
+        &[147 << 1, 0, 147 << 1 | 1, input.len() as u32]
+    );
+    p.ast_len = AST_CAP - 2;
+    let mark = p.ast_checkpoint();
+    assert_eq!(p.r_lujvo(input, 0), input.len() as i32);
+    assert!(p.ast_truncated());
+    assert_eq!(p.ast_len, AST_CAP - 2);
+    p.ast_restore(mark);
+    assert!(!p.ast_truncated());
+    assert!(p.ast_mode);
+}

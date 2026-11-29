@@ -293,9 +293,20 @@ fn test_all_283_cases() {
     for &(label, text, expect_ok, rule_name) in ALL_283_CASES {
         let rule = StartRule::from_name(rule_name).expect("valid start rule");
         let res = parser.parse(text, rule);
-        let ok = if expect_ok { res == text.len() as i32 } else { res < 0 };
-        assert!(ok, "Case failed: {} | input={:?} | expected_ok={} | got={} | max_pos={}",
-            label, text, expect_ok, res, parser.max_pos());
+        let ok = if expect_ok {
+            res == text.len() as i32
+        } else {
+            res < 0
+        };
+        assert!(
+            ok,
+            "Case failed: {} | input={:?} | expected_ok={} | got={} | max_pos={}",
+            label,
+            text,
+            expect_ok,
+            res,
+            parser.max_pos()
+        );
     }
 }
 
@@ -304,7 +315,9 @@ fn test_108kb_400_paragraphs_constant_memory() {
     let narr = "ca lo pu zi nicte lo nixli poi se cmene zoi gy. Alice .gy. cu sanli vi lo rirxe .i lo ractu poi blabi cu bajra klama .i ri cusku lu .oi mi lerci li'u .i la .alis. cu jundi lo nu lo ractu cu nenri lo kevna kei .ije ri klama lo kevna mu'i lo nu facki lo du'u ma fasnu";
     let mut doc = String::with_capacity(110_000);
     for i in 0..400 {
-        if i > 0 { doc.push_str(" ni'o "); }
+        if i > 0 {
+            doc.push_str(" ni'o ");
+        }
         doc.push_str(narr);
     }
     let mut parser = Box::new(LojbanParser::new());
@@ -326,11 +339,18 @@ fn test_bugfix_regressions() {
     assert!(p.accepts("zoi gy. こんにちは世界 .gy. cu valsi"));
     // 3. No duplicate gismu leak in AST for spaceless cmavo+brivla
     let s = "mi puziba'o klama lezarci";
-    assert_eq!(p.parse_bytes_ast(s.as_bytes(), StartRule::LojbanText), s.len() as i32);
+    assert_eq!(
+        p.parse_bytes_ast(s.as_bytes(), StartRule::LojbanText),
+        s.len() as i32
+    );
     let tape = p.ast_slice();
     let mut depth = 0i32;
-    for chunk in tape.chunks_exact(2) {
-        if (chunk[0] & 1) == 0 { depth += 1; } else { depth -= 1; }
+    for chunk in tape.as_chunks::<2>().0 {
+        if (chunk[0] & 1) == 0 {
+            depth += 1;
+        } else {
+            depth -= 1;
+        }
         assert!(depth >= 0);
     }
     assert_eq!(depth, 0);
