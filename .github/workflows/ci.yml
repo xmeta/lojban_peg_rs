@@ -19,6 +19,8 @@ jobs:
       - run: node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
       - name: Differential audit (legacy)
         run: python3 scripts/differential_audit.py --mode legacy
+      - name: Differential audit (public multi-run vs pre-PR main)
+        run: python3 scripts/differential_audit.py --mode pr10-base
       - name: Differential audit (unpruned)
         run: python3 scripts/differential_audit.py --mode unpruned
       - name: Worker protocol regression

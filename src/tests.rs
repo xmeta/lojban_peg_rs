@@ -670,23 +670,31 @@ fn vowel_cache_promotes_once_across_many_runs() {
         let tail = starts[1] + run_len - 1;
         assert_eq!(cache.eval(&input, tail), eval_vy_run(&input, tail, &mut oracle));
         assert_eq!(cache.builds, 1);
-        // Query the second long run, then all remaining runs in alternating order.
-        assert_eq!(cache.eval(&input, starts[1]), eval_vy_run(&input, starts[1], &mut oracle));
-        assert_eq!(cache.builds, 2);
+        // Force distinct-run misses until the rent threshold is reached.
+        // Check every warmup result; once promoted, the build count is frozen.
+        for i in 0..(runs + 3) {
+            let pos = starts[(i + 1) % runs];
+            assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
+            if cache.promoted() {
+                break;
+            }
+        }
+        assert!(cache.promoted(), "n={n}");
+        let builds = cache.builds;
         let after_promotion = cache.work;
-        assert!(after_promotion - first <= n as u64 + stride as u64 + 40);
+        assert!(after_promotion <= 4 * n as u64 + (runs + 4) as u64 * (stride as u64 + 40));
         let queries = 4096u64;
         for i in 0..queries as usize {
             let run = if i % 2 == 0 { i / 2 % runs } else { runs - 1 - (i / 2 % runs) };
             let pos = starts[run] + (i * 127 % run_len);
             let result = cache.eval(&input, pos);
             // Keep the slow oracle sampled on large runs.
-            if i % 64 == 0 {
+            if i % 64 <= 1 {
                 assert_eq!(result, eval_vy_run(&input, pos, &mut oracle), "n={n}, pos={pos}");
             }
         }
-        assert_eq!(cache.builds, 2);
-        assert!(cache.work - after_promotion <= queries * (stride as u64 + 1));
+        assert_eq!(cache.builds, builds);
+        assert!(cache.work - after_promotion <= queries * (stride as u64 + 33));
 
         // Test all positions around every separator, including raw bytes,
         // and both sides of aligned block edges.
@@ -708,7 +716,7 @@ fn vowel_cache_promotes_once_across_many_runs() {
                 }
             }
         }
-        assert_eq!(cache.builds, 2);
+        assert_eq!(cache.builds, builds);
         // New input must never reuse the old input-wide index.
         cache.clear();
         let new = b"YyYyYyYyYyYyYyYyYyYyYyYyYyYyYyYyYyYyYyYy";
@@ -730,7 +738,7 @@ fn vowel_cache_promotes_once_across_many_runs() {
         input.push(separators[i % separators.len()]);
     }
     cache.clear();
-    // The first run is short; the next two distinct long runs promote.
+    // Enough distinct long runs eventually trigger promotion.
     for pos in (0..input.len()).chain((0..input.len()).rev()) {
         let expected = eval_vy_run(&input, pos, &mut oracle);
         assert_eq!(cache.eval(&input, pos), expected, "mixed pos={pos}");
@@ -738,7 +746,7 @@ fn vowel_cache_promotes_once_across_many_runs() {
             assert_eq!(expected, (false, false, false, false, 0, false));
         }
     }
-    assert_eq!(cache.builds, 2);
+    assert!(cache.promoted());
 }
 
 #[test]
@@ -754,4 +762,77 @@ fn vowel_cache_sparse_long_run_does_not_scan_entire_input() {
     assert!(cache.work <= 3 * 64 + 32);
     assert_eq!(cache.eval(&input, 900000), eval_vy_run(&input, 900000, &mut oracle));
     assert_eq!(cache.builds, 1);
+}
+
+
+#[test]
+fn sparse_runs_rent_until_promotion_and_short_misses_stay_cheap() {
+    use crate::tables::eval_vy_run;
+    use crate::vy_cache::VyRunCache;
+    let mut cache = VyRunCache::new();
+    let mut oracle = VyRunCache::new();
+    for n in [256 * 1024, 1024 * 1024] {
+        let mut input = vec![b'k'; n];
+        let a = 0;
+        let b = 64;
+        input[a..a+32].fill(b'y');
+        input[b..b+32].fill(b'a');
+        for p in (2048..n-3).step_by(2048) {
+            input[p..p+3].copy_from_slice(b"aiy");
+        }
+        // Two small runs do not justify walking the whole sparse input.
+        for pos in [a, b] {
+            assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
+        }
+        assert_eq!(cache.builds, 2);
+        assert!(!cache.promoted());
+        assert!(cache.work <= 2 * (3 * 32 + 32));
+        // Many alternating revisits should eventually justify promotion,
+        // even though the two long runs occupy very little of the input.
+        for i in 0..(n / 64 + 2) {
+            let p = if i % 2 == 0 { a } else { b };
+            assert_eq!(cache.eval(&input, p), eval_vy_run(&input, p, &mut oracle));
+            if cache.promoted() {
+                break;
+            }
+        }
+        assert!(cache.promoted());
+        let builds = cache.builds;
+        let before = cache.work;
+        let mut q = 0;
+        for p in (2048..n-3).step_by(2048) {
+            assert_eq!(cache.eval(&input, p), eval_vy_run(&input, p, &mut oracle));
+            q += 1;
+        }
+        // 1 query + 3 probe iterations + 2*3 old DP iterations.
+        assert!(cache.work - before <= 10 * q);
+        assert_eq!(cache.builds, builds);
+        cache.clear();
+        assert!(!cache.promoted());
+    }
+}
+
+#[test]
+fn public_multirun_promotion_witnesses() {
+    let mut parser = Box::new(LojbanParser::new());
+    let mut witnesses = 0;
+    for input in include_str!("../scripts/vy_public_cases.txt").lines() {
+        let bytes = input.as_bytes();
+        let plain = parser.parse_bytes(bytes, StartRule::LojbanText);
+        let plain_limit = parser.limit_error();
+        let plain_promoted = parser.vy_cache.promoted();
+        assert!(parser.vy_cache.work <= 1024 * bytes.len() as u64 + 4096);
+        let ast = parser.parse_bytes_ast(bytes, StartRule::LojbanText);
+        assert_eq!((ast, parser.limit_error()), (plain, plain_limit));
+        assert!(parser.vy_cache.work <= 1024 * bytes.len() as u64 + 4096);
+        if plain_promoted && parser.vy_cache.promoted() && plain == bytes.len() as i32 {
+            assert_eq!(plain_limit, None);
+            assert!(!parser.ast_truncated());
+            assert_root_span(parser.ast_slice(), bytes.len());
+            witnesses += 1;
+        }
+        eprintln!("public multi-run n={} result={plain} plain_promoted={plain_promoted} ast_promoted={}",
+            bytes.len(), parser.vy_cache.promoted());
+    }
+    assert!(witnesses > 0, "no fully consumed public promotion witness");
 }

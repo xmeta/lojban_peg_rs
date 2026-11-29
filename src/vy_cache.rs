@@ -1,6 +1,7 @@
 //! Bounded suffix-DP cache for long vowel/y runs.
-//! First index one run; on a miss in another long run, promote once to an
-//! input-wide index. Non-vowel/y bytes reset the suffix automaton.
+//! Rent local indexes until their cumulative construction cost reaches
+//! the cost of an input-wide index; promote on the next long-run miss.
+//! Non-vowel/y bytes reset the suffix automaton.
 //! The 256 KiB Wasm input cap needs at most 256 transitions per refill.
 //! Native inputs above that cap use a wider stride. No heap allocation.
 use crate::tables::{eval_vy_run, is_d_pair, is_fd_pair, CHAR_FLAGS, F_VY};
@@ -15,6 +16,7 @@ pub(crate) struct VyRunCache {
     end: usize,
     stride: usize,
     mixed: bool,
+    local_bytes: usize,
     states: [u8; CHECKPOINTS],
     chunk_start: usize,
     chunk_end: usize,
@@ -32,6 +34,7 @@ impl VyRunCache {
             end: 0,
             stride: BLOCK,
             mixed: false,
+            local_bytes: 0,
             states: [0; CHECKPOINTS],
             chunk_start: 0,
             chunk_end: 0,
@@ -50,8 +53,14 @@ impl VyRunCache {
         self.start = 0;
         self.end = 0;
         self.mixed = false;
+        self.local_bytes = 0;
         self.chunk_start = 0;
         self.chunk_end = 0;
+    }
+
+    #[cfg(any(test, feature = "audit-work"))]
+    pub(crate) fn promoted(&self) -> bool {
+        self.mixed
     }
 
     #[inline(always)]
@@ -68,25 +77,32 @@ impl VyRunCache {
         if pos >= s.len() || CHAR_FLAGS[s[pos] as usize] & F_VY == 0 {
             return eval_vy_run(s, pos, self);
         }
-        if !(self.start <= pos && pos < self.end) {
-            // Normal words are short: do not disturb the long-run cache.
+        let in_index = self.start <= pos && pos < self.end;
+        let in_chunk = self.chunk_start <= pos && pos < self.chunk_end;
+        if !in_index || (self.mixed && !in_chunk) {
+            // Short suffixes must remain cheap even after promotion.
+            // Probe only on a miss; a cached value costs one query.
             let mut end = pos;
             while end < s.len() && end - pos < 32 && CHAR_FLAGS[s[end] as usize] & F_VY != 0 {
                 self.count(1);
                 end += 1;
             }
             if end - pos < 32 {
-                // The uncached DP counts its own actual loop iterations.
                 return eval_vy_run(s, pos, self);
             }
-            if self.start < self.end {
-                // A different long run was queried. Promote only once:
-                // all future valid positions are inside the indexed range.
+        }
+        if !in_index {
+            // A local index of L bytes costs 2L-1 scan/DP iterations.
+            // Rent until cumulative L reaches ceil(n/2), then buy on
+            // the next long-run miss. No scan of a sparse input merely
+            // because its second run was queried.
+            if self.local_bytes >= s.len().div_ceil(2) {
                 self.build_index::<true>(s, 0, s.len());
             } else {
                 self.build_run(s, pos);
             }
         }
+        // Re-evaluate chunk bounds: building an index invalidates them.
         if !(self.chunk_start <= pos && pos < self.chunk_end) {
             if self.mixed {
                 self.fill_chunk::<true>(s, pos);
@@ -109,6 +125,7 @@ impl VyRunCache {
             self.count(1);
             end += 1;
         }
+        self.local_bytes = self.local_bytes.saturating_add(end - start);
         self.build_index::<false>(s, start, end);
     }
 
