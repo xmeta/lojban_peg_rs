@@ -21,3 +21,13 @@ jobs:
         run: node scripts/test_worker.mjs
       - name: Recursion limit diagnostics
         run: cargo +stable test --release --locked recursion_limits_preserve_parser_reusability_and_ast_integrity -- --nocapture
+      - name: Deterministic vowel work (Wasm diagnostic build)
+        run: |
+          cargo +stable build --release --lib --target wasm32-unknown-unknown --locked --features audit-work --target-dir target/audit-work
+          node scripts/test_vy_work.mjs
+      - name: Install browser test dependencies
+        run: |
+          python3 -m pip install playwright==1.51.0
+          python3 -m playwright install --with-deps chromium
+      - name: Chromium Worker integration
+        run: python3 scripts/test_browser.py
