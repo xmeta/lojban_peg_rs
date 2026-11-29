@@ -447,3 +447,41 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
         assert_eq!(p.limit_error(), None);
     }
 }
+
+
+#[test]
+fn vowel_run_checkpoints_match_uncached_dp() {
+    use crate::tables::eval_vy_run;
+    use crate::vy_cache::VyRunCache;
+    let mut cache = VyRunCache::new();
+    let alphabet = b"aeiouyAEIOUY";
+    let mut seed = 42u32;
+    for len in [32, 255, 256, 257, 511, 1025] {
+        for _ in 0..4 {
+            let mut input = vec![b' '; 3];
+            for _ in 0..len {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                input.push(alphabet[seed as usize % alphabet.len()]);
+            }
+            input.extend_from_slice(b" klama");
+            cache.clear();
+            for pos in (3..3 + len).chain((3..3 + len).rev()) {
+                assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos),
+                    "len={len}, pos={pos}");
+            }
+        }
+    }
+    // Last checkpoint, block boundaries, and the native wider-block path.
+    for len in [256 * 1024, 256 * 1024 + 17] {
+        let input: Vec<u8> = (0..len).map(|i| alphabet[i % alphabet.len()]).collect();
+        cache.clear();
+        for pos in [0, 255, 256, 257, 1023, len / 2, len - 257, len - 1] {
+            assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos));
+        }
+    }
+    cache.clear();
+    let input = vec![b'y'; 1025];
+    for pos in 0..input.len() {
+        assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos));
+    }
+}
