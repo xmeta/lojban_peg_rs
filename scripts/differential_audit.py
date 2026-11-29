@@ -25,11 +25,14 @@ fn main() {
     let mut parser = Box::new(LojbanParser::new());
     for line in io::stdin().lock().lines() {
         let line = line.unwrap();
-        let (rule, input) = line.split_once('\t').unwrap();
+        let (rule, hex) = line.split_once('\t').unwrap();
+        let input: Vec<u8> = hex.as_bytes().chunks_exact(2).map(|pair|
+            u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()
+        ).collect();
         let rule = StartRule::from_id(rule.parse().unwrap()).unwrap();
-        let plain = parser.parse_bytes(input.as_bytes(), rule);
+        let plain = parser.parse_bytes(&input, rule);
         let plain_limit = parser.limit_error();
-        let ast = parser.parse_bytes_ast(input.as_bytes(), rule);
+        let ast = parser.parse_bytes_ast(&input, rule);
         println!("{}\t{:?}\t{}\t{:?}\t{}\t{:?}", plain, plain_limit,
             ast, parser.limit_error(), parser.ast_truncated(), parser.ast_slice());
     }
@@ -58,23 +61,44 @@ def corpus(mode, pairs):
                     for word in alts.split("/")})
     if len(words) != 597:
         raise RuntimeError(f"Expected 597 distinct cmavo, got {len(words)}; update corpus extraction")
+    words += ["broda", "brode", "brodi", "brodo", "brodu"]
+    def variants(w):
+        return sorted({w, w.upper(), w.replace("'", "h"), w.replace("'", ",'"),
+                       "".join(c.upper() if i % 2 == 0 else c.lower() for i, c in enumerate(w)),
+                       w[:1] + "," + w[1:] if len(w) > 1 else w})
     cases = set()
     for w in words:
-        for v in {w, w.upper(), w.replace("'", "h"), w.replace("'", ",'")}:
+        for v in variants(w):
             cases.add((6, v))
             cases.add((0, f"zo {v} cu cmavo"))
             cases.add((0, v))
             cases.add((0, f"mi {v} klama"))
     for a, b in itertools.product(words, repeat=2):
         if a != b and b.startswith(a):
-            cases.add((0, a + b))
-            cases.add((0, a + " " + b))
+            for av, bv in itertools.product(variants(a), variants(b)):
+                cases.add((0, av + bv))
+                cases.add((0, av + " " + bv))
             cases.add((6, b))
     rng = random.Random(20261130)
     for _ in range(pairs):
         a, b = rng.choices(words, k=2)
         cases.add((0, a + b))
         cases.add((0, f"{a} {b}"))
+        av, bv = rng.choice(variants(a)), rng.choice(variants(b))
+        for sep in ("", " ", "\n", "\t"):
+            cases.add((0, av + sep + bv))
+    # Every start rule receives valid, invalid, prefix and raw-byte inputs.
+    samples = ("", "klama", "blanygerku", "rinsybakni", "nuntavla", "xagzmadu",
+               "cidjrspageti", "djan", "mi", "broda", "brode", "brodi", "brodo",
+               "brodu", "dlama", "klama!", "zo", "zo y", "zoi gy 日本語 gy",
+               "zoi gy hello xy", "mi\tklama\n", "mi\r\nklama",
+               "lu mi klama li'u cu valsi", "mi viska lo gerku poi blabi ku'o",
+               "mi klama .i do cadzu", "mi\x00klama", "y" * 64, "aiy" * 32)
+    for rule in range(7):
+        for sample in samples:
+            cases.add((rule, sample))
+        for sample in (b"\xff", b"mi\x80klama", b"zoi gy \xff gy"):
+            cases.add((rule, sample))
     if mode == "unpruned":
         for start in ("mi", "le gerku", "zo y", "zoi gy hello gy", "la .djan."):
             for gate in ("si", "sa", "su", "ba'e", "za'e", "zei", "bu", "zo'u",
@@ -85,7 +109,8 @@ def corpus(mode, pairs):
                   "le gerku cu klama", "mi viska lo djan zei prenu",
                   "zo yy si mi klama", "mi siklama", "mi suklama"):
             cases.add((0, s))
-    return sorted(cases)
+    return sorted({(rule, value.encode("utf-8") if isinstance(value, str) else value)
+                   for rule, value in cases})
 
 def main():
     ap = argparse.ArgumentParser()
@@ -94,7 +119,7 @@ def main():
     ap.add_argument("--report-only", action="store_true", help="report differences without failing CI")
     args = ap.parse_args()
     cases = corpus(args.mode, args.pairs)
-    payload = "".join(f"{rule}\t{value}\n" for rule, value in cases)
+    payload = "".join(f"{rule}\t{value.hex()}\n" for rule, value in cases)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         current = compile_runner(ROOT / "src/lib.rs", tmp / "current")
