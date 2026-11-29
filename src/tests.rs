@@ -703,7 +703,7 @@ fn vowel_cache_promotes_once_across_many_runs() {
             for q in [pos - 1, pos] {
                 // Sample each boundary on Wasm-sized data; limit oracle
                 // work for huge runs without skipping separator checks.
-                if n <= 256 * 1024 || q % (stride * 16) <= 1 {
+                if n <= 256 * 1024 || pos % (stride * 16) == 0 {
                     assert_eq!(cache.eval(&input, q), eval_vy_run(&input, q, &mut oracle));
                 }
             }
