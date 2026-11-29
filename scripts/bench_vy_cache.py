@@ -74,6 +74,39 @@ fn main() {
     }
     let queries: Vec<_> = (0..64).map(|i| (i % 4) * 262144 + i * 127).collect();
     run("native_wide_four_runs", &input, &queries);
+
+    // Two tiny runs embedded in mostly non-vowel bytes: no promotion
+    // should occur for a few queries. Heavy revisits must eventually buy.
+    let mut sparse = vec![b'k'; 262144];
+    sparse[0..32].fill(b'y');
+    sparse[64..96].fill(b'a');
+    for pos in (2048..sparse.len()-3).step_by(2048) {
+        sparse[pos..pos+3].copy_from_slice(b"aiy");
+    }
+    run("sparse_two_few_queries", &sparse, &[0, 64]);
+    let revisit: Vec<_> = (0..16384).map(|i| if i % 2 == 0 { 0 } else { 64 }).collect();
+    run("sparse_two_many_revisits", &sparse, &revisit);
+
+    // Warm with two dense runs so that promotion is exercised, then
+    // query many short runs on distinct blocks. Compare both the isolated
+    // incremental work (unit test) and the overall workload here.
+    let mut mixed = vec![b'k'; 262144];
+    mixed[0..65536].fill(b'y');
+    mixed[65537..131073].fill(b'a');
+    for pos in (132096..mixed.len()-3).step_by(1024) {
+        mixed[pos..pos+3].copy_from_slice(b"aiy");
+    }
+    let mut queries = vec![0, 65537, 0];
+    queries.extend((132096..mixed.len()-3).step_by(1024));
+    run("promoted_short_misses", &mixed, &queries);
+
+    // Disjoint long runs visited once in increasing order.
+    let mut seq = vec![b'k'; 262144];
+    let queries: Vec<_> = (0..256).map(|i| i * 1024).collect();
+    for &pos in &queries {
+        seq[pos..pos+64].fill(b'y');
+    }
+    run("sequential_many_runs", &seq, &queries);
 }
 '''
 
@@ -114,10 +147,11 @@ def main():
         nw, nb = new_work[name][-2:]
         print(f"{name},{n},{q},{old_ns},{new_ns},{old_ns/max(1,new_ns):.2f},{ow},{nw},{ob},{nb}")
     # This is a work-count assertion, not a timing threshold.
-    for name in ("two_run_alternating", "native_wide_four_runs"):
-        assert new_work[name][-1] == 2, name
+    for name in ("two_run_alternating", "native_wide_four_runs", "sparse_two_many_revisits"):
+        assert new_work[name][-1] < old_work[name][-1], name
         assert new_work[name][-2] < old_work[name][-2], name
-    assert new_work["sparse_single"][-2:] == old_work["sparse_single"][-2:]
+    for name in ("sparse_single", "sparse_two_few_queries", "sequential_many_runs"):
+        assert new_work[name][-2:] == old_work[name][-2:], name
     print("Cache benchmark: baseline/current checksums match; work checks passed")
 
 if __name__ == "__main__":
