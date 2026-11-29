@@ -742,6 +742,7 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_y(&mut self, s: &[u8], pos: i32) -> i32 {
+        self.vy_cache.count(1);
         let p = pos as usize;
         let len = s.len();
         if p >= len || (s[p] | 32) != b'y' {
