@@ -370,3 +370,80 @@ fn atomic_leaf_is_emitted_on_cache_hit_and_overflow_is_transactional() {
     assert!(!p.ast_truncated());
     assert!(p.ast_mode);
 }
+
+
+#[test]
+fn token_cache_is_invalidated_on_generation_wrap() {
+    let mut p = Box::new(LojbanParser::new());
+    p.gen = 0;
+    p.begin_generation();
+    let (old, _) = p.classify_selmao(b"mi", 0);
+    assert_ne!(old, 0);
+    p.gen = LojbanParser::GEN_MAX;
+    p.begin_generation();
+    assert_eq!(p.gen, 1);
+    assert_ne!(p.tok_gen, p.gen);
+    let (new, end) = p.classify_selmao(b"klama", 0);
+    assert_eq!((new, end), (0, -1));
+}
+
+#[test]
+fn y_fast_path_matches_suffix_dp() {
+    use crate::tables::eval_vy_run;
+    let mut p = Box::new(LojbanParser::new());
+    // Exhaustively check all vowel/y suffixes up to length six.
+    let alphabet = b"aeiouyY";
+    for len in 1..=6u32 {
+        for mut code in 0..alphabet.len().pow(len) {
+            let mut input = [0u8; 6];
+            for byte in &mut input[..len as usize] {
+                *byte = alphabet[code % alphabet.len()];
+                code /= alphabet.len();
+            }
+            let input = &input[..len as usize];
+            if (input[0] | 32) == b'y' {
+                assert_eq!(
+                    p.r_y(input, 0) >= 0,
+                    eval_vy_run(input, 0).1,
+                    "{input:?}"
+                );
+            }
+        }
+    }
+    let input = vec![b'y'; 256 * 1024];
+    assert_eq!(p.parse_bytes(&input, StartRule::Cmavo), input.len() as i32);
+    assert_eq!(p.limit_error(), None);
+}
+
+#[test]
+fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
+    let mut p = Box::new(LojbanParser::new());
+    for limit in [8, 16, 32, 64, 128] {
+        p.set_recursion_limit(limit);
+        for depth in [1, 2, 4, 8, 16, 32, 64] {
+            let input = format!("{}mi klama{}", "lu ".repeat(depth), " li'u".repeat(depth));
+            let plain = p.parse_bytes(input.as_bytes(), StartRule::LojbanText);
+            let plain_limit = p.limit_error();
+            let ast = p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText);
+            let ast_limit = p.limit_error();
+            if plain_limit.is_none() && ast_limit.is_none() {
+                assert_eq!(plain, ast, "limit={limit} depth={depth}");
+            }
+            if plain_limit.is_some() {
+                assert_eq!(plain, -1);
+            }
+            if ast_limit.is_some() {
+                assert_eq!(ast, -1);
+            }
+            if ast < 0 || p.ast_truncated() {
+                assert!(p.ast_slice().is_empty());
+            } else {
+                check_ast(p.ast_slice(), input.len());
+            }
+            assert_eq!(p.recursion_depth, 0);
+        }
+        p.set_recursion_limit(DEFAULT_RECURSION_LIMIT);
+        assert!(p.accepts("mi klama"));
+        assert_eq!(p.limit_error(), None);
+    }
+}
