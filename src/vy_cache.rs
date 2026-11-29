@@ -61,19 +61,18 @@ impl VyRunCache {
     pub(crate) fn eval(&mut self, s: &[u8], pos: usize) -> Result {
         self.count(1);
         if pos >= s.len() || CHAR_FLAGS[s[pos] as usize] & F_VY == 0 {
-            return eval_vy_run(s, pos);
+            return eval_vy_run(s, pos, self);
         }
         if !(self.start <= pos && pos < self.end) {
             // Normal words are short: do not disturb the long-run cache.
             let mut end = pos;
             while end < s.len() && end - pos < 32 && CHAR_FLAGS[s[end] as usize] & F_VY != 0 {
+                self.count(1);
                 end += 1;
             }
-            self.count(end - pos);
             if end - pos < 32 {
-                // The uncached DP scans forward and backward over exactly this run.
-                self.count(2 * (end - pos));
-                return eval_vy_run(s, pos);
+                // The uncached DP counts its own actual loop iterations.
+                return eval_vy_run(s, pos, self);
             }
             self.build(s, pos);
         }
@@ -87,16 +86,16 @@ impl VyRunCache {
     fn build(&mut self, s: &[u8], pos: usize) {
         let mut start = pos;
         while start > 0 && CHAR_FLAGS[s[start - 1] as usize] & F_VY != 0 {
+            self.count(1);
             start -= 1;
         }
         let mut end = pos + 1;
         while end < s.len() && CHAR_FLAGS[s[end] as usize] & F_VY != 0 {
+            self.count(1);
             end += 1;
         }
         #[cfg(any(test, feature = "audit-work"))]
         { self.builds += 1; }
-        // Boundary scans plus one backward DP pass.
-        self.count(2 * (end - start));
         self.start = start;
         self.end = end;
         // For very large native inputs use wider blocks; within a block
@@ -112,6 +111,7 @@ impl VyRunCache {
             let left = start + block * self.stride;
             let right = end.min(left + self.stride);
             for q in (left..right).rev() {
+                self.count(1);
                 state = step(s, q, end, state).0;
             }
         }
@@ -123,12 +123,13 @@ impl VyRunCache {
         let right = self.end.min(left + self.stride);
         let chunk_start = left + ((pos - left) / BLOCK) * BLOCK;
         let chunk_end = right.min(chunk_start + BLOCK);
-        self.count(right - chunk_start);
         let mut state = self.states[block];
         for q in (chunk_end..right).rev() {
+            self.count(1);
             state = step(s, q, self.end, state).0;
         }
         for q in (chunk_start..chunk_end).rev() {
+            self.count(1);
             let (next, value) = step(s, q, self.end, state);
             state = next;
             self.values[q - chunk_start] = value;

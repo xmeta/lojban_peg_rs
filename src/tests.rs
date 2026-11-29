@@ -391,6 +391,7 @@ fn token_cache_is_invalidated_on_generation_wrap() {
 fn y_fast_path_matches_suffix_dp() {
     use crate::tables::eval_vy_run;
     let mut p = Box::new(LojbanParser::new());
+    let mut oracle = crate::vy_cache::VyRunCache::new();
     // Exhaustively check all vowel/y suffixes up to length six.
     let alphabet = b"aeiouyY";
     for len in 1..=6u32 {
@@ -404,7 +405,7 @@ fn y_fast_path_matches_suffix_dp() {
             if (input[0] | 32) == b'y' {
                 assert_eq!(
                     p.r_y(input, 0) >= 0,
-                    eval_vy_run(input, 0).1,
+                    eval_vy_run(input, 0, &mut oracle).1,
                     "{input:?}"
                 );
             }
@@ -500,6 +501,7 @@ fn vowel_run_checkpoints_match_uncached_dp() {
     use crate::tables::eval_vy_run;
     use crate::vy_cache::VyRunCache;
     let mut cache = VyRunCache::new();
+    let mut oracle = VyRunCache::new();
     let alphabet = b"aeiouyAEIOUY";
     let mut seed = 42u32;
     for len in [32, 255, 256, 257, 511, 1025] {
@@ -512,7 +514,7 @@ fn vowel_run_checkpoints_match_uncached_dp() {
             input.extend_from_slice(b" klama");
             cache.clear();
             for pos in (3..3 + len).chain((3..3 + len).rev()) {
-                assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos),
+                assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle),
                     "len={len}, pos={pos}");
             }
         }
@@ -522,13 +524,13 @@ fn vowel_run_checkpoints_match_uncached_dp() {
         let input: Vec<u8> = (0..len).map(|i| alphabet[i % alphabet.len()]).collect();
         cache.clear();
         for pos in [0, 255, 256, 257, 1023, len / 2, len - 257, len - 1] {
-            assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos));
+            assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
         }
     }
     cache.clear();
     let input = vec![b'y'; 1025];
     for pos in 0..input.len() {
-        assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos));
+        assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
     }
 }
 
@@ -564,6 +566,73 @@ fn public_vowel_run_work_is_bounded() {
                 }
                 eprintln!("vowel work n={n} pattern={pattern:?} rule={rule:?}: plain={plain_work} ast={ast_work}");
             }
+        }
+    }
+}
+
+
+#[test]
+fn uncached_vowel_dp_work_counts_actual_iterations() {
+    use crate::tables::eval_vy_run;
+    use crate::vy_cache::VyRunCache;
+    let mut audit = VyRunCache::new();
+    // Exactly one forward scan and one backward DP transition per byte.
+    let input = vec![b'y'; 4096];
+    for pos in [0, 1, 255, 4095, 4096] {
+        audit.clear();
+        let _ = eval_vy_run(&input, pos, &mut audit);
+        assert_eq!(audit.work, 2 * (input.len() - pos) as u64);
+    }
+    audit.clear();
+    // Negative control: bypassing the cache and rescanning every suffix
+    // must exceed the same budget that the public API regression uses.
+    for pos in 0..input.len() {
+        assert!(eval_vy_run(&input, pos, &mut audit).1);
+    }
+    let n = input.len() as u64;
+    assert_eq!(audit.work, n * (n + 1));
+    assert!(audit.work > 1024 * n + 4096);
+}
+
+#[test]
+fn vowel_cache_full_traversal_and_block_switch_work_is_bounded() {
+    use crate::tables::eval_vy_run;
+    use crate::vy_cache::VyRunCache;
+    let mut cache = VyRunCache::new();
+    let mut oracle = VyRunCache::new();
+    for n in [1024, 4096, 16384, 65536, 262144] {
+        for pattern in [b"y".as_slice(), b"aiy".as_slice(), b"yya".as_slice()] {
+            let input: Vec<u8> = (0..n).map(|i| pattern[i % pattern.len()]).collect();
+            cache.clear();
+            // Force all suffix queries, rather than relying on a public parse
+            // to happen to visit them. Retain results for the reverse pass.
+            let forward: Vec<_> = (0..n).map(|pos| cache.eval(&input, pos)).collect();
+            for pos in (0..n).rev() {
+                assert_eq!(cache.eval(&input, pos), forward[pos]);
+            }
+            assert_eq!(cache.builds, 1);
+            // 2n queries + (2n-1) initial run scan/DP + <=2n
+            // block refills + 32-byte probe. No quadratic rescans.
+            assert!(cache.work <= 6 * n as u64 + 32,
+                "n={n} pattern={pattern:?} work={}", cache.work);
+            for pos in [0, 255, 256, n / 2, n - 1] {
+                assert_eq!(forward[pos], eval_vy_run(&input, pos, &mut oracle));
+            }
+
+            // Force alternating queries to two distant full blocks in a
+            // single run. Each miss requires exactly 256 DP transitions
+            // plus one query; the run must never be rebuilt.
+            cache.clear();
+            assert_eq!(cache.eval(&input, 0), forward[0]);
+            let before = cache.work;
+            let queries = 2048u64;
+            for i in 0..queries {
+                let pos = if i % 2 == 0 { n - 1 } else { 0 };
+                assert_eq!(cache.eval(&input, pos), forward[pos]);
+            }
+            assert_eq!(cache.builds, 1);
+            assert_eq!(cache.work - before, queries * 257,
+                "n={n} pattern={pattern:?}");
         }
     }
 }
