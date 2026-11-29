@@ -1,4 +1,4 @@
-use lojban_peg_rs::{LojbanParser, StartRule};
+use lojban_peg_rs::{AstEvent, LojbanParser, StartRule, AST_CAP};
 use std::env;
 use std::hint::black_box;
 use std::io::{self, BufRead, Write};
@@ -6,7 +6,42 @@ use std::process;
 use std::time::Instant;
 
 const NARRATIVE: &str = "ca lo pu zi nicte lo nixli poi se cmene zoi gy. Alice .gy. cu sanli vi lo rirxe .i lo ractu poi blabi cu bajra klama .i ri cusku lu .oi mi lerci li'u .i la .alis. cu jundi lo nu lo ractu cu nenri lo kevna kei .ije ri klama lo kevna mu'i lo nu facki lo du'u ma fasnu";
-const USAGE: &str = "Usage: lojban-parse <lojban_text> [lojban_text|lujvo|fuhivla|gismu|brivla|cmevla|cmavo] | --stdin [rule] | --bench";
+const USAGE: &str = "Usage: lojban-parse [--ast] <lojban_text> [rule] | --stdin [rule] | --bench
+  rule: lojban_text (default) | lujvo | fuhivla | gismu | brivla | cmevla | cmavo
+  --ast: print the parse tree (rule name, byte span, source text) on success";
+
+/// AST イベント列を前順のインデント付き木として書き出す。
+fn write_ast_tree(out: &mut impl Write, input: &[u8], events: &[AstEvent]) -> io::Result<()> {
+    // 開始イベント時点では終了位置が未知のため、終了イベントで埋めてから前順に出力する。
+    let mut nodes: Vec<(u32, usize, usize, usize)> = Vec::with_capacity(events.len() / 2);
+    let mut stack: Vec<usize> = Vec::new();
+    for event in events {
+        if event.is_exit {
+            let index = stack.pop().expect("balanced AST");
+            nodes[index].2 = event.pos as usize;
+        } else {
+            stack.push(nodes.len());
+            nodes.push((
+                event.rule_id,
+                event.pos as usize,
+                event.pos as usize,
+                stack.len() - 1,
+            ));
+        }
+    }
+    for (rule_id, start, end, depth) in nodes {
+        let name = lojban_peg_rs::ast_rule_name(rule_id).unwrap_or("?");
+        let text = String::from_utf8_lossy(&input[start..end]);
+        writeln!(
+            out,
+            "{:indent$}{name} [{start}..{end}] {:?}",
+            "",
+            text.trim_end(),
+            indent = depth * 2
+        )?;
+    }
+    Ok(())
+}
 
 fn run_benchmark(parser: &mut LojbanParser) {
     let mut big_doc = String::with_capacity(110_000);
@@ -101,21 +136,34 @@ fn main() {
         run_benchmark(&mut parser);
         return;
     }
-    if args.len() > 3 || args[1] == "--bench" {
+    let ast = args[1] == "--ast";
+    let positional = &args[1 + usize::from(ast)..];
+    if positional.is_empty()
+        || positional.len() > 2
+        || positional[0] == "--bench"
+        || (ast && positional[0] == "--stdin")
+    {
         eprintln!("{USAGE}");
         process::exit(2);
     }
-    let name = args.get(2).map(String::as_str).unwrap_or("lojban_text");
+    let name = positional
+        .get(1)
+        .map(String::as_str)
+        .unwrap_or("lojban_text");
     let Some(rule) = StartRule::from_name(name) else {
         eprintln!("Unknown start rule: {name}");
         process::exit(2);
     };
-    if args[1] == "--stdin" {
+    if positional[0] == "--stdin" {
         run_stdin(&mut parser, rule);
         return;
     }
-    let input = &args[1];
-    let end = parser.parse(input, rule);
+    let input = &positional[0];
+    let end = if ast {
+        parser.parse_bytes_ast(input.as_bytes(), rule)
+    } else {
+        parser.parse(input, rule)
+    };
     if let Some(error) = parser.limit_error() {
         eprintln!("Parse resource limit: {error:?}");
         process::exit(2);
@@ -125,6 +173,18 @@ fn main() {
         println!("VALID ({end}/{})", input.len());
     } else {
         println!("INVALID (max_pos={}/{})", parser.max_pos(), input.len());
+    }
+    if ok && ast {
+        if parser.ast_truncated() {
+            eprintln!("AST exceeds fixed capacity ({AST_CAP} u32 entries)");
+            process::exit(2);
+        }
+        let events: Vec<_> = parser.ast_events().collect();
+        let stdout = io::stdout();
+        if let Err(e) = write_ast_tree(&mut stdout.lock(), input.as_bytes(), &events) {
+            eprintln!("Output error: {e}");
+            process::exit(2);
+        }
     }
     process::exit(if ok { 0 } else { 1 });
 }
