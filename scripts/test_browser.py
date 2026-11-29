@@ -65,6 +65,13 @@ def main():
                 expect(status).to_contain_text("VALID (17/17 B)", timeout=15000)
                 inp.fill("mi klama")
                 expect(status).to_contain_text("VALID (8/8 B)")
+                # Named AST tree rendered from real Wasm events.
+                tree = page.locator("#tree")
+                page.locator("#ast").check()
+                expect(tree).to_contain_text('KOhA [0..2] "mi"')
+                expect(tree).to_contain_text('gismu [3..8] "klama"')
+                page.locator("#ast").uncheck()
+                expect(tree).to_be_empty()
                 # Real transfer + cancellation of a synchronously busy Worker.
                 busy = page.evaluate("audit.busy")
                 inp.fill("!busy")
