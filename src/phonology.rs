@@ -750,8 +750,13 @@ impl LojbanParser {
         if p + 1 >= len || (CHAR_FLAGS[s[p + 1] as usize] & F_VY) == 0 {
             return pos + 1;
         }
+        // A following y always satisfies !(!y nucleus): if that y
+        // fails, its nucleus must fail too. No suffix DP is needed.
+        if (s[p + 1] | 32) == b'y' {
+            return pos + 1;
+        }
         if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
-            return if (s[p + 1] | 32) == b'y' { pos + 1 } else { -1 };
+            return -1;
         }
         if eval_vy_run(s, p).1 {
             pos + 1
