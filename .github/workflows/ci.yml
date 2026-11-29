@@ -2,12 +2,38 @@ name: Parser tests
 on: [push, pull_request]
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    # Playwright 1.51 supports Ubuntu 24.04, not the moving ubuntu-latest image.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
-      - run: cargo +stable test --release --locked
+      - name: Rust tests (including deterministic work regressions)
+        timeout-minutes: 5
+        run: cargo +stable test --release --locked
       - run: cargo +stable build --release --lib --target wasm32-unknown-unknown --locked
       - run: node scripts/test_wasm.mjs
       - run: cargo +stable build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
       - run: node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
+      - name: Differential audit (legacy)
+        run: python3 scripts/differential_audit.py --mode legacy
+      - name: Differential audit (unpruned)
+        run: python3 scripts/differential_audit.py --mode unpruned
+      - name: Worker protocol regression
+        run: node scripts/test_worker.mjs
+      - name: Recursion limit diagnostics
+        run: cargo +stable test --release --locked recursion_limits_preserve_parser_reusability_and_ast_integrity -- --nocapture
+      - name: Deterministic vowel work (Wasm diagnostic build)
+        timeout-minutes: 5
+        run: |
+          cargo +stable build --release --lib --target wasm32-unknown-unknown --locked --features audit-work --target-dir target/audit-work
+          node scripts/test_vy_work.mjs
+      - name: Install browser test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/lojban-browser-venv"
+          "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m pip install playwright==1.51.0
+          "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Chromium Worker integration
+        run: '"$RUNNER_TEMP/lojban-browser-venv/bin/python" scripts/test_browser.py'

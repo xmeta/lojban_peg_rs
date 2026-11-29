@@ -1,0 +1,172 @@
+//! Bounded suffix-DP cache for long contiguous vowel/y runs.
+//! For a run of at most 256 KiB, each position can be evaluated using
+//! a 256-byte block, after one linear backward pass. No heap allocation.
+use crate::tables::{eval_vy_run, is_d_pair, is_fd_pair, CHAR_FLAGS, F_VY};
+
+const BLOCK: usize = 256;
+const CHECKPOINTS: usize = 1024;
+
+type Result = (bool, bool, bool, bool, i32, bool);
+
+pub(crate) struct VyRunCache {
+    start: usize,
+    end: usize,
+    stride: usize,
+    states: [u8; CHECKPOINTS],
+    chunk_start: usize,
+    chunk_end: usize,
+    values: [u8; BLOCK],
+    #[cfg(any(test, feature = "audit-work"))]
+    pub(crate) work: u64,
+    #[cfg(any(test, feature = "audit-work"))]
+    pub(crate) builds: u64,
+}
+
+impl VyRunCache {
+    pub(crate) const fn new() -> Self {
+        Self {
+            start: 0,
+            end: 0,
+            stride: BLOCK,
+            states: [0; CHECKPOINTS],
+            chunk_start: 0,
+            chunk_end: 0,
+            values: [0; BLOCK],
+            #[cfg(any(test, feature = "audit-work"))]
+            work: 0,
+            #[cfg(any(test, feature = "audit-work"))]
+            builds: 0,
+        }
+    }
+
+    // All queries until the next reset must refer to the same input slice.
+    pub(crate) fn clear(&mut self) {
+        #[cfg(any(test, feature = "audit-work"))]
+        { self.work = 0; self.builds = 0; }
+        self.start = 0;
+        self.end = 0;
+        self.chunk_start = 0;
+        self.chunk_end = 0;
+    }
+
+    #[inline(always)]
+    pub(crate) fn count(&mut self, n: usize) {
+        #[cfg(any(test, feature = "audit-work"))]
+        { self.work += n as u64; }
+        #[cfg(not(any(test, feature = "audit-work")))]
+        let _ = n;
+    }
+
+    #[inline]
+    pub(crate) fn eval(&mut self, s: &[u8], pos: usize) -> Result {
+        self.count(1);
+        if pos >= s.len() || CHAR_FLAGS[s[pos] as usize] & F_VY == 0 {
+            return eval_vy_run(s, pos, self);
+        }
+        if !(self.start <= pos && pos < self.end) {
+            // Normal words are short: do not disturb the long-run cache.
+            let mut end = pos;
+            while end < s.len() && end - pos < 32 && CHAR_FLAGS[s[end] as usize] & F_VY != 0 {
+                self.count(1);
+                end += 1;
+            }
+            if end - pos < 32 {
+                // The uncached DP counts its own actual loop iterations.
+                return eval_vy_run(s, pos, self);
+            }
+            self.build(s, pos);
+        }
+        if !(self.chunk_start <= pos && pos < self.chunk_end) {
+            self.fill_chunk(s, pos);
+        }
+        decode(self.values[pos - self.chunk_start])
+    }
+
+    #[cold]
+    fn build(&mut self, s: &[u8], pos: usize) {
+        let mut start = pos;
+        while start > 0 && CHAR_FLAGS[s[start - 1] as usize] & F_VY != 0 {
+            self.count(1);
+            start -= 1;
+        }
+        let mut end = pos + 1;
+        while end < s.len() && CHAR_FLAGS[s[end] as usize] & F_VY != 0 {
+            self.count(1);
+            end += 1;
+        }
+        #[cfg(any(test, feature = "audit-work"))]
+        { self.builds += 1; }
+        self.start = start;
+        self.end = end;
+        // For very large native inputs use wider blocks; within a block
+        // only a 256-position chunk is materialized. The Wasm cap fits
+        // entirely in the fixed 256-position block layout.
+        self.stride = BLOCK.max((end - start).div_ceil(CHECKPOINTS));
+        self.chunk_start = 0;
+        self.chunk_end = 0;
+        let blocks = (end - start).div_ceil(self.stride);
+        let mut state = 0;
+        for block in (0..blocks).rev() {
+            self.states[block] = state;
+            let left = start + block * self.stride;
+            let right = end.min(left + self.stride);
+            for q in (left..right).rev() {
+                self.count(1);
+                state = step(s, q, end, state).0;
+            }
+        }
+    }
+
+    fn fill_chunk(&mut self, s: &[u8], pos: usize) {
+        let block = (pos - self.start) / self.stride;
+        let left = self.start + block * self.stride;
+        let right = self.end.min(left + self.stride);
+        let chunk_start = left + ((pos - left) / BLOCK) * BLOCK;
+        let chunk_end = right.min(chunk_start + BLOCK);
+        let mut state = self.states[block];
+        for q in (chunk_end..right).rev() {
+            self.count(1);
+            state = step(s, q, self.end, state).0;
+        }
+        for q in (chunk_start..chunk_end).rev() {
+            self.count(1);
+            let (next, value) = step(s, q, self.end, state);
+            state = next;
+            self.values[q - chunk_start] = value;
+        }
+        self.chunk_start = chunk_start;
+        self.chunk_end = chunk_end;
+    }
+}
+
+// Same right-to-left recurrence as eval_vy_run. State bits are
+// (n1, n2, g1, g2, y1); value bits encode the six public DP outputs.
+#[inline(always)]
+fn step(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8) {
+    let n1 = state & 1 != 0;
+    let n2 = state & 2 != 0;
+    let g1 = state & 4 != 0;
+    let g2 = state & 8 != 0;
+    let y1 = state & 16 != 0;
+    let b0 = s[q];
+    let c0 = b0 | 32;
+    let has_next = q + 1 < end;
+    let b1 = if has_next { s[q + 1] } else { 0 };
+    let y = c0 == b'y' && (y1 || !n1);
+    let v = c0 != b'y' && !n1;
+    let fd = has_next && is_fd_pair(b0, b1) && !n2 && !g2;
+    let d = fd || (has_next && is_d_pair(b0, b1) && !n2 && !g2);
+    let nuc = if v { 1u8 } else if d { 2 } else if y && !n1 { 1 } else { 0 };
+    let g = (c0 == b'i' || c0 == b'u') && n1 && !g1;
+    let next = u8::from(nuc != 0) | (u8::from(n1) << 1)
+        | (u8::from(g) << 2) | (u8::from(g1) << 3) | (u8::from(y) << 4);
+    let value = u8::from(v) | (u8::from(y) << 1) | (u8::from(fd) << 2)
+        | (u8::from(d) << 3) | (nuc << 4) | (u8::from(g) << 6);
+    (next, value)
+}
+
+#[inline(always)]
+fn decode(value: u8) -> Result {
+    (value & 1 != 0, value & 2 != 0, value & 4 != 0, value & 8 != 0,
+        i32::from((value >> 4) & 3), value & 64 != 0)
+}
