@@ -636,3 +636,122 @@ fn vowel_cache_full_traversal_and_block_switch_work_is_bounded() {
         }
     }
 }
+
+
+#[test]
+fn vowel_cache_promotes_once_across_many_runs() {
+    use crate::tables::{eval_vy_run, CHAR_FLAGS, F_VY};
+    use crate::vy_cache::VyRunCache;
+    let mut cache = VyRunCache::new();
+    let mut oracle = VyRunCache::new();
+    // Mixed case, punctuation, h, apostrophe, NUL, non-UTF8, whitespace,
+    // and separators on both sides of global checkpoint boundaries.
+    let separators = [b' ', b',', b'h', b'\'', b'\0', 0xff, b'\n', b'k'];
+    let alphabet = b"aeiouyAEIOUY";
+    for (runs, run_len) in [(2, 32767), (8, 4095), (128, 1023), (4, 262143)] {
+        let mut input = vec![b' '; 3];
+        let mut starts = Vec::new();
+        for i in 0..runs {
+            starts.push(input.len());
+            for j in 0..run_len {
+                input.push(alphabet[(i + j) % alphabet.len()]);
+            }
+            input.push(separators[i % separators.len()]);
+        }
+        let n = input.len();
+        let stride = 256.max(n.div_ceil(1024));
+        cache.clear();
+        // A single long run is local even when the input is very large.
+        assert_eq!(cache.eval(&input, starts[0]), eval_vy_run(&input, starts[0], &mut oracle));
+        assert_eq!(cache.builds, 1);
+        let first = cache.work;
+        assert!(first <= 2 * run_len as u64 + 289);
+        // A short tail in another run does not force promotion.
+        let tail = starts[1] + run_len - 1;
+        assert_eq!(cache.eval(&input, tail), eval_vy_run(&input, tail, &mut oracle));
+        assert_eq!(cache.builds, 1);
+        // Query the second long run, then all remaining runs in alternating order.
+        assert_eq!(cache.eval(&input, starts[1]), eval_vy_run(&input, starts[1], &mut oracle));
+        assert_eq!(cache.builds, 2);
+        let after_promotion = cache.work;
+        assert!(after_promotion - first <= n as u64 + stride as u64 + 40);
+        let queries = 4096u64;
+        for i in 0..queries as usize {
+            let run = if i % 2 == 0 { i / 2 % runs } else { runs - 1 - (i / 2 % runs) };
+            let pos = starts[run] + (i * 127 % run_len);
+            let result = cache.eval(&input, pos);
+            // Keep the slow oracle sampled on large runs.
+            if i % 64 == 0 {
+                assert_eq!(result, eval_vy_run(&input, pos, &mut oracle), "n={n}, pos={pos}");
+            }
+        }
+        assert_eq!(cache.builds, 2);
+        assert!(cache.work - after_promotion <= queries * (stride as u64 + 1));
+
+        // Test all positions around every separator, including raw bytes,
+        // and both sides of aligned block edges.
+        for &start in &starts {
+            for pos in start.saturating_sub(2)..(start + 4).min(n) {
+                assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
+            }
+            let end = start + run_len;
+            for pos in end - 4..(end + 3).min(n) {
+                assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
+            }
+        }
+        for pos in (stride..n).step_by(stride) {
+            for q in [pos - 1, pos] {
+                // Sample each boundary on Wasm-sized data; limit oracle
+                // work for huge runs without skipping separator checks.
+                if n <= 256 * 1024 || q % (stride * 16) <= 1 {
+                    assert_eq!(cache.eval(&input, q), eval_vy_run(&input, q, &mut oracle));
+                }
+            }
+        }
+        assert_eq!(cache.builds, 2);
+        // New input must never reuse the old input-wide index.
+        cache.clear();
+        let new = b"YyYyYyYyYyYyYyYyYyYyYyYyYyYyYyYyYyYyYyYy";
+        for pos in 0..new.len() {
+            assert_eq!(cache.eval(new, pos), eval_vy_run(new, pos, &mut oracle));
+        }
+        assert_eq!(cache.builds, 1);
+    }
+
+    // Exhaustive position comparisons in a compact, deliberately mixed
+    // input (short runs, long runs, separators and all boundary states).
+    let mut input = Vec::new();
+    let mut seed = 0x1a2b3c4du32;
+    for i in 0..12 {
+        for _ in 0..(31 + i * 7) {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            input.push(alphabet[seed as usize % alphabet.len()]);
+        }
+        input.push(separators[i % separators.len()]);
+    }
+    cache.clear();
+    // The first run is short; the next two distinct long runs promote.
+    for pos in (0..input.len()).chain((0..input.len()).rev()) {
+        let expected = eval_vy_run(&input, pos, &mut oracle);
+        assert_eq!(cache.eval(&input, pos), expected, "mixed pos={pos}");
+        if CHAR_FLAGS[input[pos] as usize] & F_VY == 0 {
+            assert_eq!(expected, (false, false, false, false, 0, false));
+        }
+    }
+    assert_eq!(cache.builds, 2);
+}
+
+#[test]
+fn vowel_cache_sparse_long_run_does_not_scan_entire_input() {
+    use crate::tables::eval_vy_run;
+    use crate::vy_cache::VyRunCache;
+    let mut cache = VyRunCache::new();
+    let mut oracle = VyRunCache::new();
+    let mut input = vec![b'k'; 1024 * 1024];
+    input[12345..12409].fill(b'y');
+    assert_eq!(cache.eval(&input, 12345), eval_vy_run(&input, 12345, &mut oracle));
+    assert_eq!(cache.builds, 1);
+    assert!(cache.work <= 3 * 64 + 32);
+    assert_eq!(cache.eval(&input, 900000), eval_vy_run(&input, 900000, &mut oracle));
+    assert_eq!(cache.builds, 1);
+}

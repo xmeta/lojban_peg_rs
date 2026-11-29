@@ -1,6 +1,8 @@
-//! Bounded suffix-DP cache for long contiguous vowel/y runs.
-//! For a run of at most 256 KiB, each position can be evaluated using
-//! a 256-byte block, after one linear backward pass. No heap allocation.
+//! Bounded suffix-DP cache for long vowel/y runs.
+//! First index one run; on a miss in another long run, promote once to an
+//! input-wide index. Non-vowel/y bytes reset the suffix automaton.
+//! The 256 KiB Wasm input cap needs at most 256 transitions per refill.
+//! Native inputs above that cap use a wider stride. No heap allocation.
 use crate::tables::{eval_vy_run, is_d_pair, is_fd_pair, CHAR_FLAGS, F_VY};
 
 const BLOCK: usize = 256;
@@ -12,6 +14,7 @@ pub(crate) struct VyRunCache {
     start: usize,
     end: usize,
     stride: usize,
+    mixed: bool,
     states: [u8; CHECKPOINTS],
     chunk_start: usize,
     chunk_end: usize,
@@ -28,6 +31,7 @@ impl VyRunCache {
             start: 0,
             end: 0,
             stride: BLOCK,
+            mixed: false,
             states: [0; CHECKPOINTS],
             chunk_start: 0,
             chunk_end: 0,
@@ -45,6 +49,7 @@ impl VyRunCache {
         { self.work = 0; self.builds = 0; }
         self.start = 0;
         self.end = 0;
+        self.mixed = false;
         self.chunk_start = 0;
         self.chunk_end = 0;
     }
@@ -74,16 +79,26 @@ impl VyRunCache {
                 // The uncached DP counts its own actual loop iterations.
                 return eval_vy_run(s, pos, self);
             }
-            self.build(s, pos);
+            if self.start < self.end {
+                // A different long run was queried. Promote only once:
+                // all future valid positions are inside the indexed range.
+                self.build_index::<true>(s, 0, s.len());
+            } else {
+                self.build_run(s, pos);
+            }
         }
         if !(self.chunk_start <= pos && pos < self.chunk_end) {
-            self.fill_chunk(s, pos);
+            if self.mixed {
+                self.fill_chunk::<true>(s, pos);
+            } else {
+                self.fill_chunk::<false>(s, pos);
+            }
         }
         decode(self.values[pos - self.chunk_start])
     }
 
     #[cold]
-    fn build(&mut self, s: &[u8], pos: usize) {
+    fn build_run(&mut self, s: &[u8], pos: usize) {
         let mut start = pos;
         while start > 0 && CHAR_FLAGS[s[start - 1] as usize] & F_VY != 0 {
             self.count(1);
@@ -94,8 +109,14 @@ impl VyRunCache {
             self.count(1);
             end += 1;
         }
+        self.build_index::<false>(s, start, end);
+    }
+
+    #[cold]
+    fn build_index<const MIXED: bool>(&mut self, s: &[u8], start: usize, end: usize) {
         #[cfg(any(test, feature = "audit-work"))]
         { self.builds += 1; }
+        self.mixed = MIXED;
         self.start = start;
         self.end = end;
         // For very large native inputs use wider blocks; within a block
@@ -112,12 +133,12 @@ impl VyRunCache {
             let right = end.min(left + self.stride);
             for q in (left..right).rev() {
                 self.count(1);
-                state = step(s, q, end, state).0;
+                state = step::<MIXED>(s, q, end, state).0;
             }
         }
     }
 
-    fn fill_chunk(&mut self, s: &[u8], pos: usize) {
+    fn fill_chunk<const MIXED: bool>(&mut self, s: &[u8], pos: usize) {
         let block = (pos - self.start) / self.stride;
         let left = self.start + block * self.stride;
         let right = self.end.min(left + self.stride);
@@ -126,11 +147,11 @@ impl VyRunCache {
         let mut state = self.states[block];
         for q in (chunk_end..right).rev() {
             self.count(1);
-            state = step(s, q, self.end, state).0;
+            state = step::<MIXED>(s, q, self.end, state).0;
         }
         for q in (chunk_start..chunk_end).rev() {
             self.count(1);
-            let (next, value) = step(s, q, self.end, state);
+            let (next, value) = step::<MIXED>(s, q, self.end, state);
             state = next;
             self.values[q - chunk_start] = value;
         }
@@ -142,7 +163,12 @@ impl VyRunCache {
 // Same right-to-left recurrence as eval_vy_run. State bits are
 // (n1, n2, g1, g2, y1); value bits encode the six public DP outputs.
 #[inline(always)]
-fn step(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8) {
+fn step<const MIXED: bool>(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8) {
+    // At a run separator, discard all suffix state. A run's right
+    // boundary is therefore indistinguishable from the isolated DP.
+    if MIXED && CHAR_FLAGS[s[q] as usize] & F_VY == 0 {
+        return (0, 0);
+    }
     let n1 = state & 1 != 0;
     let n2 = state & 2 != 0;
     let g1 = state & 4 != 0;
@@ -150,7 +176,7 @@ fn step(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8) {
     let y1 = state & 16 != 0;
     let b0 = s[q];
     let c0 = b0 | 32;
-    let has_next = q + 1 < end;
+    let has_next = q + 1 < end && (!MIXED || CHAR_FLAGS[s[q + 1] as usize] & F_VY != 0);
     let b1 = if has_next { s[q + 1] } else { 0 };
     let y = c0 == b'y' && (y1 || !n1);
     let v = c0 != b'y' && !n1;
