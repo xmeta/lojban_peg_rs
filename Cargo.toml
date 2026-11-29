@@ -14,6 +14,10 @@ crate-type = ["cdylib", "rlib"]
 name = "lojban-parse"
 path = "src/main.rs"
 
+[features]
+# Development-only deterministic suffix-DP work accounting; no release overhead by default.
+audit-work = []
+
 [dependencies]
 # Zero external dependencies (works completely offline, no allocator overhead on wasm32)
 
