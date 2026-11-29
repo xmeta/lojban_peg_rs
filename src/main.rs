@@ -1,6 +1,6 @@
 use lojban_peg_rs::{LojbanParser, StartRule};
 use std::env;
-use std::io::{self, BufRead};
+use std::io::{self, BufRead, Write};
 use std::time::Instant;
 
 const NARRATIVE: &str = "ca lo pu zi nicte lo nixli poi se cmene zoi gy. Alice .gy. cu sanli vi lo rirxe .i lo ractu poi blabi cu bajra klama .i ri cusku lu .oi mi lerci li'u .i la .alis. cu jundi lo nu lo ractu cu nenri lo kevna kei .ije ri klama lo kevna mu'i lo nu facki lo du'u ma fasnu";
@@ -16,6 +16,7 @@ fn run_benchmark(parser: &mut LojbanParser) {
 
     // Verify & warmup
     let end = parser.parse(&big_doc, StartRule::LojbanText);
+    assert_eq!(parser.limit_error(), None, "benchmark exceeded parser resource limit");
     assert_eq!(end, big_doc.len() as i32, "108 KB benchmark document failed to parse");
 
     const ITERS: u32 = 20;
@@ -30,7 +31,7 @@ fn run_benchmark(parser: &mut LojbanParser) {
         println!("sink");
     }
     println!(
-        "108 KB (400 paragraphs, {} bytes): {:.3} ms/parse | {:.2} MB/s | Memo RAM: {:.1} KB (O(1))",
+        "400 paragraphs, {} bytes: {:.3} ms/parse | {:.2} MiB/s | Memo RAM: {:.1} KB (O(1))",
         big_doc.len(),
         avg_ms,
         mb_s,
@@ -39,43 +40,65 @@ fn run_benchmark(parser: &mut LojbanParser) {
 }
 
 fn main() {
-    // Heap-box the 32 KB parser struct on native so stack usage stays tiny
     let mut parser = Box::new(LojbanParser::new());
     let args: Vec<String> = env::args().collect();
-
-    if args.len() >= 2 && args[1] == "--bench" {
+    let usage = "Usage: lojban-parse <lojban_text> [lojban_text|lujvo|fuhivla|gismu|brivla|cmevla|cmavo] | --stdin [rule] | --bench";
+    if args.len() == 1 || (args.len() == 2 && matches!(args[1].as_str(), "--help" | "-h")) {
+        println!("{}", usage);
+        return;
+    }
+    if args.len() == 2 && args[1] == "--bench" {
         run_benchmark(&mut parser);
         return;
     }
-
-    if args.len() >= 2 && args[1] == "--stdin" {
-        let stdin = io::stdin();
-        for line in stdin.lock().lines().flatten() {
-            println!("{}", if parser.accepts(&line) { "OK" } else { "FAIL" });
+    if args.len() > 3 || args[1] == "--bench" {
+        eprintln!("{}", usage);
+        std::process::exit(2);
+    }
+    let name = args.get(2).map(String::as_str).unwrap_or("lojban_text");
+    let rule = match StartRule::from_name(name) {
+        Some(rule) => rule,
+        None => {
+            eprintln!("Unknown start rule: {}", name);
+            std::process::exit(2);
         }
+    };
+    if args[1] == "--stdin" {
+        let stdin = io::stdin();
+        let mut input = stdin.lock();
+        let stdout = io::stdout();
+        let mut output = stdout.lock();
+        let mut line = Vec::new();
+        loop {
+            line.clear();
+            match input.read_until(b'\n', &mut line) {
+                Ok(0) => break,
+                Ok(_) => {},
+                Err(e) => { eprintln!("Input error: {}", e); std::process::exit(2); }
+            }
+            if line.last() == Some(&b'\n') {
+                line.pop();
+                if line.last() == Some(&b'\r') { line.pop(); }
+            }
+            let end = parser.parse_bytes(&line, rule);
+            let status = if parser.limit_error().is_some() { "LIMIT" }
+                else if end >= 0 && end as usize == line.len() { "OK" } else { "FAIL" };
+            // Preserve one response per line for interactive subprocess callers.
+            if let Err(e) = writeln!(output, "{}", status).and_then(|_| output.flush()) {
+                eprintln!("Output error: {}", e); std::process::exit(2);
+            }
+        }
+        if let Err(e) = output.flush() { eprintln!("Output error: {}", e); std::process::exit(2); }
         return;
     }
-
-    if args.len() >= 2 {
-        let s = &args[1];
-        let rule = if args.len() >= 3 {
-            StartRule::from_name(&args[2]).unwrap_or(StartRule::LojbanText)
-        } else {
-            StartRule::LojbanText
-        };
-        let end = parser.parse(s, rule);
-        let ok = end == s.len() as i32;
-        if ok {
-            println!("VALID ({}/{})", end, s.len());
-            std::process::exit(0);
-        } else {
-            println!("INVALID (max_pos={}/{})", parser.max_pos(), s.len());
-            std::process::exit(1);
-        }
+    let input = &args[1];
+    let end = parser.parse(input, rule);
+    if let Some(error) = parser.limit_error() {
+        eprintln!("Parse resource limit: {:?}", error);
+        std::process::exit(2);
     }
-
-    println!("Usage:");
-    println!("  lojban-parse \"mi klama le zarci\" [lojban_text|BRIVLA|gismu|lujvo|fuhivla|CMEVLA|CMAVO]");
-    println!("  lojban-parse --stdin");
-    println!("  lojban-parse --bench");
+    let ok = end >= 0 && end as usize == input.len();
+    if ok { println!("VALID ({}/{})", end, input.len()); }
+    else { println!("INVALID (max_pos={}/{})", parser.max_pos(), input.len()); }
+    std::process::exit(if ok { 0 } else { 1 });
 }

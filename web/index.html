@@ -15,7 +15,7 @@
 </head>
 <body>
   <h1>lojban_peg_rs (Rust <code>no_std</code> Wasm)</h1>
-  <p>ローカルで <code>cargo build --release --target wasm32-unknown-unknown</code> を実行後、HTTPサーバ経由で開くと Rust/LLVM 最適化済み Wasm バイナリで解析します。</p>
+  <p>ローカルで <code>cargo build --release --lib --target wasm32-unknown-unknown</code> を実行後、HTTPサーバ経由で開くと Rust/LLVM 最適化済み Wasm バイナリで解析します。</p>
   <div class="bar">
     <select id="rule">
       <option value="0">lojban_text</option>
@@ -40,16 +40,34 @@
     function run() {
       if (!exp) return;
       const bytes = enc.encode(inp.value);
-      const ptr = exp.input_ptr();
-      new Uint8Array(exp.memory.buffer, ptr, bytes.length).set(bytes);
-      const t0 = performance.now();
-      const end = exp.parse(bytes.length, parseInt(rule.value, 10));
-      const us = ((performance.now() - t0) * 1000).toFixed(1);
-      const ok = end === bytes.length;
-      status.className = ok ? "ok" : "err";
-      status.textContent = ok
-        ? `VALID (${end}/${bytes.length} B) ・ ${us} µs ・ Memo ${exp.memo_bytes() / 1024} KB`
-        : `INVALID (max_pos=${exp.max_pos()}/${bytes.length} B) ・ ${us} µs`;
+      const cap = exp.input_cap();
+      if (bytes.length > cap) {
+        status.className = "err";
+        status.textContent = `入力上限超過（${bytes.length} / ${cap} バイト）`;
+        return;
+      }
+      try {
+        const ptr = exp.input_ptr();
+        new Uint8Array(exp.memory.buffer, ptr, bytes.length).set(bytes);
+        const t0 = performance.now();
+        const end = exp.parse(bytes.length, Number(rule.value));
+        const us = ((performance.now() - t0) * 1000).toFixed(1);
+        const error = exp.parse_error();
+        if (error !== 0) {
+          status.className = "err";
+          const reason = {1: "入力上限超過", 2: "再帰上限超過", 3: "不明な開始規則"}[error] || "不明な解析エラー";
+          status.textContent = `${reason}（文法エラーとは区別）`;
+          return;
+        }
+        const ok = end === bytes.length;
+        status.className = ok ? "ok" : "err";
+        status.textContent = ok
+          ? `VALID (${end}/${bytes.length} B) ・ ${us} µs ・ Memo ${exp.memo_bytes() / 1024} KiB`
+          : `INVALID (max_pos=${exp.max_pos()}/${bytes.length} B) ・ ${us} µs`;
+      } catch (e) {
+        status.className = "err";
+        status.textContent = "Wasm 実行エラー: " + e;
+      }
     }
 
     inp.addEventListener("input", run);
@@ -58,12 +76,13 @@
     (async () => {
       try {
         const res = await fetch(WASM_URL);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const { instance } = await WebAssembly.instantiate(await res.arrayBuffer());
         exp = instance.exports;
         run();
       } catch (e) {
         status.className = "err";
-        status.textContent = "Wasm 読み込み失敗（先に cargo build --release --target wasm32-unknown-unknown を実行し HTTP サーバで開いてください）: " + e;
+        status.textContent = "Wasm 読み込み失敗（先に cargo build --release --lib --target wasm32-unknown-unknown を実行し HTTP サーバで開いてください）: " + e;
       }
     })();
   </script>

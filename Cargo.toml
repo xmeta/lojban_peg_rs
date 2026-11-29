@@ -1,8 +1,8 @@
 [package]
 name = "lojban_peg_rs"
-version = "1.0.0"
+version = "1.0.2"
 edition = "2021"
-description = "Pareto-optimal AOT-compiled Lojban PEG parser (475 rules, 32 KB O(1) cache, Native + no_std Wasm)"
+description = "AOT-compiled Lojban PEG parser (475 rules, fixed 32 KiB memo cache, native + no_std Wasm)"
 license = "MIT"
 
 [lib]

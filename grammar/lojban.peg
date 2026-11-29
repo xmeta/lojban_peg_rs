@@ -320,7 +320,7 @@ sa_clause       <- ( &BRIVLA sa_word+ SA spaces? &BRIVLA
                    / &FIhO   sa_word+ SA spaces? &FIhO
                    / &TUhE   sa_word+ SA spaces? &TUhE )+
 si_clause       <- (erasable_clause si_clause? SI spaces?)+
-erasable_clause <- !SI !SU (ZO spaces? any_word / ZOI spaces? zoi_open zoi_word* zoi_close / LOhU spaces? (!LEhU any_word)* LEhU spaces? / zei_clause / bu_clause / !ZO !ZOI !LOhU any_word)
+erasable_clause <- !SI !SU (ZO initial_spaces? any_word / ZOI spaces? zoi_open zoi_word* zoi_close / LOhU spaces? (!LEhU any_word)* LEhU spaces? / zei_clause / bu_clause / !ZO !ZOI !LOhU any_word)
 
 faho_clause     <- (FAhO_clause (!EOF .)*)?
 
@@ -330,7 +330,10 @@ faho_clause     <- (FAhO_clause (!EOF .)*)?
 
 lojban_word     <- CMEVLA / CMAVO / BRIVLA
 
-any_word        <- lojban_word spaces?
+# AST atomic rules: any_word, CMEVLA, gismu, lujvo, fuhivla,
+# zoi_open, zoi_word, zoi_close. Internal recognition emits no AST children.
+# A paused hesitation token is also quotable; ZO must not consume it as spaces.
+any_word        <- (lojban_word / y+ &pause) spaces?
 
 # --- 名称語 (cmevla) ---
 # 子音で終わり、内部に休止なしの "la" / "lai" / "doi" を含まない語
@@ -589,7 +592,7 @@ ZEI_clause      <- pre_clause ZEI post_clause
 ZEhA_clause     <- pre_clause ZEhA post_clause
 ZI_clause       <- pre_clause ZI post_clause
 ZIhE_clause     <- pre_clause ZIhE post_clause
-ZO_clause       <- pre_clause ZO spaces? any_word post_clause
+ZO_clause       <- pre_clause ZO initial_spaces? any_word post_clause
 ZOI_clause      <- pre_clause ZOI spaces? zoi_open zoi_word* zoi_close post_clause
 ZOhU_clause     <- pre_clause ZOhU post_clause
 

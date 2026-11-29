@@ -1,0 +1,13 @@
+name: Parser tests
+on: [push, pull_request]
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - run: cargo +stable test --release --locked
+      - run: cargo +stable build --release --lib --target wasm32-unknown-unknown --locked
+      - run: node scripts/test_wasm.mjs
+      - run: cargo +stable build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
+      - run: node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm

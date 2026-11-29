@@ -1,39 +1,75 @@
-# lojban_peg_rs
+# lojban_peg_rs 1.0.2
 
-475規則のロジバンPEG文法（`grammar/lojban.peg`）を事前コンパイル（AOT）した、ゼロ依存・パレート最適設計の Rust パーサープロジェクトです。ネイティブ CLI・ライブラリおよび **`#![no_std]` / アロケータ不要の WebAssembly (`wasm32-unknown-unknown`)** の両方を単一クレートからビルドできます。
+475規則のロジバンPEG文法（`grammar/lojban.peg`）を事前コンパイルした Rust パーサーです。外部クレートに依存せず、ネイティブ CLI・ライブラリと `no_std` WebAssembly ライブラリを提供します。
 
-## 主な最適化
-- **固定 32 KB O(1) L1常駐キャッシュ**: `2,048 × 16バイト`（`#[repr(C, align(16))]`）のダイレクトマップキャッシュにより、入力サイズに依存せず常に 32 KB の定数メモリで動作します。
-- **256バイト LUT & O(1) `match` トライ**: 全文字クラス判定を `[bool; 256]` テーブル参照（1命令）へ、全119種の `selma'o` を先頭1バイト `match` トライへ展開しています。
-- **ゼロアロケーション & `no_std` Wasm**: `zoi` デリミタ比較も含め解析中のヒープ確保が一切発生せず、`wasm32-unknown-unknown` ではアロケータを含まない極小バイナリを生成します。
-- **語境界 `sa` / `si` / `su` 事前スキャン**: `sanli` や `viska` 等の誤発火を防ぎつつ、不要な消去判定を O(1) で枝刈りします。
+## 設計と変更点
 
-## ビルド・テスト・ベンチマーク
+- 2,048 × 16バイトの固定32 KiBダイレクトマップ・メモ化キャッシュ。キャッシュ容量は定数ですが、実行時間の線形性やL1常駐を保証するものではありません。
+- 128 KiB固定ASTバッファ。失敗した探索経路は記録長・容量超過フラグを両方復元し、容量超過時に不完全なASTを公開しません。
+- ZOI引用の区切り語は入力スライスとして比較し、256バイト制限・共有可変区切り状態を廃止しました。
+- SA/SI/SUの枝刈りには、生成済み字句規則による事前探索を用います。探索中のリソース上限に達した候補は保守的に保持します。
+- 再帰循環に上限（既定128ガード通過）を設定し、段落列の直接末尾再帰を反復化しました。入れ子のAST形式は維持します。再帰上限はスタックサイズの保証ではありません。
+- パーサー本体の解析中にはヒープ確保を行いません。CLI・呼び出し側の入力管理には割り当てがあり得ます。固定キャッシュ以外にもAST・状態・呼び出しスタックを使用します。
+
+### v1.0.2 の修正
+
+- `lujvo`, `gismu`, `fuhivla`, `CMEVLA`, `any_word`, `zoi_open`, `zoi_word`, `zoi_close` は不可分のASTリーフになりました。内部認識ではASTを停止し、成功時に元の規則IDで開始・終了の2イベントを記録します。メモ化キャッシュのヒットでも同じイベントが生成されます。
+- `ZO_clause` と `erasable_clause` の `ZO` 直後は `initial_spaces?` とし、ためらい音 `y` を引用対象の前から読み飛ばしません。`any_word` に休止で終わる `y+` の明示的な代替を追加しました。
+- ASTのイベント形式・規則ID・Wasm ABIは変更しません。ただし、上記8規則の子ノードはなくなります。`any_word` および `zoi_*` の範囲は既存規則の消費範囲（後続の休止・空白等を含むことがあります）であり、語そのものの厳密な形態素分解ではありません。
+
+## ビルド・テスト
 
 ```bash
-# 全283テスト + 108 KB (400段落) テストを実行
-cargo test --release
-
-# ネイティブ CLI ビルド & 108 KB ベンチマーク実行
+cargo test --release --locked
 cargo run --release -- --bench
-
-# 単文解析 / 標準入力一括解析
 cargo run --release -- "mi klama le zarci"
-printf "mi klama le zarci\nmi dlama\n" | cargo run --release -- --stdin
+cargo run --release -- "klama" gismu
+printf 'mi klama le zarci\nmi dlama\n' | cargo run --release -- --stdin
+printf 'klama\nmi\n' | cargo run --release -- --stdin gismu
 ```
 
-## WebAssembly (`wasm32-unknown-unknown`) ビルド
+既存の283入力ケース、108,394バイトの400段落テスト、既存の回帰テストを維持しています。ライブラリ回帰テスト17件（v1.0.1の12件と今回の5件）、CLIテスト2件、Wasm ABIテストを収録しています。
+
+CLI単文モードの終了コードは受理=0、文法拒否=1、引数・リソースエラー=2です。標準入力モードは行ごとに `OK` / `FAIL` / `LIMIT` を返します。`--stdin [rule]` で開始規則を指定できます。文法拒否とリソース制限を区別してください。
+
+## ライブラリAPI
+
+```rust
+use lojban_peg_rs::{LojbanParser, StartRule};
+let mut parser = Box::new(LojbanParser::new());
+let input = "mi klama";
+let end = parser.parse(input, StartRule::LojbanText);
+assert_eq!(parser.limit_error(), None);
+assert_eq!(end, input.len() as i32);
+let end = parser.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText);
+assert_eq!(end, input.len() as i32);
+assert!(!parser.ast_truncated());
+let events = parser.ast_slice();
+assert!(!events.is_empty());
+```
+
+- `parse` / `parse_bytes` / `parse_bytes_ast` は消費したバイト位置を返し、失敗時は -1 です。部分一致が許される開始規則もあるため、完全一致は `end >= 0 && end as usize == input.len()` で確認してください。
+- `limit_error()` が `Some` の場合は文法拒否ではなくリソース制限です。`set_recursion_limit()` は十分なスタックを確保した呼び出し側でのみ変更してください。深い入力では正しい文でも制限に達し得ます。
+- `max_pos()` は投機的な規則を含む最遠成功位置であり、厳密なエラー箇所とは限りません。
+- ASTは `(rule_id << 1 | exit_bit, byte_position)` の `u32` ペア列です。`exit_bit=0` が開始、`1` が終了です。`ast_truncated()` が真なら構文解析自体は成功していても `ast_slice()` は空です。次の解析で状態はリセットされます。
+
+## WebAssembly (`wasm32-unknown-unknown`)
 
 ```bash
 rustup target add wasm32-unknown-unknown
-
-# 速度最優先（LLVM -O3 + Fat LTO）
-cargo build --release --target wasm32-unknown-unknown
-
-# サイズ最優先（opt-level = "z"）
-cargo build --profile wasm-size --target wasm32-unknown-unknown
-
-# ブラウザデモ起動
+# CLIを含めずno_stdライブラリだけをビルド
+cargo build --release --lib --target wasm32-unknown-unknown --locked
+node scripts/test_wasm.mjs
+cargo build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
+node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
 python3 -m http.server 8000
-# -> http://localhost:8000/web/index.html を開く
+# http://localhost:8000/web/index.html
 ```
+
+既存のWasmエクスポート `input_ptr`, `input_cap`, `memo_bytes`, `max_pos`, `ast_ptr`, `ast_len`, `ast_truncated`, `parse`, `parse_ast` を維持しました。新しい `parse_error()` は 0=なし、1=入力長不正、2=再帰上限、3=不明な開始規則を返します。文法拒否は `parse_error()==0` かつ解析結果が不一致です。`ast_len` の単位は `u32` 要素数、`input_cap` と位置の単位はバイトです。
+
+入力コピー前に必ず `input_cap()`（256 KiB）を確認してください。Wasm側は単一インスタンス・同期呼び出しを前提とし、解析中の入力書き換えや並行実行は非対応です。
+
+## 検証状況と保守上の注意
+
+詳細は `VALIDATION.md` を参照してください。提供ZIPに元のコード生成器は含まれていないため、今回の修正は生成済み `src/lib.rs` に適用しています。v1.0.2 では `grammar/lojban.peg` も修正しました。将来の再生成時には、変更を生成器へ移植して回帰試験を実施してください。
