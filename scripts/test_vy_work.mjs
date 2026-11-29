@@ -33,8 +33,10 @@ for (const n of [1024, 4096, 16384, 65536, 262144]) {
 console.log("Wasm deterministic vowel work budgets passed");
 
 const publicCases = (await readFile(new URL("./vy_public_cases.txt", import.meta.url), "utf8")).trimEnd().split("\n");
+const reference = process.argv[3] ? JSON.parse(await readFile(process.argv[3], "utf8")) : null;
+if (reference) assert.equal(reference.length, publicCases.length);
 let witnesses = 0;
-for (const text of publicCases) {
+for (const [index, text] of publicCases.entries()) {
   const input = enc.encode(text);
   const results = [];
   for (const parse of [e.parse, e.parse_ast]) {
@@ -45,6 +47,15 @@ for (const text of publicCases) {
     results.push([end, error, e.audit_vy_promoted()]);
   }
   assert.deepEqual(results[0].slice(0, 2), results[1].slice(0, 2));
+  if (reference) {
+    const expected = reference[index];
+    assert.equal(expected.hex, Buffer.from(input).toString("hex"));
+    assert.equal(expected.rule, 0);
+    assert.deepEqual(results[0].slice(0, 2), expected.plain);
+    assert.deepEqual(results[1].slice(0, 2), expected.ast);
+    assert.equal(e.ast_truncated(), expected.truncated);
+    assert.deepEqual(Array.from(new Uint32Array(e.memory.buffer, e.ast_ptr(), e.ast_len())), expected.events);
+  }
   if (results.every(([end, error, promoted]) => end === input.length && error === 0 && promoted === 1)) {
     const ast = new Uint32Array(e.memory.buffer, e.ast_ptr(), e.ast_len());
     assert.ok(ast.length >= 4);
