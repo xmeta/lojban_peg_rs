@@ -312,6 +312,10 @@ impl LojbanParser {
             for slot in self.cache.iter_mut() {
                 slot.key = 0;
             }
+            self.tok_gen = 0;
+            self.tok_pos = -1;
+            self.tok_end = -1;
+            self.tok_selmao = 0;
             self.gen = 1;
         }
         self.gen_base = self.gen << 10;
