@@ -670,3 +670,94 @@ fn vowel_cache_full_traversal_and_block_switch_work_is_bounded() {
         }
     }
 }
+
+/// 生成済みコード中の AST ID リテラルを走査し、規則名表と一致することを検査する。
+/// 生成器の再実行や手修正で ID 割り当てがずれた場合の回帰検出用。
+#[test]
+fn ast_rule_names_match_generated_code() {
+    fn digits(s: &str) -> Option<u32> {
+        let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+        s[..end].parse().ok()
+    }
+    let mut seen = [false; AST_RULE_COUNT];
+    for source in [include_str!("grammar.rs"), include_str!("phonology.rs")] {
+        let mut current_fn = "";
+        for line in source.lines() {
+            if let Some(i) = line.find("fn r_") {
+                let rest = &line[i + 5..];
+                let end = rest.find(['(', '<']).unwrap();
+                current_fn = &rest[..end];
+            }
+            for push in ["ast_push_enter(", "ast_push_exit(", "ast_push_leaf("] {
+                let Some(i) = line.find(push) else { continue };
+                let Some(id) = digits(&line[i + push.len()..]) else {
+                    continue;
+                };
+                let mut name = current_fn;
+                for suffix in ["_recognize", "_impl", "_fslow", "_slow"] {
+                    name = name.strip_suffix(suffix).unwrap_or(name);
+                }
+                assert_eq!(ast_rule_name(id), Some(name), "r_{current_fn} pushes {id}");
+                seen[id as usize] = true;
+            }
+            for call in [
+                "eval_selmao_clause(s, pos, SELMAO_",
+                "eval_selmao(s, pos, SELMAO_",
+            ] {
+                let Some(i) = line.find(call) else { continue };
+                let (selmao, rest) = line[i + call.len()..].split_once(", ").unwrap();
+                let id = digits(rest).unwrap();
+                assert_eq!(ast_rule_name(id), Some(selmao), "SELMAO_{selmao}");
+                seen[id as usize] = true;
+            }
+        }
+    }
+    let missing: Vec<_> = (0..AST_RULE_COUNT as u32)
+        .filter(|&id| !seen[id as usize])
+        .map(|id| AST_RULE_NAMES[id as usize])
+        .collect();
+    assert!(missing.is_empty(), "unreferenced AST names: {missing:?}");
+    // 生成器は ASCII 順で ID を割り当てるため、表は厳密昇順でなければならない。
+    assert!(AST_RULE_NAMES.windows(2).all(|w| w[0] < w[1]));
+    for (id, name) in AST_RULE_NAMES.iter().enumerate() {
+        assert_eq!(ast_rule_id(name), Some(id as u32));
+    }
+    assert_eq!(ast_rule_name(AST_RULE_COUNT as u32), None);
+    assert_eq!(ast_rule_id("no_such_rule"), None);
+}
+
+#[test]
+fn ast_events_decode_names_for_simple_sentence() {
+    let mut p = Box::new(LojbanParser::new());
+    let input = "mi klama le zarci";
+    assert_eq!(
+        p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText),
+        input.len() as i32
+    );
+    let events: Vec<_> = p.ast_events().collect();
+    assert_eq!(events.len() * 2, p.ast_slice().len());
+    let first = events.first().unwrap();
+    let last = events.last().unwrap();
+    assert_eq!(
+        (first.rule_name(), first.is_exit, first.pos),
+        (Some("text"), false, 0)
+    );
+    assert_eq!(
+        (last.rule_name(), last.is_exit, last.pos),
+        (Some("text"), true, input.len() as u32)
+    );
+    let leaf = |name: &str, start: u32| {
+        events.windows(2).any(|w| {
+            w[0].rule_name() == Some(name)
+                && !w[0].is_exit
+                && w[0].pos == start
+                && w[1].rule_name() == Some(name)
+                && w[1].is_exit
+        })
+    };
+    assert!(leaf("KOhA", 0), "mi");
+    assert!(leaf("gismu", 3), "klama");
+    assert!(leaf("LE", 9), "le");
+    assert!(leaf("gismu", 12), "zarci");
+    assert!(events.iter().all(|e| e.rule_name().is_some()));
+}

@@ -5,6 +5,7 @@
 
 #![cfg_attr(target_arch = "wasm32", no_std)]
 
+mod ast_names;
 mod grammar;
 mod phonology;
 mod tables;
@@ -14,6 +15,7 @@ mod vy_cache;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
+pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
 use crate::tables::{CHAR_FLAGS, F_H, F_VOWEL};
 
 #[derive(Clone, Copy)]
@@ -80,6 +82,35 @@ impl StartRule {
 pub const AST_CAP: usize = 32_768;
 /// 再帰循環ガード規則の既定最大ネスト数。
 pub const DEFAULT_RECURSION_LIMIT: usize = 128;
+
+/// `ast_slice()` の `u32` ペア 1 組を復号した AST イベント。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AstEvent {
+    /// 規則 ID（`ast_rule_name` で規則名に変換できる）。
+    pub rule_id: u32,
+    /// `true` なら規則の終了、`false` なら開始。
+    pub is_exit: bool,
+    /// 開始イベントでは開始バイト位置、終了イベントでは終了バイト位置。
+    pub pos: u32,
+}
+
+impl AstEvent {
+    /// `(rule_id << 1 | exit_bit, byte_position)` のペアを復号する。
+    #[inline]
+    pub const fn decode(tag: u32, pos: u32) -> Self {
+        Self {
+            rule_id: tag >> 1,
+            is_exit: tag & 1 != 0,
+            pos,
+        }
+    }
+
+    /// 規則名を返す（未知の ID では `None`）。
+    #[inline]
+    pub const fn rule_name(&self) -> Option<&'static str> {
+        ast_rule_name(self.rule_id)
+    }
+}
 
 /// 文法拒否ではなくリソース上限による解析中断の種別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -232,6 +263,13 @@ impl LojbanParser {
     #[inline]
     pub fn ast_slice(&self) -> &[u32] {
         &self.ast_buf[..self.ast_len]
+    }
+
+    /// 直前の成功した AST 解析イベント列を [`AstEvent`] として列挙する。
+    pub fn ast_events(&self) -> impl Iterator<Item = AstEvent> + '_ {
+        self.ast_slice()
+            .chunks_exact(2)
+            .map(|pair| AstEvent::decode(pair[0], pair[1]))
     }
 
     /// 成功した解析が固定 AST 容量を超過した場合に `true` を返す（超過時 `ast_slice()` は空）。
