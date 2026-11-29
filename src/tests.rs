@@ -531,3 +531,39 @@ fn vowel_run_checkpoints_match_uncached_dp() {
         assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos));
     }
 }
+
+#[test]
+fn public_vowel_run_work_is_bounded() {
+    let mut p = Box::new(LojbanParser::new());
+    for n in [1024, 4096, 16384, 65536, 262144] {
+        for pattern in [b"y".as_slice(), b"aiy".as_slice(), b"yya".as_slice()] {
+            let input: Vec<u8> = (0..n).map(|i| pattern[i % pattern.len()]).collect();
+            for rule in [StartRule::Cmavo, StartRule::LojbanText] {
+                let plain = p.parse_bytes(&input, rule);
+                let plain_error = p.limit_error();
+                let plain_work = p.vy_cache.work;
+                let plain_builds = p.vy_cache.builds;
+                let ast = p.parse_bytes_ast(&input, rule);
+                let ast_error = p.limit_error();
+                let ast_work = p.vy_cache.work;
+                let ast_builds = p.vy_cache.builds;
+                assert_eq!((plain, plain_error), (ast, ast_error), "n={n}, {pattern:?}, {rule:?}");
+                if pattern == b"y" && rule == StartRule::Cmavo {
+                    assert_eq!(plain, n as i32);
+                    assert_eq!(plain_error, None);
+                }
+                // Count only vowel/y work, not whole-parser operations. A single
+                // contiguous run fits the fixed checkpoint layout at these sizes.
+                let budget = 1024 * n as u64 + 4096;
+                for (work, builds) in [(plain_work, plain_builds), (ast_work, ast_builds)] {
+                    assert!(work > 0 && work <= budget, "n={n}, {pattern:?}, {rule:?}, work={work}");
+                    assert!(builds <= 1, "n={n}, {pattern:?}, {rule:?}, builds={builds}");
+                    if pattern != b"y" {
+                        assert_eq!(builds, 1, "mixed input must exercise long-run cache");
+                    }
+                }
+                eprintln!("vowel work n={n} pattern={pattern:?} rule={rule:?}: plain={plain_work} ast={ast_work}");
+            }
+        }
+    }
+}
