@@ -140,3 +140,23 @@ python3 scripts/bench_vy_cache.py
 昇格閾値は固定メモリの性能上の選択です。疎な列を少数参照する場合は以前の局所構築と同等の作業量を維持し、高頻度再訪では追加局所構築を許容してから昇格します。密な列を一方向に訪れるだけの入力では昇格の費用が余計になる場合があります。実時間の優劣は負荷・ハードウェアに依存し、CIの測定は単一ランナーの参考値です。
 
 CIでは pre-PR main のNative参照結果（全ASTイベント含む）をJSONスナップショットとして診断Wasmに渡し、同じ共通入力の全結果を直接照合します。診断機能は本番Wasm ABIに追加されません。
+
+
+## PEGからの再生成と独立検証（#5 / #6）
+
+文法の宣言は `grammar/lojban.peg` を規範とし、最適化実装は段階的に再生成可能にする。第一段階では121 selma'o・597語のTrieを `scripts/generate_selmao.py` から生成する。GOhAのgismu例外5語は専用実装の契約として明示検査する。生成物は `src/selmao_generated.rs`。数値IDとTrieノード配置は `grammar/selmao_layout.json` に固定（語彙の所属はPEGから導出）。初回移行では旧配列の内容とノード番号を保持し、ランタイムの認識ロジックを変更しない。
+
+```bash
+python3 scripts/generate_selmao.py --check
+python3 scripts/generate_selmao.py
+# 語彙変更でprefix集合が変わる場合のみ、配置移行を明示
+python3 scripts/generate_selmao.py --refresh-layout
+python3 scripts/test_peg_oracle.py
+python3 scripts/audit_selmao_peg.py --report /tmp/selmao-peg-report.json
+```
+
+独立参照器はPEG式を直接解釈し、正確な規則メモ化・順序付き選択・先読み・貪欲反復を使用する。RustのTrie・音韻最適化・FIRSTマスクを流用しない。全475規則の読み込みと参照解決を検査するが、この段階での実行対象は121 selma'oの字句規則と依存する形態論・音韻論。状態付きZOI注釈は実行時に明示的に未対応とし、純粋PEGへの暗黙の変換はしない。リソース制限・左再帰・空反復も文法拒否と区別する。
+
+各入力に対し成功する全selma'o規則と消費位置を比較する。文法はクラス間の全順序を定義していないため複数成功を曖昧性として報告する。旧版もTrieを使用するのでPEGオラクルではない。旧版・移行直前main・現行版・PEGの4者比較で既存不一致と新規変更を区別し、最小の観測反例と全件JSONを出力する（観測コーパス内最小であり数学的最小ではない）。初回は既存不一致の発見・分類段階とし、新規の移行差分・参照器の未対応はCI失敗とする。既存不一致はレビュー・原因切り分け後に個別修正する。
+
+今後は文字クラス・音韻テーブル、保守的FIRST集合、汎用PEG→Rust AOTコード生成、手書き最適化の同値検証、AST/リソース境界・ZOI拡張の順に移行する。全パーサーの生成・同値性証明は未完了。通常Rust/Wasmには開発用Python依存・実行時文法解釈を導入しない。

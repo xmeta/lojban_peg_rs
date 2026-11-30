@@ -19,6 +19,17 @@ jobs:
       - run: node scripts/test_wasm.mjs
       - run: cargo +stable build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
       - run: node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
+      - name: Independent PEG interpreter semantics
+        run: python3 scripts/test_peg_oracle.py
+      - name: Independent PEG classifier audit
+        timeout-minutes: 5
+        run: python3 scripts/audit_selmao_peg.py --report "$RUNNER_TEMP/selmao-peg-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selmao-peg-report
+          path: ${{ runner.temp }}/selmao-peg-report.json
+          if-no-files-found: ignore
       - name: Differential audit (legacy)
         run: python3 scripts/differential_audit.py --mode legacy
       - name: Differential audit (public multi-run vs pre-PR main)
