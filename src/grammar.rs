@@ -4,7 +4,7 @@
 
 #![allow(non_snake_case, unused_variables, unused_mut, unused_assignments)]
 
-use crate::tables::{has_2_vowels_in_word, mask128_has, selmao::*};
+use crate::tables::{first::*, has_2_vowels_in_word, mask128_has, selmao::*};
 use crate::LojbanParser;
 
 impl LojbanParser {
@@ -967,7 +967,7 @@ impl LojbanParser {
     pub(crate) fn r_fragment(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x978C20CC2B105136u64, 0x01B45A0608948B01u64, sid) {
+            if !mask128_has(FIRST_FRAGMENT, sid) {
                 return -1;
             }
         }
@@ -1191,7 +1191,7 @@ impl LojbanParser {
         }
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x978C200C2B105104u64, 0x01B45A0608940B01u64, sid) {
+            if !mask128_has(FIRST_PRENEX, sid) {
                 return -1;
             }
         }
@@ -1387,7 +1387,7 @@ impl LojbanParser {
     pub(crate) fn r_bridi_tail(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0104B30C2A545105u64, 0x0036521698930B10u64, sid) {
+            if !mask128_has(FIRST_BRIDI_TAIL, sid) {
                 return -1;
             }
         }
@@ -1634,7 +1634,7 @@ impl LojbanParser {
     pub(crate) fn r_bridi_tail_2(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0104B30C2A545105u64, 0x0036521698930B10u64, sid) {
+            if !mask128_has(FIRST_BRIDI_TAIL_2, sid) {
                 return -1;
             }
         }
@@ -1753,7 +1753,7 @@ impl LojbanParser {
     pub(crate) fn r_gek_sentence(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0004A00C2A104104u64, 0x0034520208900B00u64, sid) {
+            if !mask128_has(FIRST_GEK_SENTENCE, sid) {
                 return -1;
             }
         }
@@ -1989,7 +1989,7 @@ impl LojbanParser {
     pub(crate) fn r_terms(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x978C200C2B105104u64, 0x01B45A0608940B01u64, sid) {
+            if !mask128_has(FIRST_TERMS, sid) {
                 return -1;
             }
         }
@@ -2164,7 +2164,7 @@ impl LojbanParser {
     pub(crate) fn r_term(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x978C200C2B105104u64, 0x01B45A0608940B01u64, sid) {
+            if !mask128_has(FIRST_TERM, sid) {
                 return -1;
             }
         }
@@ -2567,7 +2567,7 @@ impl LojbanParser {
     pub(crate) fn r_sumti(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x978C200C2A105104u64, 0x01B45A0608900901u64, sid) {
+            if !mask128_has(FIRST_SUMTI, sid) {
                 return -1;
             }
         }
@@ -2788,7 +2788,7 @@ impl LojbanParser {
     pub(crate) fn r_sumti_3(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x978C200C2A105104u64, 0x01B45A0608900901u64, sid) {
+            if !mask128_has(FIRST_SUMTI_3, sid) {
                 return -1;
             }
         }
@@ -2870,7 +2870,7 @@ impl LojbanParser {
     pub(crate) fn r_sumti_4(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x978C200C2A105104u64, 0x01B45A0608900901u64, sid) {
+            if !mask128_has(FIRST_SUMTI_4, sid) {
                 return -1;
             }
         }
@@ -3023,7 +3023,7 @@ impl LojbanParser {
     pub(crate) fn r_sumti_6(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x9788000000001000u64, 0x0180000400000801u64, sid) {
+            if !mask128_has(FIRST_SUMTI_6, sid) {
                 return -1;
             }
         }
@@ -3789,7 +3789,7 @@ impl LojbanParser {
     pub(crate) fn r_relative_clauses(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000008000000000u64, 0x0000000000008000u64, sid) {
+            if !mask128_has(FIRST_RELATIVE_CLAUSES, sid) {
                 return -1;
             }
         }
@@ -3876,7 +3876,7 @@ impl LojbanParser {
     pub(crate) fn r_relative_clause(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000008000000000u64, 0x0000000000008000u64, sid) {
+            if !mask128_has(FIRST_RELATIVE_CLAUSE, sid) {
                 return -1;
             }
         }
@@ -4035,7 +4035,7 @@ impl LojbanParser {
     pub(crate) fn r_selbri(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x010493002A545005u64, 0x0036521698930B10u64, sid) {
+            if !mask128_has(FIRST_SELBRI, sid) {
                 return -1;
             }
         }
@@ -4141,7 +4141,7 @@ impl LojbanParser {
     pub(crate) fn r_selbri_2(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0100930000441001u64, 0x0002001498130810u64, sid) {
+            if !mask128_has(FIRST_SELBRI_2, sid) {
                 return -1;
             }
         }
@@ -4209,7 +4209,7 @@ impl LojbanParser {
     pub(crate) fn r_selbri_3(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0100930000441001u64, 0x0002001498130810u64, sid) {
+            if !mask128_has(FIRST_SELBRI_3, sid) {
                 return -1;
             }
         }
@@ -4374,7 +4374,7 @@ impl LojbanParser {
     pub(crate) fn r_selbri_5(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0100930000441001u64, 0x0002001498130810u64, sid) {
+            if !mask128_has(FIRST_SELBRI_5, sid) {
                 return -1;
             }
         }
@@ -4470,7 +4470,7 @@ impl LojbanParser {
     pub(crate) fn r_selbri_6(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0100930000441001u64, 0x0002001498130810u64, sid) {
+            if !mask128_has(FIRST_SELBRI_6, sid) {
                 return -1;
             }
         }
@@ -4694,7 +4694,7 @@ impl LojbanParser {
     pub(crate) fn r_tanru_unit_2(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0100910000001001u64, 0x0000000408130810u64, sid) {
+            if !mask128_has(FIRST_TANRU_UNIT_2, sid) {
                 return -1;
             }
         }
@@ -5475,7 +5475,7 @@ impl LojbanParser {
     pub(crate) fn r_quantifier(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000000000000000u64, 0x0000080000100000u64, sid) {
+            if !mask128_has(FIRST_QUANTIFIER, sid) {
                 return -1;
             }
         }
@@ -5623,7 +5623,7 @@ impl LojbanParser {
     pub(crate) fn r_mex(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0304E20CAA545104u64, 0x00375A1698D03988u64, sid) {
+            if !mask128_has(FIRST_MEX, sid) {
                 return -1;
             }
         }
@@ -5707,7 +5707,7 @@ impl LojbanParser {
     pub(crate) fn r_mex_1(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0304E20C2A545104u64, 0x00375A1698D03988u64, sid) {
+            if !mask128_has(FIRST_MEX_1, sid) {
                 return -1;
             }
         }
@@ -5784,7 +5784,7 @@ impl LojbanParser {
     pub(crate) fn r_mex_2(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0304E20C2A545104u64, 0x00375A1698D03988u64, sid) {
+            if !mask128_has(FIRST_MEX_2, sid) {
                 return -1;
             }
         }
@@ -5967,7 +5967,7 @@ impl LojbanParser {
     pub(crate) fn r_rp_expression(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0304600C2A105104u64, 0x00345A0608902980u64, sid) {
+            if !mask128_has(FIRST_RP_EXPRESSION, sid) {
                 return -1;
             }
         }
@@ -6030,7 +6030,7 @@ impl LojbanParser {
     pub(crate) fn r_operator(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000820000000000u64, 0x0001000008001808u64, sid) {
+            if !mask128_has(FIRST_OPERATOR, sid) {
                 return -1;
             }
         }
@@ -6187,7 +6187,7 @@ impl LojbanParser {
     pub(crate) fn r_operator_1(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000820000000000u64, 0x0001000008001808u64, sid) {
+            if !mask128_has(FIRST_OPERATOR_1, sid) {
                 return -1;
             }
         }
@@ -6316,7 +6316,7 @@ impl LojbanParser {
     pub(crate) fn r_operator_2(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000800000000000u64, 0x0001000008001808u64, sid) {
+            if !mask128_has(FIRST_OPERATOR_2, sid) {
                 return -1;
             }
         }
@@ -6409,7 +6409,7 @@ impl LojbanParser {
     pub(crate) fn r_mex_operator(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000000000000000u64, 0x0001000008001808u64, sid) {
+            if !mask128_has(FIRST_MEX_OPERATOR, sid) {
                 return -1;
             }
         }
@@ -6676,7 +6676,7 @@ impl LojbanParser {
     pub(crate) fn r_operand(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0304600C2A105104u64, 0x00345A0608902980u64, sid) {
+            if !mask128_has(FIRST_OPERAND, sid) {
                 return -1;
             }
         }
@@ -6801,7 +6801,7 @@ impl LojbanParser {
     pub(crate) fn r_operand_1(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0304600C2A105104u64, 0x00345A0608902980u64, sid) {
+            if !mask128_has(FIRST_OPERAND_1, sid) {
                 return -1;
             }
         }
@@ -6860,7 +6860,7 @@ impl LojbanParser {
     pub(crate) fn r_operand_2(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0304600C2A105104u64, 0x00345A0608902980u64, sid) {
+            if !mask128_has(FIRST_OPERAND_2, sid) {
                 return -1;
             }
         }
@@ -6947,7 +6947,7 @@ impl LojbanParser {
     pub(crate) fn r_operand_3(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0304600C2A105104u64, 0x00345A0608902980u64, sid) {
+            if !mask128_has(FIRST_OPERAND_3, sid) {
                 return -1;
             }
         }
@@ -7447,7 +7447,7 @@ impl LojbanParser {
     pub(crate) fn r_lerfu_string(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0100000000001000u64, 0x0000000400000000u64, sid) {
+            if !mask128_has(FIRST_LERFU_STRING, sid) {
                 return -1;
             }
         }
@@ -7520,7 +7520,7 @@ impl LojbanParser {
     pub(crate) fn r_lerfu_word(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0100000000001000u64, 0x0000000400000000u64, sid) {
+            if !mask128_has(FIRST_LERFU_WORD, sid) {
                 return -1;
             }
         }
@@ -7607,7 +7607,7 @@ impl LojbanParser {
     pub(crate) fn r_ek(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000000000000002u64, 0x0000000008000200u64, sid) {
+            if !mask128_has(FIRST_EK, sid) {
                 return -1;
             }
         }
@@ -7679,7 +7679,7 @@ impl LojbanParser {
     pub(crate) fn r_gihek(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000004000000000u64, 0x0000000008000200u64, sid) {
+            if !mask128_has(FIRST_GIHEK, sid) {
                 return -1;
             }
         }
@@ -7751,7 +7751,7 @@ impl LojbanParser {
     pub(crate) fn r_jek(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000080000000000u64, 0x0000000008000200u64, sid) {
+            if !mask128_has(FIRST_JEK, sid) {
                 return -1;
             }
         }
@@ -7823,7 +7823,7 @@ impl LojbanParser {
     pub(crate) fn r_joik(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000200800000100u64, 0x0000000008000000u64, sid) {
+            if !mask128_has(FIRST_JOIK, sid) {
                 return -1;
             }
         }
@@ -7922,7 +7922,7 @@ impl LojbanParser {
     pub(crate) fn r_interval(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000000000000100u64, 0x0000000008000000u64, sid) {
+            if !mask128_has(FIRST_INTERVAL, sid) {
                 return -1;
             }
         }
@@ -7973,7 +7973,7 @@ impl LojbanParser {
     pub(crate) fn r_joik_ek(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000200800000102u64, 0x0000000008000200u64, sid) {
+            if !mask128_has(FIRST_JOIK_EK, sid) {
                 return -1;
             }
         }
@@ -8059,7 +8059,7 @@ impl LojbanParser {
     pub(crate) fn r_joik_jek(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000280800000100u64, 0x0000000008000200u64, sid) {
+            if !mask128_has(FIRST_JOIK_JEK, sid) {
                 return -1;
             }
         }
@@ -8145,7 +8145,7 @@ impl LojbanParser {
     pub(crate) fn r_gek(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0004200C2A104104u64, 0x0034520208900900u64, sid) {
+            if !mask128_has(FIRST_GEK, sid) {
                 return -1;
             }
         }
@@ -8285,7 +8285,7 @@ impl LojbanParser {
     pub(crate) fn r_guhek(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000020000000000u64, 0x0000000008000000u64, sid) {
+            if !mask128_has(FIRST_GUHEK, sid) {
                 return -1;
             }
         }
@@ -8430,7 +8430,7 @@ impl LojbanParser {
     pub(crate) fn r_tag(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x000400002A104004u64, 0x0034520208900900u64, sid) {
+            if !mask128_has(FIRST_TAG, sid) {
                 return -1;
             }
         }
@@ -8500,7 +8500,7 @@ impl LojbanParser {
     pub(crate) fn r_stag(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x000400002A104004u64, 0x0034520208900900u64, sid) {
+            if !mask128_has(FIRST_STAG, sid) {
                 return -1;
             }
         }
@@ -8633,7 +8633,7 @@ impl LojbanParser {
     pub(crate) fn r_tense_modal(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x000400002A104004u64, 0x0034520208900900u64, sid) {
+            if !mask128_has(FIRST_TENSE_MODAL, sid) {
                 return -1;
             }
         }
@@ -8761,7 +8761,7 @@ impl LojbanParser {
     pub(crate) fn r_simple_tense_modal(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x000400000A104004u64, 0x0034520208900900u64, sid) {
+            if !mask128_has(FIRST_SIMPLE_TENSE_MODAL, sid) {
                 return -1;
             }
         }
@@ -9020,7 +9020,7 @@ impl LojbanParser {
     pub(crate) fn r_time(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000000000000000u64, 0x0034000200900000u64, sid) {
+            if !mask128_has(FIRST_TIME, sid) {
                 return -1;
             }
         }
@@ -9484,7 +9484,7 @@ impl LojbanParser {
     pub(crate) fn r_space(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x000000000A000000u64, 0x0000520000000100u64, sid) {
+            if !mask128_has(FIRST_SPACE, sid) {
                 return -1;
             }
         }
@@ -9819,7 +9819,7 @@ impl LojbanParser {
     pub(crate) fn r_space_interval(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000000008000000u64, 0x0000500000000000u64, sid) {
+            if !mask128_has(FIRST_SPACE_INTERVAL, sid) {
                 return -1;
             }
         }
@@ -9980,7 +9980,7 @@ impl LojbanParser {
     pub(crate) fn r_interval_property(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000000000000000u64, 0x0004000200100000u64, sid) {
+            if !mask128_has(FIRST_INTERVAL_PROPERTY, sid) {
                 return -1;
             }
         }
@@ -10081,7 +10081,7 @@ impl LojbanParser {
     pub(crate) fn r_free(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0100000000441000u64, 0x0002001490100000u64, sid) {
+            if !mask128_has(FIRST_FREE, sid) {
                 return -1;
             }
         }
@@ -10619,7 +10619,7 @@ impl LojbanParser {
     pub(crate) fn r_vocative(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000000000440000u64, 0x0000000000000000u64, sid) {
+            if !mask128_has(FIRST_VOCATIVE, sid) {
                 return -1;
             }
         }
@@ -10817,7 +10817,7 @@ impl LojbanParser {
     pub(crate) fn r_indicator(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
             let sid = self.classify_selmao(s, pos).0;
-            if !mask128_has(0x0000000200202000u64, 0x0000010000000000u64, sid) {
+            if !mask128_has(FIRST_INDICATOR, sid) {
                 return -1;
             }
         }

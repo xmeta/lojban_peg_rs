@@ -9,6 +9,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Check generated selma'o tables
+        run: python3 scripts/generate_selmao.py --check
+      - name: Check generated phonology tables and independent PEG membership
+        run: |
+          python3 scripts/generate_phonology.py --check
+          python3 scripts/test_generate_phonology.py
+      - name: Check generated FIRST masks
+        run: |
+          python3 scripts/generate_first.py --check --report "$RUNNER_TEMP/first-report.json"
+          python3 scripts/test_generate_first.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-analysis-report
+          path: ${{ runner.temp }}/first-report.json
+          if-no-files-found: ignore
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
       - name: Formatting
         run: cargo +stable fmt --check
@@ -23,12 +39,23 @@ jobs:
       - run: node scripts/test_wasm.mjs
       - run: cargo +stable build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
       - run: node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
+      - name: Independent PEG interpreter semantics
+        run: python3 scripts/test_peg_oracle.py
+      - name: Independent PEG classifier audit
+        timeout-minutes: 5
+        run: python3 scripts/audit_selmao_peg.py --report "$RUNNER_TEMP/selmao-peg-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selmao-peg-report
+          path: ${{ runner.temp }}/selmao-peg-report.json
+          if-no-files-found: ignore
       - name: Differential audit (legacy)
         run: python3 scripts/differential_audit.py --mode legacy
       - name: Differential audit (public multi-run vs pre-PR main)
         run: python3 scripts/differential_audit.py --mode pr10-base --snapshot "$RUNNER_TEMP/vy-public-reference.json"
       - name: Differential audit (unpruned)
-        run: python3 scripts/differential_audit.py --mode unpruned
+        run: python3 scripts/differential_audit.py --mode unpruned --lexical-report "$RUNNER_TEMP/selmao-peg-report.json"
       - name: Worker protocol regression
         run: node scripts/test_worker.mjs
       - name: Recursion limit diagnostics

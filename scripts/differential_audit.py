@@ -112,6 +112,11 @@ def corpus(mode, pairs):
         for sample in (b"\xff", b"mi\x80klama", b"zoi gy \xff gy"):
             cases.add((rule, sample))
     if mode == "unpruned":
+        # Boundary regressions: a vowel need not constitute a nucleus.
+        for gate in ("saiy", "sauy", "siiy", "siuy", "suiy", "suuy", "buiy", "buuy"):
+            for value in (gate, gate.upper()):
+                for text in (value, "mi "+value+" klama", "zo "+value+" cu valsi", "mi"+value+"do"):
+                    cases.add((0, text))
         for start in ("mi", "le gerku", "zo y", "zoi gy hello gy", "la .djan."):
             for gate in ("si", "sa", "su", "ba'e", "za'e", "zei", "bu", "zo'u",
                          "ba,'e", "zo,'u", "SI", "SU"):
@@ -130,13 +135,32 @@ def main():
     ap.add_argument("--pairs", type=int, default=1000)
     ap.add_argument("--report-only", action="store_true", help="report differences without failing CI")
     ap.add_argument("--snapshot", type=pathlib.Path, help="write pre-PR native reference results for Wasm validation")
+    ap.add_argument("--lexical-report", type=pathlib.Path, help="contextualize corrected lexical cases in unpruned comparison")
     args = ap.parse_args()
+    if args.lexical_report and args.mode != "unpruned":
+        ap.error("--lexical-report requires unpruned mode")
     if args.snapshot and args.mode != "pr10-base":
         ap.error("--snapshot requires pr10-base")
     if args.mode == "pr10-base":
         cases = [(0, line) for line in (ROOT / "scripts/vy_public_cases.txt").read_bytes().splitlines()]
     else:
         cases = corpus(args.mode, args.pairs)
+    contextual = set()
+    if args.lexical_report:
+        report = json.loads(args.lexical_report.read_text(encoding="utf-8"))
+        corrected = [item for item in report["findings"] if item["status"] == "corrected_legacy"]
+        if len(corrected) != report["counts"].get("corrected_legacy", 0) or not corrected:
+            raise ValueError("missing corrected lexical cases")
+        for item in corrected:
+            raw = bytes.fromhex(item["hex"])
+            suffix = raw[item["position"]:]
+            for word in {raw, suffix}:
+                for value in (word, b"mi "+word+b" klama", b"zo "+word+b" cu valsi",
+                              b"lu "+word+b" li'u cu valsi", b"mi"+word+b"do"):
+                    contextual.add((0, value))
+                contextual.add((6, word))
+        cases = sorted(set(cases) | contextual)
+        print(f"Contextualized {len(corrected)} lexical corrections: {len(contextual)} public API cases")
     payload = "".join(f"{rule}\t{value.hex()}\n" for rule, value in cases)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
@@ -177,6 +201,16 @@ def main():
     if any(len(out) != len(cases) for out in outputs):
         raise RuntimeError("Unexpected runner output count")
     differences = [(case, a, b) for case, a, b in zip(cases, *outputs) if a != b]
+    if contextual:
+        # Check plain/AST result and limit parity in the actual public parser.
+        # This comparison uses the gate-disabled Rust implementation, not
+        # an independent syntax oracle. It does not assert legacy equality.
+        for case, output in zip(cases, outputs[0]):
+            if case in contextual:
+                plain, plain_limit, ast, ast_limit, truncated, events = output.split("\t")
+                if (plain, plain_limit) != (ast, ast_limit):
+                    raise AssertionError(f"plain/AST mismatch: {case!r}: {output}")
+        print(f"Contextual public API differences: {sum(case in contextual for case, _, _ in differences)}")
     for case, a, b in differences[:30]:
         print(f"{case!r}\n  current: {a[:500]}\n  reference: {b[:500]}")
     if args.snapshot and not differences:

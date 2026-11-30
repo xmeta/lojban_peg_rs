@@ -91,6 +91,17 @@ impl LojbanParser {
                     while k > 0 {
                         k -= 1;
                         let (sid, end) = cands[k];
+                        // PEG: &cmavo (long / short) &post_word commits to
+                        // the first matching spelling, even if the boundary
+                        // subsequently fails. The generator verifies that
+                        // same-class strict prefixes occur longest first.
+                        // Other classes remain independent candidates.
+                        if cands[k + 1..ncand]
+                            .iter()
+                            .any(|&(long_sid, _)| long_sid == sid)
+                        {
+                            continue;
+                        }
                         let eu = end as usize;
                         if eu == len || (CHAR_FLAGS[s[eu] as usize] & F_SPACE) != 0 {
                             res_sid = sid;

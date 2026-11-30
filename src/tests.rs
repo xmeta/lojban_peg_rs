@@ -994,3 +994,124 @@ fn ast_events_decode_names_for_simple_sentence() {
     assert!(leaf("gismu", 12), "zarci");
     assert!(events.iter().all(|e| e.rule_name().is_some()));
 }
+
+#[test]
+fn selmao_ordered_choice_does_not_backtrack_after_boundary_failure() {
+    use crate::tables::selmao::*;
+    let mut p = Box::new(LojbanParser::new());
+    for (bad, long, short, sid) in [
+        ("deiy", "dei", "de", SELMAO_KOhA),
+        ("faiy", "fai", "fa", SELMAO_FA),
+        ("laiy", "lai", "la", SELMAO_LA),
+        ("leiy", "lei", "le", SELMAO_LE),
+        ("paiy", "pai", "pa", SELMAO_PA),
+    ] {
+        for input in [bad.to_string(), bad.to_ascii_uppercase(), format!("{bad} ")] {
+            p.begin_generation();
+            p.vy_cache.clear();
+            p.limit_error = None;
+            assert_eq!(p.classify_selmao(input.as_bytes(), 0), (0, -1), "{input}");
+            assert_eq!(p.limit_error(), None);
+        }
+        for good in [long, short] {
+            p.begin_generation();
+            p.vy_cache.clear();
+            assert_eq!(
+                p.classify_selmao(good.as_bytes(), 0),
+                (sid, good.len() as i32),
+                "{good}"
+            );
+        }
+    }
+}
+
+#[test]
+fn erasure_scan_is_conservative_against_all_position_classifier() {
+    use crate::tables::selmao::*;
+    let mut scanner = Box::new(LojbanParser::new());
+    let mut reference = Box::new(LojbanParser::new());
+    let mut cases = Vec::new();
+    let alphabet = b"aeiouyAEIOUYhH',. bklsz\0\xff";
+    for gate in [
+        "sa", "si", "su", "bu", "zei", "ba'e", "za'e", "zo'u", "BAhE", "ZAhE", "ZOhU", "ba,'e",
+        "za,H e", "zo,hu",
+    ] {
+        for prefix in ["", "mi ", "zo ", "klama"] {
+            let stem = format!("{prefix}{gate}").into_bytes();
+            cases.push(stem.clone());
+            for &a in alphabet {
+                let mut value = stem.clone();
+                value.push(a);
+                cases.push(value.clone());
+                for &b in alphabet {
+                    let mut pair = value.clone();
+                    pair.push(b);
+                    cases.push(pair);
+                }
+            }
+        }
+    }
+    for input in [
+        b"mi si do sa mi su ba'e zo y bu zei zo'u".as_slice(),
+        b"SA SI SU BU ZEI BAHE ZAHE ZOHU",
+        b"zoi gy sa si su bu zei ba'e zo'u gy",
+        b"mi klama",
+    ] {
+        cases.push(input.to_vec());
+    }
+    let ids = [
+        SELMAO_SA,
+        SELMAO_SI,
+        SELMAO_SU,
+        SELMAO_BAhE,
+        SELMAO_BU,
+        SELMAO_ZEI,
+        SELMAO_ZOhU,
+    ];
+    let mut failures = Vec::new();
+    for value in &cases {
+        reference.begin_generation();
+        reference.vy_cache.clear();
+        reference.limit_error = None;
+        reference.recursion_depth = 0;
+        let mut last = [-1; 7];
+        for pos in 0..value.len() {
+            let (sid, _) = reference.classify_selmao(value, pos as i32);
+            assert_eq!(reference.limit_error(), None, "reference limit: {value:?}");
+            if let Some(i) = ids.iter().position(|&id| id == sid) {
+                last[i] = pos as i32;
+            }
+        }
+        scanner.begin_generation();
+        scanner.vy_cache.clear();
+        scanner.limit_error = None;
+        scanner.recursion_depth = 0;
+        scanner.last_sa = -1;
+        scanner.last_si = -1;
+        scanner.last_su = -1;
+        scanner.last_bahe = -1;
+        scanner.last_bu = -1;
+        scanner.last_zei = -1;
+        scanner.last_zohu = -1;
+        scanner.scan_erasures(value);
+        let got = [
+            scanner.last_sa,
+            scanner.last_si,
+            scanner.last_su,
+            scanner.last_bahe,
+            scanner.last_bu,
+            scanner.last_zei,
+            scanner.last_zohu,
+        ];
+        if got.iter().zip(last).any(|(&a, b)| a < b) && failures.len() < 20 {
+            failures.push((value.clone(), got, last));
+        }
+        assert_eq!(scanner.last_pre, got[0].max(got[1]).max(got[3]));
+        assert_eq!(scanner.last_guard, scanner.last_pre.max(got[4]).max(got[5]));
+    }
+    eprintln!("Erasure scan audit: {} inputs", cases.len());
+    assert!(
+        failures.is_empty(),
+        "scanner false negatives (first 20): {failures:?}"
+    );
+}
