@@ -1,0 +1,118 @@
+{
+  "guarded_rules": [
+    "fragment",
+    "prenex",
+    "bridi_tail",
+    "bridi_tail_2",
+    "gek_sentence",
+    "terms",
+    "term",
+    "sumti",
+    "sumti_3",
+    "sumti_4",
+    "sumti_6",
+    "relative_clauses",
+    "relative_clause",
+    "selbri",
+    "selbri_2",
+    "selbri_3",
+    "selbri_5",
+    "selbri_6",
+    "tanru_unit_2",
+    "quantifier",
+    "mex",
+    "mex_1",
+    "mex_2",
+    "rp_expression",
+    "operator",
+    "operator_1",
+    "operator_2",
+    "mex_operator",
+    "operand",
+    "operand_1",
+    "operand_2",
+    "operand_3",
+    "lerfu_string",
+    "lerfu_word",
+    "ek",
+    "gihek",
+    "jek",
+    "joik",
+    "interval",
+    "joik_ek",
+    "joik_jek",
+    "gek",
+    "guhek",
+    "tag",
+    "stag",
+    "tense_modal",
+    "simple_tense_modal",
+    "time",
+    "space",
+    "space_interval",
+    "interval_property",
+    "free",
+    "vocative",
+    "indicator"
+  ],
+  "assumptions": {
+    "pre_clause": {
+      "expression": "sa_clause? si_clause? BAhE_clause*",
+      "first": [],
+      "nullable": true,
+      "reason": "No SA/SI/BAhE at or after pos when pos > last_guard."
+    },
+    "BRIVLA": {
+      "expression": "gismu / lujvo / fuhivla",
+      "first": [
+        "OTHER",
+        "GOhA"
+      ],
+      "nullable": false,
+      "reason": "Content words are non-selmao except broda..brodu; conditional on lexical disjointness."
+    },
+    "CMEVLA": {
+      "expression": "cmevla",
+      "first": [
+        "OTHER"
+      ],
+      "nullable": false,
+      "reason": "Name words are non-selmao; conditional on lexical disjointness."
+    },
+    "BY_clause": {
+      "expression": "pre_clause (bu_clause / BY / ybu) post_clause",
+      "first": [
+        "BY"
+      ],
+      "nullable": false,
+      "reason": "No BU or ZEI at or after pos when pos > last_guard; ybu and bu_clause excluded."
+    },
+    "zei_clause": {
+      "expression": "(!ZEI !BU any_word) bu_tail? zei_tail",
+      "first": [],
+      "nullable": false,
+      "reason": "Requires ZEI."
+    },
+    "bu_clause": {
+      "expression": "(!ZEI !BU any_word) zei_tail? bu_tail",
+      "first": [],
+      "nullable": false,
+      "reason": "Requires BU."
+    },
+    "ybu": {
+      "expression": "Y_clause BU_clause",
+      "first": [],
+      "nullable": false,
+      "reason": "Requires BU."
+    }
+  },
+  "gate_lexical_rules": {
+    "SA": "&cmavo ( s a ) &post_word",
+    "SI": "&cmavo ( s i ) &post_word",
+    "SU": "&cmavo ( s u ) &post_word",
+    "BAhE": "&cmavo ( b a h e / z a h e ) &post_word",
+    "BU": "&cmavo ( b u ) &post_word",
+    "ZEI": "&cmavo ( z e i ) &post_word",
+    "ZOhU": "&cmavo ( z o h u ) &post_word"
+  }
+}

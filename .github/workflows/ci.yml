@@ -15,6 +15,8 @@ jobs:
         run: |
           python3 scripts/generate_phonology.py --check
           python3 scripts/test_generate_phonology.py
+      - name: Check generated FIRST masks
+        run: python3 scripts/generate_first.py --check --report "$RUNNER_TEMP/first-report.json"
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
       - name: Rust tests (including deterministic work regressions)
         timeout-minutes: 5

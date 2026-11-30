@@ -22,6 +22,10 @@ pub(crate) struct TrieNode {
 
 include!("selmao_generated.rs");
 
+pub(crate) mod first {
+    include!("first_generated.rs");
+}
+
 /// 128-bit FIRST-SET ビットマスクに `sid` が含まれるか判定する。
 #[inline(always)]
 pub(crate) const fn mask128_has(lo: u64, hi: u64, sid: u8) -> bool {
