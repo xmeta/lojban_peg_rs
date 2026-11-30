@@ -121,3 +121,11 @@ Rust単体テスト5件とWasm ASTテストを追加。単独開始規則の正�
 - **ゴールデン回帰検証（全283ケース）**: 改善前後で通常パース結果・AST パース結果・AST イベント長・FNV-1a ハッシュ・エラー状態が 283/283 完全一致（差分 0 件）。
 - **ネイティブテスト (`cargo test --release --locked`)**: 単体 17 件・CLI 2 件・統合 3 件の全 22 件合格、コンパイラ警告 0 件。
 - **Wasm テスト (`node scripts/test_wasm.mjs`)**: `release` および `wasm-size` 両プロファイルでビルドし、双方とも ABI・原子 AST 回帰テストに合格。
+
+
+## v1.1.0 AST 規則名（2026-11-29）
+
+- 生成器は AST 規則 ID を「AST を記録する187規則の名前の ASCII 順」で割り当てている。`grammar.rs` / `phonology.rs` の `ast_push_enter/exit/leaf` と `eval_selmao(_clause)` の全 ID リテラルを、関数名（`_impl`/`_fslow`/`_slow`/`_recognize` 除去）または `SELMAO_*` 名と照合し、187件すべてが表と一致し欠番・重複がないことを確認した。同じ走査を `ast_rule_names_match_generated_code` として常設し、再生成時のずれを検出する。
+- AST イベント形式・ID・既存 Wasm エクスポートは変更なし。追加エクスポートは `ast_rule_count`, `ast_rule_name_ptr`, `ast_rule_name_len`。
+- release プロファイルの `panic = "abort"` を削除: ベンチマーク（400段落・108,394 B）は計測ノイズ内で同等、ネイティブバイナリ +4.5 KB、Wasm（release・wasm-size）はバイト単位で同一。
+- `cargo fmt --check`、clippy（native `--all-targets`・Wasm lib、`-D warnings`）、`cargo test --release --locked`（単体26・統合3・CLI 6）、`node scripts/test_wasm.mjs`（両プロファイル）、`node scripts/test_worker.mjs`、Chromium での構文木表示を確認。`scripts/test_browser.py` は Python 版 Playwright がない環境のため未実行（CI で実行）。

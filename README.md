@@ -1,4 +1,4 @@
-# lojban_peg_rs 1.0.2
+# lojban_peg_rs 1.1.0
 
 475規則のロジバンPEG文法（`grammar/lojban.peg`）を事前コンパイルした Rust パーサーです。外部クレートに依存せず、ネイティブ CLI・ライブラリと `no_std` WebAssembly ライブラリを提供します。
 
@@ -10,6 +10,13 @@
 - SA/SI/SUの枝刈りには、生成済み字句規則による事前探索を用います。探索中のリソース上限に達した候補は保守的に保持します。
 - 再帰循環に上限（既定128ガード通過）を設定し、段落列の直接末尾再帰を反復化しました。入れ子のAST形式は維持します。再帰上限はスタックサイズの保証ではありません。
 - パーサー本体の解析中にはヒープ確保を行いません。CLI・呼び出し側の入力管理には割り当てがあり得ます。固定キャッシュ以外にもAST・状態・呼び出しスタックを使用します。
+
+### v1.1.0 の変更点
+
+- AST の規則 ID を規則名に変換する公開APIを追加しました（`AST_RULE_NAMES`, `ast_rule_name`, `ast_rule_id`, `AstEvent`, `LojbanParser::ast_events`）。ID は生成器の割り当て（AST を記録する187規則の名前の ASCII 順）をそのまま使い、既存の AST 形式・ID は変更しません。生成済みコード中の全 ID リテラルと表の一致をテストで検査します。
+- CLI に `--ast` を追加しました。受理時に構文木を規則名・バイト範囲・原文付きで出力します。
+- Wasm に `ast_rule_count`, `ast_rule_name_ptr`, `ast_rule_name_len` を追加し、Webデモで「構文木を表示」を選ぶと構文木を表示します。
+- `cargo test` 時の出力ファイル名衝突警告（cargo#6313）を解消するため、release プロファイルの `panic = "abort"` を外しました。Wasm 出力は同一です。CI に `cargo fmt --check` と clippy（native・Wasm）を追加しました。
 
 ### v1.0.2 の修正
 
@@ -24,13 +31,14 @@ cargo test --release --locked
 cargo run --release -- --bench
 cargo run --release -- "mi klama le zarci"
 cargo run --release -- "klama" gismu
+cargo run --release -- --ast "mi klama le zarci"
 printf 'mi klama le zarci\nmi dlama\n' | cargo run --release -- --stdin
 printf 'klama\nmi\n' | cargo run --release -- --stdin gismu
 ```
 
-既存の283入力ケース、108,394バイトの400段落テスト、既存の回帰テストを維持しています。ライブラリ回帰テスト17件（v1.0.1の12件と今回の5件）、CLIテスト2件、Wasm ABIテストを収録しています。
+既存の283入力ケース、108,394バイトの400段落テスト、既存の回帰テストを維持しています。ライブラリ単体テスト26件、統合テスト3件、CLIテスト6件、Wasm ABIテストを収録しています。
 
-CLI単文モードの終了コードは受理=0、文法拒否=1、引数・リソースエラー=2です。標準入力モードは行ごとに `OK` / `FAIL` / `LIMIT` を返します。`--stdin [rule]` で開始規則を指定できます。文法拒否とリソース制限を区別してください。
+CLI単文モードの終了コードは受理=0、文法拒否=1、引数・リソースエラー=2です。`--ast` で構文木が固定AST容量を超えた場合も 2 です。標準入力モードは行ごとに `OK` / `FAIL` / `LIMIT` を返します。`--stdin [rule]` で開始規則を指定できます。文法拒否とリソース制限を区別してください。
 
 ## ライブラリAPI
 
@@ -46,12 +54,17 @@ assert_eq!(end, input.len() as i32);
 assert!(!parser.ast_truncated());
 let events = parser.ast_slice();
 assert!(!events.is_empty());
+// 規則名付きで復号する
+let root = parser.ast_events().next().unwrap();
+assert_eq!(root.rule_name(), Some("text"));
+assert!(!root.is_exit);
+assert_eq!(lojban_peg_rs::ast_rule_id("gismu"), Some(137));
 ```
 
 - `parse` / `parse_bytes` / `parse_bytes_ast` は消費したバイト位置を返し、失敗時は -1 です。部分一致が許される開始規則もあるため、完全一致は `end >= 0 && end as usize == input.len()` で確認してください。
 - `limit_error()` が `Some` の場合は文法拒否ではなくリソース制限です。`set_recursion_limit()` は十分なスタックを確保した呼び出し側でのみ変更してください。深い入力では正しい文でも制限に達し得ます。
 - `max_pos()` は投機的な規則を含む最遠成功位置であり、厳密なエラー箇所とは限りません。
-- ASTは `(rule_id << 1 | exit_bit, byte_position)` の `u32` ペア列です。`exit_bit=0` が開始、`1` が終了です。`ast_truncated()` が真なら構文解析自体は成功していても `ast_slice()` は空です。次の解析で状態はリセットされます。
+- ASTは `(rule_id << 1 | exit_bit, byte_position)` の `u32` ペア列です。`exit_bit=0` が開始、`1` が終了です。`ast_events()` は同じ列を `AstEvent` として返し、`ast_rule_name(id)` で規則名（0〜186）を得られます。大文字の selma'o 名（`KOhA` など）は該当 cmavo 語のリーフです。`ast_truncated()` が真なら構文解析自体は成功していても `ast_slice()` は空です。次の解析で状態はリセットされます。
 
 ## WebAssembly (`wasm32-unknown-unknown`)
 
@@ -66,7 +79,7 @@ python3 -m http.server 8000
 # http://localhost:8000/web/index.html
 ```
 
-既存のWasmエクスポート `input_ptr`, `input_cap`, `memo_bytes`, `max_pos`, `ast_ptr`, `ast_len`, `ast_truncated`, `parse`, `parse_ast` を維持しました。新しい `parse_error()` は 0=なし、1=入力長不正、2=再帰上限、3=不明な開始規則を返します。文法拒否は `parse_error()==0` かつ解析結果が不一致です。`ast_len` の単位は `u32` 要素数、`input_cap` と位置の単位はバイトです。
+既存のWasmエクスポート `input_ptr`, `input_cap`, `memo_bytes`, `max_pos`, `ast_ptr`, `ast_len`, `ast_truncated`, `parse`, `parse_ast` を維持しました。新しい `parse_error()` は 0=なし、1=入力長不正、2=再帰上限、3=不明な開始規則を返します。`ast_rule_count()`・`ast_rule_name_ptr(id)`・`ast_rule_name_len(id)` で規則名（ASCII）を読めます（範囲外の ID では 0 / -1）。文法拒否は `parse_error()==0` かつ解析結果が不一致です。`ast_len` の単位は `u32` 要素数、`input_cap` と位置の単位はバイトです。
 
 入力コピー前に必ず `input_cap()`（256 KiB）を確認してください。Wasm側は単一インスタンス・同期呼び出しを前提とし、解析中の入力書き換えや並行実行は非対応です。
 
