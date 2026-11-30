@@ -1,0 +1,44 @@
+import unittest
+from pathlib import Path
+from peg_oracle import Grammar, Unsupported, lexical_rules, lexical_words
+
+ROOT = Path(__file__).resolve().parents[1]
+
+class PegSemantics(unittest.TestCase):
+    def test_ordered_choice_is_not_longest_or_backtracking(self):
+        g = Grammar("s <- ([a] / [a] [b]) [c]\nt <- [a] / [a] [b]")
+        p = g.parser(b"abc")
+        self.assertEqual(p.rule("s"), -1)
+        self.assertEqual(p.rule("t"), 1)
+
+    def test_predicates_and_possessive_repetition(self):
+        g = Grammar("s <- &([a] [b]) ![b] [a] [b]? !.\nt <- [a]* [a]\nu <- [a]+")
+        self.assertEqual(g.parser(b"ab").rule("s"), 2)
+        self.assertEqual(g.parser(b"aa").rule("t"), -1)
+        self.assertEqual(g.parser(b"").rule("u"), -1)
+
+    def test_classes_and_offsets(self):
+        g = Grammar("a <- [aA] ; h <- ['hH]\ns <- a h [.\\t\\n\\r?!\\u0020]")
+        self.assertEqual(g.parser(b"xxAH\n").rule("s", 2), 5)
+        self.assertEqual(g.parser(b"a'\xff").rule("s"), -1)
+
+    def test_fail_closed(self):
+        for source in ("s <- missing", "s <- [a]\ns <- [b]", "s <- $"):
+            with self.assertRaises(ValueError):
+                Grammar(source)
+        for source in ("s <- s", "s <- (&[a])*", "s <- [a] #: PUSH"):
+            with self.assertRaises(Unsupported):
+                Grammar(source).parser(b"a").rule("s")
+
+    def test_repository_grammar(self):
+        g = Grammar((ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"))
+        self.assertEqual(len(g.rules), 475)
+        self.assertEqual(len(lexical_rules(g)), 121)
+        self.assertEqual(len(lexical_words(g)), 602)
+        for word, rule in [(b"mi", "KOhA"), (b"BAhE", "BAhE"), (b"broda", "GOhA"), (b"zo", "ZO")]:
+            self.assertEqual(g.parser(word).rule(rule), len(word))
+        self.assertEqual(g.parser(b"mi ").rule("KOhA"), 2)
+        self.assertEqual(g.parser(b"mi").rule("ZO"), -1)
+
+if __name__ == "__main__":
+    unittest.main()
