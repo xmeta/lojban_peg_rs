@@ -91,6 +91,16 @@ python3 scripts/build_playground.py
 
 プレイグラウンドは解析をメインスレッドで同期実行します（`web/index.html` のような Worker・タイムアウトはありません）。
 
+### GitHub Pages（公開専用リポジトリ）
+
+公開先: [Playground](https://xmeta.github.io/lojban-playground/)（[/web/playground.html](https://xmeta.github.io/lojban-playground/web/playground.html) も同じ内容）。
+
+この開発リポジトリは非公開のまま維持する。公開先 `xmeta/lojban-playground` の Settings → Pages → Source を **Deploy from a branch**、Branch を **main /docs** に設定する。
+
+初回のみ、GitHub の fine-grained personal access token を発行する（対象は `xmeta/lojban-playground` のみ、Contents: Read and write、その他は既定の最小権限）。この非公開リポジトリの Settings → Secrets and variables → Actions に `PLAYGROUND_PUBLISH_TOKEN` として保存する。トークンを公開リポジトリやソースに記載しない。
+
+main への push または Actions の **Publish playground** の main での手動実行により、release Wasm の ABI テスト、既存の Chromium Playground テストを実行し、合格した自己完結 HTML のみを公開先の `docs/index.html` と `docs/web/playground.html` に転送する。PR ではビルド・テストのみ行い、公開用トークンは使用しない。公開側の Pages は更新コミットから配信される。Rust ソース・Git 履歴・文法ファイル・認証情報は転送しない。公開 Wasm は解析・逆コンパイル可能であることに注意する。ローカル版およびオフライン版の手順は従来どおり。
+
 既存のWasmエクスポート `input_ptr`, `input_cap`, `memo_bytes`, `max_pos`, `ast_ptr`, `ast_len`, `ast_truncated`, `parse`, `parse_ast` を維持しました。新しい `parse_error()` は 0=なし、1=入力長不正、2=再帰上限、3=不明な開始規則を返します。`ast_rule_count()`・`ast_rule_name_ptr(id)`・`ast_rule_name_len(id)` で規則名（ASCII）を読めます（範囲外の ID では 0 / -1）。文法拒否は `parse_error()==0` かつ解析結果が不一致です。`ast_len` の単位は `u32` 要素数、`input_cap` と位置の単位はバイトです。
 
 入力コピー前に必ず `input_cap()`（256 KiB）を確認してください。Wasm側は単一インスタンス・同期呼び出しを前提とし、解析中の入力書き換えや並行実行は非対応です。
