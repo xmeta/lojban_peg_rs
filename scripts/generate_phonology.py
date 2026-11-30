@@ -11,7 +11,7 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 GRAMMAR = ROOT / "grammar/lojban.peg"
 OUTPUT = ROOT / "src/phonology_generated.rs"
-LETTERS = "abcdefgijklmnoprstuvxyz"
+LETTERS = "abcdefgijklmnoprstuvxz"
 
 def definitions(source):
     clean = "\n".join(line.split("#", 1)[0] for line in source.splitlines()).replace(";", "\n")
