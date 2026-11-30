@@ -82,4 +82,17 @@ const close = enc.encode('zoi blanygerku 日本語 ').length;
 assert.ok(hasLeaf(ze, 185, 4, body));
 assert.ok(hasLeaf(ze, 186, body, close));
 assert.ok(hasLeaf(ze, 184, close, enc.encode(zoi).length));
+// Rule-name exports used to label AST nodes.
+const dec = new TextDecoder();
+function ruleName(id) {
+  const len = e.ast_rule_name_len(id);
+  if (len < 0) { assert.equal(e.ast_rule_name_ptr(id), 0); return null; }
+  return dec.decode(new Uint8Array(e.memory.buffer, e.ast_rule_name_ptr(id), len));
+}
+assert.equal(e.ast_rule_count(), 187);
+const names = Array.from({ length: e.ast_rule_count() }, (_, id) => ruleName(id));
+assert.deepEqual([names[0], names[16], names[147], names[180], names[186]],
+                 ['A', 'CMEVLA', 'lujvo', 'text', 'zoi_word']);
+assert.equal(new Set(names).size, names.length);
+for (const id of [-1, 187, 0x7fffffff]) assert.equal(ruleName(id), null);
 console.log('Wasm ABI and atomic AST regression tests passed');

@@ -371,7 +371,6 @@ fn atomic_leaf_is_emitted_on_cache_hit_and_overflow_is_transactional() {
     assert!(p.ast_mode);
 }
 
-
 #[test]
 fn token_cache_is_invalidated_on_generation_wrap() {
     let mut p = Box::new(LojbanParser::new());
@@ -419,7 +418,7 @@ fn y_fast_path_matches_suffix_dp() {
 fn assert_root_span(events: &[u32], len: usize) {
     assert!(events.len() >= 4);
     assert_eq!(&events[..2], &[180 << 1, 0]);
-    assert_eq!(&events[events.len()-2..], &[180 << 1 | 1, len as u32]);
+    assert_eq!(&events[events.len() - 2..], &[180 << 1 | 1, len as u32]);
     check_ast(events, len);
 }
 
@@ -429,16 +428,25 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
     let shallow = b"lu mi klama li'u";
     let deep = format!("{}mi klama{}", "lu ".repeat(64), " li'u".repeat(64));
     p.set_recursion_limit(DEFAULT_RECURSION_LIMIT);
-    assert_eq!(p.parse_bytes(shallow, StartRule::LojbanText), shallow.len() as i32);
+    assert_eq!(
+        p.parse_bytes(shallow, StartRule::LojbanText),
+        shallow.len() as i32
+    );
     assert_eq!(p.limit_error(), None);
-    assert_eq!(p.parse_bytes_ast(shallow, StartRule::LojbanText), shallow.len() as i32);
+    assert_eq!(
+        p.parse_bytes_ast(shallow, StartRule::LojbanText),
+        shallow.len() as i32
+    );
     assert_eq!(p.limit_error(), None);
     let expected = p.ast_slice().to_vec();
     assert_root_span(&expected, shallow.len());
     p.set_recursion_limit(8);
     assert_eq!(p.parse_bytes(deep.as_bytes(), StartRule::LojbanText), -1);
     assert_eq!(p.limit_error(), Some(ParseLimit::RecursionLimit));
-    assert_eq!(p.parse_bytes_ast(deep.as_bytes(), StartRule::LojbanText), -1);
+    assert_eq!(
+        p.parse_bytes_ast(deep.as_bytes(), StartRule::LojbanText),
+        -1
+    );
     assert_eq!(p.limit_error(), Some(ParseLimit::RecursionLimit));
     assert!(p.ast_slice().is_empty());
     assert!(!p.ast_truncated());
@@ -454,7 +462,10 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
             let plain_limit = p.limit_error();
             let ast = p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText);
             let ast_limit = p.limit_error();
-            for (mode, (result, error)) in [(plain, plain_limit), (ast, ast_limit)].into_iter().enumerate() {
+            for (mode, (result, error)) in [(plain, plain_limit), (ast, ast_limit)]
+                .into_iter()
+                .enumerate()
+            {
                 if error == Some(ParseLimit::RecursionLimit) {
                     exhausted[mode] += 1;
                 } else if error.is_none() && result == input.len() as i32 {
@@ -483,7 +494,10 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
             assert_eq!(p.recursion_depth, 0);
         }
         p.set_recursion_limit(DEFAULT_RECURSION_LIMIT);
-        assert_eq!(p.parse_bytes_ast(shallow, StartRule::LojbanText), shallow.len() as i32);
+        assert_eq!(
+            p.parse_bytes_ast(shallow, StartRule::LojbanText),
+            shallow.len() as i32
+        );
         assert_eq!(p.limit_error(), None);
         assert!(!p.ast_truncated());
         assert_eq!(p.ast_slice(), expected.as_slice());
@@ -494,7 +508,6 @@ fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
     assert!(exhausted.iter().all(|&n| n >= 1), "{exhausted:?}");
     eprintln!("Recursion limit audit: 35 cases, {asymmetry} asymmetric limits; successes={successes:?}, exhausted={exhausted:?}");
 }
-
 
 #[test]
 fn vowel_run_checkpoints_match_uncached_dp() {
@@ -514,8 +527,11 @@ fn vowel_run_checkpoints_match_uncached_dp() {
             input.extend_from_slice(b" klama");
             cache.clear();
             for pos in (3..3 + len).chain((3..3 + len).rev()) {
-                assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle),
-                    "len={len}, pos={pos}");
+                assert_eq!(
+                    cache.eval(&input, pos),
+                    eval_vy_run(&input, pos, &mut oracle),
+                    "len={len}, pos={pos}"
+                );
             }
         }
     }
@@ -524,13 +540,19 @@ fn vowel_run_checkpoints_match_uncached_dp() {
         let input: Vec<u8> = (0..len).map(|i| alphabet[i % alphabet.len()]).collect();
         cache.clear();
         for pos in [0, 255, 256, 257, 1023, len / 2, len - 257, len - 1] {
-            assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
+            assert_eq!(
+                cache.eval(&input, pos),
+                eval_vy_run(&input, pos, &mut oracle)
+            );
         }
     }
     cache.clear();
     let input = vec![b'y'; 1025];
     for pos in 0..input.len() {
-        assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
+        assert_eq!(
+            cache.eval(&input, pos),
+            eval_vy_run(&input, pos, &mut oracle)
+        );
     }
 }
 
@@ -549,7 +571,11 @@ fn public_vowel_run_work_is_bounded() {
                 let ast_error = p.limit_error();
                 let ast_work = p.vy_cache.work;
                 let ast_builds = p.vy_cache.builds;
-                assert_eq!((plain, plain_error), (ast, ast_error), "n={n}, {pattern:?}, {rule:?}");
+                assert_eq!(
+                    (plain, plain_error),
+                    (ast, ast_error),
+                    "n={n}, {pattern:?}, {rule:?}"
+                );
                 if pattern == b"y" && rule == StartRule::Cmavo {
                     assert_eq!(plain, n as i32);
                     assert_eq!(plain_error, None);
@@ -558,7 +584,10 @@ fn public_vowel_run_work_is_bounded() {
                 // contiguous run fits the fixed checkpoint layout at these sizes.
                 let budget = 1024 * n as u64 + 4096;
                 for (work, builds) in [(plain_work, plain_builds), (ast_work, ast_builds)] {
-                    assert!(work > 0 && work <= budget, "n={n}, {pattern:?}, {rule:?}, work={work}");
+                    assert!(
+                        work > 0 && work <= budget,
+                        "n={n}, {pattern:?}, {rule:?}, work={work}"
+                    );
                     assert!(builds <= 1, "n={n}, {pattern:?}, {rule:?}, builds={builds}");
                     if pattern != b"y" {
                         assert_eq!(builds, 1, "mixed input must exercise long-run cache");
@@ -569,7 +598,6 @@ fn public_vowel_run_work_is_bounded() {
         }
     }
 }
-
 
 #[test]
 fn uncached_vowel_dp_work_counts_actual_iterations() {
@@ -613,8 +641,11 @@ fn vowel_cache_full_traversal_and_block_switch_work_is_bounded() {
             assert_eq!(cache.builds, 1);
             // 2n queries + (2n-1) initial run scan/DP + <=2n
             // block refills + 32-byte probe. No quadratic rescans.
-            assert!(cache.work <= 6 * n as u64 + 32,
-                "n={n} pattern={pattern:?} work={}", cache.work);
+            assert!(
+                cache.work <= 6 * n as u64 + 32,
+                "n={n} pattern={pattern:?} work={}",
+                cache.work
+            );
             for pos in [0, 255, 256, n / 2, n - 1] {
                 assert_eq!(forward[pos], eval_vy_run(&input, pos, &mut oracle));
             }
@@ -631,12 +662,14 @@ fn vowel_cache_full_traversal_and_block_switch_work_is_bounded() {
                 assert_eq!(cache.eval(&input, pos), forward[pos]);
             }
             assert_eq!(cache.builds, 1);
-            assert_eq!(cache.work - before, queries * 257,
-                "n={n} pattern={pattern:?}");
+            assert_eq!(
+                cache.work - before,
+                queries * 257,
+                "n={n} pattern={pattern:?}"
+            );
         }
     }
 }
-
 
 #[test]
 fn vowel_cache_promotes_once_across_many_runs() {
@@ -662,19 +695,28 @@ fn vowel_cache_promotes_once_across_many_runs() {
         let stride = 256.max(n.div_ceil(1024));
         cache.clear();
         // A single long run is local even when the input is very large.
-        assert_eq!(cache.eval(&input, starts[0]), eval_vy_run(&input, starts[0], &mut oracle));
+        assert_eq!(
+            cache.eval(&input, starts[0]),
+            eval_vy_run(&input, starts[0], &mut oracle)
+        );
         assert_eq!(cache.builds, 1);
         let first = cache.work;
         assert!(first <= 2 * run_len as u64 + 289);
         // A short tail in another run does not force promotion.
         let tail = starts[1] + run_len - 1;
-        assert_eq!(cache.eval(&input, tail), eval_vy_run(&input, tail, &mut oracle));
+        assert_eq!(
+            cache.eval(&input, tail),
+            eval_vy_run(&input, tail, &mut oracle)
+        );
         assert_eq!(cache.builds, 1);
         // Force distinct-run misses until the rent threshold is reached.
         // Check every warmup result; once promoted, the build count is frozen.
         for i in 0..(runs + 3) {
             let pos = starts[(i + 1) % runs];
-            assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
+            assert_eq!(
+                cache.eval(&input, pos),
+                eval_vy_run(&input, pos, &mut oracle)
+            );
             if cache.promoted() {
                 break;
             }
@@ -685,12 +727,20 @@ fn vowel_cache_promotes_once_across_many_runs() {
         assert!(after_promotion <= 4 * n as u64 + (runs + 4) as u64 * (stride as u64 + 40));
         let queries = 4096u64;
         for i in 0..queries as usize {
-            let run = if i % 2 == 0 { i / 2 % runs } else { runs - 1 - (i / 2 % runs) };
+            let run = if i % 2 == 0 {
+                i / 2 % runs
+            } else {
+                runs - 1 - (i / 2 % runs)
+            };
             let pos = starts[run] + (i * 127 % run_len);
             let result = cache.eval(&input, pos);
             // Keep the slow oracle sampled on large runs.
             if i % 64 <= 1 {
-                assert_eq!(result, eval_vy_run(&input, pos, &mut oracle), "n={n}, pos={pos}");
+                assert_eq!(
+                    result,
+                    eval_vy_run(&input, pos, &mut oracle),
+                    "n={n}, pos={pos}"
+                );
             }
         }
         assert_eq!(cache.builds, builds);
@@ -700,11 +750,17 @@ fn vowel_cache_promotes_once_across_many_runs() {
         // and both sides of aligned block edges.
         for &start in &starts {
             for pos in start.saturating_sub(2)..(start + 4).min(n) {
-                assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
+                assert_eq!(
+                    cache.eval(&input, pos),
+                    eval_vy_run(&input, pos, &mut oracle)
+                );
             }
             let end = start + run_len;
             for pos in end - 4..(end + 3).min(n) {
-                assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
+                assert_eq!(
+                    cache.eval(&input, pos),
+                    eval_vy_run(&input, pos, &mut oracle)
+                );
             }
         }
         for pos in (stride..n).step_by(stride) {
@@ -757,13 +813,18 @@ fn vowel_cache_sparse_long_run_does_not_scan_entire_input() {
     let mut oracle = VyRunCache::new();
     let mut input = vec![b'k'; 1024 * 1024];
     input[12345..12409].fill(b'y');
-    assert_eq!(cache.eval(&input, 12345), eval_vy_run(&input, 12345, &mut oracle));
+    assert_eq!(
+        cache.eval(&input, 12345),
+        eval_vy_run(&input, 12345, &mut oracle)
+    );
     assert_eq!(cache.builds, 1);
     assert!(cache.work <= 3 * 64 + 32);
-    assert_eq!(cache.eval(&input, 900000), eval_vy_run(&input, 900000, &mut oracle));
+    assert_eq!(
+        cache.eval(&input, 900000),
+        eval_vy_run(&input, 900000, &mut oracle)
+    );
     assert_eq!(cache.builds, 1);
 }
-
 
 #[test]
 fn sparse_runs_rent_until_promotion_and_short_misses_stay_cheap() {
@@ -775,14 +836,17 @@ fn sparse_runs_rent_until_promotion_and_short_misses_stay_cheap() {
         let mut input = vec![b'k'; n];
         let a = 0;
         let b = 64;
-        input[a..a+32].fill(b'y');
-        input[b..b+32].fill(b'a');
-        for p in (2048..n-3).step_by(2048) {
-            input[p..p+3].copy_from_slice(b"aiy");
+        input[a..a + 32].fill(b'y');
+        input[b..b + 32].fill(b'a');
+        for p in (2048..n - 3).step_by(2048) {
+            input[p..p + 3].copy_from_slice(b"aiy");
         }
         // Two small runs do not justify walking the whole sparse input.
         for pos in [a, b] {
-            assert_eq!(cache.eval(&input, pos), eval_vy_run(&input, pos, &mut oracle));
+            assert_eq!(
+                cache.eval(&input, pos),
+                eval_vy_run(&input, pos, &mut oracle)
+            );
         }
         assert_eq!(cache.builds, 2);
         assert!(!cache.promoted());
@@ -800,7 +864,7 @@ fn sparse_runs_rent_until_promotion_and_short_misses_stay_cheap() {
         let builds = cache.builds;
         let before = cache.work;
         let mut q = 0;
-        for p in (2048..n-3).step_by(2048) {
+        for p in (2048..n - 3).step_by(2048) {
             assert_eq!(cache.eval(&input, p), eval_vy_run(&input, p, &mut oracle));
             q += 1;
         }
@@ -831,12 +895,105 @@ fn public_multirun_promotion_witnesses() {
             assert_root_span(parser.ast_slice(), bytes.len());
             witnesses += 1;
         }
-        eprintln!("public multi-run n={} result={plain} plain_promoted={plain_promoted} ast_promoted={}",
-            bytes.len(), parser.vy_cache.promoted());
+        eprintln!(
+            "public multi-run n={} result={plain} plain_promoted={plain_promoted} ast_promoted={}",
+            bytes.len(),
+            parser.vy_cache.promoted()
+        );
     }
     assert!(witnesses > 0, "no fully consumed public promotion witness");
 }
 
+/// 生成済みコード中の AST ID リテラルを走査し、規則名表と一致することを検査する。
+/// 生成器の再実行や手修正で ID 割り当てがずれた場合の回帰検出用。
+#[test]
+fn ast_rule_names_match_generated_code() {
+    fn digits(s: &str) -> Option<u32> {
+        let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+        s[..end].parse().ok()
+    }
+    let mut seen = [false; AST_RULE_COUNT];
+    for source in [include_str!("grammar.rs"), include_str!("phonology.rs")] {
+        let mut current_fn = "";
+        for line in source.lines() {
+            if let Some(i) = line.find("fn r_") {
+                let rest = &line[i + 5..];
+                let end = rest.find(['(', '<']).unwrap();
+                current_fn = &rest[..end];
+            }
+            for push in ["ast_push_enter(", "ast_push_exit(", "ast_push_leaf("] {
+                let Some(i) = line.find(push) else { continue };
+                let Some(id) = digits(&line[i + push.len()..]) else {
+                    continue;
+                };
+                let mut name = current_fn;
+                for suffix in ["_recognize", "_impl", "_fslow", "_slow"] {
+                    name = name.strip_suffix(suffix).unwrap_or(name);
+                }
+                assert_eq!(ast_rule_name(id), Some(name), "r_{current_fn} pushes {id}");
+                seen[id as usize] = true;
+            }
+            for call in [
+                "eval_selmao_clause(s, pos, SELMAO_",
+                "eval_selmao(s, pos, SELMAO_",
+            ] {
+                let Some(i) = line.find(call) else { continue };
+                let (selmao, rest) = line[i + call.len()..].split_once(", ").unwrap();
+                let id = digits(rest).unwrap();
+                assert_eq!(ast_rule_name(id), Some(selmao), "SELMAO_{selmao}");
+                seen[id as usize] = true;
+            }
+        }
+    }
+    let missing: Vec<_> = (0..AST_RULE_COUNT as u32)
+        .filter(|&id| !seen[id as usize])
+        .map(|id| AST_RULE_NAMES[id as usize])
+        .collect();
+    assert!(missing.is_empty(), "unreferenced AST names: {missing:?}");
+    // 生成器は ASCII 順で ID を割り当てるため、表は厳密昇順でなければならない。
+    assert!(AST_RULE_NAMES.windows(2).all(|w| w[0] < w[1]));
+    for (id, name) in AST_RULE_NAMES.iter().enumerate() {
+        assert_eq!(ast_rule_id(name), Some(id as u32));
+    }
+    assert_eq!(ast_rule_name(AST_RULE_COUNT as u32), None);
+    assert_eq!(ast_rule_id("no_such_rule"), None);
+}
+
+#[test]
+fn ast_events_decode_names_for_simple_sentence() {
+    let mut p = Box::new(LojbanParser::new());
+    let input = "mi klama le zarci";
+    assert_eq!(
+        p.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText),
+        input.len() as i32
+    );
+    let events: Vec<_> = p.ast_events().collect();
+    assert_eq!(events.len() * 2, p.ast_slice().len());
+    let first = events.first().unwrap();
+    let last = events.last().unwrap();
+    assert_eq!(
+        (first.rule_name(), first.is_exit, first.pos),
+        (Some("text"), false, 0)
+    );
+    assert_eq!(
+        (last.rule_name(), last.is_exit, last.pos),
+        (Some("text"), true, input.len() as u32)
+    );
+    let leaf = |name: &str, start: u32| {
+        events.windows(2).any(|w| {
+            w[0].rule_name() == Some(name)
+                && !w[0].is_exit
+                && w[0].pos == start
+                && w[1].rule_name() == Some(name)
+                && w[1].is_exit
+        })
+    };
+    assert!(leaf("KOhA", 0), "mi");
+    assert!(leaf("gismu", 3), "klama");
+    assert!(leaf("LE", 9), "le");
+    assert!(leaf("gismu", 12), "zarci");
+    assert!(events.iter().all(|e| e.rule_name().is_some()));
+}
 
 #[test]
 fn selmao_ordered_choice_does_not_backtrack_after_boundary_failure() {
@@ -859,11 +1016,14 @@ fn selmao_ordered_choice_does_not_backtrack_after_boundary_failure() {
         for good in [long, short] {
             p.begin_generation();
             p.vy_cache.clear();
-            assert_eq!(p.classify_selmao(good.as_bytes(), 0), (sid, good.len() as i32), "{good}");
+            assert_eq!(
+                p.classify_selmao(good.as_bytes(), 0),
+                (sid, good.len() as i32),
+                "{good}"
+            );
         }
     }
 }
-
 
 #[test]
 fn erasure_scan_is_conservative_against_all_position_classifier() {
@@ -872,8 +1032,10 @@ fn erasure_scan_is_conservative_against_all_position_classifier() {
     let mut reference = Box::new(LojbanParser::new());
     let mut cases = Vec::new();
     let alphabet = b"aeiouyAEIOUYhH',. bklsz\0\xff";
-    for gate in ["sa", "si", "su", "bu", "zei", "ba'e", "za'e", "zo'u",
-                 "BAhE", "ZAhE", "ZOhU", "ba,'e", "za,H e", "zo,hu"] {
+    for gate in [
+        "sa", "si", "su", "bu", "zei", "ba'e", "za'e", "zo'u", "BAhE", "ZAhE", "ZOhU",
+        "ba,'e", "za,H e", "zo,hu",
+    ] {
         for prefix in ["", "mi ", "zo ", "klama"] {
             let stem = format!("{prefix}{gate}").into_bytes();
             cases.push(stem.clone());
@@ -889,13 +1051,23 @@ fn erasure_scan_is_conservative_against_all_position_classifier() {
             }
         }
     }
-    for input in [b"mi si do sa mi su ba'e zo y bu zei zo'u".as_slice(),
-                  b"SA SI SU BU ZEI BAHE ZAHE ZOHU",
-                  b"zoi gy sa si su bu zei ba'e zo'u gy",
-                  b"mi klama"] {
+    for input in [
+        b"mi si do sa mi su ba'e zo y bu zei zo'u".as_slice(),
+        b"SA SI SU BU ZEI BAHE ZAHE ZOHU",
+        b"zoi gy sa si su bu zei ba'e zo'u gy",
+        b"mi klama",
+    ] {
         cases.push(input.to_vec());
     }
-    let ids = [SELMAO_SA, SELMAO_SI, SELMAO_SU, SELMAO_BAhE, SELMAO_BU, SELMAO_ZEI, SELMAO_ZOhU];
+    let ids = [
+        SELMAO_SA,
+        SELMAO_SI,
+        SELMAO_SU,
+        SELMAO_BAhE,
+        SELMAO_BU,
+        SELMAO_ZEI,
+        SELMAO_ZOhU,
+    ];
     let mut failures = Vec::new();
     for value in &cases {
         reference.begin_generation();
@@ -922,16 +1094,24 @@ fn erasure_scan_is_conservative_against_all_position_classifier() {
         scanner.last_zei = -1;
         scanner.last_zohu = -1;
         scanner.scan_erasures(value);
-        let got = [scanner.last_sa, scanner.last_si, scanner.last_su, scanner.last_bahe,
-                   scanner.last_bu, scanner.last_zei, scanner.last_zohu];
-        if got.iter().zip(last).any(|(&a, b)| a < b) {
-            if failures.len() < 20 {
-                failures.push((value.clone(), got, last));
-            }
+        let got = [
+            scanner.last_sa,
+            scanner.last_si,
+            scanner.last_su,
+            scanner.last_bahe,
+            scanner.last_bu,
+            scanner.last_zei,
+            scanner.last_zohu,
+        ];
+        if got.iter().zip(last).any(|(&a, b)| a < b) && failures.len() < 20 {
+            failures.push((value.clone(), got, last));
         }
-        assert!(scanner.last_pre >= last[0].max(last[1]).max(last[3]) || !failures.is_empty());
-        assert!(scanner.last_guard >= last[0].max(last[1]).max(last[3]).max(last[4]).max(last[5]) || !failures.is_empty());
+        assert_eq!(scanner.last_pre, got[0].max(got[1]).max(got[3]));
+        assert_eq!(scanner.last_guard, scanner.last_pre.max(got[4]).max(got[5]));
     }
     eprintln!("Erasure scan audit: {} inputs", cases.len());
-    assert!(failures.is_empty(), "scanner false negatives (first 20): {failures:?}");
+    assert!(
+        failures.is_empty(),
+        "scanner false negatives (first 20): {failures:?}"
+    );
 }

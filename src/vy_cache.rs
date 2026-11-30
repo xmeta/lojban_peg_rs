@@ -49,7 +49,10 @@ impl VyRunCache {
     // All queries until the next reset must refer to the same input slice.
     pub(crate) fn clear(&mut self) {
         #[cfg(any(test, feature = "audit-work"))]
-        { self.work = 0; self.builds = 0; }
+        {
+            self.work = 0;
+            self.builds = 0;
+        }
         self.start = 0;
         self.end = 0;
         self.mixed = false;
@@ -66,7 +69,9 @@ impl VyRunCache {
     #[inline(always)]
     pub(crate) fn count(&mut self, n: usize) {
         #[cfg(any(test, feature = "audit-work"))]
-        { self.work += n as u64; }
+        {
+            self.work += n as u64;
+        }
         #[cfg(not(any(test, feature = "audit-work")))]
         let _ = n;
     }
@@ -132,7 +137,9 @@ impl VyRunCache {
     #[cold]
     fn build_index<const MIXED: bool>(&mut self, s: &[u8], start: usize, end: usize) {
         #[cfg(any(test, feature = "audit-work"))]
-        { self.builds += 1; }
+        {
+            self.builds += 1;
+        }
         self.mixed = MIXED;
         self.start = start;
         self.end = end;
@@ -199,17 +206,38 @@ fn step<const MIXED: bool>(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8
     let v = c0 != b'y' && !n1;
     let fd = has_next && is_fd_pair(b0, b1) && !n2 && !g2;
     let d = fd || (has_next && is_d_pair(b0, b1) && !n2 && !g2);
-    let nuc = if v { 1u8 } else if d { 2 } else if y && !n1 { 1 } else { 0 };
+    let nuc = if v {
+        1u8
+    } else if d {
+        2
+    } else if y && !n1 {
+        1
+    } else {
+        0
+    };
     let g = (c0 == b'i' || c0 == b'u') && n1 && !g1;
-    let next = u8::from(nuc != 0) | (u8::from(n1) << 1)
-        | (u8::from(g) << 2) | (u8::from(g1) << 3) | (u8::from(y) << 4);
-    let value = u8::from(v) | (u8::from(y) << 1) | (u8::from(fd) << 2)
-        | (u8::from(d) << 3) | (nuc << 4) | (u8::from(g) << 6);
+    let next = u8::from(nuc != 0)
+        | (u8::from(n1) << 1)
+        | (u8::from(g) << 2)
+        | (u8::from(g1) << 3)
+        | (u8::from(y) << 4);
+    let value = u8::from(v)
+        | (u8::from(y) << 1)
+        | (u8::from(fd) << 2)
+        | (u8::from(d) << 3)
+        | (nuc << 4)
+        | (u8::from(g) << 6);
     (next, value)
 }
 
 #[inline(always)]
 fn decode(value: u8) -> Result {
-    (value & 1 != 0, value & 2 != 0, value & 4 != 0, value & 8 != 0,
-        i32::from((value >> 4) & 3), value & 64 != 0)
+    (
+        value & 1 != 0,
+        value & 2 != 0,
+        value & 4 != 0,
+        value & 8 != 0,
+        i32::from((value >> 4) & 3),
+        value & 64 != 0,
+    )
 }

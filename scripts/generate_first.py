@@ -136,7 +136,7 @@ def check_sites(contract):
             fn = match.group(1)
         if "mask128_has(" not in line:
             continue
-        expected = f"mask128_has(FIRST_{fn.upper()}.0, FIRST_{fn.upper()}.1, sid)"
+        expected = f"mask128_has(FIRST_{fn.upper()}, sid)"
         if expected not in line or lines[i-2].strip() != "if pos > self.last_guard {" or (
                 lines[i-1].strip() != "let sid = self.classify_selmao(s, pos).0;"):
             raise ValueError(f"unreviewed FIRST gate at line {i+1}: {fn}")
