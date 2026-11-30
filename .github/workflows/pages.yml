@@ -1,0 +1,80 @@
+name: Deploy playground to GitHub Pages
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - run: cargo +stable build --release --lib --target wasm32-unknown-unknown --locked
+      - run: node scripts/test_wasm.mjs
+      - name: Build self-contained Pages site
+        run: |
+          python3 scripts/build_playground.py --out target/pages-preview/lojban_peg_rs/web/playground.html
+          cp target/pages-preview/lojban_peg_rs/web/playground.html target/pages-preview/lojban_peg_rs/index.html
+      - name: Install browser test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pages-venv"
+          "$RUNNER_TEMP/pages-venv/bin/python" -m pip install playwright==1.51.0
+          "$RUNNER_TEMP/pages-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Test the exact Pages artifact under the repository URL prefix
+        run: |
+          "$RUNNER_TEMP/pages-venv/bin/python" - <<'PY'
+          import functools
+          import http.server
+          import sys
+          import threading
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from test_browser import check_playground
+          from playwright.sync_api import sync_playwright
+          root = Path("target/pages-preview").resolve()
+          handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root))
+          with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+              threading.Thread(target=server.serve_forever, daemon=True).start()
+              try:
+                  with sync_playwright() as p:
+                      browser = p.chromium.launch()
+                      prefix = f"http://127.0.0.1:{server.server_port}/lojban_peg_rs"
+                      check_playground(browser, prefix + "/web/playground.html")
+                      check_playground(browser, prefix + "/")
+                      browser.close()
+              finally:
+                  server.shutdown()
+          PY
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: target/pages-preview/lojban_peg_rs
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
