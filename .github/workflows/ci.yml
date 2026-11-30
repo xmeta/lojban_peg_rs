@@ -49,7 +49,7 @@ jobs:
       - name: Differential audit (public multi-run vs pre-PR main)
         run: python3 scripts/differential_audit.py --mode pr10-base --snapshot "$RUNNER_TEMP/vy-public-reference.json"
       - name: Differential audit (unpruned)
-        run: python3 scripts/differential_audit.py --mode unpruned
+        run: python3 scripts/differential_audit.py --mode unpruned --lexical-report "$RUNNER_TEMP/selmao-peg-report.json"
       - name: Worker protocol regression
         run: node scripts/test_worker.mjs
       - name: Recursion limit diagnostics
