@@ -112,6 +112,11 @@ def corpus(mode, pairs):
         for sample in (b"\xff", b"mi\x80klama", b"zoi gy \xff gy"):
             cases.add((rule, sample))
     if mode == "unpruned":
+        # Boundary regressions: a vowel need not constitute a nucleus.
+        for gate in ("saiy", "sauy", "siiy", "siuy", "suiy", "suuy", "buiy", "buuy"):
+            for value in (gate, gate.upper()):
+                for text in (value, "mi "+value+" klama", "zo "+value+" cu valsi", "mi"+value+"do"):
+                    cases.add((0, text))
         for start in ("mi", "le gerku", "zo y", "zoi gy hello gy", "la .djan."):
             for gate in ("si", "sa", "su", "ba'e", "za'e", "zei", "bu", "zo'u",
                          "ba,'e", "zo,'u", "SI", "SU"):

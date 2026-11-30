@@ -9,6 +9,8 @@ import argparse
 import json
 import pathlib
 import re
+from peg_source import preprocess
+from selmao_abi import check_ids
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 GRAMMAR = ROOT / "grammar/lojban.peg"
@@ -19,7 +21,7 @@ SYMBOLS = "aeiouyh"
 def vocabulary(source):
     # Match complete definitions, not a prefix of an unknown expression.
     # GOhA is the only explicit &gismu exception; handled separately below.
-    source = "\n".join(line.split("#", 1)[0] for line in source.splitlines()).replace(";", "\n")
+    source, _ = preprocess(source)
     matches = list(re.finditer(r"(?m)^\s*([A-Za-z_]\w*)\s*<-", source))
     words = {}
     exceptional = {}
@@ -59,6 +61,7 @@ def vocabulary(source):
 def render(source, lock):
     words, classes = vocabulary(source)
     ids = lock["ids"]
+    check_ids(ids)
     if set(ids) != classes or sorted(ids.values()) != list(range(1, len(ids)+1)) or len(ids) > 127:
         raise ValueError("selma'o IDs changed: review FIRST masks and AST compatibility before updating lock")
     prefixes = lock["prefixes"]

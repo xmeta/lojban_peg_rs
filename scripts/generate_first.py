@@ -10,7 +10,7 @@ import json
 import pathlib
 import re
 from peg_oracle import Grammar, Expression, lexical_rules
-from generate_phonology import definitions
+from selmao_abi import check_ids
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 GRAMMAR = ROOT / "grammar/lojban.peg"
@@ -81,7 +81,7 @@ def guarded_first(grammar, source, contract, ids):
         raise ValueError("classifier ID/PEG lexical rule mismatch")
     if sorted(ids.values()) != list(range(1, len(ids)+1)) or len(ids) > 127:
         raise ValueError("invalid classifier IDs")
-    raw = definitions(source)
+    check_ids(ids)
     symbols = dict(ids, OTHER=0)
     all_tokens = (1 << (len(ids)+1)) - 1
     atoms = {name: (1 << sid, False) for name, sid in ids.items()}

@@ -4,6 +4,7 @@ Rule memoization is exact and per-input. Stateful annotations fail explicitly.
 This is a development reference, not a production parser or CLL oracle.
 """
 import re
+from peg_source import preprocess
 
 FAIL = -1
 TOKEN = re.compile(r"\s+|[A-Za-z_]\w*|\[(?:\\.|[^\]\\])*\]|[()/&!?*+.]")
@@ -118,14 +119,8 @@ def refs(node):
 
 class Grammar:
     def __init__(self, source):
-        self.annotated = set()
-        for line in source.splitlines():
-            if "#:" in line and not line.lstrip().startswith("#"):
-                name = HEADER.match(line)
-                if not name:
-                    raise ValueError(f"unsupported annotation: {line}")
-                self.annotated.add(name.group(1))
-        clean = "\n".join(line.split("#", 1)[0] for line in source.splitlines()).replace(";", "\n")
+        clean, annotations = preprocess(source)
+        self.annotated = set(annotations)
         headers = list(HEADER.finditer(clean))
         if not headers or clean[:headers[0].start()].strip():
             raise ValueError("missing rule header")

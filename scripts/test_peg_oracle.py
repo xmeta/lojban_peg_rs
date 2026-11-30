@@ -41,6 +41,34 @@ class PegSemantics(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported ordered choice"):
             vocabulary(bad)
 
+    def test_comment_and_separator_inside_classes(self):
+        from peg_source import preprocess
+        from generate_phonology import definitions, byte_class
+        source = "s <- [;#] ; t <- [a] # ordinary ; comment\nu <- [b] #: PUSH\n"
+        clean, annotations = preprocess(source)
+        self.assertEqual(annotations, {"u": "PUSH"})
+        self.assertEqual(byte_class(definitions(source)["s"]), {35, 59})
+        g = Grammar(source)
+        for b in (b";", b"#"):
+            self.assertEqual(g.parser(b).rule("s"), 1)
+        self.assertEqual(g.parser(b"\n").rule("s"), -1)
+        self.assertEqual(g.parser(b"a").rule("t"), 1)
+        with self.assertRaises(Unsupported):
+            g.parser(b"b").rule("u")
+        self.assertEqual(Grammar("s <- [#:;]").parser(b":").rule("s"), 1)
+        for bad in ("s <- [#;", "s <- [a] #: UNKNOWN", "s <- [a\nb]"):
+            with self.assertRaises(ValueError):
+                Grammar(bad)
+
+    def test_id_exchange_rejected(self):
+        import json
+        from generate_selmao import render, LOCK
+        lock = json.loads(LOCK.read_text(encoding="utf-8"))
+        lock["ids"]["A"], lock["ids"]["BAI"] = lock["ids"]["BAI"], lock["ids"]["A"]
+        source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "numeric ABI changed"):
+            render(source, lock)
+
     def test_repository_grammar(self):
         g = Grammar((ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"))
         self.assertEqual(len(g.rules), 475)

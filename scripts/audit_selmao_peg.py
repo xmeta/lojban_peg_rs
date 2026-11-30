@@ -174,7 +174,7 @@ def category(peg, old, base, current):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pairs", type=int, default=1000)
-    ap.add_argument("--report", type=pathlib.Path)
+    ap.add_argument("--report", type=pathlib.Path, help="write counts and all discrepancy records (not matching cases)")
     args = ap.parse_args()
     grammar = Grammar((ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"))
     classes = lexical_rules(grammar)

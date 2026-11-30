@@ -7,6 +7,7 @@ raw lexical membership, not the enclosing contextual PEG predicates.
 import argparse
 import pathlib
 import re
+from peg_source import preprocess
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 GRAMMAR = ROOT / "grammar/lojban.peg"
@@ -14,7 +15,7 @@ OUTPUT = ROOT / "src/phonology_generated.rs"
 LETTERS = "abcdefgijklmnoprstuvxz"
 
 def definitions(source):
-    clean = "\n".join(line.split("#", 1)[0] for line in source.splitlines()).replace(";", "\n")
+    clean, _ = preprocess(source)
     headers = list(re.finditer(r"(?m)^\s*([A-Za-z_]\w*)\s*<-", clean))
     rules = {}
     for i, match in enumerate(headers):

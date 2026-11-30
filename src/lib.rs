@@ -14,7 +14,7 @@ mod tests;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
-use crate::tables::{CHAR_FLAGS, F_H, F_VOWEL};
+use crate::tables::{CHAR_FLAGS, F_H};
 
 #[derive(Clone, Copy)]
 #[repr(C, align(16))]
@@ -338,43 +338,37 @@ impl LojbanParser {
                     let b1 = s[i + 1] | 32;
                     let pos = i as i32;
                     if b0 == b's' {
-                        let after_ok =
-                            i + 2 >= len || (CHAR_FLAGS[s[i + 2] as usize] & (F_VOWEL | F_H)) == 0;
-                        if after_ok {
-                            if b1 == b'a' && self.last_sa < 0 {
-                                if self.r_SA(s, pos) >= 0 || self.limit_error.is_some() {
-                                    self.last_sa = pos;
-                                }
-                                if self.limit_error.take().is_some() {
-                                    self.begin_generation();
-                                }
-                            } else if b1 == b'i' && self.last_si < 0 {
-                                if self.r_SI(s, pos) >= 0 || self.limit_error.is_some() {
-                                    self.last_si = pos;
-                                }
-                                if self.limit_error.take().is_some() {
-                                    self.begin_generation();
-                                }
-                            } else if b1 == b'u' && self.last_su < 0 {
-                                if self.r_SU(s, pos) >= 0 || self.limit_error.is_some() {
-                                    self.last_su = pos;
-                                }
-                                if self.limit_error.take().is_some() {
-                                    self.begin_generation();
-                                }
+                        // A following vowel can fail nucleus (e.g. saiy).
+                        // Only the exact lexical probe may reject a candidate.
+                        if b1 == b'a' && self.last_sa < 0 {
+                            if self.r_SA(s, pos) >= 0 || self.limit_error.is_some() {
+                                self.last_sa = pos;
+                            }
+                            if self.limit_error.take().is_some() {
+                                self.begin_generation();
+                            }
+                        } else if b1 == b'i' && self.last_si < 0 {
+                            if self.r_SI(s, pos) >= 0 || self.limit_error.is_some() {
+                                self.last_si = pos;
+                            }
+                            if self.limit_error.take().is_some() {
+                                self.begin_generation();
+                            }
+                        } else if b1 == b'u' && self.last_su < 0 {
+                            if self.r_SU(s, pos) >= 0 || self.limit_error.is_some() {
+                                self.last_su = pos;
+                            }
+                            if self.limit_error.take().is_some() {
+                                self.begin_generation();
                             }
                         }
                     } else if b0 == b'b' {
                         if b1 == b'u' && self.last_bu < 0 {
-                            if i + 2 >= len
-                                || (CHAR_FLAGS[s[i + 2] as usize] & (F_VOWEL | F_H)) == 0
-                            {
-                                if self.r_BU(s, pos) >= 0 || self.limit_error.is_some() {
-                                    self.last_bu = pos;
-                                }
-                                if self.limit_error.take().is_some() {
-                                    self.begin_generation();
-                                }
+                            if self.r_BU(s, pos) >= 0 || self.limit_error.is_some() {
+                                self.last_bu = pos;
+                            }
+                            if self.limit_error.take().is_some() {
+                                self.begin_generation();
                             }
                         } else if b1 == b'a' && self.last_bahe < 0 && i + 3 < len {
                             let p2 = if s[i + 2] == b',' { i + 3 } else { i + 2 };
