@@ -11,6 +11,10 @@ jobs:
           fetch-depth: 0
       - name: Check generated selma'o tables
         run: python3 scripts/generate_selmao.py --check
+      - name: Check generated phonology tables and independent PEG membership
+        run: |
+          python3 scripts/generate_phonology.py --check
+          python3 scripts/test_generate_phonology.py
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
       - name: Rust tests (including deterministic work regressions)
         timeout-minutes: 5

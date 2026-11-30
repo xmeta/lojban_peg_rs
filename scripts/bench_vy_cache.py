@@ -115,7 +115,7 @@ def call(args):
 
 def run_version(directory, old, diagnostic):
     directory.mkdir()
-    for filename in ("tables.rs", "vy_cache.rs") + (() if old else ("selmao_generated.rs",)):
+    for filename in ("tables.rs", "vy_cache.rs") + (() if old else ("selmao_generated.rs", "phonology_generated.rs")):
         source = call(["git", "show", f"{BASE}:src/{filename}"]) if old else (ROOT / "src" / filename).read_text(encoding="utf-8")
         (directory / filename).write_text(source, encoding="utf-8")
     (directory / "main.rs").write_text(HARNESS, encoding="utf-8")
