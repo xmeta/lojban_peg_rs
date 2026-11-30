@@ -135,3 +135,9 @@ pub extern "C" fn audit_vy_work() -> u64 {
 pub extern "C" fn audit_vy_builds() -> u64 {
     unsafe { (*addr_of!(PARSER)).vy_cache.builds }
 }
+
+#[cfg(feature = "audit-work")]
+#[no_mangle]
+pub extern "C" fn audit_vy_promoted() -> i32 {
+    unsafe { i32::from((*addr_of!(PARSER)).vy_cache.promoted()) }
+}
