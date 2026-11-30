@@ -43,6 +43,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/lojban-browser-venv"
           "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m pip install playwright==1.51.0
           "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Build standalone playground
+        run: python3 scripts/build_playground.py
       - name: Chromium Worker integration
         run: '"$RUNNER_TEMP/lojban-browser-venv/bin/python" scripts/test_browser.py'
       - name: Baseline/current suffix-DP benchmark (timings informational)

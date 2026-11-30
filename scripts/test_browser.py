@@ -2,6 +2,7 @@
 import functools
 import http.server
 import pathlib
+import re
 import threading
 from playwright.sync_api import sync_playwright, expect
 
@@ -30,6 +31,33 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(data)
             return
         super().do_GET()
+
+def check_playground(browser, url):
+    """Playground must run the repository's Wasm and separate limits from grammar errors."""
+    page = browser.new_page()
+    # Styling CDNs are irrelevant to parser behaviour; keep the test offline.
+    page.route(re.compile(r"cdn\.tailwindcss|fonts\.(googleapis|gstatic)"), lambda route: route.abort())
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(url)
+    verdict = page.locator("#metricVerdict")
+    expect(page.locator("#wasmStatus")).to_have_text("Rust Wasm 稼働中", timeout=15000)
+    expect(verdict).to_contain_text("VALID")
+    inp = page.locator("#inputText")
+    inp.fill("mi klama le zarci")
+    expect(page.locator("#astTreeContainer")).to_contain_text("KOhA")
+    inp.fill("mi dlama")
+    expect(verdict).to_contain_text("INVALID")
+    expect(page.locator("#errorHint")).to_contain_text("dlama")
+    inp.fill("lu " * 200 + "mi klama" + " li'u" * 200)
+    expect(verdict).to_contain_text("LIMIT")
+    expect(page.locator("#errorHint")).to_contain_text("再帰上限超過")
+    inp.fill("mi klama" + " .i mi klama" * 600)
+    expect(page.locator("#metricAstNodes")).to_have_text("AST容量超過")
+    assert not errors, errors
+    page.close()
+    print(f"Playground passed: {url.split('/')[-1]}")
+
 
 def main():
     handler = functools.partial(Handler, directory=str(ROOT))
@@ -100,6 +128,10 @@ def main():
                 inp.fill("a" * (256 * 1024 + 1))
                 expect(status).to_contain_text("入力上限超過")
                 assert page.evaluate("audit.posts === audit.detached && audit.posts > 0")
+                check_playground(browser, f"http://127.0.0.1:{server.server_port}/web/playground.html")
+                standalone = ROOT / "target/playground/lojban_peg_playground.html"
+                if standalone.exists():
+                    check_playground(browser, standalone.as_uri())
                 browser.close()
                 print("Chromium: real HTTP/Wasm/Worker, transfer, responsiveness, cancellation, watchdog and recovery passed")
         finally:

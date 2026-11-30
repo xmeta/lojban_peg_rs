@@ -16,6 +16,7 @@
 - AST の規則 ID を規則名に変換する公開APIを追加しました（`AST_RULE_NAMES`, `ast_rule_name`, `ast_rule_id`, `AstEvent`, `LojbanParser::ast_events`）。ID は生成器の割り当て（AST を記録する187規則の名前の ASCII 順）をそのまま使い、既存の AST 形式・ID は変更しません。生成済みコード中の全 ID リテラルと表の一致をテストで検査します。
 - CLI に `--ast` を追加しました。受理時に構文木を規則名・バイト範囲・原文付きで出力します。
 - Wasm に `ast_rule_count`, `ast_rule_name_ptr`, `ast_rule_name_len` を追加し、Webデモで「構文木を表示」を選ぶと構文木を表示します。
+- 多機能プレイグラウンド `web/playground.html` と単一ファイル版生成スクリプト `scripts/build_playground.py` を追加しました。旧 ABI の Wasm を埋め込んだ版で起きていた深い入れ子でのフリーズは、再帰上限付きの現行ビルドでは発生しません。
 - `cargo test` 時の出力ファイル名衝突警告（cargo#6313）を解消するため、release プロファイルの `panic = "abort"` を外しました。Wasm 出力は同一です。CI に `cargo fmt --check` と clippy（native・Wasm）を追加しました。
 
 ### v1.0.2 の修正
@@ -77,7 +78,18 @@ cargo build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
 node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
 python3 -m http.server 8000
 # http://localhost:8000/web/index.html
+# http://localhost:8000/web/playground.html
 ```
+
+`web/playground.html` は AST・カッコ構造・形態素分解・JSON・一括検証を備えた多機能プレイグラウンドです。HTTP 経由ではビルド済みの `target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm` を読み込み、規則名は Wasm の `ast_rule_name_*` から取得します。`parse_error()` によりリソース上限（再帰上限・入力上限・AST容量超過）を文法エラーと区別して表示します。サーバ不要の単一ファイル版は次で生成します（`--wasm` で wasm-size ビルドも指定可）。
+
+```bash
+cargo build --release --lib --target wasm32-unknown-unknown --locked
+python3 scripts/build_playground.py
+# target/playground/lojban_peg_playground.html をブラウザで直接開く
+```
+
+プレイグラウンドは解析をメインスレッドで同期実行します（`web/index.html` のような Worker・タイムアウトはありません）。
 
 既存のWasmエクスポート `input_ptr`, `input_cap`, `memo_bytes`, `max_pos`, `ast_ptr`, `ast_len`, `ast_truncated`, `parse`, `parse_ast` を維持しました。新しい `parse_error()` は 0=なし、1=入力長不正、2=再帰上限、3=不明な開始規則を返します。`ast_rule_count()`・`ast_rule_name_ptr(id)`・`ast_rule_name_len(id)` で規則名（ASCII）を読めます（範囲外の ID では 0 / -1）。文法拒否は `parse_error()==0` かつ解析結果が不一致です。`ast_len` の単位は `u32` 要素数、`input_cap` と位置の単位はバイトです。
 
