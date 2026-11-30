@@ -173,3 +173,16 @@ python3 scripts/test_generate_phonology.py
 ```
 
 独立PEG参照器で全256バイトの分類と、大小文字を含む34×34子音対の2種類の判定を検査する。特殊化の前提（y/h、子音規則、先読み、禁止3連子音等）を破る変更は生成器で拒否する。これは音韻規則全体の等価性を保証するものではない。二重母音・sibilant等の手書き補助関数と文脈依存の最適化は別途移行する。本番のメモリ・ABI・依存関係は変更しない。
+
+
+### FIRST集合・nullableの生成（#6）
+
+`scripts/generate_first.py` は全475規則のバイトFIRST集合・may-nullableと、54箇所のゲート付きselma'o FIRSTマスクを最小固定点で導出する。順序付き選択は和集合、先読みは消費なし・空成功の可能性ありとして過大近似する。生バイトをトークンに抽象化するときは不明を全分類集合として扱い、安易にOTHERへ縮めない。空成功の可能性がある規則に拒否マスクを生成しない。
+
+```bash
+python3 scripts/generate_first.py
+python3 scripts/generate_first.py --check --report /tmp/first-report.json
+python3 scripts/test_generate_first.py
+```
+
+初回生成は既存54マスクのビット値を維持。トークンFIRSTは `pos > last_guard` の下でのみ成立する条件付き解析であり、pre_clause、BRIVLA/CMEVLAの字句排他性、BU/ZEI依存規則等の抽象化前提を `grammar/first_contract.json` に明示する。前提の式やゲート語彙を変更した場合は再レビューを要求する。CIは実際の54ゲートの参照先・条件、生成結果、空成功の負の対照、短い合成PEGの全入力比較を検査し、既存の枝刈り無効版との比較を維持する。ゲートスキャンは全位置の実分類器との比較も行う。この検証は全入力に対する字句排他性・スキャンの証明ではない。バイトFIRST分析は診断用であり、実行時には導入しない。
