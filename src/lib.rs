@@ -268,8 +268,10 @@ impl LojbanParser {
     /// 直前の成功した AST 解析イベント列を [`AstEvent`] として列挙する。
     pub fn ast_events(&self) -> impl Iterator<Item = AstEvent> + '_ {
         self.ast_slice()
-            .chunks_exact(2)
-            .map(|pair| AstEvent::decode(pair[0], pair[1]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&[tag, pos]| AstEvent::decode(tag, pos))
     }
 
     /// 成功した解析が固定 AST 容量を超過した場合に `true` を返す（超過時 `ast_slice()` は空）。
