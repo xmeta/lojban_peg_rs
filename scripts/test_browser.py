@@ -51,7 +51,7 @@ def check_playground(browser, url):
     page.goto(url)
     verdict = page.locator("#metricVerdict")
     expect(page.locator("#wasmStatus")).to_have_text("Rust Wasm 稼働中", timeout=15000)
-    expect(verdict).to_contain_text("VALID")
+    expect(verdict).to_have_text("VALID (文法適合)")
     # Tab visibility relies on the embedded/served CSS (.hidden), not a CDN.
     expect(page.locator("#panelAst")).to_be_visible()
     expect(page.locator("#panelBrackets")).to_be_hidden()
@@ -72,20 +72,40 @@ def check_playground(browser, url):
         ("li vei pa su'i re ve'o du li ci", ["(ve'o)"], []),
     ]:
         inp.fill(text)
-        expect(verdict).to_contain_text("VALID")
+        expect(verdict).to_have_text("VALID (文法適合)")
         for marker in present:
             expect(brackets).to_contain_text(marker)
         for marker in absent:
             expect(brackets).not_to_contain_text(marker)
+    # Connected and nested quantifiers own independent VEhO terminators.
+    # Exact marker counts catch both false positives and false negatives.
+    for text, marker, count in [
+        ("li vei pa ve'o .a re", "(ve'o)", 0),
+        ("li pa .a vei re", "(ve'o)", 1),
+        ("li vei pa ve'o .a vei re", "(ve'o)", 1),
+        ("mi klama le nu do cadzu vau kei ku", "(vau)", 1),
+        ("mi klama le nu do cadzu kei ku vau", "(vau)", 1),
+        ("mi klama le nu do cadzu vau kei ku vau", "(vau)", 0),
+        ("mi klama gi'e cadzu", "(vau)", 3),
+    ]:
+        inp.fill(text)
+        expect(verdict).to_have_text("VALID (文法適合)")
+        expect(brackets.locator(".brk-elided").filter(has_text=marker)).to_have_count(count)
+    inp.fill("mi klama")
+    expect(brackets.locator(".brk-elided").filter(has_text="(vau)")).to_have_count(1)
+    page.locator("#chkElided").uncheck()
+    expect(brackets.locator(".brk-elided")).to_have_count(0)
+    page.locator("#chkElided").check()
+    expect(brackets.locator(".brk-elided").filter(has_text="(vau)")).to_have_count(1)
     page.click("#tabAst")
     expect(page.locator("#panelBrackets")).to_be_hidden()
     inp.fill("mi klama le zarci")
     expect(page.locator("#astTreeContainer")).to_contain_text("KOhA")
     inp.fill("mi dlama")
-    expect(verdict).to_contain_text("INVALID")
+    expect(verdict).to_have_text("INVALID (構文エラー)")
     expect(page.locator("#errorHint")).to_contain_text("dlama")
     inp.fill("lu " * 200 + "mi klama" + " li'u" * 200)
-    expect(verdict).to_contain_text("LIMIT")
+    expect(verdict).to_have_text("LIMIT (リソース上限)")
     expect(page.locator("#errorHint")).to_contain_text("再帰上限超過")
     inp.fill("mi klama" + " .i mi klama" * 600)
     expect(page.locator("#metricAstNodes")).to_have_text("AST容量超過")

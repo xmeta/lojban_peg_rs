@@ -280,6 +280,7 @@ mi dlama</textarea>
       let wasmRawBytes = null;
       let currentTab = "ast";
       let currentAst = null;
+      let currentBracketAst = null;
       let currentText = "";
       let currentValid = false;
       let currentMaxPos = 0;
@@ -444,14 +445,15 @@ mi dlama</textarea>
         return root.children.length === 1 ? root.children[0] : root;
       }
 
-      function pruneEmpty(node) {
+      function pruneEmpty(node, keepEmptyTailTerms = false) {
         if (!node) return null;
         const kids = [];
         for (const c of node.children) {
-          const p = pruneEmpty(c);
+          const p = pruneEmpty(c, keepEmptyTailTerms);
           if (p) kids.push(p);
         }
-        if (node.start === node.end && kids.length === 0) return null;
+        if (node.start === node.end && kids.length === 0 &&
+            !(keepEmptyTailTerms && node.rule === "tail_terms")) return null;
         return { rule: node.rule, start: node.start, end: node.end, children: kids };
       }
 
@@ -632,14 +634,12 @@ mi dlama</textarea>
         ["relative_clause", "NOI", "KUhO", "ku'o"],
         ["tanru_unit_2", "NU", "KEI", "kei"],
         ["tanru_unit_2", "KE", "KEhE", "ke'e"],
-        ["bridi_tail", null, "VAU", "vau"],
-        ["linkargs", "BE", "BEhO", "be'o"],
-        ["operand", "VEI", "VEhO", "ve'o"]
+        ["linkargs", "BE", "BEhO", "be'o"]
       ];
       const FREE_RULES = new Set(["free", "indicators", "indicator"]);
 
       // n が所有するリーフ（入れ子の同名規則と free* 部分木を除く）を出現順に集める。
-      // 終止詞は直接の子とは限らない（VAU は tail_terms 内、ku/kei の後には free が付き得る）。
+      // ku/kei などの後には free が付き得る。VAU と VEhO は下で直接の所有規則を検査する。
       function ownedLeaves(n) {
         const out = [];
         (function walk(node) {
@@ -653,7 +653,12 @@ mi dlama</textarea>
       }
 
       function inferElidedTerminator(n) {
-        if (!n.children || n.children.length === 0) return "";
+        // *_clause が記録される場合も selma'o が直接記録される場合も扱う。
+        // 子の sumti/mex/free などが所有する終止詞を親のものと混同しない。
+        const hasClause = (rule) => n.children.some(c => c.rule === rule || c.rule === rule + "_clause");
+        if (n.rule === "tail_terms") return hasClause("VAU") ? "" : "vau";
+        if (n.rule === "quantifier") return hasClause("VEI") && !hasClause("VEhO") ? "ve'o" : "";
+        if (n.children.length === 0) return "";
         const rules = ELIDABLE_TERMINATORS.filter(([rule]) => rule === n.rule);
         if (rules.length === 0) return "";
         const leaves = ownedLeaves(n);
@@ -703,6 +708,13 @@ mi dlama</textarea>
           };
         }
         function fmt(n) {
+          // 空の tail_terms は実際の AST イベント。単語としては表示せず、
+          // 省略表示が有効なときだけ所有する VAU をその位置に表示する。
+          if (n.rule === "tail_terms" && n.children.length === 0 && n.start === n.end) {
+            return showElided
+              ? { html: '<span class="brk-elided" title="省略された終止詞">(vau)</span>', plain: "(vau)" }
+              : { html: "", plain: "" };
+          }
           if (n.children.length === 0) {
             const w = currentText.slice(n.start, n.end).trim();
             return {
@@ -854,7 +866,7 @@ mi dlama</textarea>
       function renderAll(ast) {
         renderDefaultSpan();
         renderAstTree(ast);
-        renderBrackets(ast);
+        renderBrackets(currentBracketAst);
         renderTokens(ast);
         renderJson(ast);
       }
@@ -868,6 +880,7 @@ mi dlama</textarea>
         const cap = wasmExports.input_cap();
         currentByteLen = bytes.length;
         currentAst = null;
+        currentBracketAst = null;
         currentAstTruncated = false;
         currentAstNote = "";
         if (bytes.length > cap) {
@@ -911,7 +924,9 @@ mi dlama</textarea>
           } else if (currentAstTruncated) {
             currentAstNote = "構文木が固定 AST バッファ容量を超えたため表示できません（入力を短くしてください）。";
           } else if (astEnd === bytes.length) {
-            ast = pruneEmpty(buildAstFromWasm(text, b2c));
+            const rawAst = buildAstFromWasm(text, b2c);
+            ast = pruneEmpty(rawAst);
+            currentBracketAst = pruneEmpty(rawAst, true);
           }
         }
         currentAst = ast;
@@ -1038,7 +1053,7 @@ mi dlama</textarea>
         }
       });
       elChkElided.addEventListener("change", () => {
-        if (currentAst) renderBrackets(currentAst);
+        if (currentBracketAst) renderBrackets(currentBracketAst);
       });
 
       // Interactive matching-bracket & scope hover / click-to-pin delegation
