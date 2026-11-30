@@ -4,10 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lojban PEG Playground — Rust WebAssembly + AST</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Tailwind 3.4.17 で本ファイルから生成した CSS（外部通信なし）。単一ファイル版では <style> に埋め込まれる。
+       再生成: npx tailwindcss@3.4.17 --content web/playground.html -o web/playground.css --minify -->
+  <link rel="stylesheet" href="playground.css" />
   <style>
     body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
     .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
@@ -627,17 +626,44 @@ mi dlama</textarea>
         elAstContainer.appendChild(buildDom(displayTree));
       }
 
+      // [規則, 開始語 selma'o（なければ null）, 終止詞 selma'o, 表示]
+      const ELIDABLE_TERMINATORS = [
+        ["sumti_6", "LE", "KU", "ku"],
+        ["relative_clause", "NOI", "KUhO", "ku'o"],
+        ["tanru_unit_2", "NU", "KEI", "kei"],
+        ["tanru_unit_2", "KE", "KEhE", "ke'e"],
+        ["bridi_tail", null, "VAU", "vau"],
+        ["linkargs", "BE", "BEhO", "be'o"],
+        ["operand", "VEI", "VEhO", "ve'o"]
+      ];
+      const FREE_RULES = new Set(["free", "indicators", "indicator"]);
+
+      // n が所有するリーフ（入れ子の同名規則と free* 部分木を除く）を出現順に集める。
+      // 終止詞は直接の子とは限らない（VAU は tail_terms 内、ku/kei の後には free が付き得る）。
+      function ownedLeaves(n) {
+        const out = [];
+        (function walk(node) {
+          for (const c of node.children) {
+            if (c.rule === n.rule || FREE_RULES.has(c.rule)) continue;
+            if (c.children.length === 0) out.push(c);
+            else walk(c);
+          }
+        })(n);
+        return out;
+      }
+
       function inferElidedTerminator(n) {
         if (!n.children || n.children.length === 0) return "";
-        const firstRule = n.children[0].rule;
-        const lastRule = n.children[n.children.length - 1].rule;
-        if (n.rule === "sumti_6" && firstRule === "LE" && lastRule !== "KU") return "ku";
-        if (n.rule === "relative_clause" && firstRule === "NOI" && lastRule !== "KUhO") return "ku'o";
-        if (n.rule === "tanru_unit_2" && firstRule === "NU" && lastRule !== "KEI") return "kei";
-        if (n.rule === "tanru_unit_2" && firstRule === "KE" && lastRule !== "KEhE") return "ke'e";
-        if (n.rule === "bridi_tail" && lastRule !== "VAU") return "vau";
-        if (n.rule === "linkargs" && firstRule === "BE" && lastRule !== "BEhO") return "be'o";
-        if (n.rule === "operand" && firstRule === "VEI" && lastRule !== "VEhO") return "ve'o";
+        const rules = ELIDABLE_TERMINATORS.filter(([rule]) => rule === n.rule);
+        if (rules.length === 0) return "";
+        const leaves = ownedLeaves(n);
+        if (leaves.length === 0) return "";
+        const first = leaves[0].rule;
+        const last = leaves[leaves.length - 1].rule;
+        for (const [, opener, terminator, text] of rules) {
+          if (opener !== null && first !== opener) continue;
+          return last === terminator ? "" : text;
+        }
         return "";
       }
 
@@ -1115,19 +1141,26 @@ mi dlama</textarea>
         }
       });
 
+      // 状態 → [バッジのクラス, ラベル, 注記のクラス]
+      const BATCH_BADGES = {
+        valid: ["bg-emerald-500/20 text-emerald-300 border border-emerald-500/40", "VALID", "text-slate-500"],
+        invalid: ["bg-rose-500/20 text-rose-300 border border-rose-500/40", "INVALID", "text-rose-300"],
+        limit: ["bg-amber-500/20 text-amber-300 border border-amber-500/40", "LIMIT", "text-amber-300"]
+      };
+
       function runBatchValidation() {
         if (!wasmExports) return;
         const lines = document.getElementById("batchInput").value.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
         const cap = wasmExports.input_cap();
         const ruleId = Number(elRule.value) || 0;
-        let passCount = 0;
+        const counts = { valid: 0, invalid: 0, limit: 0 };
         let totalUs = 0;
         const rows = [];
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i];
           const bytes = encoder.encode(line);
           if (bytes.length > cap) {
-            rows.push({ idx: i + 1, ok: false, us: 0, bytes: bytes.length, maxPos: 0, line, note: "上限超過" });
+            rows.push({ idx: i + 1, status: "limit", us: 0, bytes: bytes.length, maxPos: 0, line, note: `入力上限 ${cap.toLocaleString()} バイト超過` });
             continue;
           }
           new Uint8Array(wasmExports.memory.buffer, wasmExports.input_ptr(), bytes.length).set(bytes);
@@ -1135,27 +1168,29 @@ mi dlama</textarea>
           const end = wasmExports.parse(bytes.length, ruleId);
           const us = (performance.now() - t0) * 1000;
           const err = wasmExports.parse_error();
-          const ok = err === 0 && end === bytes.length;
-          if (ok) passCount++;
+          // リソース上限は文法拒否と区別する（LIMIT）
+          const status = err !== 0 ? "limit" : end === bytes.length ? "valid" : "invalid";
           totalUs += us;
-          const note = ok ? "OK" : err !== 0 ? (PARSE_ERRORS[err] || `error ${err}`) : `err @byte ${wasmExports.max_pos()}`;
-          rows.push({ idx: i + 1, ok, us, bytes: bytes.length, maxPos: wasmExports.max_pos(), line, note });
+          const note = status === "valid" ? "OK" : status === "limit" ? (PARSE_ERRORS[err] || `error ${err}`) : `err @byte ${wasmExports.max_pos()}`;
+          rows.push({ idx: i + 1, status, us, bytes: bytes.length, maxPos: wasmExports.max_pos(), line, note });
         }
-        document.getElementById("batchSummary").textContent = `PASS ${passCount} / ${lines.length} ・ 合計 ${totalUs.toFixed(0)} µs`;
+        for (const r of rows) counts[r.status]++;
+        document.getElementById("batchSummary").textContent =
+          `VALID ${counts.valid} ・ INVALID ${counts.invalid} ・ LIMIT ${counts.limit} / ${lines.length} ・ 合計 ${totalUs.toFixed(0)} µs`;
         const box = document.getElementById("batchResults");
         if (!rows.length) {
           box.innerHTML = '<div class="p-3 text-slate-500">検証する行がありません。</div>';
           return;
         }
         box.innerHTML = rows.map((r) => `
-          <div data-line="${escapeHtml(r.line)}" class="batch-row flex items-center justify-between gap-3 px-3 py-2 border-b border-slate-800/80 last:border-b-0 hover:bg-slate-800/60 cursor-pointer transition">
+          <div data-line="${escapeHtml(r.line)}" data-status="${r.status}" class="batch-row flex items-center justify-between gap-3 px-3 py-2 border-b border-slate-800/80 last:border-b-0 hover:bg-slate-800/60 cursor-pointer transition">
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="text-slate-500 w-5 shrink-0">${r.idx}.</span>
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${r.ok ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'}">${r.ok ? 'VALID' : 'INVALID'}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${BATCH_BADGES[r.status][0]}">${BATCH_BADGES[r.status][1]}</span>
               <span class="text-slate-100 truncate">${escapeHtml(r.line)}</span>
             </div>
             <div class="flex items-center gap-3 shrink-0 text-[11px] text-slate-400">
-              <span class="${r.ok ? 'text-slate-500' : 'text-rose-300'}">${escapeHtml(r.note)}</span>
+              <span class="${BATCH_BADGES[r.status][2]}">${escapeHtml(r.note)}</span>
               <span>${r.us.toFixed(1)} µs</span>
             </div>
           </div>

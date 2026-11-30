@@ -81,7 +81,7 @@ python3 -m http.server 8000
 # http://localhost:8000/web/playground.html
 ```
 
-`web/playground.html` は AST・カッコ構造・形態素分解・JSON・一括検証を備えた多機能プレイグラウンドです。HTTP 経由ではビルド済みの `target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm` を読み込み、規則名は Wasm の `ast_rule_name_*` から取得します。`parse_error()` によりリソース上限（再帰上限・入力上限・AST容量超過）を文法エラーと区別して表示します。サーバ不要の単一ファイル版は次で生成します（`--wasm` で wasm-size ビルドも指定可）。
+`web/playground.html` は AST・カッコ構造・形態素分解・JSON・一括検証を備えた多機能プレイグラウンドです。外部通信は行いません（CSS は Tailwind 3.4.17 で生成した `web/playground.css`。HTML のクラスを変えたら `npx tailwindcss@3.4.17 --content web/playground.html -o web/playground.css --minify` で再生成）。HTTP 経由ではビルド済みの `target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm` を読み込み、規則名は Wasm の `ast_rule_name_*` から取得します。`parse_error()` によりリソース上限（再帰上限・入力上限・AST容量超過）を文法エラーと区別して表示します。サーバ不要の単一ファイル版（Wasm と CSS を埋め込み、オフラインで動作）は次で生成します（`--wasm` で wasm-size ビルドも指定可）。
 
 ```bash
 cargo build --release --lib --target wasm32-unknown-unknown --locked

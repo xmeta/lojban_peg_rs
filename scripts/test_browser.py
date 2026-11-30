@@ -2,7 +2,6 @@
 import functools
 import http.server
 import pathlib
-import re
 import threading
 from playwright.sync_api import sync_playwright, expect
 
@@ -33,17 +32,53 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
 def check_playground(browser, url):
-    """Playground must run the repository's Wasm and separate limits from grammar errors."""
+    """Playground must run the repository's Wasm offline and separate limits from grammar errors."""
     page = browser.new_page()
-    # Styling CDNs are irrelevant to parser behaviour; keep the test offline.
-    page.route(re.compile(r"cdn\.tailwindcss|fonts\.(googleapis|gstatic)"), lambda route: route.abort())
+    origin = url.split("/web/")[0] if url.startswith("http") else "file://"
+    external = []
+
+    def only_local(route):
+        if route.request.url.startswith(origin):
+            route.continue_()
+        else:
+            external.append(route.request.url)
+            route.abort()
+
+    # Every request outside the test origin is blocked: the page must not need the network.
+    page.route("**/*", only_local)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(url)
     verdict = page.locator("#metricVerdict")
     expect(page.locator("#wasmStatus")).to_have_text("Rust Wasm 稼働中", timeout=15000)
     expect(verdict).to_contain_text("VALID")
+    # Tab visibility relies on the embedded/served CSS (.hidden), not a CDN.
+    expect(page.locator("#panelAst")).to_be_visible()
+    expect(page.locator("#panelBrackets")).to_be_hidden()
+    page.click("#tabBrackets")
+    expect(page.locator("#panelBrackets")).to_be_visible()
+    expect(page.locator("#panelAst")).to_be_hidden()
     inp = page.locator("#inputText")
+    brackets = page.locator("#bracketsView")
+    page.locator("#chkElided").check()
+    # Elided terminators are judged by the owning rule: VAU lives inside tail_terms,
+    # and free (ui) may follow ku/kei.
+    for text, absent, present in [
+        ("mi klama", [], ["(vau)"]),
+        ("mi klama vau", ["(vau)"], []),
+        ("le zarci ku ui cu barda", ["(ku)"], ["(vau)"]),
+        ("lo nu mi klama kei ui cu xamgu", ["(kei)"], ["(ku)"]),
+        ("li vei pa su'i re du li ci", [], ["(ve'o)"]),
+        ("li vei pa su'i re ve'o du li ci", ["(ve'o)"], []),
+    ]:
+        inp.fill(text)
+        expect(verdict).to_contain_text("VALID")
+        for marker in present:
+            expect(brackets).to_contain_text(marker)
+        for marker in absent:
+            expect(brackets).not_to_contain_text(marker)
+    page.click("#tabAst")
+    expect(page.locator("#panelBrackets")).to_be_hidden()
     inp.fill("mi klama le zarci")
     expect(page.locator("#astTreeContainer")).to_contain_text("KOhA")
     inp.fill("mi dlama")
@@ -54,9 +89,20 @@ def check_playground(browser, url):
     expect(page.locator("#errorHint")).to_contain_text("再帰上限超過")
     inp.fill("mi klama" + " .i mi klama" * 600)
     expect(page.locator("#metricAstNodes")).to_have_text("AST容量超過")
+    # Batch validation keeps three states and counts them separately.
+    page.click("#tabBatch")
+    deep = "lu " * 80 + "mi" + " li'u" * 80
+    page.locator("#batchInput").fill("\n".join(["mi klama", "mi dlama", deep, 'zoi gy "quoted" gy']))
+    page.click("#btnRunBatch")
+    expect(page.locator("#batchSummary")).to_contain_text("VALID 2 ・ INVALID 1 ・ LIMIT 1 / 4")
+    statuses = page.locator(".batch-row").evaluate_all("rows => rows.map(r => r.dataset.status)")
+    assert statuses == ["valid", "invalid", "limit", "valid"], statuses
+    expect(page.locator('.batch-row[data-status="limit"]')).to_contain_text("LIMIT")
+    expect(page.locator('.batch-row[data-status="limit"]')).to_contain_text("再帰上限超過")
     assert not errors, errors
+    assert not external, external
     page.close()
-    print(f"Playground passed: {url.split('/')[-1]}")
+    print(f"Playground passed offline: {url.split('/')[-1]}")
 
 
 def main():
