@@ -1033,8 +1033,8 @@ fn erasure_scan_is_conservative_against_all_position_classifier() {
     let mut cases = Vec::new();
     let alphabet = b"aeiouyAEIOUYhH',. bklsz\0\xff";
     for gate in [
-        "sa", "si", "su", "bu", "zei", "ba'e", "za'e", "zo'u", "BAhE", "ZAhE", "ZOhU",
-        "ba,'e", "za,H e", "zo,hu",
+        "sa", "si", "su", "bu", "zei", "ba'e", "za'e", "zo'u", "BAhE", "ZAhE", "ZOhU", "ba,'e",
+        "za,H e", "zo,hu",
     ] {
         for prefix in ["", "mi ", "zo ", "klama"] {
             let stem = format!("{prefix}{gate}").into_bytes();
