@@ -125,6 +125,15 @@ def corpus(grammar, pairs):
         for suffix in (b"\0", b"\xff", b"klama", b"y", b","):
             cases.add((0, word+suffix))
         cases.add((0, b","+word))
+    # Target every same-class prefix overlap and the boundary that exposed
+    # the historical backtracking bug. Also exercise valid positive cases.
+    entries = lexical_words(grammar)
+    for short, cls in entries:
+        for long, other in entries:
+            if cls == other and short != long and long.startswith(short):
+                for form in variants(long):
+                    for suffix in (b"y", b"Y", b"y ", b"y mi", b" ", b""):
+                        cases.add((0, form+suffix))
     return sorted(cases)
 
 def rust_results(runner, cases):
@@ -206,11 +215,13 @@ def main():
     if args.report:
         args.report.write_text(json.dumps({"cases": len(cases), "counts": counts, "findings": findings},
                                           ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
-    # Existing disagreements need triage before enforcing strict PEG equality.
-    # The newly generated tables must not change baseline recognition at all.
+    # A behavior change is acceptable only when the current result equals
+    # the independently interpreted PEG. Enforce strict equality for every
+    # exercised case, including the formerly shared disagreements.
     changed = sum(a != b for a, b in zip(outputs[1], outputs[2]))
     print(f"Pre-PR classifier changes: {changed}")
-    return int(bool(changed or counts["unsupported_reference"] or counts["new_disagreement"]))
+    return int(bool(counts["unsupported_reference"] or counts["new_disagreement"]
+                    or counts["shared_disagreement"] or counts["preexisting_divergence"]))
 
 if __name__ == "__main__":
     raise SystemExit(main())

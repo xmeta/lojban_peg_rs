@@ -30,6 +30,17 @@ class PegSemantics(unittest.TestCase):
             with self.assertRaises(Unsupported):
                 Grammar(source).parser(b"a").rule("s")
 
+    def test_generator_rejects_reversed_prefix_order(self):
+        from generate_selmao import vocabulary
+        source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
+        # FA contains fai before fa. Reverse the order without adding or
+        # removing words: layout and membership alone cannot catch this.
+        line = next(line for line in source.splitlines() if line.startswith("FA "))
+        self.assertIn("f a i / f a", line)
+        bad = source.replace(line, line.replace("f a i / f a", "f a / f a i"))
+        with self.assertRaisesRegex(ValueError, "unsupported ordered choice"):
+            vocabulary(bad)
+
     def test_repository_grammar(self):
         g = Grammar((ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"))
         self.assertEqual(len(g.rules), 475)

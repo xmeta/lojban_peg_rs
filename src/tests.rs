@@ -836,3 +836,30 @@ fn public_multirun_promotion_witnesses() {
     }
     assert!(witnesses > 0, "no fully consumed public promotion witness");
 }
+
+
+#[test]
+fn selmao_ordered_choice_does_not_backtrack_after_boundary_failure() {
+    use crate::tables::selmao::*;
+    let mut p = Box::new(LojbanParser::new());
+    for (bad, long, short, sid) in [
+        ("deiy", "dei", "de", SELMAO_KOhA),
+        ("faiy", "fai", "fa", SELMAO_FA),
+        ("laiy", "lai", "la", SELMAO_LA),
+        ("leiy", "lei", "le", SELMAO_LE),
+        ("paiy", "pai", "pa", SELMAO_PA),
+    ] {
+        for input in [bad.to_string(), bad.to_ascii_uppercase(), format!("{bad} ")] {
+            p.begin_generation();
+            p.vy_cache.clear();
+            p.limit_error = None;
+            assert_eq!(p.classify_selmao(input.as_bytes(), 0), (0, -1), "{input}");
+            assert_eq!(p.limit_error(), None);
+        }
+        for good in [long, short] {
+            p.begin_generation();
+            p.vy_cache.clear();
+            assert_eq!(p.classify_selmao(good.as_bytes(), 0), (sid, good.len() as i32), "{good}");
+        }
+    }
+}

@@ -45,6 +45,15 @@ def vocabulary(source):
             exceptional[name] = ["".join(alt.split()) for alt in normal.group(2).split("/")]
     if exceptional != {"GOhA": ["broda", "brode", "brodi", "brodo", "brodu"]}:
         raise ValueError(f"update the specialized GOhA recognizer before changing exceptions: {exceptional}")
+    # The optimized classifier visits matching terminals longest first.
+    # Within each class, a PEG spelling choice commits before &post_word;
+    # longer spellings must precede their strict prefixes. Fail closed on
+    # grammar changes that invalidate this specialization.
+    for short, cls in words.items():
+        for long, other in words.items():
+            if cls == other and short != long and long.startswith(short):
+                if list(words).index(short) < list(words).index(long):
+                    raise ValueError(f"unsupported ordered choice: {cls} {short} precedes {long}")
     return words, classes
 
 def render(source, lock):
