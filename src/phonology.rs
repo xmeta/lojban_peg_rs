@@ -3,9 +3,9 @@
 #![allow(non_snake_case)]
 
 use crate::tables::{
-    could_start_indicator, has_2_vowels_in_word, is_d_pair, is_fd_pair,
-    is_sibilant_byte, selmao::*, CHAR_FLAGS, FORBIDDEN_PAIR_MASK, F_CONS, F_H, F_SPACE, F_STRESSED,
-    F_SYLLABIC, F_VOWEL, F_VY, INITIAL_PAIR_MASK, TRIE_NODES, TRIE_ROOT, TRIE_SYM,
+    could_start_indicator, has_2_vowels_in_word, is_d_pair, is_fd_pair, is_sibilant_byte,
+    selmao::*, CHAR_FLAGS, FORBIDDEN_PAIR_MASK, F_CONS, F_H, F_SPACE, F_STRESSED, F_SYLLABIC,
+    F_VOWEL, F_VY, INITIAL_PAIR_MASK, TRIE_NODES, TRIE_ROOT, TRIE_SYM,
 };
 use crate::LojbanParser;
 

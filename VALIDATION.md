@@ -121,3 +121,13 @@ Rust単体テスト5件とWasm ASTテストを追加。単独開始規則の正�
 - **ゴールデン回帰検証（全283ケース）**: 改善前後で通常パース結果・AST パース結果・AST イベント長・FNV-1a ハッシュ・エラー状態が 283/283 完全一致（差分 0 件）。
 - **ネイティブテスト (`cargo test --release --locked`)**: 単体 17 件・CLI 2 件・統合 3 件の全 22 件合格、コンパイラ警告 0 件。
 - **Wasm テスト (`node scripts/test_wasm.mjs`)**: `release` および `wasm-size` 両プロファイルでビルドし、双方とも ABI・原子 AST 回帰テストに合格。
+
+
+## v1.1.0 AST 規則名（2026-11-29）
+
+- 生成器は AST 規則 ID を「AST を記録する187規則の名前の ASCII 順」で割り当てている。`grammar.rs` / `phonology.rs` の `ast_push_enter/exit/leaf` と `eval_selmao(_clause)` の全 ID リテラルを、関数名（`_impl`/`_fslow`/`_slow`/`_recognize` 除去）または `SELMAO_*` 名と照合し、187件すべてが表と一致し欠番・重複がないことを確認した。同じ走査を `ast_rule_names_match_generated_code` として常設し、再生成時のずれを検出する。
+- AST イベント形式・ID・既存 Wasm エクスポートは変更なし。追加エクスポートは `ast_rule_count`, `ast_rule_name_ptr`, `ast_rule_name_len`。
+- release プロファイルの `panic = "abort"` を削除: ベンチマーク（400段落・108,394 B）は計測ノイズ内で同等、ネイティブバイナリ +4.5 KB、Wasm（release・wasm-size）はバイト単位で同一。
+- `cargo fmt --check`、clippy（native `--all-targets`・Wasm lib、`-D warnings`）、`cargo test --release --locked`（main 統合後: 単体30・統合3・CLI 6）、`node scripts/test_wasm.mjs`（両プロファイル）、`node scripts/test_worker.mjs`、差分監査 legacy 52,699・pr10-base 24・unpruned 52,828（いずれも差分0）、Chromium での構文木表示を確認。`scripts/test_browser.py` はローカルでは Playwright 1.63（CI は 1.51）で実行し合格。
+- プレイグラウンド: 提供された単一ファイル版は旧 ABI（`parse_error`・規則名エクスポートなし）の Wasm を埋め込んでおり、`lu` を10重にした入力の AST 解析に約2秒、20重以上では応答しなかった。現行ビルドでは200重でも約0.1 msで `parse_error=2`（再帰上限）を返す。`web/playground.html` は現行 ABI を必須とし（不足時は明示エラー）、HTTP 読込版と `scripts/build_playground.py` による単一ファイル版の両方を `test_browser.py` で検査する（通常文の AST、`mi dlama` の拒否とヒント、200重 `lu` の再帰上限表示、AST 容量超過表示、ページ例外なし）。
+- PR #16 レビュー対応: (1) 一括検証を VALID / INVALID / LIMIT の3状態とし集計も分離。(2) 省略終止詞は所有規則で判定（入れ子の同名規則と free 部分木を除いた所有リーフの先頭が開始語、末尾が終止詞か）。`vau` は `tail_terms` 内、`ku`/`kei` の後には `ui` 等の free が付き得るため、直接の子の比較では誤判定していた。(3) Tailwind CDN・Google Fonts を廃止し、生成済み `web/playground.css` を読み込む（単一ファイル版は `<style>` に埋め込み）。`test_browser.py` は外部リクエストをすべて遮断してタブの表示切替・省略終止詞（`mi klama` / `mi klama vau` / `ku ui` / `kei ui` / `ve'o` 有無）・一括検証3状態を検査し、外部リクエスト0件を確認する。旧ロジック（直接の子比較・2状態バッチ・CDN 依存 CSS）に差し戻した一時コピーではそれぞれ当該検査が失敗することを確認した。

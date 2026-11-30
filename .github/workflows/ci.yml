@@ -9,7 +9,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+      - name: Formatting
+        run: cargo +stable fmt --check
+      - name: Clippy (native and Wasm)
+        run: |
+          cargo +stable clippy --release --all-targets --locked -- -D warnings
+          cargo +stable clippy --release --lib --target wasm32-unknown-unknown --locked -- -D warnings
       - name: Rust tests (including deterministic work regressions)
         timeout-minutes: 5
         run: cargo +stable test --release --locked
@@ -37,6 +43,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/lojban-browser-venv"
           "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m pip install playwright==1.51.0
           "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Build standalone playground
+        run: python3 scripts/build_playground.py
       - name: Chromium Worker integration
         run: '"$RUNNER_TEMP/lojban-browser-venv/bin/python" scripts/test_browser.py'
       - name: Baseline/current suffix-DP benchmark (timings informational)

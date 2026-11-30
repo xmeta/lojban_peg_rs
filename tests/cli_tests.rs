@@ -35,3 +35,62 @@ fn stdin_has_one_result_per_line_and_supports_rule() {
         ["OK", "FAIL", "OK"]
     );
 }
+
+#[test]
+fn ast_flag_prints_named_tree() {
+    let output = Command::new(env!("CARGO_BIN_EXE_lojban-parse"))
+        .args(["--ast", "mi klama"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let lines: Vec<_> = stdout.lines().collect();
+    assert_eq!(lines[0], "VALID (8/8)");
+    assert_eq!(lines[1], "text [0..8] \"mi klama\"");
+    assert!(lines.iter().any(|l| l.trim_start() == "KOhA [0..2] \"mi\""));
+    assert!(lines
+        .iter()
+        .any(|l| l.trim_start() == "gismu [3..8] \"klama\""));
+}
+
+#[test]
+fn ast_flag_with_start_rule_and_rejection() {
+    let bin = env!("CARGO_BIN_EXE_lojban-parse");
+    let output = Command::new(bin)
+        .args(["--ast", "blanygerku", "lujvo"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "VALID (10/10)\nlujvo [0..10] \"blanygerku\"\n"
+    );
+    let output = Command::new(bin)
+        .args(["--ast", "klama", "cmavo"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stdout).starts_with("INVALID"));
+}
+
+#[test]
+fn ast_flag_reports_capacity_overflow_as_resource_error() {
+    let input = format!("mi klama{}", " .i mi klama".repeat(600));
+    let output = Command::new(env!("CARGO_BIN_EXE_lojban-parse"))
+        .args(["--ast", &input])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("AST exceeds fixed capacity"));
+}
+
+#[test]
+fn ast_flag_requires_text() {
+    for args in [&["--ast"][..], &["--ast", "--stdin"]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_lojban-parse"))
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+    }
+}
