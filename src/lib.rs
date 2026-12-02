@@ -379,8 +379,12 @@ impl LojbanParser {
     }
 
     fn matches_h_vowel(suffix: &[u8], vowel: u8) -> bool {
-        let suffix = suffix.strip_prefix(b",").unwrap_or(suffix);
-        matches!(suffix, [h, v, ..] if CHAR_FLAGS[*h as usize] & F_H != 0 && (*v | 32) == vowel)
+        match suffix {
+            [b',', h, v, ..] | [h, v, ..] => {
+                CHAR_FLAGS[*h as usize] & F_H != 0 && (*v | 32) == vowel
+            }
+            _ => false,
+        }
     }
 
     fn keep_gate_probe(&mut self, end: i32) -> bool {
@@ -394,6 +398,7 @@ impl LojbanParser {
     /// 消去語 (`SA`/`SI`/`SU`) および前置・後置・接続ゲート語 (`BAhE`/`ZEI`/`BU`/`ZOhU`) の
     /// 最終出現位置を単一の逆方向スキャンで厳密プローブする。
     /// プローブがリソース上限に達した場合は保守的に候補を保持し、本解析のメモ化世代とは分離する。
+    #[inline(never)]
     fn scan_erasures(&mut self, s: &[u8]) {
         self.ast_mode = false;
         for i in (0..s.len().saturating_sub(1)).rev() {
