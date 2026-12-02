@@ -120,7 +120,7 @@ def refs(node):
 class Grammar:
     def __init__(self, source):
         clean, annotations = preprocess(source)
-        self.annotated = set(annotations)
+        self.annotations = annotations
         headers = list(HEADER.finditer(clean))
         if not headers or clean[:headers[0].start()].strip():
             raise ValueError("missing rule header")
@@ -146,7 +146,7 @@ class Parser:
         self.active = set()
 
     def rule(self, name, pos=0):
-        if name in self.grammar.annotated:
+        if name in self.grammar.annotations:
             raise Unsupported(f"stateful PEG annotation: {name}")
         key = (name, pos)
         if key in self.memo:
