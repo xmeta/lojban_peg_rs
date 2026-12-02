@@ -69,6 +69,18 @@ class PegSemantics(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "numeric ABI changed"):
             render(source, lock)
 
+    def test_two_letter_gate_before_isolated_vowel(self):
+        grammar = Grammar((ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"))
+        for gate in (b"sa", b"si", b"su", b"bu"):
+            rule = gate.decode().upper()
+            for vowel in b"aeiouAEIOU":
+                for boundary in (b"", b" ", b".", b"?", b"!", b"\t", b"\r", b"\n"):
+                    word = gate + bytes([vowel]) + boundary
+                    self.assertEqual(grammar.parser(word).rule(rule), -1, word)
+            # A following 'i' at the start of a longer run can permit post_word.
+            word = gate + b"iy"
+            self.assertEqual(grammar.parser(word).rule(rule), 2, word)
+
     def test_repository_grammar(self):
         g = Grammar((ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"))
         self.assertEqual(len(g.rules), 475)
