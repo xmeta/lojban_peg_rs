@@ -2,7 +2,7 @@
 import itertools
 import json
 import unittest
-from generate_first import (byte_first, guarded_first, render, GRAMMAR, CONTRACT, LAYOUT, OUTPUT)
+from generate_first import (byte_first, guarded_first, reachable_rules, render, GRAMMAR, CONTRACT, LAYOUT, OUTPUT)
 from peg_oracle import Grammar
 
 class FirstAnalysis(unittest.TestCase):
@@ -60,6 +60,27 @@ class FirstAnalysis(unittest.TestCase):
             changed = source.replace(old, new)
             with self.assertRaisesRegex(ValueError, "guard assumption changed|changed gate rule"):
                 render(changed, contract, ids)
+
+    def test_dependency_cycle(self):
+        grammar = Grammar("root <- &step .\nstep <- [a] root? / end\nend <- .\nunused <- .")
+        self.assertEqual(reachable_rules(grammar, ["root"]), {"root", "step", "end"})
+
+    def test_transitive_contract(self):
+        source = GRAMMAR.read_text(encoding="utf-8")
+        contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
+        ids = json.loads(LAYOUT.read_text(encoding="utf-8"))["ids"]
+        clause = "BAhE_clause     <- BAhE post_clause"
+        self.assertIn(clause, source)
+        for replacement, error in (
+            ("BAhE_clause <- KOhA post_clause", "guard dependency changed: BAhE_clause"),
+            ("BAhE_clause <- fresh_rule post_clause\nfresh_rule <- BAhE", "dependency set changed.*fresh_rule"),
+        ):
+            with self.subTest(replacement=replacement), self.assertRaisesRegex(ValueError, error):
+                render(source.replace(clause, replacement), contract, ids)
+        with self.assertRaisesRegex(ValueError, "dependency annotations changed"):
+            render(source.replace("#: PUSH\n", "#: POP-EQ\n"), contract, ids)
+        commented = source.replace(clause, "BAhE_clause <- (BAhE) post_clause # comment")
+        self.assertEqual(render(commented, contract, ids), OUTPUT.read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
     unittest.main()

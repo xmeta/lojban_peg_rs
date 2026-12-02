@@ -9,7 +9,7 @@ import argparse
 import json
 import pathlib
 import re
-from peg_oracle import Grammar, Expression, lexical_rules
+from peg_oracle import Grammar, Expression, lexical_rules, refs
 from selmao_abi import check_ids
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -76,6 +76,16 @@ def byte_first(grammar):
     # their additional constraints cannot introduce new consumed bytes.
     return fixed_point(grammar, lambda chars: sum(1 << b for b in set(chars)))
 
+def reachable_rules(grammar, roots):
+    pending = list(roots)
+    seen = set()
+    while pending:
+        name = pending.pop()
+        if name not in seen:
+            seen.add(name)
+            pending.extend(refs(grammar.rules[name]))
+    return seen
+
 def guarded_first(grammar, source, contract, ids):
     if set(ids) != set(lexical_rules(grammar)):
         raise ValueError("classifier ID/PEG lexical rule mismatch")
@@ -102,6 +112,19 @@ def guarded_first(grammar, source, contract, ids):
     for name, expr in contract["gate_lexical_rules"].items():
         if Expression(expr).parse() != grammar.rules[name]:
             raise ValueError(f"review scanner for changed gate rule: {name}")
+    # Classifier IDs are atoms too: their lexical definitions and lookaheads
+    # can change the token observed by a handwritten gate.
+    reachable = reachable_rules(grammar, atoms)
+    pinned = contract["dependency_rules"]
+    expected = reachable - required - contract["gate_lexical_rules"].keys()
+    if expected != pinned.keys():
+        raise ValueError(f"guard dependency set changed: {sorted(expected ^ pinned.keys())}")
+    for name, expr in pinned.items():
+        if Expression(expr).parse() != grammar.rules[name]:
+            raise ValueError(f"guard dependency changed: {name}")
+    annotations = {name: value for name, value in grammar.annotations.items() if name in reachable}
+    if annotations != contract["dependency_annotations"]:
+        raise ValueError(f"guard dependency annotations changed: {annotations}")
     # Raw byte terminals in token analysis are unknown, not OTHER.
     # Mapping them to OTHER would be an unsound under-approximation.
     return fixed_point(grammar, lambda _: all_tokens, atoms)
