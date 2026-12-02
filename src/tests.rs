@@ -1026,6 +1026,25 @@ fn selmao_ordered_choice_does_not_backtrack_after_boundary_failure() {
 }
 
 #[test]
+fn gate_probe_keeps_limited_candidates_and_invalidates_memo_once() {
+    let mut parser = Box::new(LojbanParser::new());
+    let generation = parser.gen;
+    assert!(!parser.keep_gate_probe(-1));
+    assert!(parser.keep_gate_probe(0));
+    assert_eq!(parser.gen, generation);
+
+    for end in [-1, 0] {
+        let generation = parser.gen;
+        parser.limit_error = Some(ParseLimit::RecursionLimit);
+        assert!(parser.keep_gate_probe(end));
+        assert_eq!(parser.limit_error(), None);
+        assert_eq!(parser.gen, generation + 1);
+        assert!(!parser.keep_gate_probe(-1));
+        assert_eq!(parser.gen, generation + 1);
+    }
+}
+
+#[test]
 fn isolated_vowel_shortcut_agrees_with_gate_classifier() {
     use crate::tables::selmao::*;
     let mut parser = Box::new(LojbanParser::new());
