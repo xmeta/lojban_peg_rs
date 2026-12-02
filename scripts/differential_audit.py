@@ -26,7 +26,13 @@ fn main() {
     let mut parser = Box::new(LojbanParser::new());
     for line in io::stdin().lock().lines() {
         let line = line.unwrap();
-        let (rule, hex) = line.split_once('\t').unwrap();
+        let (rule, rest) = line.split_once('\t').unwrap();
+        let hex = if let Some((hex, limit)) = rest.split_once('\t') {
+            parser.set_recursion_limit(limit.parse().unwrap());
+            hex
+        } else {
+            rest
+        };
         let input: Vec<u8> = hex.as_bytes().chunks_exact(2).map(|pair|
             u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()
         ).collect();
@@ -131,7 +137,7 @@ def corpus(mode, pairs):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["legacy", "unpruned", "pr10-base"], required=True)
+    ap.add_argument("--mode", choices=["legacy", "unpruned", "pr10-base", "gate-limits"], required=True)
     ap.add_argument("--pairs", type=int, default=1000)
     ap.add_argument("--report-only", action="store_true", help="report differences without failing CI")
     ap.add_argument("--snapshot", type=pathlib.Path, help="write pre-PR native reference results for Wasm validation")
@@ -141,7 +147,13 @@ def main():
         ap.error("--lexical-report requires unpruned mode")
     if args.snapshot and args.mode != "pr10-base":
         ap.error("--snapshot requires pr10-base")
-    if args.mode == "pr10-base":
+    if args.mode == "gate-limits":
+        cases = [(0, (prefix + gate + suffix).encode()) for prefix, gate, suffix in itertools.product(
+            ("", "mi ", "lo nu ", "mi klama .i "),
+            ("sa", "si", "su", "bu", "BU"),
+            ("i", "i ", "i mi", "I?", "iy", "Iy", "iu", "u!su", "e.sa", "a\nklama"),
+        )]
+    elif args.mode == "pr10-base":
         cases = [(0, line) for line in (ROOT / "scripts/vy_public_cases.txt").read_bytes().splitlines()]
     else:
         cases = corpus(args.mode, args.pairs)
@@ -161,7 +173,11 @@ def main():
                 contextual.add((6, word))
         cases = sorted(set(cases) | contextual)
         print(f"Contextualized {len(corrected)} lexical corrections: {len(contextual)} public API cases")
-    payload = "".join(f"{rule}\t{value.hex()}\n" for rule, value in cases)
+    if args.mode == "gate-limits":
+        cases = [(rule, value, limit) for rule, value in cases for limit in (1, 2, 4, 8, 16, 32, 64, 256)]
+        payload = "".join(f"{rule}\t{value.hex()}\t{limit}\n" for rule, value, limit in cases)
+    else:
+        payload = "".join(f"{rule}\t{value.hex()}\n" for rule, value in cases)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         current = compile_runner(ROOT / "src/lib.rs", tmp / "current")
@@ -171,8 +187,9 @@ def main():
             old = run(["git", "show", f"{BASE}:src/lib.rs"], cwd=ROOT,
                       stdout=subprocess.PIPE).stdout
             (ref_src / "lib.rs").write_text(old, encoding="utf-8")
-        elif args.mode == "pr10-base":
-            base = "356b8cae58bb263846c3eee55918b40e3cee4205"
+        elif args.mode in ("pr10-base", "gate-limits"):
+            base = {"pr10-base": "356b8cae58bb263846c3eee55918b40e3cee4205",
+                    "gate-limits": "587d66576bbdb1d7d737feec39f74673e312984d"}[args.mode]
             ref_src.mkdir()
             paths = run(["git", "ls-tree", "-r", "--name-only", base, "src"],
                         cwd=ROOT, stdout=subprocess.PIPE).stdout.splitlines()

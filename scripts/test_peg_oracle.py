@@ -76,7 +76,12 @@ class PegSemantics(unittest.TestCase):
             for vowel in b"aeiouAEIOU":
                 for boundary in (b"", b" ", b".", b"?", b"!", b"\t", b"\r", b"\n"):
                     word = gate + bytes([vowel]) + boundary
-                    self.assertEqual(grammar.parser(word).rule(rule), -1, word)
+                    parser = grammar.parser(word)
+                    pos = len(gate)
+                    self.assertEqual(parser.rule("nucleus", pos), pos + 1, word)
+                    self.assertEqual(parser.rule("pause", pos), -1, word)
+                    self.assertEqual(parser.rule("post_word", pos), -1, word)
+                    self.assertEqual(parser.rule(rule), -1, word)
             # A following 'i' at the start of a longer run can permit post_word.
             word = gate + b"iy"
             self.assertEqual(grammar.parser(word).rule(rule), 2, word)
