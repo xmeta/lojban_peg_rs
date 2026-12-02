@@ -16,7 +16,7 @@ mod vy_cache;
 mod wasm;
 
 pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
-use crate::tables::{CHAR_FLAGS, F_H};
+use crate::tables::{CHAR_FLAGS, F_H, F_SPACE, F_VOWEL};
 
 #[derive(Clone, Copy)]
 #[repr(C, align(16))]
@@ -364,6 +364,20 @@ impl LojbanParser {
         self.gen_base = self.gen << 10;
     }
 
+    // post_word <- pause / !nucleus lojban_word. A vowel immediately
+    // before whitespace or EOF is a nucleus and cannot start a pause.
+    // Longer vowel runs (e.g. the 'iy' in 'saiy') need the full probe.
+    fn isolated_vowel(suffix: &[u8]) -> bool {
+        match suffix {
+            [vowel] => CHAR_FLAGS[*vowel as usize] & F_VOWEL != 0,
+            [vowel, next, ..] => {
+                CHAR_FLAGS[*vowel as usize] & F_VOWEL != 0
+                    && CHAR_FLAGS[*next as usize] & F_SPACE != 0
+            }
+            [] => false,
+        }
+    }
+
     /// 消去語 (`SA`/`SI`/`SU`) および前置・後置・接続ゲート語 (`BAhE`/`ZEI`/`BU`/`ZOhU`) の
     /// 最終出現位置を単一の逆方向スキャンで厳密プローブする。
     /// プローブがリソース上限に達した場合は保守的に候補を保持し、本解析のメモ化世代とは分離する。
@@ -378,23 +392,27 @@ impl LojbanParser {
                     let b1 = s[i + 1] | 32;
                     let pos = i as i32;
                     if b0 == b's' {
-                        // A following vowel can fail nucleus (e.g. saiy).
-                        // Only the exact lexical probe may reject a candidate.
-                        if b1 == b'a' && self.last_sa < 0 {
+                        if b1 == b'a' && self.last_sa < 0 && !Self::isolated_vowel(&s[i + 2..]) {
                             if self.r_SA(s, pos) >= 0 || self.limit_error.is_some() {
                                 self.last_sa = pos;
                             }
                             if self.limit_error.take().is_some() {
                                 self.begin_generation();
                             }
-                        } else if b1 == b'i' && self.last_si < 0 {
+                        } else if b1 == b'i'
+                            && self.last_si < 0
+                            && !Self::isolated_vowel(&s[i + 2..])
+                        {
                             if self.r_SI(s, pos) >= 0 || self.limit_error.is_some() {
                                 self.last_si = pos;
                             }
                             if self.limit_error.take().is_some() {
                                 self.begin_generation();
                             }
-                        } else if b1 == b'u' && self.last_su < 0 {
+                        } else if b1 == b'u'
+                            && self.last_su < 0
+                            && !Self::isolated_vowel(&s[i + 2..])
+                        {
                             if self.r_SU(s, pos) >= 0 || self.limit_error.is_some() {
                                 self.last_su = pos;
                             }
@@ -403,7 +421,7 @@ impl LojbanParser {
                             }
                         }
                     } else if b0 == b'b' {
-                        if b1 == b'u' && self.last_bu < 0 {
+                        if b1 == b'u' && self.last_bu < 0 && !Self::isolated_vowel(&s[i + 2..]) {
                             if self.r_BU(s, pos) >= 0 || self.limit_error.is_some() {
                                 self.last_bu = pos;
                             }
