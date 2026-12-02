@@ -1026,6 +1026,36 @@ fn selmao_ordered_choice_does_not_backtrack_after_boundary_failure() {
 }
 
 #[test]
+fn isolated_vowel_shortcut_agrees_with_gate_classifier() {
+    use crate::tables::selmao::*;
+    let mut parser = Box::new(LojbanParser::new());
+    for (gate, id) in [
+        (b"sA", SELMAO_SA),
+        (b"Si", SELMAO_SI),
+        (b"SU", SELMAO_SU),
+        (b"bu", SELMAO_BU),
+    ] {
+        for vowel in b"aeiouAEIOU" {
+            for boundary in [b"".as_slice(), b" ", b".", b"?", b"!", b"\t", b"\r", b"\n"] {
+                let input = [gate.as_slice(), &[*vowel], boundary].concat();
+                assert!(LojbanParser::isolated_vowel(&input[2..]));
+                parser.begin_generation();
+                parser.vy_cache.clear();
+                assert_ne!(parser.classify_selmao(&input, 0).0, id, "{input:?}");
+                assert_eq!(parser.limit_error(), None);
+            }
+        }
+        for suffix in [b"Iy".as_slice(), b"iu", b"i,", b",i", b""] {
+            assert!(!LojbanParser::isolated_vowel(suffix), "{suffix:?}");
+        }
+        let witness = [gate.as_slice(), b"Iy"].concat();
+        parser.begin_generation();
+        parser.vy_cache.clear();
+        assert_eq!(parser.classify_selmao(&witness, 0), (id, 2));
+    }
+}
+
+#[test]
 fn erasure_scan_is_conservative_against_all_position_classifier() {
     use crate::tables::selmao::*;
     let mut scanner = Box::new(LojbanParser::new());

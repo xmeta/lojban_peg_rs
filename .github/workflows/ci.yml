@@ -57,6 +57,8 @@ jobs:
           name: selmao-peg-report
           path: ${{ runner.temp }}/selmao-peg-report.json
           if-no-files-found: ignore
+      - name: Compare gate optimization across eight recursion limits
+        run: python3 scripts/differential_audit.py --mode gate-limits
       - name: Differential audit (legacy)
         run: python3 scripts/differential_audit.py --mode legacy
       - name: Differential audit (public multi-run vs pre-PR main)
