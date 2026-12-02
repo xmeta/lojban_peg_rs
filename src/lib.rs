@@ -378,123 +378,94 @@ impl LojbanParser {
         }
     }
 
+    fn matches_h_vowel(suffix: &[u8], vowel: u8) -> bool {
+        match suffix {
+            [b',', h, v, ..] | [h, v, ..] => {
+                CHAR_FLAGS[*h as usize] & F_H != 0 && (*v | 32) == vowel
+            }
+            _ => false,
+        }
+    }
+
+    fn keep_gate_probe(&mut self, end: i32) -> bool {
+        if self.limit_error.take().is_some() {
+            self.begin_generation();
+            return true;
+        }
+        end >= 0
+    }
+
     /// 消去語 (`SA`/`SI`/`SU`) および前置・後置・接続ゲート語 (`BAhE`/`ZEI`/`BU`/`ZOhU`) の
     /// 最終出現位置を単一の逆方向スキャンで厳密プローブする。
     /// プローブがリソース上限に達した場合は保守的に候補を保持し、本解析のメモ化世代とは分離する。
+    #[inline(never)]
     fn scan_erasures(&mut self, s: &[u8]) {
         self.ast_mode = false;
-        let len = s.len();
-        if len >= 2 {
-            let mut i = len - 2;
-            loop {
-                let b0 = s[i] | 32;
-                if b0 == b's' || b0 == b'b' || b0 == b'z' {
-                    let b1 = s[i + 1] | 32;
-                    let pos = i as i32;
-                    if b0 == b's' {
-                        if b1 == b'a' && self.last_sa < 0 && !Self::isolated_vowel(&s[i + 2..]) {
-                            if self.r_SA(s, pos) >= 0 || self.limit_error.is_some() {
-                                self.last_sa = pos;
-                            }
-                            if self.limit_error.take().is_some() {
-                                self.begin_generation();
-                            }
-                        } else if b1 == b'i'
-                            && self.last_si < 0
-                            && !Self::isolated_vowel(&s[i + 2..])
-                        {
-                            if self.r_SI(s, pos) >= 0 || self.limit_error.is_some() {
-                                self.last_si = pos;
-                            }
-                            if self.limit_error.take().is_some() {
-                                self.begin_generation();
-                            }
-                        } else if b1 == b'u'
-                            && self.last_su < 0
-                            && !Self::isolated_vowel(&s[i + 2..])
-                        {
-                            if self.r_SU(s, pos) >= 0 || self.limit_error.is_some() {
-                                self.last_su = pos;
-                            }
-                            if self.limit_error.take().is_some() {
-                                self.begin_generation();
-                            }
-                        }
-                    } else if b0 == b'b' {
-                        if b1 == b'u' && self.last_bu < 0 && !Self::isolated_vowel(&s[i + 2..]) {
-                            if self.r_BU(s, pos) >= 0 || self.limit_error.is_some() {
-                                self.last_bu = pos;
-                            }
-                            if self.limit_error.take().is_some() {
-                                self.begin_generation();
-                            }
-                        } else if b1 == b'a' && self.last_bahe < 0 && i + 3 < len {
-                            let p2 = if s[i + 2] == b',' { i + 3 } else { i + 2 };
-                            if p2 + 1 < len
-                                && (CHAR_FLAGS[s[p2] as usize] & F_H) != 0
-                                && (s[p2 + 1] | 32) == b'e'
-                            {
-                                if self.r_BAhE(s, pos) >= 0 || self.limit_error.is_some() {
-                                    self.last_bahe = pos;
-                                }
-                                if self.limit_error.take().is_some() {
-                                    self.begin_generation();
-                                }
-                            }
-                        }
-                    } else if b1 == b'e'
-                        && self.last_zei < 0
-                        && i + 2 < len
-                        && (s[i + 2] | 32) == b'i'
-                    {
-                        if self.r_ZEI(s, pos) >= 0 || self.limit_error.is_some() {
-                            self.last_zei = pos;
-                        }
-                        if self.limit_error.take().is_some() {
-                            self.begin_generation();
-                        }
-                    } else if b1 == b'a' && self.last_bahe < 0 && i + 3 < len {
-                        let p2 = if s[i + 2] == b',' { i + 3 } else { i + 2 };
-                        if p2 + 1 < len
-                            && (CHAR_FLAGS[s[p2] as usize] & F_H) != 0
-                            && (s[p2 + 1] | 32) == b'e'
-                        {
-                            if self.r_BAhE(s, pos) >= 0 || self.limit_error.is_some() {
-                                self.last_bahe = pos;
-                            }
-                            if self.limit_error.take().is_some() {
-                                self.begin_generation();
-                            }
-                        }
-                    } else if b1 == b'o' && self.last_zohu < 0 && i + 3 < len {
-                        let p2 = if s[i + 2] == b',' { i + 3 } else { i + 2 };
-                        if p2 + 1 < len
-                            && (CHAR_FLAGS[s[p2] as usize] & F_H) != 0
-                            && (s[p2 + 1] | 32) == b'u'
-                        {
-                            if self.r_ZOhU(s, pos) >= 0 || self.limit_error.is_some() {
-                                self.last_zohu = pos;
-                            }
-                            if self.limit_error.take().is_some() {
-                                self.begin_generation();
-                            }
-                        }
-                    }
-                    if self.last_sa >= 0
-                        && self.last_si >= 0
-                        && self.last_su >= 0
-                        && self.last_bahe >= 0
-                        && self.last_zei >= 0
-                        && self.last_bu >= 0
-                        && self.last_zohu >= 0
-                    {
-                        break;
+        for i in (0..s.len().saturating_sub(1)).rev() {
+            let first = s[i] | 32;
+            if !matches!(first, b's' | b'b' | b'z') {
+                continue;
+            }
+            let suffix = &s[i + 2..];
+            let pos = i as i32;
+            match (first, s[i + 1] | 32) {
+                (b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) => {
+                    let end = self.r_SA(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_sa = pos;
                     }
                 }
-                if i == 0 {
-                    break;
+                (b's', b'i') if self.last_si < 0 && !Self::isolated_vowel(suffix) => {
+                    let end = self.r_SI(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_si = pos;
+                    }
                 }
-                i -= 1;
+                (b's', b'u') if self.last_su < 0 && !Self::isolated_vowel(suffix) => {
+                    let end = self.r_SU(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_su = pos;
+                    }
+                }
+                (b'b', b'u') if self.last_bu < 0 && !Self::isolated_vowel(suffix) => {
+                    let end = self.r_BU(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_bu = pos;
+                    }
+                }
+                (b'b' | b'z', b'a')
+                    if self.last_bahe < 0 && Self::matches_h_vowel(suffix, b'e') =>
+                {
+                    let end = self.r_BAhE(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_bahe = pos;
+                    }
+                }
+                (b'z', b'e')
+                    if self.last_zei < 0 && suffix.first().is_some_and(|b| b | 32 == b'i') =>
+                {
+                    let end = self.r_ZEI(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_zei = pos;
+                    }
+                }
+                (b'z', b'o') if self.last_zohu < 0 && Self::matches_h_vowel(suffix, b'u') => {
+                    let end = self.r_ZOhU(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_zohu = pos;
+                    }
+                }
+                _ => continue,
+            }
+            if self.last_sa >= 0
+                && self.last_si >= 0
+                && self.last_su >= 0
+                && self.last_bahe >= 0
+                && self.last_zei >= 0
+                && self.last_bu >= 0
+                && self.last_zohu >= 0
+            {
+                break;
             }
         }
         let lp = self.last_sa.max(self.last_si).max(self.last_bahe);
