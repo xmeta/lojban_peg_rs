@@ -11,6 +11,7 @@ permissions:
 
 env:
   RUSTUP_TOOLCHAIN: stable
+  PLAYWRIGHT_SKIP_BROWSER_GC: '1'
 
 concurrency:
   group: playground-${{ github.ref }}
