@@ -31,6 +31,57 @@ fn main() {
 '''
 
 
+WASM_HARNESS = r'''
+#![no_std]
+mod generated;
+const CAPACITY: usize = 4096;
+static mut INPUT: [u8; CAPACITY] = [0; CAPACITY];
+
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
+    core::arch::wasm32::unreachable()
+}
+
+#[no_mangle]
+pub extern "C" fn input_ptr() -> *mut u8 {
+    core::ptr::addr_of_mut!(INPUT).cast::<u8>()
+}
+
+#[no_mangle]
+pub extern "C" fn parse(rule: usize, pos: usize, len: usize) -> i32 {
+    if len > CAPACITY || pos > len {
+        return -1;
+    }
+    // The single-threaded test driver writes the bounded input before calling parse.
+    let input = unsafe { core::slice::from_raw_parts(input_ptr(), len) };
+    let result = match rule {
+        ARMS
+        _ => return -1,
+    };
+    result.map_or(-1, |p| p as i32)
+}
+'''
+
+WASM_DRIVER = r'''
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const { instance } = await WebAssembly.instantiate(readFileSync(process.argv[2]));
+const e = instance.exports;
+assert.equal(e.parse(0, 0, 4097), -1);
+assert.equal(e.parse(0, 1, 0), -1);
+assert.equal(e.parse(0xffffffff, 0, 0), -1);
+const lines = readFileSync(0, "utf8").split("\n");
+assert.equal(lines.pop(), "");
+for (const line of lines) {
+    const [rule, pos, hex] = line.split("\t");
+    const input = Buffer.from(hex, "hex");
+    assert.ok(input.length <= 4096);
+    new Uint8Array(e.memory.buffer, e.input_ptr(), input.length).set(input);
+    console.log(e.parse(Number(rule), Number(pos), input.length));
+}
+'''
+
+
 def compare(test, grammar, roots, inputs):
     source = render(grammar, roots)
     test.assertEqual(source, render(grammar, roots))
@@ -47,10 +98,23 @@ def compare(test, grammar, roots, inputs):
         result = subprocess.run([str(exe)], input=payload, text=True, capture_output=True,
                                 check=True, timeout=60).stdout.splitlines()
         test.assertEqual(len(result), len(cases))
-        for (i, value, pos), actual in zip(cases, result):
+        (tmp / "wasm_runner.rs").write_text(
+            WASM_HARNESS.replace("ARMS", arms), encoding="utf-8")
+        (tmp / "wasm_driver.mjs").write_text(WASM_DRIVER, encoding="utf-8")
+        wasm = tmp / "pilot.wasm"
+        subprocess.run(["rustc", "--edition=2021", "-D", "warnings", "-O",
+                        "--target", "wasm32-unknown-unknown", "--crate-type", "cdylib",
+                        "-C", "panic=abort", str(tmp / "wasm_runner.rs"), "-o", str(wasm)],
+                       check=True, timeout=90)
+        wasm_result = subprocess.run(["node", str(tmp / "wasm_driver.mjs"), str(wasm)],
+                                     input=payload, text=True, capture_output=True,
+                                     check=True, timeout=60).stdout.splitlines()
+        test.assertEqual(len(wasm_result), len(cases))
+        for (i, value, pos), actual, wasm_actual in zip(cases, result, wasm_result):
+            test.assertEqual(wasm_actual, actual, ("Native/Wasm", roots[i], value, pos))
             expected = grammar.parser(value).rule(roots[i], pos)
             test.assertEqual(int(actual), expected, (roots[i], value, pos))
-        print(f"AOT differential: {len(cases)} cases, {len(dependency_order(grammar, roots))} rules")
+        print(f"AOT Native/Wasm/PEG differential: {len(cases)} cases, {len(dependency_order(grammar, roots))} rules")
 
 
 class AotTests(unittest.TestCase):

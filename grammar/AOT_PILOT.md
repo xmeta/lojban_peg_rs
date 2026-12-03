@@ -16,7 +16,7 @@ python3 scripts/test_peg_aot.py
 ```
 
 出力先のディレクトリは事前に作成する。 --root を繰り返すと別の開始規則を指定できる（parse_0、parse_1 … の順）。
-同じ入力から決定的に再生成し、Rustでコンパイルして独立Python PEG評価器の消費位置と比較する。
+同じ入力から決定的に再生成し、Native Rustおよびno_std Wasmへコンパイルする。Node.jsでWasmを実行し、Native・Wasm・独立Python PEG評価器の消費位置を全ケースで比較する。開発用Wasmハーネスは4096バイトの固定入力バッファを持ち、範囲外入力長・位置・規則番号を拒否する。本番のWasm ABIとは無関係。検証にはstable Rustのwasm32-unknown-unknownターゲットとNode.jsが必要。
 合成文法で順序付き選択・貪欲反復・先読み・EOF等も検証する。
 未対応の循環依存、状態付き注釈、空成功し得る反復は明示的に拒否する（近似変換しない）。
 構文解析の前処理・IRは既存PEG参照器と共有するが、認識評価の実装は独立。
