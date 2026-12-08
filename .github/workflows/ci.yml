@@ -1,13 +1,88 @@
 name: Parser tests
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+env:
+  RUSTUP_TOOLCHAIN: stable
+  PLAYWRIGHT_SKIP_BROWSER_GC: '1'
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    # This repository's dedicated Ubuntu 24.04 WSL2 runner. Never run fork PRs.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, X64, lojban-peg-ci]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
-      - run: cargo +stable test --release --locked
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check generated selma'o tables
+        run: python3 scripts/generate_selmao.py --check
+      - name: Check generated phonology tables and independent PEG membership
+        run: |
+          python3 scripts/generate_phonology.py --check
+          python3 scripts/test_generate_phonology.py
+      - name: Check generated FIRST masks
+        run: |
+          python3 scripts/generate_first.py --check --report "$RUNNER_TEMP/first-report.json"
+          python3 scripts/test_generate_first.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-analysis-report
+          path: ${{ runner.temp }}/first-report.json
+          if-no-files-found: ignore
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+      - name: Formatting
+        run: cargo +stable fmt --check
+      - name: Clippy (native and Wasm)
+        run: |
+          cargo +stable clippy --release --all-targets --locked -- -D warnings
+          cargo +stable clippy --release --lib --target wasm32-unknown-unknown --locked -- -D warnings
+      - name: Rust tests (including deterministic work regressions)
+        timeout-minutes: 5
+        run: cargo +stable test --release --locked
       - run: cargo +stable build --release --lib --target wasm32-unknown-unknown --locked
       - run: node scripts/test_wasm.mjs
       - run: cargo +stable build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
       - run: node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
+      - name: Independent PEG interpreter semantics
+        run: python3 scripts/test_peg_oracle.py
+      - name: Independent PEG classifier audit
+        timeout-minutes: 5
+        run: python3 scripts/audit_selmao_peg.py --report "$RUNNER_TEMP/selmao-peg-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selmao-peg-report
+          path: ${{ runner.temp }}/selmao-peg-report.json
+          if-no-files-found: ignore
+      - name: Compare gate optimization across eight recursion limits
+        run: python3 scripts/differential_audit.py --mode gate-limits
+      - name: Differential audit (legacy)
+        run: python3 scripts/differential_audit.py --mode legacy
+      - name: Differential audit (public multi-run vs pre-PR main)
+        run: python3 scripts/differential_audit.py --mode pr10-base --snapshot "$RUNNER_TEMP/vy-public-reference.json"
+      - name: Differential audit (unpruned)
+        run: python3 scripts/differential_audit.py --mode unpruned --lexical-report "$RUNNER_TEMP/selmao-peg-report.json"
+      - name: Worker protocol regression
+        run: node scripts/test_worker.mjs
+      - name: Recursion limit diagnostics
+        run: cargo +stable test --release --locked recursion_limits_preserve_parser_reusability_and_ast_integrity -- --nocapture
+      - name: Deterministic vowel work (Wasm diagnostic build)
+        timeout-minutes: 5
+        run: |
+          cargo +stable build --release --lib --target wasm32-unknown-unknown --locked --features audit-work --target-dir target/audit-work
+          node scripts/test_vy_work.mjs target/audit-work/wasm32-unknown-unknown/release/lojban_peg_rs.wasm "$RUNNER_TEMP/vy-public-reference.json"
+      - name: Install browser test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/lojban-browser-venv"
+          "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m pip install playwright==1.51.0
+          "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m playwright install chromium
+      - name: Build standalone playground
+        run: python3 scripts/build_playground.py
+      - name: Chromium Worker integration
+        run: '"$RUNNER_TEMP/lojban-browser-venv/bin/python" scripts/test_browser.py'
+      - name: Baseline/current suffix-DP benchmark (timings informational)
+        timeout-minutes: 5
+        run: python3 scripts/bench_vy_cache.py

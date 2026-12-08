@@ -6,11 +6,15 @@
   <title>lojban_peg_rs — Rust no_std WebAssembly Demo</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; max-width: 820px; margin: 2rem auto; padding: 0 1rem; }
+    textarea, #tree { box-sizing: border-box; }
     textarea { width: 100%; height: 110px; background: #020617; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 12px; font-family: ui-monospace, monospace; font-size: 14px; }
     .bar { display: flex; gap: 12px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
     .ok { color: #34d399; font-weight: 700; }
     .err { color: #fb7185; font-weight: 700; }
     select, button { background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+    label { cursor: pointer; user-select: none; }
+    #tree { background: #020617; border: 1px solid #334155; border-radius: 8px; padding: 12px; font-family: ui-monospace, monospace; font-size: 13px; line-height: 1.45; max-height: 60vh; overflow: auto; white-space: pre; }
+    #tree:empty { display: none; }
   </style>
 </head>
 <body>
@@ -26,65 +30,107 @@
       <option value="5">CMEVLA</option>
       <option value="6">CMAVO</option>
     </select>
+    <label><input type="checkbox" id="ast" /> 構文木を表示</label>
     <span id="status">Wasm 読み込み中...</span>
   </div>
   <textarea id="inp">mi klama le zarci</textarea>
+  <pre id="tree" aria-label="構文木"></pre>
   <script>
-    const WASM_URL = "../target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm";
     const enc = new TextEncoder();
-    let exp = null;
     const inp = document.getElementById("inp");
     const rule = document.getElementById("rule");
     const status = document.getElementById("status");
+    const astToggle = document.getElementById("ast");
+    const tree = document.getElementById("tree");
+    const DEBOUNCE_MS = 150;
+    const TIMEOUT_MS = 10000;
+    let worker = null;
+    let revision = 0;
+    let debounce = null;
+    let watchdog = null;
+    let inFlight = null;
 
-    function run() {
-      if (!exp) return;
-      const bytes = enc.encode(inp.value);
-      const cap = exp.input_cap();
-      if (bytes.length > cap) {
-        status.className = "err";
-        status.textContent = `入力上限超過（${bytes.length} / ${cap} バイト）`;
-        return;
-      }
-      try {
-        const ptr = exp.input_ptr();
-        new Uint8Array(exp.memory.buffer, ptr, bytes.length).set(bytes);
-        const t0 = performance.now();
-        const end = exp.parse(bytes.length, Number(rule.value));
-        const us = ((performance.now() - t0) * 1000).toFixed(1);
-        const error = exp.parse_error();
-        if (error !== 0) {
-          status.className = "err";
-          const reason = {1: "入力上限超過", 2: "再帰上限超過", 3: "不明な開始規則"}[error] || "不明な解析エラー";
-          status.textContent = `${reason}（文法エラーとは区別）`;
+    function stopWorker() {
+      clearTimeout(watchdog);
+      if (worker) worker.terminate();
+      worker = null;
+      inFlight = null;
+    }
+
+    function showError(message) {
+      tree.textContent = "";
+      status.className = "err";
+      status.textContent = message;
+    }
+
+    function ensureWorker() {
+      if (worker) return worker;
+      const active = new Worker("parser-worker.js");
+      worker = active;
+      active.onmessage = ({ data }) => {
+        if (worker !== active || data.id !== revision || data.id !== inFlight) return;
+        clearTimeout(watchdog);
+        inFlight = null;
+        if (data.kind === "error") {
+          stopWorker();
+          showError("Wasm 実行エラー: " + data.message);
           return;
         }
-        const ok = end === bytes.length;
+        if (data.kind === "capacity") {
+          showError("入力上限超過（" + data.length + " / " + data.cap + " バイト）");
+          return;
+        }
+        if (data.error !== 0) {
+          const reason = {1: "入力上限超過", 2: "再帰上限超過", 3: "不明な開始規則"}[data.error] || "不明な解析エラー";
+          showError(reason + "（文法エラーとは区別）");
+          return;
+        }
+        const ok = data.end === data.length;
+        tree.textContent = data.astTruncated ? "（構文木がAST容量を超えたため表示できません）" : (data.tree ?? "");
         status.className = ok ? "ok" : "err";
         status.textContent = ok
-          ? `VALID (${end}/${bytes.length} B) ・ ${us} µs ・ Memo ${exp.memo_bytes() / 1024} KiB`
-          : `INVALID (max_pos=${exp.max_pos()}/${bytes.length} B) ・ ${us} µs`;
-      } catch (e) {
-        status.className = "err";
-        status.textContent = "Wasm 実行エラー: " + e;
+          ? "VALID (" + data.end + "/" + data.length + " B) ・ " + data.us + " µs ・ Memo " + data.memoBytes / 1024 + " KiB"
+          : "INVALID (max_pos=" + data.maxPos + "/" + data.length + " B) ・ " + data.us + " µs";
+      };
+      active.onerror = (event) => {
+        if (worker !== active) return;
+        stopWorker();
+        showError("Worker 実行エラー: " + event.message);
+      };
+      return active;
+    }
+
+    function dispatch(id) {
+      if (id !== revision) return;
+      try {
+        const bytes = enc.encode(inp.value);
+        const active = ensureWorker();
+        inFlight = id;
+        watchdog = setTimeout(() => {
+          if (worker !== active || inFlight !== id) return;
+          stopWorker();
+          showError("解析時間上限超過（次の入力で再開）");
+        }, TIMEOUT_MS);
+        active.postMessage({ id, bytes, rule: Number(rule.value), ast: astToggle.checked }, [bytes.buffer]);
+      } catch (error) {
+        stopWorker();
+        showError("Worker 起動エラー: " + error);
       }
     }
 
-    inp.addEventListener("input", run);
-    rule.addEventListener("change", run);
+    function schedule() {
+      const id = ++revision;
+      clearTimeout(debounce);
+      if (inFlight !== null) stopWorker();
+      status.className = "";
+      status.textContent = "解析中...";
+      debounce = setTimeout(() => dispatch(id), DEBOUNCE_MS);
+    }
 
-    (async () => {
-      try {
-        const res = await fetch(WASM_URL);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const { instance } = await WebAssembly.instantiate(await res.arrayBuffer());
-        exp = instance.exports;
-        run();
-      } catch (e) {
-        status.className = "err";
-        status.textContent = "Wasm 読み込み失敗（先に cargo build --release --lib --target wasm32-unknown-unknown を実行し HTTP サーバで開いてください）: " + e;
-      }
-    })();
+    inp.addEventListener("input", schedule);
+    rule.addEventListener("change", schedule);
+    astToggle.addEventListener("change", schedule);
+    schedule();
   </script>
 </body>
 </html>

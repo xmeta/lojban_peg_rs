@@ -3,7 +3,7 @@
 //! ホストは並行呼び出しおよび解析中の入力バッファ書き換えを行わない前提です。
 //! すべての長さ・位置の単位はバイト、`ast_len` の単位は `u32` 要素数です。
 
-use crate::{LojbanParser, ParseLimit, StartRule};
+use crate::{ast_rule_name, LojbanParser, ParseLimit, StartRule, AST_RULE_COUNT};
 use core::ptr::{addr_of, addr_of_mut};
 
 const INPUT_CAP: usize = 256 * 1024;
@@ -52,6 +52,30 @@ pub extern "C" fn ast_truncated() -> i32 {
     unsafe { i32::from((*addr_of!(PARSER)).ast_truncated()) }
 }
 
+/// AST 規則 ID の個数（有効な ID は `0..ast_rule_count()`）。
+#[no_mangle]
+pub extern "C" fn ast_rule_count() -> i32 {
+    AST_RULE_COUNT as i32
+}
+
+/// AST 規則名（ASCII）の先頭アドレス。範囲外の ID では 0。
+#[no_mangle]
+pub extern "C" fn ast_rule_name_ptr(rule_id: i32) -> *const u8 {
+    match ast_rule_name(rule_id as u32) {
+        Some(name) if rule_id >= 0 => name.as_ptr(),
+        _ => core::ptr::null(),
+    }
+}
+
+/// AST 規則名のバイト長。範囲外の ID では -1。
+#[no_mangle]
+pub extern "C" fn ast_rule_name_len(rule_id: i32) -> i32 {
+    match ast_rule_name(rule_id as u32) {
+        Some(name) if rule_id >= 0 => name.len() as i32,
+        _ => -1,
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn parse_error() -> i32 {
     unsafe { *addr_of!(ABI_ERROR) }
@@ -97,4 +121,23 @@ pub extern "C" fn parse(len: i32, start_id: i32) -> i32 {
 #[no_mangle]
 pub extern "C" fn parse_ast(len: i32, start_id: i32) -> i32 {
     run(len, start_id, true)
+}
+
+// Diagnostic exports exist only in audit-work builds, not the production ABI.
+#[cfg(feature = "audit-work")]
+#[no_mangle]
+pub extern "C" fn audit_vy_work() -> u64 {
+    unsafe { (*addr_of!(PARSER)).vy_cache.work }
+}
+
+#[cfg(feature = "audit-work")]
+#[no_mangle]
+pub extern "C" fn audit_vy_builds() -> u64 {
+    unsafe { (*addr_of!(PARSER)).vy_cache.builds }
+}
+
+#[cfg(feature = "audit-work")]
+#[no_mangle]
+pub extern "C" fn audit_vy_promoted() -> i32 {
+    unsafe { i32::from((*addr_of!(PARSER)).vy_cache.promoted()) }
 }

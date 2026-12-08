@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lojban PEG Playground — Rust WebAssembly + AST</title>
+  <!-- Tailwind 3.4.17 で本ファイルから生成した CSS（外部通信なし）。単一ファイル版では <style> に埋め込まれる。
+       再生成: npx tailwindcss@3.4.17 --content web/playground.html -o web/playground.css --minify -->
+  <link rel="stylesheet" href="playground.css" />
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .caret-pulse { animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .ast-children { border-left: 1px solid rgba(71, 85, 105, 0.55); margin-left: 0.65rem; padding-left: 0.85rem; }
+    .ast-row:hover { background: rgba(99, 102, 241, 0.14); }
+    .ast-hit { background: rgba(250, 204, 21, 0.18) !important; box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.45); }
+    .brk-group { border-radius: 5px; padding: 1px 1px; transition: background 0.12s, box-shadow 0.12s; }
+    .brk-delim { display: inline-block; padding: 0 2px; border-radius: 4px; cursor: pointer; font-weight: 600; transition: background 0.12s, color 0.12s, box-shadow 0.12s; }
+    .brk-group.brk-scope-active { background: rgba(99, 102, 241, 0.18); box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.42); }
+    .brk-group.brk-scope-active > .brk-delim { background: rgba(99, 102, 241, 0.65); color: #ffffff !important; box-shadow: 0 0 0 1px rgba(165, 180, 252, 0.9); font-weight: 700; }
+    .brk-group.brk-scope-pinned { background: rgba(16, 185, 129, 0.16); box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.5); }
+    .brk-group.brk-scope-pinned > .brk-delim { background: rgba(16, 185, 129, 0.65); color: #ffffff !important; box-shadow: 0 0 0 1px rgba(110, 231, 183, 0.95); font-weight: 700; }
+    .brk-word { border-radius: 3px; padding: 0 1px; cursor: pointer; transition: background 0.1s; }
+    .brk-word:hover { background: rgba(56, 189, 248, 0.22); color: #ffffff; }
+    .brk-elided { color: rgba(148, 163, 184, 0.52); font-style: italic; font-size: 0.78em; margin-left: 3px; user-select: none; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-indigo-500/30">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800 pb-5">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Lojban PEG Playground</h1>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+            <span id="wasmDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="wasmStatus">Wasm 初期化中...</span>
+          </span>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">
+          Rust (no_std) でビルドした lojban_peg_rs の WebAssembly (<span id="wasmSize">—</span>)。固定 32 KiB メモ化キャッシュで構文判定・AST構築・形態素分解をブラウザ上で実行します。
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        <button id="btnBench" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white transition cursor-pointer disabled:opacity-50">
+          108 KB ベンチマーク実行
+        </button>
+        <button id="btnDownloadWasm" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+          .wasm ダウンロード
+        </button>
+      </div>
+    </header>
+
+    <!-- Telemetry Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">判定結果</div>
+        <div id="metricVerdict" class="mt-1 text-lg font-bold text-slate-300">—</div>
+        <div id="metricBytes" class="text-xs text-slate-500 mono mt-0.5">0 / 0 bytes</div>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">解析時間 (Wasm)</div>
+        <div id="metricTime" class="mt-1 text-lg font-bold text-indigo-300 mono">—</div>
+        <div id="metricThroughput" class="text-xs text-slate-500 mono mt-0.5">—</div>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">メモ化メモリ (定数)</div>
+        <div id="metricMemo" class="mt-1 text-lg font-bold text-emerald-300 mono">—</div>
+        <div class="text-xs text-slate-500 mt-0.5">固定容量メモ化キャッシュ</div>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">ASTノード / Wasmサイズ</div>
+        <div id="metricAstNodes" class="mt-1 text-lg font-bold text-sky-300 mono">—</div>
+        <div id="wasmSizeSmall" class="text-xs text-slate-500 mt-0.5">Rust no_std ・ —</div>
+      </div>
+    </section>
+
+    <!-- Editor & Span Inspector -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <label for="startRule" class="text-xs font-medium text-slate-400">開始規則:</label>
+          <select id="startRule" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm text-slate-100 mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="0">lojban_text (全文)</option>
+            <option value="4">BRIVLA (内容語)</option>
+            <option value="3">gismu (基本語根)</option>
+            <option value="1">lujvo (合成語)</option>
+            <option value="2">fuhivla (借用語)</option>
+            <option value="5">CMEVLA (名称語)</option>
+            <option value="6">CMAVO (機能語)</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnClear" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+            クリア
+          </button>
+          <button id="btnCopy" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+            テキストをコピー
+          </button>
+          <button id="btnShare" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-indigo-500/40 transition cursor-pointer">
+            共有リンク
+          </button>
+        </div>
+      </div>
+
+      <textarea
+        id="inputText"
+        rows="3"
+        spellcheck="false"
+        placeholder="ここにロジバン文を入力してください (例: mi klama le zarci)..."
+        class="w-full bg-slate-950 border border-slate-700/80 rounded-xl p-3.5 text-sm sm:text-base mono text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"
+      >mi viska lo gerku poi barda gi'e nelci lo nu la .alis. cu klama le zarci kei</textarea>
+
+      <!-- Live Span / Hover Highlight / Error Inspector -->
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+        <div class="flex items-center justify-between text-xs text-slate-400 mb-2 gap-2 flex-wrap">
+          <span>解析スパン / エラー位置インスペクタ（下のAST・トークンにホバーすると該当範囲を強調）</span>
+          <span id="inspectorNote" class="mono text-slate-500">リアルタイム更新</span>
+        </div>
+        <div id="spanView" class="mono text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-200"></div>
+        <div id="errorHint" class="hidden mt-2.5 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2"></div>
+      </div>
+
+      <!-- Presets -->
+      <div>
+        <div class="text-xs font-medium text-slate-400 mb-2">サンプル例文（クリックして即座に解析）:</div>
+        <div id="presetGrid" class="flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <!-- Analysis Tabs (AST / Brackets / Tokens / JSON) -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-1.5 flex-wrap" role="tablist">
+          <button id="tabAst" data-tab="ast" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 text-white transition cursor-pointer">
+            抽象構文木 (AST)
+          </button>
+          <button id="tabBrackets" data-tab="brackets" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">
+            カッコ構造 (camxes風)
+          </button>
+          <button id="tabTokens" data-tab="tokens" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">
+            形態素・品詞分解
+          </button>
+          <button id="tabJson" data-tab="json" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">
+            AST JSON
+          </button>
+          <button id="tabBatch" data-tab="batch" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer">
+            一括検証
+          </button>
+        </div>
+
+        <!-- Contextual Controls for AST -->
+        <div id="astControls" class="flex items-center gap-2 flex-wrap">
+          <input id="astSearch" type="search" placeholder="規則・単語検索..." class="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-xs text-slate-100 placeholder-slate-500 mono w-32 sm:w-36 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+            <input id="chkCompactAst" type="checkbox" checked class="rounded border-slate-600 bg-slate-950 text-indigo-500 focus:ring-indigo-500" />
+            <span title="単一子ノードを省略して簡潔に表示">簡約AST</span>
+          </label>
+          <button id="btnExpandAll" type="button" class="px-2.5 py-1 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">全展開</button>
+          <button id="btnCollapseAll" type="button" class="px-2.5 py-1 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">全折畳</button>
+        </div>
+      </div>
+
+      <!-- Tab Panel 1: Interactive AST -->
+      <div id="panelAst" class="space-y-2">
+        <div class="flex flex-wrap gap-2 text-[11px] text-slate-400">
+          <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">sentence / bridi</span>
+          <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">sumti / terms</span>
+          <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">selbri / tanru</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">gismu / lujvo / fu'ivla</span>
+          <span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">CMEVLA</span>
+          <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">selma'o (cmavo)</span>
+        </div>
+        <div id="astTreeContainer" class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 max-h-[420px] overflow-auto mono text-xs sm:text-sm"></div>
+      </div>
+
+      <!-- Tab Panel 2: Bracketed camxes View -->
+      <div id="panelBrackets" class="hidden space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="text-xs text-slate-400">
+            <span class="text-indigo-400 mono">{...}</span> 文/述語関係 ・
+            <span class="text-sky-400 mono">(...)</span> 項(sumti) ・
+            <span class="text-amber-400 mono">[...]</span> 述語(selbri) ・
+            <span class="text-teal-400 mono">&lt;...&gt;</span> 関係節/自由修飾子
+          </div>
+          <div class="flex items-center gap-3 flex-wrap">
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+              <input id="chkElided" type="checkbox" class="rounded border-slate-600 bg-slate-950 text-indigo-500 focus:ring-indigo-500" />
+              <span>省略終止詞を表示</span>
+            </label>
+            <button id="btnCopyBrackets" type="button" class="px-3 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">カッコ構造をコピー</button>
+          </div>
+        </div>
+        <div id="bracketStatus" class="text-xs mono text-slate-400 bg-slate-950/70 border border-slate-800/80 rounded-lg px-3 py-1.5">
+          括弧（<span class="text-indigo-300">{ }</span> <span class="text-sky-300">( )</span> <span class="text-amber-300">[ ]</span> <span class="text-teal-300">&lt; &gt;</span>）にホバーすると対応括弧と範囲を強調します（クリックで固定・解除）
+        </div>
+        <div id="bracketsView" class="bg-slate-950 border border-slate-800 rounded-xl p-4 mono text-sm leading-loose break-words"></div>
+      </div>
+
+      <!-- Tab Panel 3: Morphology Token Ribbon & Distribution -->
+      <div id="panelTokens" class="hidden space-y-4">
+        <div id="tokenStats" class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs"></div>
+        <div id="tokenRibbon" class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Tab Panel 4: JSON Export -->
+      <div id="panelJson" class="hidden space-y-3">
+        <div class="flex items-center justify-end gap-2">
+          <button id="btnCopyJson" type="button" class="px-3 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">JSON をコピー</button>
+          <button id="btnDownloadJson" type="button" class="px-3 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">.json 保存</button>
+        </div>
+        <pre id="jsonView" class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 max-h-[420px] overflow-auto mono text-xs text-slate-300"></pre>
+      </div>
+
+      <!-- Tab Panel 5: Multi-line Batch Validator -->
+      <div id="panelBatch" class="hidden space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <span class="text-xs text-slate-400">1行1文で複数のロジバン文を入力し、Rust Wasm で一括検証します（行クリックで上のエディタに読込）</span>
+          <div class="flex items-center gap-2">
+            <span id="batchSummary" class="text-xs mono text-slate-400"></span>
+            <button id="btnRunBatch" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer">一括検証を実行</button>
+          </div>
+        </div>
+        <textarea id="batchInput" rows="4" spellcheck="false" class="w-full bg-slate-950 border border-slate-700/80 rounded-xl p-3 text-xs sm:text-sm mono text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y">mi klama le zarci
+.i zo si cu cmavo
+zo y cu cmavo
+lo blanygerku cu rinsybakni
+zoi gy. こんにちは世界 .gy. cu valsi
+bavlamdei
+vlamdei
+mi dlama</textarea>
+        <div id="batchResults" class="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden text-xs mono"></div>
+      </div>
+    </section>
+
+    <!-- Benchmark Results Panel -->
+    <section id="benchPanel" class="hidden bg-slate-900/90 border border-indigo-500/30 rounded-2xl p-4 sm:p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm sm:text-base font-semibold text-indigo-300">ブラウザ内 Rust WebAssembly ベンチマーク結果</h2>
+        <button id="btnCloseBench" type="button" class="text-xs text-slate-400 hover:text-slate-200 cursor-pointer">閉じる</button>
+      </div>
+      <div id="benchContent" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm"></div>
+    </section>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-4 right-4 px-4 py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-100 shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+  </div>
+
+  <script>
+    (function () {
+      // scripts/build_playground.py がビルド済み Wasm を base64 で埋め込む（単一ファイル版）。
+      // 埋め込みがない場合は HTTP 経由でリポジトリのビルド成果物を読み込む。
+      const WASM_B64 = "__LOJBAN_WASM_B64__";
+      const WASM_URL = "../target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm";
+      const REQUIRED_EXPORTS = ["memory", "input_ptr", "input_cap", "parse", "parse_ast", "parse_error", "max_pos", "memo_bytes",
+        "ast_ptr", "ast_len", "ast_truncated", "ast_rule_count", "ast_rule_name_ptr", "ast_rule_name_len"];
+      const PARSE_ERRORS = { 1: "入力長不正", 2: "再帰上限超過", 3: "不明な開始規則" };
+      // 規則名は Wasm の ast_rule_name_* エクスポートから読む（ID 表の二重管理を避ける）。
+      let AST_RULE_NAMES = [];
+
+      const PRESETS = [
+        { label: "基本文 (bridi)", rule: 0, text: "mi klama le zarci" },
+        { label: "関係節 + 抽象節", rule: 0, text: "mi viska lo gerku poi barda gi'e nelci lo nu la .alis. cu klama le zarci kei" },
+        { label: "全称量化 + ganai...gi", rule: 0, text: "ro da poi prenu ku'o zo'u ganai da prami de gi de prami da" },
+        { label: "多重ネスト抽象節", rule: 0, text: "mi djuno lo du'u do nelci lo ka ce'u tavla lo pendo be mi bei do be'o lo nu klama lo barda zarci kei kei" },
+        { label: "5文の物語 (zoi / lu / .ije)", rule: 0, text: "ca lo pu zi nicte lo nixli poi se cmene zoi gy. Alice .gy. cu sanli vi lo rirxe .i lo ractu poi blabi cu bajra klama .i ri cusku lu .oi mi lerci li'u .i la .alis. cu jundi lo nu lo ractu cu nenri lo kevna kei .ije ri klama lo kevna mu'i lo nu facki lo du'u ma fasnu" },
+        { label: "逆ポーランド数式 (fu'a)", rule: 0, text: "li fu'a pa boi re su'i du li ci" },
+        { label: "魔法語 (zei / si / sa / zo)", rule: 0, text: "mi viska lo blanu zei gerku si mlatu .i mi klama le zarci sa le zdani .i zo si cu cmavo" },
+        { label: "借用語 + 合成語", rule: 0, text: "mi citka lo cidjrspageti ca lo bavlamdei poi tolcitno" },
+        { label: "エラー例: 違法初頭子音 dl", rule: 0, text: "mi dlama" },
+        { label: "エラー例: 名称語内 la 禁止", rule: 0, text: "la .balan. cu prenu" },
+        { label: "エラー例: 不一致 sa", rule: 0, text: "mi klama le zarci sa la .djan." },
+        { label: "形態判定: tosmabru (lujvo拒否)", rule: 1, text: "tosmabru" }
+      ];
+
+      const encoder = new TextEncoder();
+      let wasmExports = null;
+      let wasmRawBytes = null;
+      let currentTab = "ast";
+      let currentAst = null;
+      let currentBracketAst = null;
+      let currentText = "";
+      let currentValid = false;
+      let currentMaxPos = 0;
+      let currentMaxCharPos = 0;
+      let currentByteLen = 0;
+      let currentAstTruncated = false;
+      let currentLimit = "";
+      let currentAstNote = "";
+      let currentBracketsPlain = "";
+      let currentJsonText = "";
+
+      const elStatus = document.getElementById("wasmStatus");
+      const elDot = document.getElementById("wasmDot");
+      const elInput = document.getElementById("inputText");
+      const elRule = document.getElementById("startRule");
+      const elVerdict = document.getElementById("metricVerdict");
+      const elBytes = document.getElementById("metricBytes");
+      const elTime = document.getElementById("metricTime");
+      const elThroughput = document.getElementById("metricThroughput");
+      const elMemo = document.getElementById("metricMemo");
+      const elAstNodes = document.getElementById("metricAstNodes");
+      const elSpanView = document.getElementById("spanView");
+      const elInspectorNote = document.getElementById("inspectorNote");
+      const elPresetGrid = document.getElementById("presetGrid");
+      const elBenchPanel = document.getElementById("benchPanel");
+      const elBenchContent = document.getElementById("benchContent");
+      const elToast = document.getElementById("toast");
+      const elAstContainer = document.getElementById("astTreeContainer");
+      const elBracketsView = document.getElementById("bracketsView");
+      const elTokenStats = document.getElementById("tokenStats");
+      const elTokenRibbon = document.getElementById("tokenRibbon");
+      const elJsonView = document.getElementById("jsonView");
+      const elChkCompact = document.getElementById("chkCompactAst");
+      const elAstSearch = document.getElementById("astSearch");
+      const elChkElided = document.getElementById("chkElided");
+      const elBracketStatus = document.getElementById("bracketStatus");
+      const elErrorHint = document.getElementById("errorHint");
+      let pinnedBracketEl = null;
+      const elAstControls = document.getElementById("astControls");
+
+      function showToast(msg) {
+        elToast.textContent = msg;
+        elToast.classList.remove("opacity-0");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => elToast.classList.add("opacity-0"), 2000);
+      }
+
+      function copyText(val, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(() => showToast(label)).catch(() => fallbackCopy(val, label));
+        } else {
+          fallbackCopy(val, label);
+        }
+      }
+      function fallbackCopy(val, label) {
+        const ta = document.createElement("textarea");
+        ta.value = val;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast(label);
+      }
+
+      function b64ToBytes(b64) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+
+      async function loadWasmBytes() {
+        if (!WASM_B64.startsWith("__")) return b64ToBytes(WASM_B64);
+        if (location.protocol === "file:") {
+          throw new Error("Wasm が埋め込まれていません。HTTP サーバ経由で開くか、scripts/build_playground.py で単一ファイル版を生成してください。");
+        }
+        const response = await fetch(WASM_URL);
+        if (!response.ok) throw new Error(`HTTP ${response.status}: ${WASM_URL}（cargo build --release --lib --target wasm32-unknown-unknown を実行してください）`);
+        return new Uint8Array(await response.arrayBuffer());
+      }
+
+      function readRuleNames(exp) {
+        const dec = new TextDecoder();
+        const names = [];
+        for (let id = 0; id < exp.ast_rule_count(); id++) {
+          names.push(dec.decode(new Uint8Array(exp.memory.buffer, exp.ast_rule_name_ptr(id), exp.ast_rule_name_len(id))));
+        }
+        return names;
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+
+      function ruleBadgeStyle(rule) {
+        if (["sentence", "subsentence", "bridi_tail", "gek_sentence", "statement", "paragraph", "paragraphs", "text"].includes(rule)) {
+          return "bg-indigo-500/20 text-indigo-300 border-indigo-500/35";
+        }
+        if (["sumti", "sumti_6", "sumti_tail", "terms", "term", "termset", "tail_terms", "prenex", "quantifier", "mex", "operand"].includes(rule)) {
+          return "bg-sky-500/20 text-sky-300 border-sky-500/35";
+        }
+        if (["selbri", "tanru_unit", "tanru_unit_2", "linkargs", "links", "operator", "mex_operator"].includes(rule)) {
+          return "bg-amber-500/20 text-amber-300 border-amber-500/35";
+        }
+        if (["gismu", "lujvo", "fuhivla"].includes(rule)) {
+          return "bg-emerald-500/20 text-emerald-300 border-emerald-500/35";
+        }
+        if (["any_word", "zoi_open", "zoi_word", "zoi_close"].includes(rule)) {
+          return "bg-cyan-500/20 text-cyan-300 border-cyan-500/35";
+        }
+        if (rule === "CMEVLA") {
+          return "bg-purple-500/20 text-purple-300 border-purple-500/35";
+        }
+        if (["relative_clause", "relative_clauses", "free", "vocative", "tag", "tense_modal", "time", "space"].includes(rule)) {
+          return "bg-teal-500/20 text-teal-300 border-teal-500/35";
+        }
+        if (/^[A-Z]/.test(rule)) {
+          return "bg-rose-500/20 text-rose-300 border-rose-500/35";
+        }
+        return "bg-slate-700/50 text-slate-300 border-slate-600";
+      }
+
+      function buildByteToCharMap(text, byteLen) {
+        const map = new Int32Array(byteLen + 1);
+        let b = 0;
+        for (let i = 0; i < text.length; ) {
+          const cp = text.codePointAt(i);
+          const charLen = cp > 0xFFFF ? 2 : 1;
+          const utf8Len = cp <= 0x7F ? 1 : cp <= 0x7FF ? 2 : cp <= 0xFFFF ? 3 : 4;
+          for (let k = 0; k < utf8Len && b + k <= byteLen; k++) map[b + k] = i;
+          b += utf8Len;
+          i += charLen;
+        }
+        map[byteLen] = text.length;
+        return map;
+      }
+
+      function buildAstFromWasm(text, b2c) {
+        const alen = wasmExports.ast_len();
+        if (alen <= 0) return null;
+        const tape = new Uint32Array(wasmExports.memory.buffer, wasmExports.ast_ptr(), alen);
+        const root = { rule: "ROOT", start: 0, end: text.length, children: [] };
+        const stack = [root];
+        const maxIdx = b2c.length - 1;
+        for (let i = 0; i < alen; i += 2) {
+          const code = tape[i];
+          const cpos = b2c[Math.min(tape[i + 1], maxIdx)];
+          const rid = code >>> 1;
+          const isExit = (code & 1) === 1;
+          if (!isExit) {
+            const node = { rule: AST_RULE_NAMES[rid] || ("#" + rid), start: cpos, end: cpos, children: [] };
+            stack[stack.length - 1].children.push(node);
+            stack.push(node);
+          } else if (stack.length > 1) {
+            const node = stack.pop();
+            node.end = cpos;
+          }
+        }
+        while (stack.length > 1) {
+          stack.pop().end = text.length;
+        }
+        return root.children.length === 1 ? root.children[0] : root;
+      }
+
+      function pruneEmpty(node, keepEmptyTailTerms = false) {
+        if (!node) return null;
+        const kids = [];
+        for (const c of node.children) {
+          const p = pruneEmpty(c, keepEmptyTailTerms);
+          if (p) kids.push(p);
+        }
+        if (node.start === node.end && kids.length === 0 &&
+            !(keepEmptyTailTerms && node.rule === "tail_terms")) return null;
+        return { rule: node.rule, start: node.start, end: node.end, children: kids };
+      }
+
+      function compactAst(node) {
+        if (!node) return null;
+        let cur = node;
+        const keep = new Set(["text", "sentence", "bridi_tail", "sumti", "selbri", "relative_clause", "prenex", "mex", "gismu", "lujvo", "fuhivla", "CMEVLA", "ZO_clause", "ZOI_clause", "LOhU_clause"]);
+        while (cur.children.length === 1 && !keep.has(cur.rule) && !/^[A-Z]/.test(cur.rule)) {
+          cur = cur.children[0];
+        }
+        return {
+          rule: cur.rule,
+          start: cur.start,
+          end: cur.end,
+          children: cur.children.map(compactAst).filter(Boolean)
+        };
+      }
+
+      function countNodes(node) {
+        if (!node) return 0;
+        let c = 1;
+        for (const ch of node.children) c += countNodes(ch);
+        return c;
+      }
+
+      function highlightSpan(start, end, ruleLabel) {
+        if (!currentText) return;
+        const s = Math.max(0, Math.min(currentText.length, start));
+        const e = Math.max(s, Math.min(currentText.length, end));
+        elSpanView.innerHTML =
+          `<span class="text-slate-500">${escapeHtml(currentText.slice(0, s))}</span>` +
+          `<span class="bg-indigo-500/35 text-white border-b-2 border-indigo-400 rounded-sm px-0.5">${escapeHtml(currentText.slice(s, e))}</span>` +
+          `<span class="text-slate-500">${escapeHtml(currentText.slice(e))}</span>`;
+        elInspectorNote.textContent = `${ruleLabel} [${s}..${e}]`;
+      }
+
+      function diagnoseError(text, charPos) {
+        // max_pos は投機的な先読みを含む最遠成功位置で、末尾に達することもある。
+        // その場合は各語の形態チェックを先に試し、該当がなければ末尾の診断に進む。
+        if (charPos >= text.length) {
+          let offset = 0;
+          for (const word of text.split(/(\s+)/)) {
+            if (word.trim()) {
+              const hint = diagnoseWord(text, offset);
+              if (hint) return hint;
+            }
+            offset += word.length;
+          }
+        }
+        return diagnoseWord(text, charPos) || diagnoseContext(text, charPos);
+      }
+
+      function diagnoseWord(text, charPos) {
+        const rest = text.slice(charPos).trim();
+        const tok = (rest.split(/\s+/)[0] || "").replace(/^[.,]+|[.,]+$/g, "");
+        const lower = tok.toLowerCase();
+        if (/[0-9]/.test(tok)) return `ヒント: ロジバン文中にアラビア数字 ("${tok}") は使えません。数詞（pa, re, ci...）を使用してください。`;
+        if (/[hqwHQW]/.test(tok)) return `ヒント: "${tok}" にロジバンで使われない文字（h / q / w）が含まれています。`;
+        if (/[^a-zA-Z'.,\s]/.test(tok)) return `ヒント: "${tok}" に非ロジバン記号が含まれています（引用する場合は zoi 構文を使用してください）。`;
+        if (/(cx|kx|xc|xk|mz|cs|sc|jz|zj|pb|bp|td|dt|kg|gk|fv|vf|sz|zs|cj|jc|([bcdfgjklmnprstvxz])\2)/i.test(lower)) {
+          return `ヒント: "${tok}" にロジバン形態素で禁止されている子音連続が含まれています。`;
+        }
+        if (/^(dl|tl|zl|jr|nl|bm|bn|dm|dn|gm|gn|km|kn|pm|pn|tm|tn|vm|vn)/i.test(lower)) {
+          return `ヒント: "${tok}" の初頭子音対は CLL §3.6 で許容されていません。`;
+        }
+        if (tok.length > 0 && /[bcdfgjklmnprstvxz]$/.test(lower) && /(^|[aeiouy'])(la|lai|doi)/i.test(lower)) {
+          return `ヒント: 名称語 (cmevla) "${tok}" の内部に禁止音節 la / lai / doi が含まれています。`;
+        }
+        return "";
+      }
+
+      function diagnoseContext(text, charPos) {
+        const tok = ((text.slice(charPos).trim().split(/\s+/)[0]) || "").replace(/^[.,]+|[.,]+$/g, "");
+        if (/\b(lu)\b/i.test(text) && !/\b(li'u)\b/i.test(text)) return "ヒント: 引用 lu に対応する終止詞 li'u が不足している可能性があります。";
+        if (/\b(lo'u)\b/i.test(text) && !/\b(le'u)\b/i.test(text)) return "ヒント: 誤り引用 lo'u に対応する終止詞 le'u が不足している可能性があります。";
+        if (/\b(vei)\b/i.test(text) && !/\b(ve'o)\b/i.test(text)) return "ヒント: 数式括弧 vei に対応する終止詞 ve'o が不足している可能性があります。";
+        if (/\b(sa)\b/i.test(text)) return "ヒント: sa の直後に続く語の品詞 (selma'o) が、それ以前の文脈に存在しない可能性があります。";
+        if (charPos >= text.length) return "ヒント: 文の途中で入力が終了しています（selbri・sumti・終止詞などが不足しています）。";
+        return tok ? `ヒント: "${tok}" 付近で文法または形態素規則に違反しています。` : "";
+      }
+
+      function renderDefaultSpan() {
+        if (currentText.length === 0) {
+          elSpanView.innerHTML = '<span class="text-slate-500">(空テキスト — ロジバンでは空文も妥当です)</span>';
+          elInspectorNote.textContent = "0 bytes";
+          elErrorHint.classList.add("hidden");
+        } else if (currentLimit) {
+          elSpanView.innerHTML = `<span class="text-amber-200/80">${escapeHtml(currentText)}</span>`;
+          elInspectorNote.textContent = `リソース上限: ${currentLimit}`;
+          elErrorHint.textContent = `文法エラーではありません。パーサーのリソース上限（${currentLimit}）で解析を中断しました。入れ子を浅くするか、入力を短くしてください。`;
+          elErrorHint.classList.remove("hidden");
+        } else if (currentValid) {
+          elSpanView.innerHTML = `<span class="text-emerald-300 bg-emerald-500/10 rounded px-0.5">${escapeHtml(currentText)}</span>`;
+          elInspectorNote.textContent = "末尾まで完全に受理されました";
+          elErrorHint.classList.add("hidden");
+        } else {
+          const cut = Math.min(currentText.length, Math.max(0, currentMaxCharPos));
+          const okPart = currentText.slice(0, cut);
+          const badChar = currentText.slice(cut, cut + 1) || "EOF";
+          const restPart = currentText.slice(cut + 1);
+          elSpanView.innerHTML =
+            `<span class="text-emerald-300/80">${escapeHtml(okPart)}</span>` +
+            `<span class="bg-rose-500/30 text-rose-200 border-b-2 border-rose-400 px-0.5 rounded-sm caret-pulse">${escapeHtml(badChar)}</span>` +
+            `<span class="text-slate-500">${escapeHtml(restPart)}</span>`;
+          elInspectorNote.textContent = `最遠到達位置: byte ${currentMaxPos} / ${currentByteLen}`;
+          const hint = diagnoseError(currentText, cut);
+          if (hint) {
+            elErrorHint.textContent = hint;
+            elErrorHint.classList.remove("hidden");
+          } else {
+            elErrorHint.classList.add("hidden");
+          }
+        }
+      }
+
+      function renderAstTree(node) {
+        elAstContainer.innerHTML = "";
+        if (!node) {
+          const msg = currentAstNote || "有効な構文木がありません（構文エラーを修正すると表示されます）。";
+          elAstContainer.innerHTML = `<div class="text-slate-500 text-xs">${escapeHtml(msg)}</div>`;
+          return;
+        }
+        const displayTree = elChkCompact.checked ? compactAst(node) : node;
+
+        function buildDom(n) {
+          const wrap = document.createElement("div");
+          const isLeaf = n.children.length === 0;
+          const row = document.createElement("div");
+          row.className = "ast-row flex items-center gap-2 py-0.5 px-1.5 rounded cursor-pointer select-none";
+          const txt = currentText.slice(n.start, n.end).trim();
+          row.dataset.rule = n.rule;
+          row.dataset.start = String(n.start);
+          row.dataset.end = String(n.end);
+          row.dataset.leaf = isLeaf ? "1" : "0";
+          const q = (elAstSearch.value || "").trim().toLowerCase();
+          if (q && (n.rule.toLowerCase().includes(q) || (isLeaf && txt.toLowerCase().includes(q)))) {
+            row.classList.add("ast-hit");
+          }
+
+          const toggle = document.createElement("span");
+          toggle.className = "w-4 text-center text-slate-500 text-[11px] shrink-0";
+          toggle.textContent = isLeaf ? "•" : "▾";
+          row.appendChild(toggle);
+
+          const badge = document.createElement("span");
+          badge.className = `px-1.5 py-0.5 rounded border text-[11px] font-semibold shrink-0 ${ruleBadgeStyle(n.rule)}`;
+          badge.textContent = n.rule;
+          row.appendChild(badge);
+
+          const spanTxt = document.createElement("span");
+          spanTxt.className = isLeaf ? "text-slate-100 font-medium truncate" : "text-slate-500 text-xs truncate";
+          spanTxt.textContent = isLeaf ? `"${txt}"` : `[${n.start}..${n.end}] ${txt.length > 48 ? txt.slice(0, 48) + "…" : txt}`;
+          row.appendChild(spanTxt);
+
+          row.addEventListener("mouseenter", () => highlightSpan(n.start, n.end, n.rule));
+          row.addEventListener("mouseleave", renderDefaultSpan);
+          wrap.appendChild(row);
+
+          if (!isLeaf) {
+            const childBox = document.createElement("div");
+            childBox.className = "ast-children";
+            for (const ch of n.children) childBox.appendChild(buildDom(ch));
+            wrap.appendChild(childBox);
+            row.addEventListener("click", () => {
+              const hidden = childBox.classList.toggle("hidden");
+              toggle.textContent = hidden ? "▸" : "▾";
+            });
+          }
+          return wrap;
+        }
+
+        elAstContainer.appendChild(buildDom(displayTree));
+      }
+
+      // [規則, 開始語 selma'o（なければ null）, 終止詞 selma'o, 表示]
+      const ELIDABLE_TERMINATORS = [
+        ["sumti_6", "LE", "KU", "ku"],
+        ["relative_clause", "NOI", "KUhO", "ku'o"],
+        ["tanru_unit_2", "NU", "KEI", "kei"],
+        ["tanru_unit_2", "KE", "KEhE", "ke'e"],
+        ["linkargs", "BE", "BEhO", "be'o"]
+      ];
+      const FREE_RULES = new Set(["free", "indicators", "indicator"]);
+
+      // n が所有するリーフ（入れ子の同名規則と free* 部分木を除く）を出現順に集める。
+      // ku/kei などの後には free が付き得る。VAU と VEhO は下で直接の所有規則を検査する。
+      function ownedLeaves(n) {
+        const out = [];
+        (function walk(node) {
+          for (const c of node.children) {
+            if (c.rule === n.rule || FREE_RULES.has(c.rule)) continue;
+            if (c.children.length === 0) out.push(c);
+            else walk(c);
+          }
+        })(n);
+        return out;
+      }
+
+      function inferElidedTerminator(n) {
+        // *_clause が記録される場合も selma'o が直接記録される場合も扱う。
+        // 子の sumti/mex/free などが所有する終止詞を親のものと混同しない。
+        const hasClause = (rule) => n.children.some(c => c.rule === rule || c.rule === rule + "_clause");
+        if (n.rule === "tail_terms") return hasClause("VAU") ? "" : "vau";
+        if (n.rule === "quantifier") return hasClause("VEI") && !hasClause("VEhO") ? "ve'o" : "";
+        if (n.children.length === 0) return "";
+        const rules = ELIDABLE_TERMINATORS.filter(([rule]) => rule === n.rule);
+        if (rules.length === 0) return "";
+        const leaves = ownedLeaves(n);
+        if (leaves.length === 0) return "";
+        const first = leaves[0].rule;
+        const last = leaves[leaves.length - 1].rule;
+        for (const [, opener, terminator, text] of rules) {
+          if (opener !== null && first !== opener) continue;
+          return last === terminator ? "" : text;
+        }
+        return "";
+      }
+
+      function setBracketStatus(grp, pinned) {
+        if (!grp) {
+          elBracketStatus.innerHTML = '括弧（<span class="text-indigo-300">{ }</span> <span class="text-sky-300">( )</span> <span class="text-amber-300">[ ]</span> <span class="text-teal-300">&lt; &gt;</span>）にホバーすると対応括弧と範囲を強調します（クリックで固定・解除）';
+          return;
+        }
+        const rule = grp.dataset.rule;
+        const s = Number(grp.dataset.start);
+        const e = Number(grp.dataset.end);
+        const openSym = grp.dataset.open;
+        const closeSym = grp.dataset.close;
+        const snippet = currentText.slice(s, e).trim();
+        const shortSnip = snippet.length > 56 ? snippet.slice(0, 56) + "…" : snippet;
+        const tag = pinned ? '<span class="text-emerald-300 font-semibold">[固定中]</span>' : '<span class="text-indigo-300 font-semibold">[ホバー]</span>';
+        elBracketStatus.innerHTML = `${tag} <span class="text-white font-semibold">${escapeHtml(rule)}</span> <span class="text-slate-400">${escapeHtml(openSym)}…${escapeHtml(closeSym)}</span> <span class="text-slate-500">[${s}..${e}]</span> <span class="text-slate-200">"${escapeHtml(shortSnip)}"</span>`;
+      }
+
+      function renderBrackets(node) {
+        pinnedBracketEl = null;
+        setBracketStatus(null, false);
+        if (!node) {
+          currentBracketsPlain = "";
+          elBracketsView.innerHTML = '<span class="text-slate-500 text-xs">有効な構文木がありません。</span>';
+          return;
+        }
+        const showElided = elChkElided.checked;
+        function wrapBrk(n, openSym, closeSym, colorCls, innerHtml, innerPlain) {
+          const elided = showElided ? inferElidedTerminator(n) : "";
+          const elidedHtml = elided ? `<span class="brk-elided" title="省略された終止詞">(${elided})</span>` : "";
+          const elidedPlain = elided ? ` (${elided})` : "";
+          const oEsc = escapeHtml(openSym), cEsc = escapeHtml(closeSym);
+          return {
+            html: `<span class="brk-group" data-rule="${escapeHtml(n.rule)}" data-start="${n.start}" data-end="${n.end}" data-open="${oEsc}" data-close="${cEsc}"><span class="brk-delim ${colorCls}">${oEsc}</span>${innerHtml}${elidedHtml}<span class="brk-delim ${colorCls}">${cEsc}</span></span>`,
+            plain: `${openSym}${innerPlain}${elidedPlain}${closeSym}`
+          };
+        }
+        function fmt(n) {
+          // 空の tail_terms は実際の AST イベント。単語としては表示せず、
+          // 省略表示が有効なときだけ所有する VAU をその位置に表示する。
+          if (n.rule === "tail_terms" && n.children.length === 0 && n.start === n.end) {
+            return showElided
+              ? { html: '<span class="brk-elided" title="省略された終止詞">(vau)</span>', plain: "(vau)" }
+              : { html: "", plain: "" };
+          }
+          if (n.children.length === 0) {
+            const w = currentText.slice(n.start, n.end).trim();
+            return {
+              html: `<span class="brk-word text-slate-100" data-rule="${escapeHtml(n.rule)}" data-start="${n.start}" data-end="${n.end}" title="${escapeHtml(n.rule)} (クリックでASTへ)">${escapeHtml(w)}</span>`,
+              plain: w
+            };
+          }
+          const parts = n.children.map(fmt).filter((p) => p.plain.length > 0);
+          let innerHtml = parts.map((p) => p.html).join(" ");
+          let innerPlain = parts.map((p) => p.plain).join(" ");
+          if (showElided && !["sentence", "subsentence", "sumti", "selbri", "relative_clause", "free"].includes(n.rule)) {
+            const elided = inferElidedTerminator(n);
+            if (elided) {
+              innerHtml += `<span class="brk-elided" title="省略された終止詞">(${elided})</span>`;
+              innerPlain += ` (${elided})`;
+            }
+          }
+          if (parts.length <= 1 && !["sentence", "sumti", "selbri", "relative_clause"].includes(n.rule)) {
+            return { html: innerHtml, plain: innerPlain };
+          }
+          if (n.rule === "sentence" || n.rule === "subsentence") {
+            return wrapBrk(n, "{", "}", "text-indigo-400", innerHtml, innerPlain);
+          }
+          if (n.rule === "sumti") {
+            return wrapBrk(n, "(", ")", "text-sky-400", innerHtml, innerPlain);
+          }
+          if (n.rule === "selbri") {
+            return wrapBrk(n, "[", "]", "text-amber-400", innerHtml, innerPlain);
+          }
+          if (n.rule === "relative_clause" || n.rule === "free") {
+            return wrapBrk(n, "<", ">", "text-teal-400", innerHtml, innerPlain);
+          }
+          return { html: innerHtml, plain: innerPlain };
+        }
+        const res = fmt(node);
+        currentBracketsPlain = res.plain;
+        elBracketsView.innerHTML = res.html || '<span class="text-slate-500">(空)</span>';
+      }
+
+      function extractTokens(node, out = []) {
+        if (!node) return out;
+        if (node.children.length === 0) {
+          const w = currentText.slice(node.start, node.end).trim();
+          if (w.length > 0) out.push({ rule: node.rule, text: w, start: node.start, end: node.end });
+          return out;
+        }
+        for (const c of node.children) extractTokens(c, out);
+        return out;
+      }
+
+      function renderTokens(node) {
+        elTokenStats.innerHTML = "";
+        elTokenRibbon.innerHTML = "";
+        if (!node) {
+          elTokenRibbon.innerHTML = '<span class="text-slate-500 text-xs">有効なトークンがありません。</span>';
+          return;
+        }
+        const tokens = extractTokens(node);
+        const quoteRules = new Set(["any_word", "zoi_open", "zoi_word", "zoi_close", "Y_clause"]);
+        const counts = { cmavo: 0, gismu: 0, lujvo: 0, fuhivla: 0, CMEVLA: 0, quote: 0 };
+        for (const t of tokens) {
+          if (t.rule === "gismu") counts.gismu++;
+          else if (t.rule === "lujvo") counts.lujvo++;
+          else if (t.rule === "fuhivla") counts.fuhivla++;
+          else if (t.rule === "CMEVLA") counts.CMEVLA++;
+          else if (quoteRules.has(t.rule)) counts.quote++;
+          else counts.cmavo++;
+        }
+        const cards = [
+          ["cmavo (機能語)", counts.cmavo, "text-rose-300"],
+          ["gismu (基本語根)", counts.gismu, "text-emerald-300"],
+          ["lujvo (合成語)", counts.lujvo, "text-emerald-400"],
+          ["fu'ivla (借用語)", counts.fuhivla, "text-teal-300"],
+          ["cmevla (名称語)", counts.CMEVLA, "text-purple-300"],
+          ["引用・その他", counts.quote, "text-cyan-300"]
+        ];
+        for (const [lbl, cnt, col] of cards) {
+          const d = document.createElement("div");
+          d.className = "bg-slate-950 border border-slate-800 rounded-xl p-2.5";
+          d.innerHTML = `<div class="text-slate-400 text-[11px]">${lbl}</div><div class="text-base font-bold mono ${col} mt-0.5">${cnt}</div>`;
+          elTokenStats.appendChild(d);
+        }
+
+        for (const t of tokens) {
+          const chip = document.createElement("div");
+          chip.className = `inline-flex flex-col items-start px-2.5 py-1.5 rounded-lg border cursor-pointer transition hover:scale-[1.03] ${ruleBadgeStyle(t.rule)}`;
+          chip.innerHTML = `<span class="text-[10px] uppercase tracking-wider opacity-80">${escapeHtml(t.rule)}</span><span class="mono text-sm font-semibold text-white">${escapeHtml(t.text)}</span>`;
+          chip.title = "クリックで AST ツリーの該当ノードへジャンプ";
+          chip.addEventListener("mouseenter", () => highlightSpan(t.start, t.end, t.rule));
+          chip.addEventListener("mouseleave", renderDefaultSpan);
+          chip.addEventListener("click", () => {
+            switchTab("ast");
+            const target = elAstContainer.querySelector(`.ast-row[data-leaf="1"][data-start="${t.start}"][data-end="${t.end}"]`);
+            if (target) {
+              let p = target.parentElement;
+              while (p && p !== elAstContainer) {
+                if (p.classList.contains("ast-children")) p.classList.remove("hidden");
+                p = p.parentElement;
+              }
+              elAstContainer.querySelectorAll(".ast-hit").forEach((el) => el.classList.remove("ast-hit"));
+              target.classList.add("ast-hit");
+              target.scrollIntoView({ behavior: "smooth", block: "center" });
+              highlightSpan(t.start, t.end, t.rule);
+            }
+          });
+          elTokenRibbon.appendChild(chip);
+        }
+      }
+
+      function toPlainJson(node) {
+        if (!node) return null;
+        const obj = {
+          rule: node.rule,
+          start: node.start,
+          end: node.end,
+          text: currentText.slice(node.start, node.end).trim()
+        };
+        if (node.children.length > 0) obj.children = node.children.map(toPlainJson);
+        return obj;
+      }
+
+      function renderJson(node) {
+        if (!node) {
+          currentJsonText = "";
+          elJsonView.textContent = "// 有効な構文木がありません";
+          return;
+        }
+        const tree = elChkCompact.checked ? compactAst(node) : node;
+        currentJsonText = JSON.stringify(toPlainJson(tree), null, 2);
+        elJsonView.textContent = currentJsonText;
+      }
+
+      function switchTab(tab) {
+        currentTab = tab;
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          const active = b.dataset.tab === tab;
+          b.className = active
+            ? "tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 text-white transition cursor-pointer"
+            : "tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition cursor-pointer";
+        });
+        document.getElementById("panelAst").classList.toggle("hidden", tab !== "ast");
+        document.getElementById("panelBrackets").classList.toggle("hidden", tab !== "brackets");
+        document.getElementById("panelTokens").classList.toggle("hidden", tab !== "tokens");
+        document.getElementById("panelJson").classList.toggle("hidden", tab !== "json");
+        document.getElementById("panelBatch").classList.toggle("hidden", tab !== "batch");
+        elAstControls.classList.toggle("hidden", tab !== "ast" && tab !== "json");
+      }
+
+      function renderAll(ast) {
+        renderDefaultSpan();
+        renderAstTree(ast);
+        renderBrackets(currentBracketAst);
+        renderTokens(ast);
+        renderJson(ast);
+      }
+
+      function updateUI() {
+        if (!wasmExports) return;
+        const text = elInput.value;
+        currentText = text;
+        const ruleId = parseInt(elRule.value, 10) || 0;
+        const bytes = encoder.encode(text);
+        const cap = wasmExports.input_cap();
+        currentByteLen = bytes.length;
+        currentAst = null;
+        currentBracketAst = null;
+        currentAstTruncated = false;
+        currentAstNote = "";
+        if (bytes.length > cap) {
+          // 前回の結果を残さず、入力上限超過として表示する
+          currentValid = false;
+          currentLimit = `入力上限 ${cap.toLocaleString()} バイト超過`;
+          currentAstNote = "入力が Wasm の入力上限を超えているため解析していません。";
+          elVerdict.textContent = "LIMIT (サイズ超過)";
+          elVerdict.className = "mt-1 text-lg font-bold text-amber-300";
+          elBytes.textContent = `${bytes.length.toLocaleString()} / ${cap.toLocaleString()} bytes (上限)`;
+          elTime.textContent = "—";
+          elThroughput.textContent = "—";
+          elAstNodes.textContent = "0 nodes";
+          renderAll(null);
+          return;
+        }
+        const ptr = wasmExports.input_ptr();
+        new Uint8Array(wasmExports.memory.buffer, ptr, bytes.length).set(bytes);
+
+        // Fast recognizer timing + AST extraction
+        const t0 = performance.now();
+        const fastEnd = wasmExports.parse(bytes.length, ruleId);
+        const dtMs = performance.now() - t0;
+        const parseError = wasmExports.parse_error();
+        const maxPos = wasmExports.max_pos();
+        const b2c = buildByteToCharMap(text, bytes.length);
+        const isValid = parseError === 0 && fastEnd === bytes.length;
+        currentValid = isValid;
+        currentLimit = parseError !== 0 ? (PARSE_ERRORS[parseError] || `解析エラー ${parseError}`) : "";
+        currentMaxPos = maxPos;
+        currentMaxCharPos = b2c[Math.min(Math.max(0, maxPos), bytes.length)];
+
+        let ast = null;
+        if (isValid && bytes.length > 0) {
+          const astEnd = wasmExports.parse_ast(bytes.length, ruleId);
+          const astError = wasmExports.parse_error();
+          currentAstTruncated = wasmExports.ast_truncated() === 1;
+          if (astError !== 0) {
+            // AST 記録時はメモ化の再利用が異なるため、通常解析と異なる上限に達し得る
+            currentAstNote = `AST 解析がリソース上限（${PARSE_ERRORS[astError] || astError}）に達したため構文木を表示できません。`;
+          } else if (currentAstTruncated) {
+            currentAstNote = "構文木が固定 AST バッファ容量を超えたため表示できません（入力を短くしてください）。";
+          } else if (astEnd === bytes.length) {
+            const rawAst = buildAstFromWasm(text, b2c);
+            ast = pruneEmpty(rawAst);
+            currentBracketAst = pruneEmpty(rawAst, true);
+          }
+        }
+        currentAst = ast;
+
+        elVerdict.textContent = isValid ? "VALID (文法適合)" : currentLimit ? "LIMIT (リソース上限)" : "INVALID (構文エラー)";
+        elVerdict.className = "mt-1 text-lg font-bold " + (isValid ? "text-emerald-400" : currentLimit ? "text-amber-300" : "text-rose-400");
+        elBytes.textContent = `${Math.max(0, fastEnd)} / ${bytes.length} bytes`;
+
+        const us = dtMs * 1000;
+        elTime.textContent = us < 1000 ? `${us.toFixed(1)} µs` : `${dtMs.toFixed(2)} ms`;
+        if (dtMs > 0 && bytes.length > 0) {
+          const mbps = (bytes.length / (1024 * 1024)) / (dtMs / 1000);
+          elThroughput.textContent = `${mbps.toFixed(2)} MB/s`;
+        } else {
+          elThroughput.textContent = "< 1 µs";
+        }
+
+        elAstNodes.textContent = ast ? `${countNodes(elChkCompact.checked ? compactAst(ast) : ast)} nodes` : currentAstTruncated ? "AST容量超過" : "0 nodes";
+
+        renderAll(ast);
+      }
+
+      function runBrowserBenchmark() {
+        if (!wasmExports) return;
+        const btn = document.getElementById("btnBench");
+        btn.disabled = true;
+        btn.textContent = "計測中...";
+        setTimeout(() => {
+          try {
+            const narr = PRESETS[4].text;
+            const parts = [];
+            for (let i = 0; i < 400; i++) parts.push(narr);
+            const bigDoc = parts.join(" ni'o ");
+            const bigBytes = encoder.encode(bigDoc);
+            const ptr = wasmExports.input_ptr();
+            new Uint8Array(wasmExports.memory.buffer, ptr, bigBytes.length).set(bigBytes);
+
+            wasmExports.parse(bigBytes.length, 0);
+            const ITERS = 5;
+            const t0 = performance.now();
+            let lastEnd = -1;
+            for (let i = 0; i < ITERS; i++) lastEnd = wasmExports.parse(bigBytes.length, 0);
+            const avgMs = (performance.now() - t0) / ITERS;
+            const mbps = (bigBytes.length / (1024 * 1024)) / (avgMs / 1000);
+            const ok = lastEnd === bigBytes.length && wasmExports.parse_error() === 0;
+
+            elBenchContent.innerHTML = `
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                <div class="text-xs text-slate-400">108 KB 長文 (400段落)</div>
+                <div class="text-base font-bold ${ok ? 'text-emerald-400' : 'text-rose-400'} mono mt-1">${ok ? 'PASS' : 'FAIL'} (${bigBytes.length.toLocaleString()} B)</div>
+              </div>
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                <div class="text-xs text-slate-400">平均解析時間 (5回平均)</div>
+                <div class="text-base font-bold text-indigo-300 mono mt-1">${avgMs.toFixed(2)} ms</div>
+              </div>
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                <div class="text-xs text-slate-400">実測スループット / メモ容量</div>
+                <div class="text-base font-bold text-sky-300 mono mt-1">${mbps.toFixed(2)} MB/s ・ ${(wasmExports.memo_bytes() / 1024).toFixed(0)} KiB</div>
+              </div>
+            `;
+            elBenchPanel.classList.remove("hidden");
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "108 KB ベンチマーク実行";
+          }
+        }, 20);
+      }
+
+      // Wire events
+      PRESETS.forEach((p) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "px-2.5 py-1.5 rounded-lg text-xs bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition cursor-pointer";
+        b.textContent = p.label;
+        b.addEventListener("click", () => {
+          elRule.value = String(p.rule);
+          elInput.value = p.text;
+          updateUI();
+        });
+        elPresetGrid.appendChild(b);
+      });
+
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.addEventListener("click", () => switchTab(b.dataset.tab));
+      });
+
+      elChkCompact.addEventListener("change", () => {
+        if (!currentAst) return;
+        elAstNodes.textContent = `${countNodes(elChkCompact.checked ? compactAst(currentAst) : currentAst)} nodes`;
+        renderAstTree(currentAst);
+        renderJson(currentAst);
+      });
+
+      document.getElementById("btnExpandAll").addEventListener("click", () => {
+        elAstContainer.querySelectorAll(".ast-children").forEach((el) => el.classList.remove("hidden"));
+        elAstContainer.querySelectorAll(".ast-row > span:first-child").forEach((el) => { if (el.textContent === "▸") el.textContent = "▾"; });
+      });
+      document.getElementById("btnCollapseAll").addEventListener("click", () => {
+        elAstContainer.querySelectorAll(".ast-children").forEach((el, i) => { if (i > 0) el.classList.add("hidden"); });
+        elAstContainer.querySelectorAll(".ast-row > span:first-child").forEach((el, i) => { if (i > 0 && el.textContent === "▾") el.textContent = "▸"; });
+      });
+
+      elInput.addEventListener("input", updateUI);
+      elRule.addEventListener("change", updateUI);
+      document.getElementById("btnClear").addEventListener("click", () => { elInput.value = ""; elInput.focus(); updateUI(); });
+      document.getElementById("btnCopy").addEventListener("click", () => copyText(elInput.value, "テキストをコピーしました"));
+      document.getElementById("btnShare").addEventListener("click", () => {
+        const hash = `#rule=${encodeURIComponent(elRule.value)}&text=${encodeURIComponent(elInput.value)}`;
+        try { history.replaceState(null, "", hash); } catch (_) {}
+        const url = window.location.href.split("#")[0] + hash;
+        copyText(url, "共有リンクをコピーしました");
+      });
+      elAstSearch.addEventListener("input", () => {
+        if (!currentAst) return;
+        renderAstTree(currentAst);
+        if (elAstSearch.value.trim()) {
+          elAstContainer.querySelectorAll(".ast-hit").forEach((row) => {
+            let p = row.parentElement;
+            while (p && p !== elAstContainer) {
+              if (p.classList.contains("ast-children")) p.classList.remove("hidden");
+              p = p.parentElement;
+            }
+          });
+        }
+      });
+      elChkElided.addEventListener("change", () => {
+        if (currentBracketAst) renderBrackets(currentBracketAst);
+      });
+
+      // Interactive matching-bracket & scope hover / click-to-pin delegation
+      elBracketsView.addEventListener("mouseover", (ev) => {
+        const wordEl = ev.target.closest(".brk-word");
+        if (wordEl) {
+          const s = Number(wordEl.dataset.start), e = Number(wordEl.dataset.end), r = wordEl.dataset.rule;
+          highlightSpan(s, e, r);
+          if (!pinnedBracketEl) {
+            elBracketStatus.innerHTML = `<span class="text-sky-300 font-semibold">[単語]</span> <span class="text-white font-semibold">${escapeHtml(r)}</span> <span class="text-slate-500">[${s}..${e}]</span> <span class="text-slate-200">"${escapeHtml(wordEl.textContent)}"</span> <span class="text-slate-500">(クリックでASTへ)</span>`;
+          }
+          return;
+        }
+        const delim = ev.target.closest(".brk-delim");
+        if (!delim) return;
+        const grp = delim.parentElement;
+        if (!grp || !grp.classList.contains("brk-group")) return;
+        elBracketsView.querySelectorAll(".brk-scope-active").forEach((el) => el.classList.remove("brk-scope-active"));
+        grp.classList.add("brk-scope-active");
+        highlightSpan(Number(grp.dataset.start), Number(grp.dataset.end), grp.dataset.rule);
+        if (!pinnedBracketEl) setBracketStatus(grp, false);
+      });
+      elBracketsView.addEventListener("mouseout", (ev) => {
+        if (ev.target.closest(".brk-word")) {
+          if (pinnedBracketEl) {
+            highlightSpan(Number(pinnedBracketEl.dataset.start), Number(pinnedBracketEl.dataset.end), pinnedBracketEl.dataset.rule);
+            setBracketStatus(pinnedBracketEl, true);
+          } else {
+            renderDefaultSpan();
+            setBracketStatus(null, false);
+          }
+          return;
+        }
+        const delim = ev.target.closest(".brk-delim");
+        if (!delim) return;
+        const grp = delim.parentElement;
+        if (grp) grp.classList.remove("brk-scope-active");
+        if (pinnedBracketEl) {
+          highlightSpan(Number(pinnedBracketEl.dataset.start), Number(pinnedBracketEl.dataset.end), pinnedBracketEl.dataset.rule);
+          setBracketStatus(pinnedBracketEl, true);
+        } else {
+          renderDefaultSpan();
+          setBracketStatus(null, false);
+        }
+      });
+      elBracketsView.addEventListener("click", (ev) => {
+        const wordEl = ev.target.closest(".brk-word");
+        if (wordEl) {
+          const s = wordEl.dataset.start, e = wordEl.dataset.end, r = wordEl.dataset.rule;
+          switchTab("ast");
+          const target = elAstContainer.querySelector(`.ast-row[data-leaf="1"][data-start="${s}"][data-end="${e}"]`);
+          if (target) {
+            let p = target.parentElement;
+            while (p && p !== elAstContainer) {
+              if (p.classList.contains("ast-children")) p.classList.remove("hidden");
+              p = p.parentElement;
+            }
+            elAstContainer.querySelectorAll(".ast-hit").forEach((el) => el.classList.remove("ast-hit"));
+            target.classList.add("ast-hit");
+            target.scrollIntoView({ behavior: "smooth", block: "center" });
+            highlightSpan(Number(s), Number(e), r);
+          }
+          return;
+        }
+        const delim = ev.target.closest(".brk-delim");
+        if (!delim) return;
+        const grp = delim.parentElement;
+        if (!grp || !grp.classList.contains("brk-group")) return;
+        if (pinnedBracketEl === grp) {
+          grp.classList.remove("brk-scope-pinned");
+          pinnedBracketEl = null;
+          renderDefaultSpan();
+          setBracketStatus(null, false);
+        } else {
+          if (pinnedBracketEl) pinnedBracketEl.classList.remove("brk-scope-pinned");
+          pinnedBracketEl = grp;
+          grp.classList.add("brk-scope-pinned");
+          highlightSpan(Number(grp.dataset.start), Number(grp.dataset.end), grp.dataset.rule);
+          setBracketStatus(grp, true);
+        }
+      });
+      document.getElementById("btnCopyBrackets").addEventListener("click", () => copyText(currentBracketsPlain, "カッコ構造をコピーしました"));
+      document.getElementById("btnCopyJson").addEventListener("click", () => copyText(currentJsonText, "AST JSON をコピーしました"));
+      document.getElementById("btnDownloadJson").addEventListener("click", () => {
+        if (!currentJsonText) return;
+        const blob = new Blob([currentJsonText], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = "lojban_ast.json";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("lojban_ast.json を保存しました");
+      });
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && pinnedBracketEl) {
+          pinnedBracketEl.classList.remove("brk-scope-pinned");
+          pinnedBracketEl = null;
+          renderDefaultSpan();
+          setBracketStatus(null, false);
+        }
+      });
+
+      // 状態 → [バッジのクラス, ラベル, 注記のクラス]
+      const BATCH_BADGES = {
+        valid: ["bg-emerald-500/20 text-emerald-300 border border-emerald-500/40", "VALID", "text-slate-500"],
+        invalid: ["bg-rose-500/20 text-rose-300 border border-rose-500/40", "INVALID", "text-rose-300"],
+        limit: ["bg-amber-500/20 text-amber-300 border border-amber-500/40", "LIMIT", "text-amber-300"]
+      };
+
+      function runBatchValidation() {
+        if (!wasmExports) return;
+        const lines = document.getElementById("batchInput").value.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+        const cap = wasmExports.input_cap();
+        const ruleId = Number(elRule.value) || 0;
+        const counts = { valid: 0, invalid: 0, limit: 0 };
+        let totalUs = 0;
+        const rows = [];
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          const bytes = encoder.encode(line);
+          if (bytes.length > cap) {
+            rows.push({ idx: i + 1, status: "limit", us: 0, bytes: bytes.length, maxPos: 0, line, note: `入力上限 ${cap.toLocaleString()} バイト超過` });
+            continue;
+          }
+          new Uint8Array(wasmExports.memory.buffer, wasmExports.input_ptr(), bytes.length).set(bytes);
+          const t0 = performance.now();
+          const end = wasmExports.parse(bytes.length, ruleId);
+          const us = (performance.now() - t0) * 1000;
+          const err = wasmExports.parse_error();
+          // リソース上限は文法拒否と区別する（LIMIT）
+          const status = err !== 0 ? "limit" : end === bytes.length ? "valid" : "invalid";
+          totalUs += us;
+          const note = status === "valid" ? "OK" : status === "limit" ? (PARSE_ERRORS[err] || `error ${err}`) : `err @byte ${wasmExports.max_pos()}`;
+          rows.push({ idx: i + 1, status, us, bytes: bytes.length, maxPos: wasmExports.max_pos(), line, note });
+        }
+        for (const r of rows) counts[r.status]++;
+        document.getElementById("batchSummary").textContent =
+          `VALID ${counts.valid} ・ INVALID ${counts.invalid} ・ LIMIT ${counts.limit} / ${lines.length} ・ 合計 ${totalUs.toFixed(0)} µs`;
+        const box = document.getElementById("batchResults");
+        if (!rows.length) {
+          box.innerHTML = '<div class="p-3 text-slate-500">検証する行がありません。</div>';
+          return;
+        }
+        box.innerHTML = rows.map((r) => `
+          <div data-line="${escapeHtml(r.line)}" data-status="${r.status}" class="batch-row flex items-center justify-between gap-3 px-3 py-2 border-b border-slate-800/80 last:border-b-0 hover:bg-slate-800/60 cursor-pointer transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-slate-500 w-5 shrink-0">${r.idx}.</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${BATCH_BADGES[r.status][0]}">${BATCH_BADGES[r.status][1]}</span>
+              <span class="text-slate-100 truncate">${escapeHtml(r.line)}</span>
+            </div>
+            <div class="flex items-center gap-3 shrink-0 text-[11px] text-slate-400">
+              <span class="${BATCH_BADGES[r.status][2]}">${escapeHtml(r.note)}</span>
+              <span>${r.us.toFixed(1)} µs</span>
+            </div>
+          </div>
+        `).join("");
+        box.querySelectorAll(".batch-row").forEach((rowEl) => {
+          rowEl.addEventListener("click", () => {
+            elInput.value = rowEl.dataset.line;
+            updateUI();
+            switchTab("brackets");
+            showToast("エディタに読み込みました");
+          });
+        });
+      }
+      document.getElementById("btnRunBatch").addEventListener("click", runBatchValidation);
+      document.getElementById("btnBench").addEventListener("click", runBrowserBenchmark);
+      document.getElementById("btnCloseBench").addEventListener("click", () => elBenchPanel.classList.add("hidden"));
+      document.getElementById("btnDownloadWasm").addEventListener("click", () => {
+        if (!wasmRawBytes) return;
+        const blob = new Blob([wasmRawBytes], { type: "application/wasm" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = "lojban_peg_rs.wasm";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("lojban_peg_rs.wasm をダウンロードしました");
+      });
+
+      (async () => {
+        try {
+          wasmRawBytes = await loadWasmBytes();
+          const { instance } = await WebAssembly.instantiate(wasmRawBytes);
+          const missing = REQUIRED_EXPORTS.filter((name) => !(name in instance.exports));
+          if (missing.length) {
+            throw new Error(`この .wasm は古い ABI です（不足: ${missing.join(", ")}）。lojban_peg_rs を再ビルドしてください。`);
+          }
+          wasmExports = instance.exports;
+          AST_RULE_NAMES = readRuleNames(wasmExports);
+          const sizeText = `${(wasmRawBytes.length / 1024).toFixed(1)} KiB`;
+          document.getElementById("wasmSize").textContent = sizeText;
+          document.getElementById("wasmSizeSmall").textContent = `Rust no_std ・ ${sizeText}`;
+          elMemo.textContent = `${(wasmExports.memo_bytes() / 1024).toFixed(1)} KiB`;
+          elDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+          elStatus.textContent = "Rust Wasm 稼働中";
+          if (window.location.hash && window.location.hash.length > 1) {
+            const params = new URLSearchParams(window.location.hash.slice(1));
+            if (params.has("rule")) elRule.value = params.get("rule");
+            if (params.has("text")) elInput.value = params.get("text");
+          }
+          updateUI();
+        } catch (err) {
+          elDot.className = "w-2 h-2 rounded-full bg-rose-500";
+          elStatus.textContent = "Wasm 初期化失敗";
+          elSpanView.textContent = String(err);
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>

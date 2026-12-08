@@ -3,9 +3,9 @@
 #![allow(non_snake_case)]
 
 use crate::tables::{
-    could_start_indicator, eval_vy_run, has_2_vowels_in_word, is_d_pair, is_fd_pair,
-    is_sibilant_byte, selmao::*, CHAR_FLAGS, FORBIDDEN_PAIR_MASK, F_CONS, F_H, F_SPACE, F_STRESSED,
-    F_SYLLABIC, F_VOWEL, F_VY, INITIAL_PAIR_MASK, TRIE_NODES, TRIE_ROOT, TRIE_SYM,
+    could_start_indicator, has_2_vowels_in_word, is_d_pair, is_fd_pair, is_sibilant_byte,
+    selmao::*, CHAR_FLAGS, FORBIDDEN_PAIR_MASK, F_CONS, F_H, F_SPACE, F_STRESSED, F_SYLLABIC,
+    F_VOWEL, F_VY, INITIAL_PAIR_MASK, TRIE_NODES, TRIE_ROOT, TRIE_SYM,
 };
 use crate::LojbanParser;
 
@@ -91,6 +91,17 @@ impl LojbanParser {
                     while k > 0 {
                         k -= 1;
                         let (sid, end) = cands[k];
+                        // PEG: &cmavo (long / short) &post_word commits to
+                        // the first matching spelling, even if the boundary
+                        // subsequently fails. The generator verifies that
+                        // same-class strict prefixes occur longest first.
+                        // Other classes remain independent candidates.
+                        if cands[k + 1..ncand]
+                            .iter()
+                            .any(|&(long_sid, _)| long_sid == sid)
+                        {
+                            continue;
+                        }
                         let eu = end as usize;
                         if eu == len || (CHAR_FLAGS[s[eu] as usize] & F_SPACE) != 0 {
                             res_sid = sid;
@@ -675,7 +686,7 @@ impl LojbanParser {
                 -1
             };
         }
-        let n = eval_vy_run(s, p).4;
+        let n = self.vy_cache.eval(s, p).4;
         if n != 0 {
             pos + n
         } else {
@@ -699,7 +710,7 @@ impl LojbanParser {
         if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
             return pos + 1;
         }
-        if eval_vy_run(s, p).5 {
+        if self.vy_cache.eval(s, p).5 {
             pos + 1
         } else {
             -1
@@ -715,7 +726,7 @@ impl LojbanParser {
         if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
             return pos + 2;
         }
-        if eval_vy_run(s, p).2 {
+        if self.vy_cache.eval(s, p).2 {
             pos + 2
         } else {
             -1
@@ -734,7 +745,7 @@ impl LojbanParser {
         if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
             return -1;
         }
-        if eval_vy_run(s, p).0 {
+        if self.vy_cache.eval(s, p).0 {
             pos + 1
         } else {
             -1
@@ -742,6 +753,7 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_y(&mut self, s: &[u8], pos: i32) -> i32 {
+        self.vy_cache.count(1);
         let p = pos as usize;
         let len = s.len();
         if p >= len || (s[p] | 32) != b'y' {
@@ -750,10 +762,15 @@ impl LojbanParser {
         if p + 1 >= len || (CHAR_FLAGS[s[p + 1] as usize] & F_VY) == 0 {
             return pos + 1;
         }
-        if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
-            return if (s[p + 1] | 32) == b'y' { pos + 1 } else { -1 };
+        // A following y always satisfies !(!y nucleus): if that y
+        // fails, its nucleus must fail too. No suffix DP is needed.
+        if (s[p + 1] | 32) == b'y' {
+            return pos + 1;
         }
-        if eval_vy_run(s, p).1 {
+        if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
+            return -1;
+        }
+        if self.vy_cache.eval(s, p).1 {
             pos + 1
         } else {
             -1

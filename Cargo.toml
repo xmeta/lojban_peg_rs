@@ -1,6 +1,6 @@
 [package]
 name = "lojban_peg_rs"
-version = "1.0.2"
+version = "1.1.0"
 edition = "2021"
 description = "AOT-compiled Lojban PEG parser (475 rules, fixed 32 KiB memo cache, native + no_std Wasm)"
 license = "MIT"
@@ -14,6 +14,10 @@ crate-type = ["cdylib", "rlib"]
 name = "lojban-parse"
 path = "src/main.rs"
 
+[features]
+# Development-only deterministic suffix-DP work accounting; no release overhead by default.
+audit-work = []
+
 [dependencies]
 # Zero external dependencies (works completely offline, no allocator overhead on wasm32)
 
@@ -21,7 +25,9 @@ path = "src/main.rs"
 opt-level = 3
 lto = "fat"
 codegen-units = 1
-panic = "abort"
+# panic = "abort" is not set: tests need unwinding, and mixing both strategies made
+# cargo build the library twice into the same file (rust-lang/cargo#6313).
+# wasm32-unknown-unknown aborts on panic regardless.
 strip = true
 
 [profile.wasm-size]

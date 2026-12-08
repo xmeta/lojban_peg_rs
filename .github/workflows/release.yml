@@ -2,78 +2,71 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
+  pull_request:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'リリースタグ名（省略時は Cargo.toml の version から v<version> を使用）'
-        required: false
+        description: 'Release tag (empty: v<Cargo package version>)'
         type: string
+      publish:
+        description: 'Publish rather than verify only'
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
-    name: Verify tests and build Wasm
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
+      sha: ${{ steps.meta.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Resolve release tag
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Test release policy
+        run: python3 scripts/test_release_policy.py
+      - name: Resolve immutable build target
         id: meta
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "${{ github.event_name }}" == "push" ]]; then
-            TAG="${{ github.ref_name }}"
-          elif [[ -n "${{ inputs.tag }}" ]]; then
-            TAG="${{ inputs.tag }}"
-          else
-            VER="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
-            TAG="v${VER}"
-          fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "Release tag: ${TAG}"
-
-      - name: Install Rust stable and wasm32 target
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          BUILD_SHA: ${{ github.sha }}
+          PUBLISH: ${{ inputs.publish }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release_policy.py meta
+      - name: Install Rust stable and wasm target
         run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --component clippy,rustfmt
-
-      - name: Check formatting and clippy
-        run: |
+      - run: |
           cargo +stable fmt --all -- --check
-          cargo +stable clippy --all-targets --locked -- -D warnings
-          cargo +stable clippy --lib --target wasm32-unknown-unknown --locked -- -D warnings
-
-      - name: Run native tests
-        run: cargo +stable test --release --locked
-
-      - name: Build and verify Wasm (release & wasm-size)
-        shell: bash
+          cargo +stable clippy --release --all-targets --locked -- -D warnings
+          cargo +stable clippy --release --lib --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo +stable test --release --locked
+      - name: Build and test both Wasm profiles
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
           set -euo pipefail
-          TAG="${{ steps.meta.outputs.tag }}"
+          mkdir dist-wasm
           cargo +stable build --release --lib --target wasm32-unknown-unknown --locked
           node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm
           cargo +stable build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
           node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
-
-          mkdir -p dist-wasm
           cp target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm "dist-wasm/lojban_peg_rs-${TAG}-wasm32-release.wasm"
           cp target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm "dist-wasm/lojban_peg_rs-${TAG}-wasm32-size.wasm"
-
-      - name: Upload Wasm artifacts
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: wasm-artifacts
           path: dist-wasm/*
           if-no-files-found: error
 
   build-cli:
-    name: Build CLI (${{ matrix.target }})
     needs: verify
     strategy:
       fail-fast: false
@@ -81,94 +74,88 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            ext: ''
-            archive: tar.gz
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            ext: '.exe'
-            archive: zip
-          - os: macos-latest
+          - os: macos-15
             target: aarch64-apple-darwin
-            ext: ''
-            archive: tar.gz
-          - os: macos-latest
+          - os: macos-15-intel
             target: x86_64-apple-darwin
-            ext: ''
-            archive: tar.gz
     runs-on: ${{ matrix.os }}
+    env:
+      TARGET: ${{ matrix.target }}
+      TAG: ${{ needs.verify.outputs.tag }}
+      BUILD_SHA: ${{ needs.verify.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install Rust stable and target
-        run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
-
-      - name: Build release CLI binary
-        run: cargo +stable build --release --locked --bin lojban-parse --target ${{ matrix.target }}
-
-      - name: Package archive (Unix)
-        if: matrix.archive == 'tar.gz'
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - name: Check checkout and build
         shell: bash
         run: |
           set -euo pipefail
-          TAG="${{ needs.verify.outputs.tag }}"
-          NAME="lojban-parse-${TAG}-${{ matrix.target }}"
-          mkdir -p "staging/${NAME}" dist-cli
-          cp "target/${{ matrix.target }}/release/lojban-parse" "staging/${NAME}/"
-          cp README.md "staging/${NAME}/"
-          tar -czf "dist-cli/${NAME}.tar.gz" -C staging "${NAME}"
-
-      - name: Package archive (Windows)
-        if: matrix.archive == 'zip'
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $tag = '${{ needs.verify.outputs.tag }}'
-          $name = "lojban-parse-$tag-${{ matrix.target }}"
-          New-Item -ItemType Directory -Force "staging\$name", 'dist-cli' | Out-Null
-          Copy-Item "target\${{ matrix.target }}\release\lojban-parse.exe" "staging\$name\"
-          Copy-Item 'README.md' "staging\$name\"
-          Compress-Archive -Path "staging\$name" -DestinationPath "dist-cli\$name.zip" -Force
-
-      - name: Upload CLI artifact
-        uses: actions/upload-artifact@v4
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          rustup toolchain install stable --profile minimal --target "$TARGET"
+          cargo +stable build --release --locked --bin lojban-parse --target "$TARGET"
+      - name: Package, extract and run CLI smoke tests
+        run: python scripts/release_policy.py package
+      - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.target }}
           path: dist-cli/*
           if-no-files-found: error
 
-  release:
-    name: Publish GitHub Release
+  assemble:
     needs: [verify, build-cli]
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.verify.outputs.tag }}
+      BUILD_SHA: ${{ needs.verify.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
         with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: incoming
+      - name: Check exact artifact names and generate manifest
+        run: python3 scripts/release_policy.py assemble
+      - name: Test downloaded Wasm files and verify checksums
+        run: |
+          set -euo pipefail
+          node scripts/test_wasm.mjs "dist/lojban_peg_rs-${TAG}-wasm32-release.wasm"
+          node scripts/test_wasm.mjs "dist/lojban_peg_rs-${TAG}-wasm32-size.wasm"
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-release
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    needs: [verify, assemble]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-publication
+      cancel-in-progress: false
+    env:
+      TAG: ${{ needs.verify.outputs.tag }}
+      BUILD_SHA: ${{ needs.verify.outputs.sha }}
+      EVENT: ${{ github.event_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-release
           path: dist
-          merge-multiple: true
-
-      - name: Generate SHA256SUMS.txt
-        shell: bash
-        run: |
-          set -euo pipefail
-          (cd dist && sha256sum -- * > ../SHA256SUMS.txt)
-          mv SHA256SUMS.txt dist/SHA256SUMS.txt
-          cat dist/SHA256SUMS.txt
-
-      - name: Create or update GitHub Release
+      - name: Revalidate commit, tag and assets; publish without overwrite
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          TAG="${{ needs.verify.outputs.tag }}"
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" dist/* --clobber
-          else
-            gh release create "${TAG}" dist/* \
-              --target "${{ github.sha }}" \
-              --title "${TAG}" \
-              --generate-notes
-          fi
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release_policy.py publish

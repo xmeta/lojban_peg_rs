@@ -5,15 +5,18 @@
 
 #![cfg_attr(target_arch = "wasm32", no_std)]
 
+mod ast_names;
 mod grammar;
 mod phonology;
 mod tables;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
+mod vy_cache;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
-use crate::tables::{CHAR_FLAGS, F_H, F_VOWEL};
+pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
+use crate::tables::{CHAR_FLAGS, F_H, F_SPACE, F_VOWEL};
 
 #[derive(Clone, Copy)]
 #[repr(C, align(16))]
@@ -80,6 +83,35 @@ pub const AST_CAP: usize = 32_768;
 /// 再帰循環ガード規則の既定最大ネスト数。
 pub const DEFAULT_RECURSION_LIMIT: usize = 128;
 
+/// `ast_slice()` の `u32` ペア 1 組を復号した AST イベント。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AstEvent {
+    /// 規則 ID（`ast_rule_name` で規則名に変換できる）。
+    pub rule_id: u32,
+    /// `true` なら規則の終了、`false` なら開始。
+    pub is_exit: bool,
+    /// 開始イベントでは開始バイト位置、終了イベントでは終了バイト位置。
+    pub pos: u32,
+}
+
+impl AstEvent {
+    /// `(rule_id << 1 | exit_bit, byte_position)` のペアを復号する。
+    #[inline]
+    pub const fn decode(tag: u32, pos: u32) -> Self {
+        Self {
+            rule_id: tag >> 1,
+            is_exit: tag & 1 != 0,
+            pos,
+        }
+    }
+
+    /// 規則名を返す（未知の ID では `None`）。
+    #[inline]
+    pub const fn rule_name(&self) -> Option<&'static str> {
+        ast_rule_name(self.rule_id)
+    }
+}
+
 /// 文法拒否ではなくリソース上限による解析中断の種別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParseLimit {
@@ -114,6 +146,7 @@ pub struct LojbanParser {
     pub(crate) recursion_depth: usize,
     pub(crate) recursion_limit: usize,
     cache: [Slot; 2048],
+    pub(crate) vy_cache: vy_cache::VyRunCache,
     pub(crate) ast_buf: [u32; AST_CAP],
 }
 
@@ -147,6 +180,7 @@ impl LojbanParser {
             recursion_depth: 0,
             recursion_limit: DEFAULT_RECURSION_LIMIT,
             cache: [Slot::ZERO; 2048],
+            vy_cache: vy_cache::VyRunCache::new(),
             ast_buf: [0u32; AST_CAP],
         }
     }
@@ -231,6 +265,15 @@ impl LojbanParser {
         &self.ast_buf[..self.ast_len]
     }
 
+    /// 直前の成功した AST 解析イベント列を [`AstEvent`] として列挙する。
+    pub fn ast_events(&self) -> impl Iterator<Item = AstEvent> + '_ {
+        self.ast_slice()
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&[tag, pos]| AstEvent::decode(tag, pos))
+    }
+
     /// 成功した解析が固定 AST 容量を超過した場合に `true` を返す（超過時 `ast_slice()` は空）。
     pub const fn ast_truncated(&self) -> bool {
         self.ast_truncated
@@ -312,130 +355,117 @@ impl LojbanParser {
             for slot in self.cache.iter_mut() {
                 slot.key = 0;
             }
+            self.tok_gen = 0;
+            self.tok_pos = -1;
+            self.tok_end = -1;
+            self.tok_selmao = 0;
             self.gen = 1;
         }
         self.gen_base = self.gen << 10;
     }
 
+    // post_word <- pause / !nucleus lojban_word. A vowel immediately
+    // before whitespace or EOF is a nucleus and cannot start a pause.
+    // Longer vowel runs (e.g. the 'iy' in 'saiy') need the full probe.
+    fn isolated_vowel(suffix: &[u8]) -> bool {
+        match suffix {
+            [vowel] => CHAR_FLAGS[*vowel as usize] & F_VOWEL != 0,
+            [vowel, next, ..] => {
+                CHAR_FLAGS[*vowel as usize] & F_VOWEL != 0
+                    && CHAR_FLAGS[*next as usize] & F_SPACE != 0
+            }
+            [] => false,
+        }
+    }
+
+    fn matches_h_vowel(suffix: &[u8], vowel: u8) -> bool {
+        match suffix {
+            [b',', h, v, ..] | [h, v, ..] => {
+                CHAR_FLAGS[*h as usize] & F_H != 0 && (*v | 32) == vowel
+            }
+            _ => false,
+        }
+    }
+
+    fn keep_gate_probe(&mut self, end: i32) -> bool {
+        if self.limit_error.take().is_some() {
+            self.begin_generation();
+            return true;
+        }
+        end >= 0
+    }
+
     /// 消去語 (`SA`/`SI`/`SU`) および前置・後置・接続ゲート語 (`BAhE`/`ZEI`/`BU`/`ZOhU`) の
     /// 最終出現位置を単一の逆方向スキャンで厳密プローブする。
     /// プローブがリソース上限に達した場合は保守的に候補を保持し、本解析のメモ化世代とは分離する。
+    #[inline(never)]
     fn scan_erasures(&mut self, s: &[u8]) {
         self.ast_mode = false;
-        let len = s.len();
-        if len >= 2 {
-            let mut i = len - 2;
-            loop {
-                let b0 = s[i] | 32;
-                if b0 == b's' || b0 == b'b' || b0 == b'z' {
-                    let b1 = s[i + 1] | 32;
-                    let pos = i as i32;
-                    if b0 == b's' {
-                        let after_ok =
-                            i + 2 >= len || (CHAR_FLAGS[s[i + 2] as usize] & (F_VOWEL | F_H)) == 0;
-                        if after_ok {
-                            if b1 == b'a' && self.last_sa < 0 {
-                                if self.r_SA(s, pos) >= 0 || self.limit_error.is_some() {
-                                    self.last_sa = pos;
-                                }
-                                if self.limit_error.take().is_some() {
-                                    self.begin_generation();
-                                }
-                            } else if b1 == b'i' && self.last_si < 0 {
-                                if self.r_SI(s, pos) >= 0 || self.limit_error.is_some() {
-                                    self.last_si = pos;
-                                }
-                                if self.limit_error.take().is_some() {
-                                    self.begin_generation();
-                                }
-                            } else if b1 == b'u' && self.last_su < 0 {
-                                if self.r_SU(s, pos) >= 0 || self.limit_error.is_some() {
-                                    self.last_su = pos;
-                                }
-                                if self.limit_error.take().is_some() {
-                                    self.begin_generation();
-                                }
-                            }
-                        }
-                    } else if b0 == b'b' {
-                        if b1 == b'u' && self.last_bu < 0 {
-                            if i + 2 >= len
-                                || (CHAR_FLAGS[s[i + 2] as usize] & (F_VOWEL | F_H)) == 0
-                            {
-                                if self.r_BU(s, pos) >= 0 || self.limit_error.is_some() {
-                                    self.last_bu = pos;
-                                }
-                                if self.limit_error.take().is_some() {
-                                    self.begin_generation();
-                                }
-                            }
-                        } else if b1 == b'a' && self.last_bahe < 0 && i + 3 < len {
-                            let p2 = if s[i + 2] == b',' { i + 3 } else { i + 2 };
-                            if p2 + 1 < len
-                                && (CHAR_FLAGS[s[p2] as usize] & F_H) != 0
-                                && (s[p2 + 1] | 32) == b'e'
-                            {
-                                if self.r_BAhE(s, pos) >= 0 || self.limit_error.is_some() {
-                                    self.last_bahe = pos;
-                                }
-                                if self.limit_error.take().is_some() {
-                                    self.begin_generation();
-                                }
-                            }
-                        }
-                    } else if b1 == b'e'
-                        && self.last_zei < 0
-                        && i + 2 < len
-                        && (s[i + 2] | 32) == b'i'
-                    {
-                        if self.r_ZEI(s, pos) >= 0 || self.limit_error.is_some() {
-                            self.last_zei = pos;
-                        }
-                        if self.limit_error.take().is_some() {
-                            self.begin_generation();
-                        }
-                    } else if b1 == b'a' && self.last_bahe < 0 && i + 3 < len {
-                        let p2 = if s[i + 2] == b',' { i + 3 } else { i + 2 };
-                        if p2 + 1 < len
-                            && (CHAR_FLAGS[s[p2] as usize] & F_H) != 0
-                            && (s[p2 + 1] | 32) == b'e'
-                        {
-                            if self.r_BAhE(s, pos) >= 0 || self.limit_error.is_some() {
-                                self.last_bahe = pos;
-                            }
-                            if self.limit_error.take().is_some() {
-                                self.begin_generation();
-                            }
-                        }
-                    } else if b1 == b'o' && self.last_zohu < 0 && i + 3 < len {
-                        let p2 = if s[i + 2] == b',' { i + 3 } else { i + 2 };
-                        if p2 + 1 < len
-                            && (CHAR_FLAGS[s[p2] as usize] & F_H) != 0
-                            && (s[p2 + 1] | 32) == b'u'
-                        {
-                            if self.r_ZOhU(s, pos) >= 0 || self.limit_error.is_some() {
-                                self.last_zohu = pos;
-                            }
-                            if self.limit_error.take().is_some() {
-                                self.begin_generation();
-                            }
-                        }
-                    }
-                    if self.last_sa >= 0
-                        && self.last_si >= 0
-                        && self.last_su >= 0
-                        && self.last_bahe >= 0
-                        && self.last_zei >= 0
-                        && self.last_bu >= 0
-                        && self.last_zohu >= 0
-                    {
-                        break;
+        for i in (0..s.len().saturating_sub(1)).rev() {
+            let first = s[i] | 32;
+            if !matches!(first, b's' | b'b' | b'z') {
+                continue;
+            }
+            let suffix = &s[i + 2..];
+            let pos = i as i32;
+            match (first, s[i + 1] | 32) {
+                (b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) => {
+                    let end = self.r_SA(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_sa = pos;
                     }
                 }
-                if i == 0 {
-                    break;
+                (b's', b'i') if self.last_si < 0 && !Self::isolated_vowel(suffix) => {
+                    let end = self.r_SI(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_si = pos;
+                    }
                 }
-                i -= 1;
+                (b's', b'u') if self.last_su < 0 && !Self::isolated_vowel(suffix) => {
+                    let end = self.r_SU(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_su = pos;
+                    }
+                }
+                (b'b', b'u') if self.last_bu < 0 && !Self::isolated_vowel(suffix) => {
+                    let end = self.r_BU(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_bu = pos;
+                    }
+                }
+                (b'b' | b'z', b'a')
+                    if self.last_bahe < 0 && Self::matches_h_vowel(suffix, b'e') =>
+                {
+                    let end = self.r_BAhE(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_bahe = pos;
+                    }
+                }
+                (b'z', b'e')
+                    if self.last_zei < 0 && suffix.first().is_some_and(|b| b | 32 == b'i') =>
+                {
+                    let end = self.r_ZEI(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_zei = pos;
+                    }
+                }
+                (b'z', b'o') if self.last_zohu < 0 && Self::matches_h_vowel(suffix, b'u') => {
+                    let end = self.r_ZOhU(s, pos);
+                    if self.keep_gate_probe(end) {
+                        self.last_zohu = pos;
+                    }
+                }
+                _ => continue,
+            }
+            if self.last_sa >= 0
+                && self.last_si >= 0
+                && self.last_su >= 0
+                && self.last_bahe >= 0
+                && self.last_zei >= 0
+                && self.last_bu >= 0
+                && self.last_zohu >= 0
+            {
+                break;
             }
         }
         let lp = self.last_sa.max(self.last_si).max(self.last_bahe);
@@ -447,6 +477,7 @@ impl LojbanParser {
 
     fn parse_internal(&mut self, s: &[u8], rule: StartRule, record_ast: bool) -> i32 {
         self.begin_generation();
+        self.vy_cache.clear();
         self.max_pos = 0;
         self.ast_mode = false;
         self.ast_len = 0;
