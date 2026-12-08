@@ -29,7 +29,9 @@ permissions:
 jobs:
   verify:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    # Trusted same-repository events only; use the existing dedicated WSL runner.
+    runs-on: [self-hosted, Linux, X64, lojban-peg-ci]
+    timeout-minutes: 20
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
       sha: ${{ steps.meta.outputs.sha }}
@@ -81,16 +83,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - runner: '["self-hosted","Linux","X64","lojban-peg-ci"]'
             target: x86_64-unknown-linux-gnu
-          - os: windows-latest
+            python: python3
+          - runner: '["windows-latest"]'
             target: x86_64-pc-windows-msvc
-          - os: macos-15
+            python: python
+          - runner: '["macos-15"]'
             target: aarch64-apple-darwin
-          - os: macos-15-intel
+            python: python3
+          - runner: '["macos-15-intel"]'
             target: x86_64-apple-darwin
-    runs-on: ${{ matrix.os }}
+            python: python3
+    runs-on: ${{ fromJSON(matrix.runner) }}
+    timeout-minutes: 20
     env:
+      PYTHON: ${{ matrix.python }}
       TARGET: ${{ matrix.target }}
       TAG: ${{ needs.verify.outputs.tag }}
       BUILD_SHA: ${{ needs.verify.outputs.sha }}
@@ -107,7 +115,8 @@ jobs:
           rustup toolchain install stable --profile minimal --target "$TARGET"
           cargo +stable build --release --locked --bin lojban-parse --target "$TARGET"
       - name: Package, extract and run CLI smoke tests
-        run: python scripts/release_policy.py package
+        shell: bash
+        run: '"$PYTHON" scripts/release_policy.py package'
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.target }}
@@ -116,7 +125,8 @@ jobs:
 
   assemble:
     needs: [verify, build-cli]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, lojban-peg-ci]
+    timeout-minutes: 10
     env:
       TAG: ${{ needs.verify.outputs.tag }}
       BUILD_SHA: ${{ needs.verify.outputs.sha }}
@@ -146,6 +156,7 @@ jobs:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)
     needs: [verify, assemble]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     concurrency:
