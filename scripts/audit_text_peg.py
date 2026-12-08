@@ -44,6 +44,23 @@ TEMPLATES = (
     "mi {brivla} lo {brivla} poi {brivla} ku'o {cmavo}",
     "{cmavo} {cmavo} {brivla} {cmavo} {cmavo}",
 )
+# Fixed examples with known PEG verdicts, independent of seed and templates.
+# (text, accepted): each construct has accepted and rejected forms.
+FIXED_CASES = (
+    ("", True), (".i", True), ("mi klama", True), ("mi klama .i do cadzu", True),
+    ("lo gerku cu blanu", True), ("lo gerku cu", False), ("lo gerku klama cu", False),
+    ("mi klama si", True), ("mi klama si do", True), ("mi klama sa do", True),
+    ("mi klama su do cadzu", True), ("mi su", True),
+    ("zo si cu valsi", True), ("zo", False),
+    ("lu mi klama li'u cu valsi", True), ("lu mi klama cu valsi", True),
+    ("lo'u mi le'u cu valsi", True), ("lo'u mi cu valsi", False),
+    ("mi viska lo blanu zei gerku", True), ("mi zei do", True),
+    ("mi a bu klama", True), ("bu", False),
+    ("mi ba'e klama", True), ("ba'e", False),
+    ("ro da zo'u da klama", True), ("zo'u da klama", False),
+    ("mi klama vau ui", True), ("mi klama lo nu do cadzu kei ui", True),
+    ("li vei pa ve'o", True),
+)
 
 
 def vocabulary(grammar):
@@ -76,6 +93,7 @@ def corpus(grammar, count, seed):
         if rng.random() < 0.05:
             text = text.upper()
         cases.add(text.encode())
+    cases.update(text.encode() for text, _ in FIXED_CASES)
     return sorted(cases)
 
 
@@ -91,7 +109,7 @@ def run_rust(cases):
 
 
 def compare(grammar, cases, outputs):
-    differences, accepted = [], 0
+    differences, accepted, verdicts = [], 0, {}
     for case, (plain, plain_limit, ast, ast_limit, truncated, _events) in zip(cases, outputs):
         try:
             peg = grammar.parser(case).rule("lojban_text")
@@ -102,12 +120,20 @@ def compare(grammar, cases, outputs):
         if actual != (expected, "None", expected, "None", "false"):
             differences.append((case, actual, expected))
         accepted += peg >= 0
-    return differences, accepted
+        verdicts[case] = peg >= 0
+    return differences, accepted, verdicts
+
+
+def positive_int(value):
+    number = int(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--cases", type=int, default=6000)
+    ap.add_argument("--cases", type=positive_int, default=6000)
     ap.add_argument("--seed", type=int, default=20261208)
     ap.add_argument("--self-test", action="store_true",
                     help="mutate the PEG (CU_clause never matches) and require differences")
@@ -118,7 +144,7 @@ def main():
     outputs = run_rust(cases)
     if args.self_test:
         grammar.rules["CU_clause"] = ("class", frozenset())
-    differences, accepted = compare(grammar, cases, outputs)
+    differences, accepted, verdicts = compare(grammar, cases, outputs)
     for case, actual, expected in differences[:30]:
         print(f"{case!r}\n  rust (plain, limit, ast, limit, truncated): {actual}\n  peg: {expected}")
     print(f"lojban_text: {len(cases)} cases; {accepted} accepted by PEG; "
@@ -129,6 +155,15 @@ def main():
             return 1
         print("negative control detected the mutated PEG")
         return 0
+    wrong = [(text, expected) for text, expected in FIXED_CASES
+             if verdicts[text.encode()] != expected]
+    for text, expected in wrong:
+        print(f"fixed case {text!r}: expected PEG accepted={expected}")
+    print(f"fixed cases: {len(FIXED_CASES)}; "
+          f"{sum(expected for _, expected in FIXED_CASES)} expected accepted; "
+          f"{len(wrong)} unexpected PEG verdicts")
+    if wrong:
+        return 1
     if accepted * 10 < len(cases):
         print("corpus too weak: under 10% accepted")
         return 1
