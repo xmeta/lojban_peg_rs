@@ -1,5 +1,7 @@
 """Compile the experimental AOT output and compare it with the Python PEG oracle."""
 import itertools
+import os
+import sys
 import pathlib
 import subprocess
 import tempfile
@@ -82,7 +84,8 @@ for (const line of lines) {
 '''
 
 
-def compare(test, grammar, roots, inputs):
+def compare(test, grammar, roots, inputs, explicit=None):
+    explicit = explicit or {}
     source = render(grammar, roots)
     test.assertEqual(source, render(grammar, roots))
     with tempfile.TemporaryDirectory() as tmp:
@@ -90,7 +93,7 @@ def compare(test, grammar, roots, inputs):
         (tmp / "generated.rs").write_text(source, encoding="utf-8")
         arms = "\n".join(f"{i} => generated::parse_{i}(&input, pos)," for i in range(len(roots)))
         (tmp / "runner.rs").write_text(HARNESS.replace("ARMS", arms), encoding="utf-8")
-        exe = tmp / ("runner.exe" if __import__("os").name == "nt" else "runner")
+        exe = tmp / ("runner.exe" if os.name == "nt" else "runner")
         subprocess.run(["rustc", "--edition=2021", "-D", "warnings", "-O",
                         str(tmp / "runner.rs"), "-o", str(exe)], check=True, timeout=90)
         cases = [(i, value, pos) for value, pos in inputs for i in range(len(roots))]
@@ -112,8 +115,11 @@ def compare(test, grammar, roots, inputs):
         test.assertEqual(len(wasm_result), len(cases))
         for (i, value, pos), actual, wasm_actual in zip(cases, result, wasm_result):
             test.assertEqual(wasm_actual, actual, ("Native/Wasm", roots[i], value, pos))
-            expected = grammar.parser(value).rule(roots[i], pos)
+            expected = -1 if pos > len(value) else grammar.parser(value).rule(roots[i], pos)
             test.assertEqual(int(actual), expected, (roots[i], value, pos))
+            key = (roots[i], value, pos)
+            if key in explicit:
+                test.assertEqual(expected, explicit[key], ("direct expectation", key))
         print(f"AOT Native/Wasm/PEG differential: {len(cases)} cases, {len(dependency_order(grammar, roots))} rules")
 
 
@@ -129,6 +135,8 @@ class AotTests(unittest.TestCase):
             inputs.append((value, 0))
             inputs.append((b"\xff" + value, 1))
             inputs.append((value, len(value)))
+        inputs.extend((value, pos) for value in (b"bl.", b",bl", b"\xffbl")
+                      for pos in range(len(value) + 2))
         compare(self, grammar, PILOT_ROOTS, inputs)
 
     def test_operator_semantics(self):
@@ -139,10 +147,48 @@ class AotTests(unittest.TestCase):
             plus <- [a]+ ![b]
             optional <- [a]? [b]
             any <- .
+            predicate <- !([a] [b]) [a]
         """)
         inputs = [(bytes(value), 0) for n in range(5)
                   for value in itertools.product(b"abc\x00\xff", repeat=n)]
-        compare(self, grammar, tuple(grammar.rules), inputs)
+        # Direct expected consumption offsets, independent of the oracle.
+        explicit = {
+            ("start", b"abc", 0): 3,
+            ("start", b"abx", 0): -1,
+            ("ordered", b"abc", 0): -1,  # no retry after committed first alternative
+            ("ordered", b"ac", 0): 2,
+            ("greedy", b"a" * 4096, 0): -1,
+            ("plus", b"a" * 4096, 0): 4096,
+            ("plus", b"a" * 4095 + b"b", 0): -1,
+            ("predicate", b"ac", 0): 1,  # failed inner sequence restores position
+            ("predicate", b"ab", 0): -1,
+            ("optional", b"b", 0): 1,
+            ("any", b"x", 1): -1,
+            ("any", b"x", 2): -1,
+            ("any", b"x", 0): 1,  # follows full-capacity cases in same instance
+        }
+        inputs.extend((value, pos) for value in (b"abc", b"\xffac", b"")
+                      for pos in range(len(value) + 2))
+        inputs.extend((value, pos) for _, value, pos in explicit)
+        compare(self, grammar, tuple(reversed(grammar.rules)), inputs, explicit)
+
+    def test_cli_determinism_across_processes(self):
+        grammar_path = ROOT / "grammar/lojban.peg"
+        grammar = Grammar(grammar_path.read_text(encoding="utf-8"))
+        roots = tuple(reversed(PILOT_ROOTS))
+        with tempfile.TemporaryDirectory() as temp:
+            outputs = []
+            for seed in ("1", "297", "42"):
+                out = pathlib.Path(temp) / f"generated-{seed}.rs"
+                args = [sys.executable, str(ROOT / "scripts/generate_peg_aot.py"),
+                        "--grammar", str(grammar_path), "--out", str(out)]
+                for root in roots:
+                    args.extend(("--root", root))
+                subprocess.run(args, env={**os.environ, "PYTHONHASHSEED": seed},
+                               check=True, timeout=60)
+                outputs.append(out.read_bytes())
+            self.assertEqual(outputs, [render(grammar, roots).encode("utf-8")] * 3)
+
 
     def test_refuses_unsupported_closure(self):
         for source, message in [
