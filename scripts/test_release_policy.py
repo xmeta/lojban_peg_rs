@@ -1,11 +1,12 @@
 """Negative controls for the release policy, with no network or publication."""
+import os
 import pathlib
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from release_policy import (check_tag_target, exact_files, expected_groups, manifest,
-                            reject_existing_release, tag_commit, validate_tag)
+                            reject_existing_release, tag_commit, validate_tag, publish)
 
 
 class ReleasePolicyTests(unittest.TestCase):
@@ -40,6 +41,35 @@ class ReleasePolicyTests(unittest.TestCase):
         for draft in (True, False):
             with self.assertRaises(ValueError):
                 reject_existing_release([{"tag_name": "v1.1.0", "draft": draft}], "v1.1.0")
+
+    def test_publish_fails_closed_before_release_creation(self):
+        tag = "v1.1.0"
+        sha = "a" * 40
+        names = set().union(*expected_groups(tag).values())
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            dist = root / "dist"
+            dist.mkdir()
+            for name in names:
+                (dist / name).write_bytes(b"fixture")
+            (dist / "SHA256SUMS.txt").write_text(manifest(dist, names), encoding="ascii")
+            with patch("release_policy.Path", side_effect=lambda p: root / p), \
+                 patch("release_policy.checkout_sha", return_value=sha), \
+                 patch("release_policy.package_version", return_value="1.1.0"), \
+                 patch.dict(os.environ, {"BUILD_SHA": sha, "TAG": tag, "EVENT": "push"}), \
+                 patch("release_policy.subprocess.run") as command:
+                with patch("release_policy.api", return_value=[[{"tag_name": tag}]]), \
+                     patch("release_policy.tag_commit", return_value=sha):
+                    with self.assertRaisesRegex(ValueError, "already exists"):
+                        publish()
+                with patch("release_policy.api", return_value=[[]]), \
+                     patch("release_policy.tag_commit", return_value="b" * 40):
+                    with self.assertRaisesRegex(ValueError, "does not point"):
+                        publish()
+                (dist / next(iter(names))).write_bytes(b"tampered")
+                with self.assertRaisesRegex(ValueError, "checksum manifest mismatch"):
+                    publish()
+                command.assert_not_called()
 
     def test_exact_artifact_set_and_checksum(self):
         groups = expected_groups("v1.1.0")

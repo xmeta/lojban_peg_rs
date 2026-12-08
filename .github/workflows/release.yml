@@ -4,6 +4,15 @@ on:
   push:
     tags: ['v*']
   pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'scripts/release_policy.py'
+      - 'scripts/test_release_policy.py'
+      - 'scripts/test_wasm.mjs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'src/**'
+      - 'README.md'
   workflow_dispatch:
     inputs:
       tag:
