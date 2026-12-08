@@ -213,7 +213,7 @@ python3 scripts/test_peg_oracle.py
 python3 scripts/audit_selmao_peg.py --report /tmp/selmao-peg-report.json
 ```
 
-文全体の受理判定も独立PEG参照器と比較します。PEGから抽出したcmavo（状態付き注釈を使うZOI系を除く）と固定のbrivla・cmevlaで、シード固定のランダム単語列と構文テンプレート（SA/SI/SU、ZEI、BU、LU…LI'U、ZO、BAhE、ZOhUなど）を作ります。`lojban_text` について、Rustの通常解析・AST解析の結果と制限エラーの有無を参照器と照合します。構文ごとに受理・拒否が既知の固定例（29件）も毎回含め、参照器の判定が期待どおりかを検査するため、シードやテンプレートを変えても検査の構成が崩れません。`--self-test` は参照器の `CU_clause` を常に失敗させ、差分が検出されることを確認する負の対照です。標本検査であり、全入力での等価性の証明ではありません。
+文全体の受理判定も独立PEG参照器と比較します。PEGから抽出したcmavo（状態付き注釈を使うZOI系を除く）と固定のbrivla・cmevlaで、シード固定のランダム単語列と構文テンプレート（SA/SI/SU、ZEI、BU、LU…LI'U、ZO、BAhE、ZOhUなど）を作ります。`lojban_text` について、Rustの通常解析・AST解析の結果と制限エラーの有無を参照器と照合します。受理・拒否が既知の固定例（41件、構文ごとの網羅ではない）も毎回含め、参照器の判定が期待どおりかを検査するため、シードやテンプレートを変えても検査の構成が崩れません。`--self-test` は参照器の `CU_clause` を常に失敗させ、差分が検出されることを確認する負の対照です。標本検査であり、全入力での等価性の証明ではありません。
 
 ```bash
 python3 scripts/audit_text_peg.py                 # 既定6,000件

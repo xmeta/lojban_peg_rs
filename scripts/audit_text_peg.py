@@ -45,21 +45,25 @@ TEMPLATES = (
     "{cmavo} {cmavo} {brivla} {cmavo} {cmavo}",
 )
 # Fixed examples with known PEG verdicts, independent of seed and templates.
-# (text, accepted): each construct has accepted and rejected forms.
+# (text, accepted): a fixed set of accepted and rejected examples. It is not
+# exhaustive per construct; SU, for instance, has no rejected form here.
 FIXED_CASES = (
     ("", True), (".i", True), ("mi klama", True), ("mi klama .i do cadzu", True),
     ("lo gerku cu blanu", True), ("lo gerku cu", False), ("lo gerku klama cu", False),
     ("mi klama si", True), ("mi klama si do", True), ("mi klama sa do", True),
     ("mi klama su do cadzu", True), ("mi su", True),
+    ("si", False), ("mi si si", False), ("sa", False), ("mi klama sa", False),
     ("zo si cu valsi", True), ("zo", False),
     ("lu mi klama li'u cu valsi", True), ("lu mi klama cu valsi", True),
     ("lo'u mi le'u cu valsi", True), ("lo'u mi cu valsi", False),
     ("mi viska lo blanu zei gerku", True), ("mi zei do", True),
+    ("zei", False), ("mi zei", False), ("li'u", False),
     ("mi a bu klama", True), ("bu", False),
     ("mi ba'e klama", True), ("ba'e", False),
     ("ro da zo'u da klama", True), ("zo'u da klama", False),
     ("mi klama vau ui", True), ("mi klama lo nu do cadzu kei ui", True),
-    ("li vei pa ve'o", True),
+    ("li vei pa ve'o", True), ("ve'o", False), ("kei", False), ("ku", False),
+    ("mi ku'o", False), ("mi klama vau vau", False),
 )
 
 
