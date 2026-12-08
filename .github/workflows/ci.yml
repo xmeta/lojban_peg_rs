@@ -57,6 +57,11 @@ jobs:
           name: selmao-peg-report
           path: ${{ runner.temp }}/selmao-peg-report.json
           if-no-files-found: ignore
+      - name: Whole-text audit against the independent PEG interpreter
+        timeout-minutes: 5
+        run: |
+          python3 scripts/audit_text_peg.py
+          python3 scripts/audit_text_peg.py --self-test
       - name: Compare gate optimization across eight recursion limits
         run: python3 scripts/differential_audit.py --mode gate-limits
       - name: Differential audit (legacy)
