@@ -33,6 +33,8 @@ jobs:
           path: ${{ runner.temp }}/first-report.json
           if-no-files-found: ignore
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+      - name: Experimental PEG AOT compiler differential tests
+        run: python3 scripts/test_peg_aot.py
       - name: Formatting
         run: cargo +stable fmt --check
       - name: Clippy (native and Wasm)
