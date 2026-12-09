@@ -31,6 +31,8 @@ jobs:
           python3 scripts/test_replay_native_stack.py
           python3 scripts/test_bench_memo_blocks.py
           python3 scripts/test_replay_memo_blocks.py
+          echo "ba47061bc485159475eecec801700461ea579332c6fd537059c9e562a4477df5  benchmarks/memo-layouts-20261209/blocks-b5d7f5b/raw.json.gz" | sha256sum -c -
+          python3 scripts/replay_memo_blocks.py benchmarks/memo-layouts-20261209/blocks-b5d7f5b/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz
           echo "d13a8f3f5e159ec781943005da67dc040cdfefec8c396178afe5cb470e57eeab  benchmarks/memo-layouts-20261209/native-stack-f2dc794/raw.json.gz" | sha256sum -c -
           python3 scripts/replay_native_stack.py benchmarks/memo-layouts-20261209/native-stack-f2dc794/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz
           echo "9e2373bcf35cc6630a2e5448e89057aa1d4e5db6bf36bf38d1c33d9b6237343f  benchmarks/memo-layouts-20261209/wasm-stack-10eac5c/raw.json.gz" | sha256sum -c -
@@ -43,6 +45,8 @@ jobs:
           cmp "$RUNNER_TEMP/memo-v2-summary.json" benchmarks/memo-layouts-20261209/exact-dcae4b1/timing-summary.json
           python3 scripts/summarize_memo_instructions.py benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/instructions.json.gz --output "$RUNNER_TEMP/memo-v2-instructions.json"
           cmp "$RUNNER_TEMP/memo-v2-instructions.json" benchmarks/memo-layouts-20261209/exact-dcae4b1/instructions-summary.json
+      - name: Native guarded stack harness smoke
+        run: python3 scripts/test_native_stack_smoke.py
       - name: Check generated selma'o tables
         run: python3 scripts/generate_selmao.py --check
       - name: Check generated phonology tables and independent PEG membership
@@ -169,6 +173,8 @@ jobs:
         run: |
           cargo +stable test --release --locked --features ${{ matrix.layout }}
           cargo +stable clippy --release --all-targets --locked --features ${{ matrix.layout }} -- -D warnings
+      - name: Native guarded stack harness smoke (compact layout)
+        run: python3 scripts/test_native_stack_smoke.py --feature ${{ matrix.layout }}
       - name: Independent all-start-rule oracle (compact layout)
         timeout-minutes: 10
         run: |
