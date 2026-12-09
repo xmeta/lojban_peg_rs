@@ -1654,3 +1654,215 @@ fn r4_rule_results_depend_on_the_parse_that_built_the_state() {
     p.parse_bytes(short, StartRule::LojbanText);
     assert_eq!(p.r_lojban_text(short, 0), 2);
 }
+
+// ---------------------------------------------------------------------------
+// 有界全数検証：探索でしか確かめていなかった不変条件（INV-7〜14）を、
+// 範囲を明記した全入力で検査する。長さは `LOJBAN_EXHAUSTIVE_LEN` で変えられる。
+// ---------------------------------------------------------------------------
+
+fn exhaustive_len(default: usize) -> usize {
+    std::env::var("LOJBAN_EXHAUSTIVE_LEN")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
+/// `alphabet` からなる長さ `max_len` 以下の全文字列を `f` に渡す。
+fn for_all_strings(alphabet: &[u8], max_len: usize, mut f: impl FnMut(&[u8])) -> usize {
+    let mut text = Vec::new();
+    let mut count = 0;
+    for len in 0..=max_len {
+        for mut n in 0..alphabet.len().pow(len as u32) {
+            text.clear();
+            for _ in 0..len {
+                text.push(alphabet[n % alphabet.len()]);
+                n /= alphabet.len();
+            }
+            f(&text);
+            count += 1;
+        }
+    }
+    count
+}
+
+/// 30 記号（小文字 26・`'`・`.`・`,`・空白）。
+const SHORT_ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz'., ";
+
+/// INV-7〜12 の有界全数検証：30 記号・長さ L（既定 3、手動で 4）以下の全入力 × 7 開始規則 ×
+/// 通常/AST で、次をすべて検査する。
+/// - INV-7: 全位置の字句分類はゲート状態に依存しない
+/// - INV-8: 各解析の後、メモとトークンキャッシュに現在より新しい世代はない
+/// - INV-9: 戻り値は −1 か 0..=len、`max_pos` ≤ len、別の解析器でも同じ結果（決定的）
+/// - INV-10: `max_pos` はメモ化の有無に依存しない（上限に達しない場合）
+/// - INV-11: 枝刈りの有無で結果・上限・AST が変わらない
+/// - INV-12: 上限に達しなければメモ化の有無で結果・AST が変わらない
+#[test]
+fn exhaustive_parse_invariants_on_short_inputs() {
+    use crate::rule_contract_tests::on_big_stack;
+    let max_len = exhaustive_len(3);
+    let count = on_big_stack(move || {
+        const RULES: [StartRule; 7] = [
+            StartRule::LojbanText,
+            StartRule::Lujvo,
+            StartRule::Fuhivla,
+            StartRule::Gismu,
+            StartRule::Brivla,
+            StartRule::Cmevla,
+            StartRule::Cmavo,
+        ];
+        let mut p = Box::new(LojbanParser::new());
+        let mut q = Box::new(LojbanParser::new());
+        let mut plain = Box::new(LojbanParser::new());
+        plain.no_pruning = true;
+        let mut bare = Box::new(LojbanParser::new());
+        bare.no_memo = true;
+        let mut ga = Box::new(LojbanParser::new());
+        let mut gb = Box::new(LojbanParser::new());
+        for_all_strings(SHORT_ALPHABET, max_len, |s| {
+            let len = s.len() as i32;
+            let ctx = String::from_utf8_lossy(s);
+            for rule in RULES {
+                for ast in [false, true] {
+                    let a = run(&mut p, s, rule, ast);
+                    // INV-9
+                    assert!(
+                        a.result == -1 || (0..=len).contains(&a.result),
+                        "{ctx:?} {rule:?}"
+                    );
+                    assert!((0..=len).contains(&p.max_pos()), "{ctx:?} {rule:?} max_pos");
+                    let b = run(&mut q, s, rule, ast);
+                    assert!(
+                        a == b && p.max_pos() == q.max_pos(),
+                        "{ctx:?} {rule:?} determinism"
+                    );
+                    // INV-8
+                    assert!(
+                        p.cache
+                            .iter()
+                            .all(|slot| ((slot.key & 0xffff_ffff) >> 10) as u32 <= p.gen),
+                        "{ctx:?} memo generation"
+                    );
+                    assert!(
+                        p.tok_gen.iter().all(|&g| g <= p.gen),
+                        "{ctx:?} token generation"
+                    );
+                    // INV-11
+                    let c = run(&mut plain, s, rule, ast);
+                    assert!(
+                        a == c,
+                        "{ctx:?} {rule:?} ast={ast}: pruning changed {a:?} vs {c:?}"
+                    );
+                    // INV-10, INV-12
+                    let d = run(&mut bare, s, rule, ast);
+                    if d.limit.is_none() {
+                        assert!(
+                            a == d,
+                            "{ctx:?} {rule:?} ast={ast}: memo changed {a:?} vs {d:?}"
+                        );
+                        if !ast {
+                            assert_eq!(
+                                p.max_pos(),
+                                bare.max_pos(),
+                                "{ctx:?} {rule:?} max_pos memo"
+                            );
+                        }
+                    }
+                }
+            }
+            // INV-7
+            for (parser, value) in [(&mut ga, -1), (&mut gb, i32::MAX)] {
+                parser.begin_generation();
+                parser.vy_cache.clear();
+                gate_states(parser, value);
+            }
+            for pos in 0..=len {
+                assert_eq!(
+                    ga.classify_selmao(s, pos),
+                    gb.classify_selmao(s, pos),
+                    "{ctx:?} at {pos}"
+                );
+            }
+        })
+    });
+    eprintln!("INV-7..12: checked {count} inputs (length <= {max_len})");
+}
+
+fn gate_states(p: &mut LojbanParser, value: i32) {
+    p.last_sa = value;
+    p.last_si = value;
+    p.last_su = value;
+    p.last_bahe = value;
+    p.last_pre = value;
+    p.last_zei = value;
+    p.last_bu = value;
+    p.last_guard = value;
+    p.last_zohu = value;
+}
+
+/// INV-13 の有界全数検証：記号 `a A b h H ' ,` からなる長さ 4 以下の全組 (a, b) で、
+/// `zoi_delimiters_equal(a, b)` は独立に書いた正規化（コンマ除去・小文字化・h→'）の等号と一致する。
+/// 関数の値の等号なので、反射・対称・推移が成り立つ（等価関係）。
+#[test]
+fn exhaustive_zoi_delimiter_equality_on_short_words() {
+    fn reference(w: &[u8]) -> Vec<u8> {
+        w.iter()
+            .filter(|&&c| c != b',')
+            .map(|&c| {
+                if c == b'h' || c == b'H' {
+                    b'\''
+                } else {
+                    c.to_ascii_lowercase()
+                }
+            })
+            .collect()
+    }
+    let alphabet = b"aAbhH',";
+    let mut words = Vec::new();
+    for_all_strings(alphabet, exhaustive_len(4), |w| words.push(w.to_vec()));
+    let norms: Vec<Vec<u8>> = words.iter().map(|w| reference(w)).collect();
+    for (a, na) in words.iter().zip(&norms) {
+        for (b, nb) in words.iter().zip(&norms) {
+            assert_eq!(
+                LojbanParser::zoi_delimiters_equal(a, b),
+                na == nb,
+                "{a:?} {b:?}"
+            );
+        }
+    }
+    eprintln!("INV-13: checked {} pairs", words.len() * words.len());
+}
+
+/// INV-14 の有界全数検証：記号 `a i y ' 空白` からなる長さ L（既定 8、手動で 10）以下の全入力で、
+/// y・母音列の処理量は 128n + 256 以下（通常/AST、開始規則 text と cmavo）。
+/// 漸近的な線形性そのものではなく、この範囲での具体的な上界を示す。長さ 10 以下での
+/// 長さごとの最大値は [0, 1, 3, 55, 160, 269, 376, 558, 770, 946, 1196]。
+/// 32 未満の母音列は局所 DP で評価するので、短い範囲では 1 バイトあたりの増分が線形より大きい。
+#[test]
+fn exhaustive_vowel_run_work_bound_on_short_inputs() {
+    use crate::rule_contract_tests::on_big_stack;
+    let max_len = exhaustive_len(8);
+    let count = on_big_stack(move || {
+        let mut p = Box::new(LojbanParser::new());
+        let mut max_work = vec![0u64; max_len + 1];
+        let n = for_all_strings(b"aiy' ", max_len, |s| {
+            for rule in [StartRule::LojbanText, StartRule::Cmavo] {
+                for ast in [false, true] {
+                    run(&mut p, s, rule, ast);
+                    let budget = 128 * s.len() as u64 + 256;
+                    if let Some(m) = max_work.get_mut(s.len()) {
+                        *m = (*m).max(p.vy_cache.work);
+                    }
+                    assert!(
+                        p.vy_cache.work <= budget,
+                        "{:?} {rule:?}: work {} > {budget}",
+                        String::from_utf8_lossy(s),
+                        p.vy_cache.work
+                    );
+                }
+            }
+        });
+        eprintln!("max work by length: {max_work:?}");
+        n
+    });
+    eprintln!("INV-14: checked {count} inputs");
+}
