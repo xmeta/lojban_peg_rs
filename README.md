@@ -28,7 +28,7 @@
 ## CI（GitHub-hosted runner）
 
 リポジトリの公開に伴い、GitHub Actions の Parser tests と Publish playground は
-GitHub-hosted の `ubuntu-latest` で実行する。公開リポジトリでは計算時間枠を消費しない。
+GitHub-hosted の `ubuntu-24.04` で実行する（旧 WSL ランナーと同じ OS。`ubuntu-latest` は 26.04 で、Playwright 1.51.0 が未対応）。公開リポジトリでは計算時間枠を消費しない。
 特定の PC や WSL の稼働状態に依存しない。
 
 - Chromium は Playwright 1.51.0 の `playwright install --with-deps chromium` で、OS 依存関係と一緒に導入する。
