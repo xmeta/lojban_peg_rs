@@ -3,16 +3,35 @@ import functools
 import http.server
 import pathlib
 import threading
+import time
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     fail_wasm = False
+    # Playground start-up faults, injected into the served Worker only.
+    # Explicit barrier: the Worker's `info` reply waits until the test sets init_released.
+    init_barrier = False
+    init_released = False
+    barrier_polls = 0
+    fail_init = False
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
+    def log_message(self, format, *args):
+        if not self.path.startswith("/__init_barrier"):
+            super().log_message(format, *args)
     def do_GET(self):
+        if self.path.startswith("/__init_barrier"):
+            type(self).barrier_polls += 1
+            data = b'{"released": true}' if type(self).init_released else b'{"released": false}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if self.path.endswith(".wasm") and type(self).fail_wasm:
             self.send_error(503, "injected Wasm load failure")
             return
@@ -21,7 +40,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             marker = "  const { id, bytes, rule } = data;"
             assert source.count(marker) == 1
             # Only sentinel inputs use an intentionally blocked real Worker.
-            source = source.replace(marker, marker + "\n  if (bytes[0] === 33) { self.postMessage({id: -1, auditBusy: true}); while (true) {} }")
+            # Batch requests carry `lines`; init/info carry no input at all.
+            source = source.replace(marker, marker + "\n  const probe = bytes ?? data.lines?.[0];"
+                                    "\n  if (probe && probe[0] === 33) { self.postMessage({id: -1, auditBusy: true}); while (true) {} }")
+            if type(self).init_barrier:
+                source = source.replace(marker, marker + (
+                    '\n  if (data.op === "info") while (!(await (await fetch("/__init_barrier?" + Date.now())).json()).released)'
+                    '\n    await new Promise((r) => setTimeout(r, 25));'))
+            if type(self).fail_init:
+                source = source.replace(marker, marker + '\n  if (data.op === "init" || data.op === "info") { self.postMessage({ id, kind: "error", message: "injected init failure" }); return; }')
             data = source.encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/javascript")
@@ -101,7 +128,16 @@ def check_playground(browser, url):
     expect(page.locator("#panelBrackets")).to_be_hidden()
     inp.fill("mi klama le zarci")
     expect(page.locator("#astTreeContainer")).to_contain_text("KOhA")
-    inp.fill("mi dlama")
+    # A new input invalidates the previous result before the Worker answers.
+    state = page.evaluate("""() => {
+        const el = document.getElementById("inputText");
+        el.value = "mi dlama";
+        el.dispatchEvent(new Event("input"));
+        return [document.getElementById("metricVerdict").textContent,
+                document.getElementById("jsonView").textContent,
+                document.getElementById("astTreeContainer").textContent.includes("KOhA")];
+    }""")
+    assert state == ["解析中...", "// 有効な構文木がありません", False], state
     expect(verdict).to_have_text("INVALID (構文エラー)")
     expect(page.locator("#errorHint")).to_contain_text("dlama")
     inp.fill("lu " * 200 + "mi klama" + " li'u" * 200)
@@ -123,6 +159,171 @@ def check_playground(browser, url):
     assert not external, external
     page.close()
     print(f"Playground passed offline: {url.split('/')[-1]}")
+
+
+def check_playground_isolation(browser, url):
+    """Playground parsing runs in Workers: the UI stays live, and timeout, cancel and respawn work.
+
+    Uses the test server's sentinel ("!" first byte) that blocks the real Worker forever.
+    """
+    page = browser.new_page()
+    page.add_init_script("""
+        window.LOJBAN_PLAYGROUND_TIMEOUTS = { analyze: 2000, batch: 2000, bench: 2000 };
+        window.audit = { terminated: 0, busy: 0, ticks: 0 };
+        setInterval(() => audit.ticks++, 25);
+        const post = Worker.prototype.postMessage;
+        Worker.prototype.postMessage = function(data, transfer) {
+            if (!this.audited) {
+                this.audited = true;
+                this.addEventListener("message", (event) => { if (event.data.auditBusy) audit.busy++; });
+            }
+            return post.call(this, data, transfer);
+        };
+        const terminate = Worker.prototype.terminate;
+        Worker.prototype.terminate = function() { audit.terminated++; return terminate.call(this); };
+    """)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(url)
+    verdict = page.locator("#metricVerdict")
+    inp = page.locator("#inputText")
+    expect(verdict).to_have_text("VALID (文法適合)", timeout=15000)
+
+    def wait_busy(before):
+        page.wait_for_function("(n) => audit.busy > n", arg=before)
+        ticks = page.evaluate("audit.ticks")
+        # The page keeps running timers while the Worker is stuck.
+        page.wait_for_function("(n) => audit.ticks >= n + 4", arg=ticks, timeout=2000)
+
+    # A newer input cancels a stuck parse (terminate) and is answered by a fresh Worker.
+    busy, terminated = page.evaluate("[audit.busy, audit.terminated]")
+    inp.fill("!busy")
+    wait_busy(busy)
+    expect(verdict).to_have_text("解析中...")
+    inp.fill("do cadzu")
+    expect(verdict).to_have_text("VALID (文法適合)")
+    assert page.evaluate("audit.terminated") > terminated
+    expect(page.locator("#astTreeContainer")).to_contain_text("KOhA")
+
+    # While a newer input is still being parsed, the previous verdict, AST and exports are gone.
+    downloads = []
+    page.on("download", lambda d: downloads.append(d))
+    busy = page.evaluate("audit.busy")
+    inp.fill("!stale")
+    wait_busy(busy)
+    expect(verdict).to_have_text("解析中...")
+    expect(page.locator("#astTreeContainer")).not_to_contain_text("KOhA")
+    page.locator("#chkCompactAst").click()
+    expect(page.locator("#astTreeContainer")).not_to_contain_text("KOhA")
+    page.click("#tabJson")
+    expect(page.locator("#jsonView")).to_have_text("// 有効な構文木がありません")
+    page.click("#btnDownloadJson")
+    page.click("#btnCopyJson")
+    expect(page.locator("#toast")).to_have_text("コピーできる解析結果がありません")
+    page.click("#tabBrackets")
+    expect(page.locator("#bracketsView .brk-word")).to_have_count(0)
+    page.click("#btnCopyBrackets")
+    expect(page.locator("#toast")).to_have_text("コピーできる解析結果がありません")
+    page.wait_for_timeout(300)
+    assert not downloads, "stale AST JSON was downloadable"
+    page.click("#tabAst")
+    page.locator("#chkCompactAst").click()
+
+    # The watchdog stops a stuck parse; this is not reported as a grammar error.
+    busy = page.evaluate("audit.busy")
+    inp.fill("!timeout")
+    wait_busy(busy)
+    expect(verdict).to_have_text("TIMEOUT (時間上限)", timeout=10000)
+    expect(page.locator("#errorHint")).to_contain_text("解析時間上限 2 秒超過")
+    inp.fill("mi tavla do")
+    expect(verdict).to_have_text("VALID (文法適合)")
+
+    # Batch work has its own Worker: editing does not cancel it; the button cancels it.
+    page.click("#tabBatch")
+    run = page.locator("#btnRunBatch")
+    summary = page.locator("#batchSummary")
+    busy = page.evaluate("audit.busy")
+    page.locator("#batchInput").fill("!stuck\nmi klama")
+    run.click()
+    wait_busy(busy)
+    expect(run).to_have_text("中止")
+    inp.fill("mi klama le zarci")
+    expect(verdict).to_have_text("VALID (文法適合)")
+    expect(summary).to_contain_text("検証中")
+    run.click()
+    expect(summary).to_have_text("一括検証を中止しました")
+    expect(run).to_have_text("一括検証を実行")
+
+    # Batch watchdog, then a normal batch on a respawned Worker.
+    busy = page.evaluate("audit.busy")
+    run.click()
+    wait_busy(busy)
+    expect(summary).to_contain_text("時間上限 2 秒を超えたため中止しました", timeout=10000)
+    page.locator("#batchInput").fill("mi klama\nmi dlama")
+    run.click()
+    expect(summary).to_contain_text("VALID 1 ・ INVALID 1 ・ LIMIT 0 / 2")
+
+    # The benchmark also runs in the batch Worker.
+    page.click("#btnBench")
+    expect(page.locator("#benchContent")).to_contain_text("PASS", timeout=15000)
+    assert not errors, errors
+    page.close()
+    print("Playground Worker isolation passed: responsiveness, cancel, watchdog, batch lane, respawn")
+
+
+def check_playground_startup(browser, url):
+    """Input before the parser is ready must not throw; the latest input is analysed once ready."""
+    errors = []
+    Handler.init_barrier, Handler.init_released, Handler.barrier_polls = True, False, 0
+    try:
+        page = browser.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        # The Worker is now holding the info reply at the barrier.
+        deadline = time.monotonic() + 15
+        while Handler.barrier_polls == 0:
+            assert time.monotonic() < deadline, "info never reached the barrier"
+            page.wait_for_timeout(25)
+        page.locator("#inputText").fill("mi klama")
+        page.locator("#presetGrid button").first.click()
+        page.select_option("#startRule", "1")
+        page.select_option("#startRule", "0")
+        page.click("#btnBench")
+        page.click("#tabBatch")
+        page.click("#btnRunBatch")
+        page.locator("#inputText").fill("mi dlama")
+        page.wait_for_timeout(200)  # let any (buggy) async handler run and reject
+        # Every action above happened before the parser was ready: the barrier is still closed.
+        polls = Handler.barrier_polls
+        page.wait_for_timeout(100)
+        assert Handler.barrier_polls > polls, "info is no longer waiting at the barrier"
+        expect(page.locator("#wasmStatus")).not_to_have_text("Rust Wasm 稼働中")
+        assert page.locator("#metricVerdict").text_content() == "—"
+        Handler.init_released = True
+        expect(page.locator("#wasmStatus")).to_have_text("Rust Wasm 稼働中", timeout=15000)
+        expect(page.locator("#metricVerdict")).to_have_text("INVALID (構文エラー)")
+        page.close()
+    finally:
+        Handler.init_barrier = Handler.init_released = False
+    Handler.fail_init = True
+    try:
+        page = browser.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        expect(page.locator("#wasmStatus")).to_have_text("Wasm 初期化失敗", timeout=15000)
+        expect(page.locator("#spanView")).to_contain_text("injected init failure")
+        page.locator("#inputText").fill("mi klama")
+        page.locator("#presetGrid button").first.click()
+        page.click("#btnBench")
+        page.click("#tabBatch")
+        page.click("#btnRunBatch")
+        page.wait_for_timeout(500)
+        expect(page.locator("#spanView")).to_contain_text("injected init failure")
+        page.close()
+    finally:
+        Handler.fail_init = False
+    assert not errors, errors
+    print("Playground start-up passed: delayed and failed parser initialisation")
 
 
 def main():
@@ -195,6 +396,8 @@ def main():
                 expect(status).to_contain_text("入力上限超過")
                 assert page.evaluate("audit.posts === audit.detached && audit.posts > 0")
                 check_playground(browser, f"http://127.0.0.1:{server.server_port}/web/playground.html")
+                check_playground_isolation(browser, f"http://127.0.0.1:{server.server_port}/web/playground.html")
+                check_playground_startup(browser, f"http://127.0.0.1:{server.server_port}/web/playground.html")
                 standalone = ROOT / "target/playground/lojban_peg_playground.html"
                 if standalone.exists():
                     check_playground(browser, standalone.as_uri())

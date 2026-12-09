@@ -256,6 +256,10 @@ mi dlama</textarea>
       const WASM_URL = "../target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm";
       const REQUIRED_EXPORTS = ["memory", "input_ptr", "input_cap", "parse", "parse_ast", "parse_error", "max_pos", "memo_bytes",
         "ast_ptr", "ast_len", "ast_truncated", "ast_rule_count", "ast_rule_name_ptr", "ast_rule_name_len"];
+      // 単一ファイル版では build_playground.py が web/parser-worker.js をそのまま埋め込み、Blob Worker で起動する。
+      const WORKER_SRC = "__LOJBAN_WORKER_SRC__";
+      // 解析は UI スレッドから隔離した Worker で実行し、上限時間を超えたら Worker ごと破棄する。
+      const TIMEOUTS = Object.assign({ analyze: 10000, batch: 30000, bench: 30000 }, window.LOJBAN_PLAYGROUND_TIMEOUTS);
       const PARSE_ERRORS = { 1: "入力長不正", 2: "再帰上限超過", 3: "不明な開始規則" };
       // 規則名は Wasm の ast_rule_name_* エクスポートから読む（ID 表の二重管理を避ける）。
       let AST_RULE_NAMES = [];
@@ -276,7 +280,11 @@ mi dlama</textarea>
       ];
 
       const encoder = new TextEncoder();
-      let wasmExports = null;
+      let parserInfo = null;   // { names, cap, memoBytes }
+      let editorClient = null; // エディタ解析用（入力ごとに古い要求を取り消す）
+      let batchClient = null;  // 一括検証・ベンチマーク用（エディタ入力で中断されない）
+      let wasmModule = null;
+      let workerUrl = null;
       let wasmRawBytes = null;
       let currentTab = "ast";
       let currentAst = null;
@@ -291,6 +299,7 @@ mi dlama</textarea>
       let currentAstNote = "";
       let currentBracketsPlain = "";
       let currentJsonText = "";
+      let currentPending = false; // 新しい入力の解析待ち（前回の結果は無効化済み）
 
       const elStatus = document.getElementById("wasmStatus");
       const elDot = document.getElementById("wasmDot");
@@ -362,13 +371,72 @@ mi dlama</textarea>
         return new Uint8Array(await response.arrayBuffer());
       }
 
-      function readRuleNames(exp) {
-        const dec = new TextDecoder();
-        const names = [];
-        for (let id = 0; id < exp.ast_rule_count(); id++) {
-          names.push(dec.decode(new Uint8Array(exp.memory.buffer, exp.ast_rule_name_ptr(id), exp.ast_rule_name_len(id))));
+      function spawnWorker() {
+        if (WORKER_SRC.startsWith("__")) return new Worker("parser-worker.js");
+        workerUrl ??= URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" }));
+        return new Worker(workerUrl);
+      }
+
+      // Worker 1 個につき同時に 1 要求。新しい要求・取消・時間上限では実行中の Worker を
+      // terminate し（同期実行中の Wasm は中断できないため）、次の要求で再生成する。
+      // 古い要求の応答は id で破棄する。
+      class ParserClient {
+        constructor(module) {
+          this.module = module;
+          this.worker = null;
+          this.pending = null;
+          this.nextId = 0;
         }
-        return names;
+        get busy() { return this.pending !== null; }
+        ensureWorker() {
+          if (this.worker) return this.worker;
+          const worker = spawnWorker();
+          this.worker = worker;
+          worker.onmessage = ({ data }) => {
+            if (this.worker === worker) this.settle(data.id, data.kind === "error" ? new Error(data.message) : null, data);
+          };
+          worker.onerror = (event) => {
+            event.preventDefault();
+            if (this.worker !== worker) return;
+            const pending = this.pending;
+            this.kill();
+            if (pending) this.settle(pending.id, new Error("Worker 実行エラー: " + event.message));
+          };
+          worker.postMessage({ op: "init", id: 0, module: this.module });
+          return worker;
+        }
+        request(op, payload, transfer, timeoutMs) {
+          this.cancel();
+          const worker = this.ensureWorker();
+          const id = ++this.nextId;
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              if (this.pending?.id !== id) return;
+              this.kill();
+              this.settle(id, Object.assign(new Error("解析時間上限超過"), { timeout: true }));
+            }, timeoutMs);
+            this.pending = { id, resolve, reject, timer };
+            worker.postMessage({ ...payload, op, id }, transfer);
+          });
+        }
+        settle(id, error, data) {
+          const pending = this.pending;
+          if (!pending || pending.id !== id) return; // 古い応答・init 応答は破棄
+          clearTimeout(pending.timer);
+          this.pending = null;
+          if (error) pending.reject(error); else pending.resolve(data);
+        }
+        cancel() {
+          const pending = this.pending;
+          if (!pending) return false;
+          this.kill();
+          this.settle(pending.id, Object.assign(new Error("取り消し"), { cancelled: true }));
+          return true;
+        }
+        kill() {
+          if (this.worker) this.worker.terminate();
+          this.worker = null;
+        }
       }
 
       function escapeHtml(s) {
@@ -418,10 +486,9 @@ mi dlama</textarea>
         return map;
       }
 
-      function buildAstFromWasm(text, b2c) {
-        const alen = wasmExports.ast_len();
+      function buildAstFromTape(tape, text, b2c) {
+        const alen = tape.length;
         if (alen <= 0) return null;
-        const tape = new Uint32Array(wasmExports.memory.buffer, wasmExports.ast_ptr(), alen);
         const root = { rule: "ROOT", start: 0, end: text.length, children: [] };
         const stack = [root];
         const maxIdx = b2c.length - 1;
@@ -539,6 +606,10 @@ mi dlama</textarea>
         if (currentText.length === 0) {
           elSpanView.innerHTML = '<span class="text-slate-500">(空テキスト — ロジバンでは空文も妥当です)</span>';
           elInspectorNote.textContent = "0 bytes";
+          elErrorHint.classList.add("hidden");
+        } else if (currentPending) {
+          elSpanView.innerHTML = `<span class="text-slate-300">${escapeHtml(currentText)}</span>`;
+          elInspectorNote.textContent = "解析中...";
           elErrorHint.classList.add("hidden");
         } else if (currentLimit) {
           elSpanView.innerHTML = `<span class="text-amber-200/80">${escapeHtml(currentText)}</span>`;
@@ -871,74 +942,129 @@ mi dlama</textarea>
         renderJson(ast);
       }
 
-      function updateUI() {
-        if (!wasmExports) return;
-        const text = elInput.value;
-        currentText = text;
-        const ruleId = parseInt(elRule.value, 10) || 0;
-        const bytes = encoder.encode(text);
-        const cap = wasmExports.input_cap();
-        currentByteLen = bytes.length;
+      function showVerdict(text, cls) {
+        elVerdict.textContent = text;
+        elVerdict.className = "mt-1 text-lg font-bold " + cls;
+      }
+
+      function resetResult() {
+        currentPending = false;
         currentAst = null;
         currentBracketAst = null;
         currentAstTruncated = false;
         currentAstNote = "";
-        if (bytes.length > cap) {
-          // 前回の結果を残さず、入力上限超過として表示する
+      }
+
+      // 解析が完了しなかった場合（時間上限・Worker エラー）。文法エラーとは区別して表示する。
+      function showUnfinished(verdict, reason, byteLen) {
+        resetResult();
+        currentValid = false;
+        currentLimit = reason;
+        currentMaxPos = 0;
+        currentMaxCharPos = 0;
+        currentAstNote = `解析が完了しなかったため構文木を表示できません（${reason}）。`;
+        showVerdict(verdict, "text-amber-300");
+        elBytes.textContent = `— / ${byteLen} bytes`;
+        elTime.textContent = "—";
+        elThroughput.textContent = "—";
+        elAstNodes.textContent = "0 nodes";
+        renderAll(null);
+      }
+
+      // 新しい要求を出す時点で前回の判定・AST・エクスポート用テキスト・ホバー固定を無効化する。
+      // 応答が来るまで、古い結果を表示・コピー・保存・再描画できない。
+      function showPending(byteLen) {
+        resetResult();
+        currentPending = true;
+        currentValid = false;
+        currentLimit = "";
+        currentMaxPos = 0;
+        currentMaxCharPos = 0;
+        showVerdict("解析中...", "text-slate-300");
+        elBytes.textContent = `— / ${byteLen} bytes`;
+        elTime.textContent = "—";
+        elThroughput.textContent = "—";
+        elAstNodes.textContent = "0 nodes";
+        renderAll(null);
+        setBracketStatus(null, false);
+      }
+
+      let uiRevision = 0;
+
+      async function updateUI() {
+        if (!editorClient || !parserInfo) return; // 初期化完了前は何もしない（完了時に最新入力を解析する）
+        const revision = ++uiRevision;
+        const text = elInput.value;
+        currentText = text;
+        const ruleId = parseInt(elRule.value, 10) || 0;
+        const bytes = encoder.encode(text);
+        const byteLen = bytes.length;
+        const cap = parserInfo.cap;
+        currentByteLen = byteLen;
+        if (byteLen > cap) {
+          // 前回の結果を残さず、入力上限超過として表示する（Worker へ送らない）
+          editorClient.cancel();
+          resetResult();
           currentValid = false;
           currentLimit = `入力上限 ${cap.toLocaleString()} バイト超過`;
           currentAstNote = "入力が Wasm の入力上限を超えているため解析していません。";
-          elVerdict.textContent = "LIMIT (サイズ超過)";
-          elVerdict.className = "mt-1 text-lg font-bold text-amber-300";
-          elBytes.textContent = `${bytes.length.toLocaleString()} / ${cap.toLocaleString()} bytes (上限)`;
+          showVerdict("LIMIT (サイズ超過)", "text-amber-300");
+          elBytes.textContent = `${byteLen.toLocaleString()} / ${cap.toLocaleString()} bytes (上限)`;
           elTime.textContent = "—";
           elThroughput.textContent = "—";
           elAstNodes.textContent = "0 nodes";
           renderAll(null);
           return;
         }
-        const ptr = wasmExports.input_ptr();
-        new Uint8Array(wasmExports.memory.buffer, ptr, bytes.length).set(bytes);
+        showPending(byteLen);
 
-        // Fast recognizer timing + AST extraction
-        const t0 = performance.now();
-        const fastEnd = wasmExports.parse(bytes.length, ruleId);
-        const dtMs = performance.now() - t0;
-        const parseError = wasmExports.parse_error();
-        const maxPos = wasmExports.max_pos();
-        const b2c = buildByteToCharMap(text, bytes.length);
-        const isValid = parseError === 0 && fastEnd === bytes.length;
+        let r;
+        try {
+          r = await editorClient.request("analyze", { bytes, rule: ruleId }, [bytes.buffer], TIMEOUTS.analyze);
+        } catch (error) {
+          if (revision !== uiRevision || error.cancelled) return;
+          if (error.timeout) {
+            showUnfinished("TIMEOUT (時間上限)", `解析時間上限 ${(TIMEOUTS.analyze / 1000).toFixed(0)} 秒超過・次の入力で再開`, byteLen);
+          } else {
+            showUnfinished("ERROR (実行エラー)", String(error.message || error), byteLen);
+          }
+          return;
+        }
+        if (revision !== uiRevision) return; // 古い応答
+        resetResult();
+
+        const b2c = buildByteToCharMap(text, byteLen);
+        const isValid = r.error === 0 && r.end === byteLen;
         currentValid = isValid;
-        currentLimit = parseError !== 0 ? (PARSE_ERRORS[parseError] || `解析エラー ${parseError}`) : "";
-        currentMaxPos = maxPos;
-        currentMaxCharPos = b2c[Math.min(Math.max(0, maxPos), bytes.length)];
+        currentLimit = r.error !== 0 ? (PARSE_ERRORS[r.error] || `解析エラー ${r.error}`) : "";
+        currentMaxPos = r.maxPos;
+        currentMaxCharPos = b2c[Math.min(Math.max(0, r.maxPos), byteLen)];
 
         let ast = null;
-        if (isValid && bytes.length > 0) {
-          const astEnd = wasmExports.parse_ast(bytes.length, ruleId);
-          const astError = wasmExports.parse_error();
-          currentAstTruncated = wasmExports.ast_truncated() === 1;
-          if (astError !== 0) {
+        if (r.tape) {
+          currentAstTruncated = r.astTruncated;
+          if (r.astError !== 0) {
             // AST 記録時はメモ化の再利用が異なるため、通常解析と異なる上限に達し得る
-            currentAstNote = `AST 解析がリソース上限（${PARSE_ERRORS[astError] || astError}）に達したため構文木を表示できません。`;
+            currentAstNote = `AST 解析がリソース上限（${PARSE_ERRORS[r.astError] || r.astError}）に達したため構文木を表示できません。`;
           } else if (currentAstTruncated) {
             currentAstNote = "構文木が固定 AST バッファ容量を超えたため表示できません（入力を短くしてください）。";
-          } else if (astEnd === bytes.length) {
-            const rawAst = buildAstFromWasm(text, b2c);
+          } else if (r.astEnd === byteLen) {
+            const rawAst = buildAstFromTape(r.tape, text, b2c);
             ast = pruneEmpty(rawAst);
             currentBracketAst = pruneEmpty(rawAst, true);
           }
         }
         currentAst = ast;
 
-        elVerdict.textContent = isValid ? "VALID (文法適合)" : currentLimit ? "LIMIT (リソース上限)" : "INVALID (構文エラー)";
-        elVerdict.className = "mt-1 text-lg font-bold " + (isValid ? "text-emerald-400" : currentLimit ? "text-amber-300" : "text-rose-400");
-        elBytes.textContent = `${Math.max(0, fastEnd)} / ${bytes.length} bytes`;
+        showVerdict(isValid ? "VALID (文法適合)" : currentLimit ? "LIMIT (リソース上限)" : "INVALID (構文エラー)",
+          isValid ? "text-emerald-400" : currentLimit ? "text-amber-300" : "text-rose-400");
+        elBytes.textContent = `${Math.max(0, r.end)} / ${byteLen} bytes`;
 
-        const us = dtMs * 1000;
+        const us = r.us;
+        const dtMs = us / 1000;
         elTime.textContent = us < 1000 ? `${us.toFixed(1)} µs` : `${dtMs.toFixed(2)} ms`;
-        if (dtMs > 0 && bytes.length > 0) {
-          const mbps = (bytes.length / (1024 * 1024)) / (dtMs / 1000);
+        if (dtMs > 0 && byteLen > 0) {
+          const mbps = (byteLen / (1024 * 1024)) / (dtMs / 1000);
           elThroughput.textContent = `${mbps.toFixed(2)} MB/s`;
         } else {
           elThroughput.textContent = "< 1 µs";
@@ -949,50 +1075,47 @@ mi dlama</textarea>
         renderAll(ast);
       }
 
-      function runBrowserBenchmark() {
-        if (!wasmExports) return;
+      const BENCH_LABEL = "108 KB ベンチマーク実行";
+
+      async function runBrowserBenchmark() {
+        if (!batchClient) return;
         const btn = document.getElementById("btnBench");
-        btn.disabled = true;
-        btn.textContent = "計測中...";
-        setTimeout(() => {
-          try {
-            const narr = PRESETS[4].text;
-            const parts = [];
-            for (let i = 0; i < 400; i++) parts.push(narr);
-            const bigDoc = parts.join(" ni'o ");
-            const bigBytes = encoder.encode(bigDoc);
-            const ptr = wasmExports.input_ptr();
-            new Uint8Array(wasmExports.memory.buffer, ptr, bigBytes.length).set(bigBytes);
-
-            wasmExports.parse(bigBytes.length, 0);
-            const ITERS = 5;
-            const t0 = performance.now();
-            let lastEnd = -1;
-            for (let i = 0; i < ITERS; i++) lastEnd = wasmExports.parse(bigBytes.length, 0);
-            const avgMs = (performance.now() - t0) / ITERS;
-            const mbps = (bigBytes.length / (1024 * 1024)) / (avgMs / 1000);
-            const ok = lastEnd === bigBytes.length && wasmExports.parse_error() === 0;
-
-            elBenchContent.innerHTML = `
-              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
-                <div class="text-xs text-slate-400">108 KB 長文 (400段落)</div>
-                <div class="text-base font-bold ${ok ? 'text-emerald-400' : 'text-rose-400'} mono mt-1">${ok ? 'PASS' : 'FAIL'} (${bigBytes.length.toLocaleString()} B)</div>
-              </div>
-              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
-                <div class="text-xs text-slate-400">平均解析時間 (5回平均)</div>
-                <div class="text-base font-bold text-indigo-300 mono mt-1">${avgMs.toFixed(2)} ms</div>
-              </div>
-              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
-                <div class="text-xs text-slate-400">実測スループット / メモ容量</div>
-                <div class="text-base font-bold text-sky-300 mono mt-1">${mbps.toFixed(2)} MB/s ・ ${(wasmExports.memo_bytes() / 1024).toFixed(0)} KiB</div>
-              </div>
-            `;
-            elBenchPanel.classList.remove("hidden");
-          } finally {
-            btn.disabled = false;
-            btn.textContent = "108 KB ベンチマーク実行";
-          }
-        }, 20);
+        if (btn.dataset.running) {
+          batchClient.cancel();
+          return;
+        }
+        btn.dataset.running = "1";
+        btn.textContent = "計測中...（クリックで中止）";
+        const narr = PRESETS[4].text;
+        const parts = [];
+        for (let i = 0; i < 400; i++) parts.push(narr);
+        const bigBytes = encoder.encode(parts.join(" ni'o "));
+        const ITERS = 5;
+        try {
+          const r = await batchClient.request("bench", { bytes: bigBytes, rule: 0, iterations: ITERS }, [bigBytes.buffer], TIMEOUTS.bench);
+          if (r.kind !== "bench") throw new Error(`入力上限 ${r.cap} バイト超過`);
+          const mbps = (r.length / (1024 * 1024)) / (r.avgMs / 1000);
+          elBenchContent.innerHTML = `
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <div class="text-xs text-slate-400">108 KB 長文 (400段落)</div>
+              <div class="text-base font-bold ${r.ok ? 'text-emerald-400' : 'text-rose-400'} mono mt-1">${r.ok ? 'PASS' : 'FAIL'} (${r.length.toLocaleString()} B)</div>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <div class="text-xs text-slate-400">平均解析時間 (${ITERS}回平均・Worker 内)</div>
+              <div class="text-base font-bold text-indigo-300 mono mt-1">${r.avgMs.toFixed(2)} ms</div>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <div class="text-xs text-slate-400">実測スループット / メモ容量</div>
+              <div class="text-base font-bold text-sky-300 mono mt-1">${mbps.toFixed(2)} MB/s ・ ${(r.memoBytes / 1024).toFixed(0)} KiB</div>
+            </div>
+          `;
+          elBenchPanel.classList.remove("hidden");
+        } catch (error) {
+          showToast(error.cancelled ? "ベンチマークを中止しました" : error.timeout ? "ベンチマークが時間上限を超えたため中止しました" : "ベンチマーク失敗: " + error.message);
+        } finally {
+          delete btn.dataset.running;
+          btn.textContent = BENCH_LABEL;
+        }
       }
 
       // Wire events
@@ -1135,8 +1258,15 @@ mi dlama</textarea>
           setBracketStatus(grp, true);
         }
       });
-      document.getElementById("btnCopyBrackets").addEventListener("click", () => copyText(currentBracketsPlain, "カッコ構造をコピーしました"));
-      document.getElementById("btnCopyJson").addEventListener("click", () => copyText(currentJsonText, "AST JSON をコピーしました"));
+      function copyResult(val, label) {
+        if (!val) {
+          showToast("コピーできる解析結果がありません");
+          return;
+        }
+        copyText(val, label);
+      }
+      document.getElementById("btnCopyBrackets").addEventListener("click", () => copyResult(currentBracketsPlain, "カッコ構造をコピーしました"));
+      document.getElementById("btnCopyJson").addEventListener("click", () => copyResult(currentJsonText, "AST JSON をコピーしました"));
       document.getElementById("btnDownloadJson").addEventListener("click", () => {
         if (!currentJsonText) return;
         const blob = new Blob([currentJsonText], { type: "application/json" });
@@ -1163,34 +1293,49 @@ mi dlama</textarea>
         limit: ["bg-amber-500/20 text-amber-300 border border-amber-500/40", "LIMIT", "text-amber-300"]
       };
 
-      function runBatchValidation() {
-        if (!wasmExports) return;
+      const BATCH_LABEL = "一括検証を実行";
+
+      async function runBatchValidation() {
+        if (!batchClient) return;
+        const btn = document.getElementById("btnRunBatch");
+        const summary = document.getElementById("batchSummary");
+        if (btn.dataset.running) {
+          batchClient.cancel();
+          return;
+        }
         const lines = document.getElementById("batchInput").value.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
-        const cap = wasmExports.input_cap();
         const ruleId = Number(elRule.value) || 0;
+        const encoded = lines.map((line) => encoder.encode(line));
+        btn.dataset.running = "1";
+        btn.textContent = "中止";
+        summary.textContent = `検証中... (${lines.length} 行)`;
+        let result;
+        try {
+          result = await batchClient.request("batch", { lines: encoded, rule: ruleId }, encoded.map((b) => b.buffer), TIMEOUTS.batch);
+        } catch (error) {
+          summary.textContent = error.cancelled ? "一括検証を中止しました" : error.timeout
+            ? `一括検証が時間上限 ${(TIMEOUTS.batch / 1000).toFixed(0)} 秒を超えたため中止しました` : "一括検証エラー: " + error.message;
+          return;
+        } finally {
+          delete btn.dataset.running;
+          btn.textContent = BATCH_LABEL;
+        }
+        const cap = result.cap;
         const counts = { valid: 0, invalid: 0, limit: 0 };
         let totalUs = 0;
-        const rows = [];
-        for (let i = 0; i < lines.length; i++) {
+        const rows = result.rows.map((w, i) => {
           const line = lines[i];
-          const bytes = encoder.encode(line);
-          if (bytes.length > cap) {
-            rows.push({ idx: i + 1, status: "limit", us: 0, bytes: bytes.length, maxPos: 0, line, note: `入力上限 ${cap.toLocaleString()} バイト超過` });
-            continue;
+          if (w.capacity) {
+            return { idx: i + 1, status: "limit", us: 0, bytes: w.length, maxPos: 0, line, note: `入力上限 ${cap.toLocaleString()} バイト超過` };
           }
-          new Uint8Array(wasmExports.memory.buffer, wasmExports.input_ptr(), bytes.length).set(bytes);
-          const t0 = performance.now();
-          const end = wasmExports.parse(bytes.length, ruleId);
-          const us = (performance.now() - t0) * 1000;
-          const err = wasmExports.parse_error();
           // リソース上限は文法拒否と区別する（LIMIT）
-          const status = err !== 0 ? "limit" : end === bytes.length ? "valid" : "invalid";
-          totalUs += us;
-          const note = status === "valid" ? "OK" : status === "limit" ? (PARSE_ERRORS[err] || `error ${err}`) : `err @byte ${wasmExports.max_pos()}`;
-          rows.push({ idx: i + 1, status, us, bytes: bytes.length, maxPos: wasmExports.max_pos(), line, note });
-        }
+          const status = w.error !== 0 ? "limit" : w.end === w.length ? "valid" : "invalid";
+          totalUs += w.us;
+          const note = status === "valid" ? "OK" : status === "limit" ? (PARSE_ERRORS[w.error] || `error ${w.error}`) : `err @byte ${w.maxPos}`;
+          return { idx: i + 1, status, us: w.us, bytes: w.length, maxPos: w.maxPos, line, note };
+        });
         for (const r of rows) counts[r.status]++;
-        document.getElementById("batchSummary").textContent =
+        summary.textContent =
           `VALID ${counts.valid} ・ INVALID ${counts.invalid} ・ LIMIT ${counts.limit} / ${lines.length} ・ 合計 ${totalUs.toFixed(0)} µs`;
         const box = document.getElementById("batchResults");
         if (!rows.length) {
@@ -1234,19 +1379,26 @@ mi dlama</textarea>
       });
 
       (async () => {
+        let editor = null;
         try {
           wasmRawBytes = await loadWasmBytes();
-          const { instance } = await WebAssembly.instantiate(wasmRawBytes);
-          const missing = REQUIRED_EXPORTS.filter((name) => !(name in instance.exports));
+          wasmModule = await WebAssembly.compile(wasmRawBytes);
+          const exported = new Set(WebAssembly.Module.exports(wasmModule).map((e) => e.name));
+          const missing = REQUIRED_EXPORTS.filter((name) => !exported.has(name));
           if (missing.length) {
             throw new Error(`この .wasm は古い ABI です（不足: ${missing.join(", ")}）。lojban_peg_rs を再ビルドしてください。`);
           }
-          wasmExports = instance.exports;
-          AST_RULE_NAMES = readRuleNames(wasmExports);
+          // info 応答まではクライアントを公開しない（入力・ボタンは何もしない）。失敗時も未公開のまま。
+          editor = new ParserClient(wasmModule);
+          const info = await editor.request("info", {}, [], TIMEOUTS.analyze);
+          AST_RULE_NAMES = info.names;
+          parserInfo = info;
+          editorClient = editor;
+          batchClient = new ParserClient(wasmModule);
           const sizeText = `${(wasmRawBytes.length / 1024).toFixed(1)} KiB`;
           document.getElementById("wasmSize").textContent = sizeText;
           document.getElementById("wasmSizeSmall").textContent = `Rust no_std ・ ${sizeText}`;
-          elMemo.textContent = `${(wasmExports.memo_bytes() / 1024).toFixed(1)} KiB`;
+          elMemo.textContent = `${(parserInfo.memoBytes / 1024).toFixed(1)} KiB`;
           elDot.className = "w-2 h-2 rounded-full bg-emerald-400";
           elStatus.textContent = "Rust Wasm 稼働中";
           if (window.location.hash && window.location.hash.length > 1) {
@@ -1256,6 +1408,7 @@ mi dlama</textarea>
           }
           updateUI();
         } catch (err) {
+          if (editor && editor !== editorClient) editor.kill();
           elDot.className = "w-2 h-2 rounded-full bg-rose-500";
           elStatus.textContent = "Wasm 初期化失敗";
           elSpanView.textContent = String(err);

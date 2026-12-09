@@ -123,3 +123,131 @@ assert.match(elements.status.textContent, /^INVALID/);
 assert.equal(elements.tree.textContent, "");
 assert.equal(timers.size, 0);
 console.log("Wasm worker protocol and UI scheduling regressions passed");
+
+// Playground protocol (`op` messages) against the same real Wasm, with a page-compiled module.
+{
+  const posted = [];
+  const pg = { postMessage: (value, transfer) => posted.push({ value, transfer }) };
+  vm.runInNewContext(source, {
+    self: pg, WebAssembly, Uint8Array, Uint32Array, TextDecoder, performance,
+    fetch: async () => { throw new Error("a page-provided module must not be fetched"); },
+  });
+  const module = await WebAssembly.compile(wasm);
+  const call = async (data) => { await pg.onmessage({ data }); return posted.pop(); };
+  let { value } = await call({ op: "init", id: 0, module });
+  assert.equal(value.kind, "info");
+  assert.equal(value.cap, 256 * 1024);
+  assert.equal(value.names.length, 187);
+  assert.ok(value.names.includes("KOhA"));
+  let reply = await call({ op: "analyze", id: 1, bytes: encoder.encode("mi klama"), rule: 0 });
+  assert.equal(reply.value.kind, "analysis");
+  assert.equal(reply.value.end, 8);
+  assert.equal(reply.value.astEnd, 8);
+  assert.equal(reply.value.astTruncated, false);
+  // The tape is a transferable copy of the Wasm (rule_id << 1 | exit, pos) events.
+  const tape = reply.value.tape;
+  assert.ok(tape instanceof Uint32Array);
+  assert.ok(reply.transfer.length === 1 && reply.transfer[0] === tape.buffer);
+  // Its own buffer: Wasm memory itself cannot be transferred (detached).
+  assert.equal(tape.buffer.byteLength, tape.byteLength);
+  assert.equal(value.names[tape[0] >>> 1], "text");
+  assert.deepEqual([tape[0] & 1, tape[1], tape[tape.length - 2] & 1, tape[tape.length - 1]], [0, 0, 1, 8]);
+  reply = await call({ op: "analyze", id: 2, bytes: encoder.encode("mi dlama"), rule: 0 });
+  assert.equal(reply.value.end, -1);
+  assert.equal(reply.value.tape, undefined);
+  assert.equal(reply.transfer.length, 0);
+  reply = await call({ op: "analyze", id: 3, bytes: encoder.encode("mi klama" + " .i mi klama".repeat(600)), rule: 0 });
+  assert.equal(reply.value.astTruncated, true);
+  reply = await call({ op: "analyze", id: 4, bytes: new Uint8Array(256 * 1024 + 1), rule: 0 });
+  assert.equal(reply.value.kind, "capacity");
+  const deep = "lu ".repeat(200) + "mi" + " li'u".repeat(200);
+  reply = await call({ op: "batch", id: 5, rule: 0, lines: ["mi klama", "mi dlama", deep].map((l) => encoder.encode(l))
+    .concat([new Uint8Array(256 * 1024 + 1)]) });
+  assert.equal(reply.value.kind, "batch");
+  assert.deepEqual(reply.value.rows.map((r) => r.capacity ? "cap" : r.error ? "limit" : r.end === r.length ? "ok" : "bad"),
+    ["ok", "bad", "limit", "cap"]);
+  reply = await call({ op: "bench", id: 6, rule: 0, iterations: 2, bytes: encoder.encode("mi klama le zarci") });
+  assert.equal(reply.value.kind, "bench");
+  assert.equal(reply.value.ok, true);
+  reply = await call({ op: "nope", id: 7 });
+  assert.equal(reply.value.kind, "error");
+  assert.equal(reply.value.id, 7);
+  // The instance is rebuilt from the module (not fetched) after an error.
+  assert.equal((await call({ op: "analyze", id: 8, bytes: encoder.encode("mi klama"), rule: 0 })).value.end, 8);
+}
+
+// Playground ParserClient: cancellation, watchdog, stale replies and respawn with fake timers.
+{
+  const page = await readFile(new URL("../web/playground.html", import.meta.url), "utf8");
+  const start = page.indexOf("      function spawnWorker() {");
+  const end = page.indexOf("      function escapeHtml(s) {");
+  assert.ok(start > 0 && end > start);
+  const fakes = [];
+  const timers = new Map();
+  let nextTimer = 0;
+  class Fake {
+    constructor(url) { this.url = url; this.posts = []; fakes.push(this); }
+    postMessage(data) { this.posts.push(data); }
+    terminate() { this.terminated = true; }
+    reply(data) { this.onmessage({ data }); }
+  }
+  const ctx = {
+    WORKER_SRC: "__LOJBAN_WORKER_SRC__", Worker: Fake, workerUrl: null, Error, Object, Promise,
+    setTimeout(callback, delay) { timers.set(++nextTimer, { callback, delay }); return nextTimer; },
+    clearTimeout(id) { timers.delete(id); },
+  };
+  vm.runInNewContext(page.slice(start, end) + "\nthis.ParserClient = ParserClient;", ctx);
+  const client = new ctx.ParserClient("MODULE");
+  const settled = (promise) => promise.then((v) => ({ v }), (e) => ({ e }));
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+  let p1 = settled(client.request("analyze", { bytes: 1 }, [], 500));
+  const w1 = fakes[0];
+  assert.equal(w1.url, "parser-worker.js");
+  assert.deepEqual(w1.posts.map((m) => [m.op, m.id]), [["init", 0], ["analyze", 1]]);
+  assert.equal(w1.posts[0].module, "MODULE");
+  w1.reply({ id: 0, kind: "info" });       // init reply is never a request result
+  w1.reply({ id: 99, kind: "analysis" });  // unknown id
+  await flush();
+  assert.equal(client.busy, true);
+  w1.reply({ id: 1, kind: "analysis", end: 3 });
+  assert.equal((await p1).v.end, 3);
+  assert.equal(timers.size, 0);
+  assert.equal(client.busy, false);
+
+  // A new request supersedes a running one: rejected as cancelled, Worker terminated and respawned.
+  p1 = settled(client.request("analyze", {}, [], 500));
+  const p2 = settled(client.request("analyze", {}, [], 500));
+  assert.equal((await p1).e.cancelled, true);
+  assert.equal(w1.terminated, true);
+  const w2 = fakes[1];
+  assert.deepEqual(w2.posts.map((m) => m.op), ["init", "analyze"]);
+  w1.reply({ id: 3, kind: "analysis" });   // late reply from the terminated Worker
+  await flush();
+  assert.equal(client.busy, true);
+  w2.reply({ id: 3, kind: "analysis", end: 7 });
+  assert.equal((await p2).v.end, 7);
+
+  // Watchdog: terminate, reject as timeout, then a fresh Worker on the next request.
+  const p3 = settled(client.request("batch", {}, [], 30000));
+  const [timerId, timer] = [...timers][0];
+  assert.equal(timer.delay, 30000);
+  timers.delete(timerId);
+  timer.callback();
+  assert.equal((await p3).e.timeout, true);
+  assert.equal(w2.terminated, true);
+  const p4 = settled(client.request("analyze", {}, [], 500));
+  const w3 = fakes[2];
+  w3.reply({ id: 5, kind: "error", message: "trap" }); // Wasm error: reject, keep the Worker
+  assert.equal((await p4).e.message, "trap");
+  assert.equal(w3.terminated, undefined);
+  const p5 = settled(client.request("analyze", {}, [], 500));
+  let prevented = false;
+  w3.onerror({ message: "boom", preventDefault() { prevented = true; } });
+  assert.match((await p5).e.message, /boom/);
+  assert.equal(prevented, true);
+  assert.equal(w3.terminated, true);
+  assert.equal(client.cancel(), false);
+  assert.equal(timers.size, 0);
+}
+console.log("Playground Worker protocol and ParserClient regressions passed");
