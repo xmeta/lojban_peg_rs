@@ -1605,3 +1605,38 @@ fn r3_negative_positions_other_than_minus_one_are_not_normalized() {
     assert_eq!(p.r_CEhE_clause(s, -97), -97);
     assert_eq!(p.r_CEhE_clause(s, -1), -1);
 }
+
+// ---------------------------------------------------------------------------
+// 規則関数の契約（INV-16・INV-17）をランダム入力で
+// ---------------------------------------------------------------------------
+
+/// 全規則関数 × 全位置（−1..=len）× 通常/AST で、位置・AST の契約（INV-15〜17）がランダム入力でも成り立つ。
+/// 固定 14 入力の網羅テスト（`rule_contract_tests.rs`）を入力空間に広げたもの。
+#[test]
+fn prop_every_rule_satisfies_the_contract_on_random_inputs() {
+    use crate::rule_contract_tests::{on_big_stack, run_contract, RULES};
+    on_big_stack(|| {
+        let gen = TextGen::new();
+        forall(
+            "every_rule_satisfies_the_contract_on_random_inputs",
+            60,
+            move |rng| {
+                if rng.chance(25) {
+                    let n = rng.range(0, 16);
+                    (0..n)
+                        .map(|_| *rng.pick(b"aeiouyhbcdfgjklmnprstvxz.' ,AYZ\n0"))
+                        .collect()
+                } else {
+                    gen.text(rng, 5)
+                }
+            },
+            || {
+                |s: &[u8]| {
+                    let failures = run_contract(RULES, &[s]);
+                    ensure!(failures.is_empty(), "{}", failures[0]);
+                    Ok(())
+                }
+            },
+        );
+    });
+}

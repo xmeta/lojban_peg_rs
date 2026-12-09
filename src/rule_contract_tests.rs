@@ -541,12 +541,16 @@ const CORPUS: &[&str] = &[
     "saiy iy y'y",
 ];
 
-fn run_contract(rules: &[(&str, RuleFn)]) -> Vec<String> {
+fn corpus() -> Vec<&'static [u8]> {
+    CORPUS.iter().map(|t| t.as_bytes()).collect()
+}
+
+pub(crate) fn run_contract(rules: &[(&str, RuleFn)], corpus: &[&[u8]]) -> Vec<String> {
     let mut failures = Vec::new();
     let mut p = Box::new(LojbanParser::new());
     p.set_recursion_limit(64);
-    for text in CORPUS {
-        let s = text.as_bytes();
+    for &s in corpus {
+        let text = String::from_utf8_lossy(s);
         let len = s.len() as i32;
         for ast in [false, true] {
             for &(name, rule) in rules {
@@ -597,7 +601,7 @@ fn run_contract(rules: &[(&str, RuleFn)]) -> Vec<String> {
     failures
 }
 
-fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+pub(crate) fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
     std::thread::Builder::new()
         .stack_size(512 << 20)
         .spawn(f)
@@ -609,7 +613,7 @@ fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T 
 #[test]
 fn every_rule_satisfies_the_position_and_ast_contract() {
     std::panic::set_hook(Box::new(|_| {}));
-    let all = on_big_stack(|| run_contract(RULES));
+    let all = on_big_stack(|| run_contract(RULES, &corpus()));
     let _ = std::panic::take_hook();
     if let Ok(path) = std::env::var("LOJBAN_CONTRACT_DUMP") {
         std::fs::write(path, all.join("\n")).unwrap();
@@ -664,14 +668,19 @@ fn contract_checker_detects_a_broken_rule() {
             -1
         }
     }
-    let f = on_big_stack(|| run_contract(&[("overshoots", overshoots), ("neg", negative_ok)]));
+    let f = on_big_stack(|| {
+        run_contract(
+            &[("overshoots", overshoots), ("neg", negative_ok)],
+            &corpus(),
+        )
+    });
     assert!(f.iter().any(|m| m.starts_with("INV-16")));
     assert!(f.iter().any(|m| m.starts_with("INV-15 result")));
     fn panics(_: &mut LojbanParser, s: &[u8], pos: i32) -> i32 {
         i32::from(s[pos as usize])
     }
     std::panic::set_hook(Box::new(|_| {}));
-    let f = on_big_stack(|| run_contract(&[("panics", panics)]));
+    let f = on_big_stack(|| run_contract(&[("panics", panics)], &corpus()));
     let _ = std::panic::take_hook();
     assert!(f.iter().any(|m| m.starts_with("panic: panics(")));
 }

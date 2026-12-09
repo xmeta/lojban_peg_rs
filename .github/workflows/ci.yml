@@ -54,6 +54,8 @@ jobs:
       - run: node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
       - name: Independent PEG interpreter semantics
         run: python3 scripts/test_peg_oracle.py
+      - name: PEG preprocessing properties (#6)
+        run: python3 scripts/test_peg_source_props.py
       - name: Independent PEG classifier audit
         timeout-minutes: 5
         run: python3 scripts/audit_selmao_peg.py --report "$RUNNER_TEMP/selmao-peg-report.json"

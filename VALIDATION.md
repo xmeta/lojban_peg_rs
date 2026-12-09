@@ -308,8 +308,8 @@ Native・Wasmで通常解析とAST記録を比較した結果、および比較�
 | 43e3e44 (#4) | 世代の折り返しでトークン・メモが残る | `prop_generation_wrap_never_revives_stale_results`, `prop_token_classification_…`（変異 2 個） |
 | #7 | 上限エラー時の解析結果・AST モードのメモ再利用 | `prop_recursion_limit_is_all_or_nothing`, `prop_memoization_never_changes_the_parse`（変異 2 個） |
 | a2c1abf (#17) | Trie が PEG の順序付き選択を守らない | `prop_trie_classification_matches_peg_ordered_choice`（変異あり） |
-| 29315a3 (#6 #18) | ゲートの不健全な前段判定・PEG 文字クラスの記号 | #18: `prop_erasure_scan_is_conservative`, `prop_pruning_never_changes_the_parse`（変異あり）。#6 は生成器の修正で `test_peg_oracle.py` と生成物の `--check`（CI） |
-| 2c5d468 | 文脈付き y を文字規則として生成し失敗する | 生成器の修正。`generate_phonology.py --check` と `test_generate_phonology.py`（CI） |
+| 29315a3 (#6 #18) | ゲートの不健全な前段判定・PEG 文字クラスの記号 | #18: `prop_erasure_scan_is_conservative`, `prop_pruning_never_changes_the_parse`（変異あり）。#6: `scripts/test_peg_source_props.py`（文字クラス内の `;` `#` を含むランダムな規則 400 件で、クラスが保たれコメントが消え、独立 PEG 解釈器と所属が一致する。修正前の前処理に戻すと失敗する） |
+| 2c5d468 | 文脈付き y を文字規則として生成し失敗する | 生成器の修正。`test_generate_phonology.py` が生成した字句フラグを全 256 バイトについて独立 PEG 解釈器と照合する（全数検査）。`generate_phonology.py --check`（CI） |
 | v1.0.2 | lujvo 葉の内部記録・ZO が y を読み飛ばす | `prop_ast_is_transactional_…`, `prop_zo_quotes_exactly_the_next_word`（変異 2 個） |
 | ZOI | 区切り語の 256 バイト切り詰め・h の正規化 | `prop_long_zoi_delimiters_…`, `prop_zoi_delimiter_equality_…`, `prop_zoi_word_does_not_leak_…`（変異 2 個） |
 | AST 容量 | 成功時に溢れた AST を消さない | `prop_ast_is_transactional_well_formed_and_atomic`（変異あり） |
