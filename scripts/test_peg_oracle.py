@@ -30,6 +30,65 @@ class PegSemantics(unittest.TestCase):
             with self.assertRaises(Unsupported):
                 Grammar(source).parser(b"a").rule("s")
 
+    def test_stateful_delimiter_annotations(self):
+        g = Grammar(
+            "word <- [abhAB',]+\nsp <- [ ]\n"
+            "o <- word sp #: PUSH\n"
+            "w <- !c [x]+ sp #: PEEK-DIFF\n"
+            "c <- word sp? #: POP-EQ\n"
+            "s <- o w* c !.\n"
+            "v <- (o [z])? c\n"
+            "p <- &o c\n"
+            "t <- o [z] / o c\n"
+            "f <- o [z]\n"
+            "vc <- (o [z])? c\n"
+            "tc <- o [z] / c\n"
+            "rc <- (o [z])* c\n"
+            "zw <- ![b] ![b] #: PUSH\n"
+            "lr <- zw lr / [a]\n"
+            "bad <- [a] #: PUSH\n")
+        def run(rule, text):
+            return g.parser(text.encode(), stateful=True).rule(rule)
+        self.assertEqual(run("s", "ab x ab"), 7)
+        self.assertEqual(run("s", "ab ab"), 5)
+        self.assertEqual(run("s", "ab x ba"), -1)
+        # Commas removed, case folded, h equals the apostrophe.
+        self.assertEqual(run("s", "ah x A'"), 7)
+        self.assertEqual(run("s", "a,b x AB"), 8)
+        # Content words that equal the delimiter end the quotation early.
+        self.assertEqual(run("s", "ab ab x ab"), -1)
+        # POP-EQ needs a pushed delimiter; failed alternatives and
+        # predicates leave the stack as it was before them.
+        self.assertEqual(run("c", "ab"), -1)
+        self.assertEqual(run("v", "ab"), -1)
+        self.assertEqual(run("p", "ab "), -1)
+        self.assertEqual(run("t", "ab ab"), 5)
+        # Each failed construct below follows a successful PUSH ("ab "):
+        # a leaked delimiter would let c match "ab" at position 0.
+        self.assertEqual(run("vc", "ab ab"), -1)
+        self.assertEqual(run("tc", "ab "), -1)
+        self.assertEqual(run("rc", "ab ab"), -1)
+        parser = g.parser(b"ab x ab", stateful=True)
+        self.assertEqual(parser.rule_state("o", 0, ()), (3, (b"ab",)))
+        self.assertEqual(parser.rule_state("f", 0, ()), (-1, ()))
+        self.assertEqual(parser.rule_state("s", 0, ()), (7, ()))
+        # Same rule and position, different stacks: memo entries are distinct
+        # and a memo hit returns the stack recorded for that key.
+        parser = g.parser(b"ab", stateful=True)
+        self.assertEqual(parser.rule_state("c", 0, (b"ab",)), (2, ()))
+        self.assertEqual(parser.rule_state("c", 0, ()), (-1, ()))
+        self.assertEqual(parser.rule_state("c", 0, (b"ba",)), (-1, (b"ba",)))
+        self.assertEqual(parser.rule_state("c", 0, (b"x", b"ab")), (2, (b"x",)))
+        self.assertEqual(parser.rule_state("c", 0, (b"ab",)), (2, ()))
+        # A zero-width PUSH makes left recursion change the stack on every
+        # entry; it is rejected rather than recursing without bound.
+        with self.assertRaisesRegex(Unsupported, "left recursion"):
+            run("lr", "a")
+        with self.assertRaises(Unsupported):
+            run("bad", "a")
+        with self.assertRaises(Unsupported):
+            g.parser(b"ab x ab").rule("s")
+
     def test_generator_rejects_reversed_prefix_order(self):
         from generate_selmao import vocabulary
         source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
