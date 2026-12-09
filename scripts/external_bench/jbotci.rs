@@ -1,3 +1,7 @@
+// Match the pinned upstream CLI library: the generated syntax tree requires
+// a larger compiler recursion limit for drop checking. Not a runtime limit.
+#![recursion_limit = "2048"]
+
 use jbotci_morphology::{
     segment_words_with_modifiers_with_options_and_source_id_attempt, MorphologyError,
     MorphologyOptions,

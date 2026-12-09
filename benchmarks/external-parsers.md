@@ -20,6 +20,11 @@ each adapter is built in a separate Cargo workspace using path dependencies.
 Its lockfile is seeded from the pinned upstream lock, and every selected
 external package (source, name, version, checksum) must match that lock before
 the locked build. The upstream and resolved harness lock hashes are recorded.
+Each adapter is type-checked before release code generation. The jbotci
+adapter uses the pinned upstream CLI library's compiler recursion limit (2048)
+for its generated syntax tree; this does not change parser runtime limits.
+Use a new or empty output directory for each measurement or render operation;
+existing evidence is never overwritten by a failed rerun.
 Both upstream projects have MIT licenses (jbotci also lists
 third-party notices); no upstream binaries, dictionaries, models or corpora
 are distributed by this harness. jbotci semantic analysis, LSP, dictionary

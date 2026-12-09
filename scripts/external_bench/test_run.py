@@ -4,11 +4,21 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from run import (HERE, NAMES, measure, percentile, render_verified, report,
+from run import (HERE, NAMES, fresh_output, measure, percentile, render_verified, report,
                  summary, validate_payload, load_json, check_resolution)
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_output_refuses_stale_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / 'fresh'
+            fresh_output(output)
+            old = output / 'external-parsers.md'
+            old.write_text('previous run')
+            with self.assertRaises(ValueError):
+                fresh_output(output)
+            self.assertEqual(old.read_text(), 'previous run')
+
     def test_corpus(self):
         cases = load_json(HERE / "corpus.json")["cases"]
         self.assertEqual(len(cases), len({x["id"] for x in cases}))

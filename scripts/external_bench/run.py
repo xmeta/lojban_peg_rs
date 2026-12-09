@@ -79,6 +79,13 @@ def check_resolution(upstream_lock, harness_lock):
         raise ValueError(f"dependency resolution drift: {selected - pinned}")
 
 
+def fresh_output(path):
+    """Do not let a failed run leave an old report looking like new evidence."""
+    path.mkdir(parents=True, exist_ok=True)
+    if any(path.iterdir()):
+        raise ValueError(f"output directory must be empty: {path}")
+
+
 def build(work, pins):
     revision = capture(["git", "rev-parse", "HEAD"], ROOT)
     if capture(["git", "status", "--porcelain", "--untracked-files=no"], ROOT):
@@ -90,7 +97,9 @@ def build(work, pins):
                                 "CARGO_ENCODED_RUSTFLAGS", "GH_TOKEN", "GITHUB_TOKEN"))}
     env.update(PROFILE)
     result = {}
-    for name in NAMES:
+    # Build the lightweight gencmu adapter before the expensive jbotci build,
+    # so its independent build errors are not repeatedly masked by jbotci.
+    for name in ("peg", "gencmu", "jbotci"):
         cfg = pins.get(name, {})
         rev = cfg.get("revision", revision)
         src = cfg.get("url", str(ROOT))
@@ -132,6 +141,9 @@ def build(work, pins):
                 if not (path.is_relative_to(root.resolve()) or path.is_relative_to(harness.resolve())):
                     raise ValueError(f"unexpected path dependency: {path}")
         resolved_lock = sha(harness_lock)
+        # Fail on public API/type errors before spending minutes on LLVM codegen.
+        run(cargo + ["check", "--locked", "--release", "--target-dir", str(target)],
+            harness, env)
         args = cargo + ["build", "--locked", "--release", "--target-dir", str(target),
                         "--message-format=json-render-diagnostics"]
         libraries = [package.replace('-', '_') for package in dependencies]
@@ -330,14 +342,14 @@ def main():
     p.add_argument("--render", type=Path, help="render existing raw JSON without executing parsers")
     args = p.parse_args()
     if args.render:
-        args.output.mkdir(parents=True, exist_ok=True)
+        fresh_output(args.output)
         (args.output / "external-parsers.md").write_text(report(load_json(args.render)), encoding="utf-8")
         return
     if min(args.replicates, args.samples, args.timeout, args.memory_mib) <= 0 or args.warmups < 0:
         p.error("positive limits and counts required")
     pins = load_json(HERE / "pins.json")
     corpus = load_json(HERE / "corpus.json")
-    args.output.mkdir(parents=True, exist_ok=True)
+    fresh_output(args.output)
     cpu = min(os.sched_getaffinity(0))
     with tempfile.TemporaryDirectory(prefix="lojban-external-") as tmp:
         work = Path(tmp)
