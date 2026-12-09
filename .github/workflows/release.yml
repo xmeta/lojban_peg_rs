@@ -1,0 +1,180 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'scripts/release_policy.py'
+      - 'scripts/test_release_policy.py'
+      - 'scripts/test_wasm.mjs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'src/**'
+      - 'README.md'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (empty: v<Cargo package version>)'
+        type: string
+      publish:
+        description: 'Publish rather than verify only'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    # GitHub-hosted; same Ubuntu release as Parser tests. Fork PRs get no secrets.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      sha: ${{ steps.meta.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Test release policy
+        run: python3 scripts/test_release_policy.py
+      - name: Resolve immutable build target
+        id: meta
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          BUILD_SHA: ${{ github.sha }}
+          PUBLISH: ${{ inputs.publish }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release_policy.py meta
+      - name: Install Rust stable and wasm target
+        run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --component clippy,rustfmt
+      - run: |
+          cargo +stable fmt --all -- --check
+          cargo +stable clippy --release --all-targets --locked -- -D warnings
+          cargo +stable clippy --release --lib --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo +stable test --release --locked
+      - name: Build and test both Wasm profiles
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir dist-wasm
+          cargo +stable build --release --lib --target wasm32-unknown-unknown --locked
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm
+          cargo +stable build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
+          cp target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm "dist-wasm/lojban_peg_rs-${TAG}-wasm32-release.wasm"
+          cp target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm "dist-wasm/lojban_peg_rs-${TAG}-wasm32-size.wasm"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-artifacts
+          path: dist-wasm/*
+          if-no-files-found: error
+
+  build-cli:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: '["ubuntu-24.04"]'
+            target: x86_64-unknown-linux-gnu
+            python: python3
+          - runner: '["windows-latest"]'
+            target: x86_64-pc-windows-msvc
+            python: python
+          - runner: '["macos-15"]'
+            target: aarch64-apple-darwin
+            python: python3
+          - runner: '["macos-15-intel"]'
+            target: x86_64-apple-darwin
+            python: python3
+    runs-on: ${{ fromJSON(matrix.runner) }}
+    timeout-minutes: 20
+    env:
+      PYTHON: ${{ matrix.python }}
+      TARGET: ${{ matrix.target }}
+      TAG: ${{ needs.verify.outputs.tag }}
+      BUILD_SHA: ${{ needs.verify.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - name: Check checkout and build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          rustup toolchain install stable --profile minimal --target "$TARGET"
+          cargo +stable build --release --locked --bin lojban-parse --target "$TARGET"
+      - name: Package, extract and run CLI smoke tests
+        shell: bash
+        run: '"$PYTHON" scripts/release_policy.py package'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.target }}
+          path: dist-cli/*
+          if-no-files-found: error
+
+  assemble:
+    needs: [verify, build-cli]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TAG: ${{ needs.verify.outputs.tag }}
+      BUILD_SHA: ${{ needs.verify.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: incoming
+      - name: Check exact artifact names and generate manifest
+        run: python3 scripts/release_policy.py assemble
+      - name: Test downloaded Wasm files and verify checksums
+        run: |
+          set -euo pipefail
+          node scripts/test_wasm.mjs "dist/lojban_peg_rs-${TAG}-wasm32-release.wasm"
+          node scripts/test_wasm.mjs "dist/lojban_peg_rs-${TAG}-wasm32-size.wasm"
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-release
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    needs: [verify, assemble]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release-publication
+      cancel-in-progress: false
+    env:
+      TAG: ${{ needs.verify.outputs.tag }}
+      BUILD_SHA: ${{ needs.verify.outputs.sha }}
+      EVENT: ${{ github.event_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-release
+          path: dist
+      - name: Revalidate commit, tag and assets; publish without overwrite
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release_policy.py publish
