@@ -118,6 +118,8 @@ pub enum Kind {
     PlainAstMismatch,
     AstAfterFailure,
     MalformedAst,
+    /// The parser panicked; the message carries the panic payload.
+    Panic,
 }
 
 /// A failure is identified by its start rule and kind; shrinking must keep both.
@@ -146,9 +148,56 @@ pub fn failure(
     fresh: &mut LojbanParser,
     input: &[u8],
 ) -> Option<(Key, String)> {
+    failure_with(&mut run, reused, fresh, input)
+}
+
+/// Runs one parse and returns its outcome; replaceable so tests can inject faults.
+pub type Runner<'a> = dyn FnMut(&mut LojbanParser, &[u8], StartRule) -> Outcome + 'a;
+
+/// The text of a panic payload.
+pub fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+    payload
+        .downcast_ref::<&str>()
+        .map(|s| s.to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "non-string panic payload".to_string())
+}
+
+/// Run `runner`, turning a panic into an error with its message, so a parser
+/// panic is reported with the start rule and the input like any other failure.
+fn guarded(
+    runner: &mut Runner,
+    parser: &mut LojbanParser,
+    input: &[u8],
+    rule: StartRule,
+) -> Result<Outcome, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| runner(parser, input, rule)))
+        .map_err(panic_message)
+}
+
+/// [`failure`] with a custom runner.
+pub fn failure_with(
+    runner: &mut Runner,
+    reused: &mut LojbanParser,
+    fresh: &mut LojbanParser,
+    input: &[u8],
+) -> Option<(Key, String)> {
     for rule in RULES {
-        let got = run(reused, input, rule);
-        let again = run(reused, input, rule);
+        let panicked = |message: String| {
+            let key = Key {
+                rule,
+                kind: Kind::Panic,
+            };
+            Some((key, format!("{rule:?}: parser panicked: {message}")))
+        };
+        let got = match guarded(runner, reused, input, rule) {
+            Ok(outcome) => outcome,
+            Err(message) => return panicked(message),
+        };
+        let again = match guarded(runner, reused, input, rule) {
+            Ok(outcome) => outcome,
+            Err(message) => return panicked(message),
+        };
         if got != again {
             let key = Key {
                 rule,
@@ -159,7 +208,10 @@ pub fn failure(
                 format!("{rule:?}: not deterministic: {got:?} vs {again:?}"),
             ));
         }
-        let baseline = run(fresh, input, rule);
+        let baseline = match guarded(runner, fresh, input, rule) {
+            Ok(outcome) => outcome,
+            Err(message) => return panicked(message),
+        };
         if let Err(e) = check_outcome(input, rule, &got, &baseline) {
             let key = Key {
                 rule,
