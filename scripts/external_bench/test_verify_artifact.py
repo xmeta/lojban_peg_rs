@@ -1,8 +1,9 @@
 import copy
 import json
 import unittest
+from unittest.mock import patch
 
-from run import NAMES, PROFILE
+from run import NAMES, PROFILE, report
 from verify_artifact import digest, verify
 
 
@@ -50,6 +51,9 @@ class ArtifactTests(unittest.TestCase):
             return files[path]
 
         verify(raw, revision, run_id, read_blob)
+        raw['environment']['utc'] = 'fixture'
+        with patch('verify_artifact.git_blob', read_blob):
+            self.assertIn('| simple |', report(raw))
         mutations = [
             lambda x: x["environment"].update(github_run_id="43"),
             lambda x: x["environment"].update(samples=1),
@@ -62,6 +66,7 @@ class ArtifactTests(unittest.TestCase):
             lambda x: x["cases"][0]["runs"]["peg"][0].update(samples_ns=[10]),
             lambda x: x["cases"][0]["runs"]["peg"][0].update(elapsed_ns=1),
             lambda x: x["cases"][0]["runs"]["peg"][0].update(status="reject"),
+            lambda x: x["cases"][0]["runs"]["peg"][1].update(status="reject"),
             lambda x: x["cases"][0]["runs"]["peg"][0].update(status="timeout"),
             lambda x: x["cases"][0]["runs"]["peg"][0].update(exit_code=1),
         ]
@@ -71,6 +76,9 @@ class ArtifactTests(unittest.TestCase):
                 mutate(corrupt)
                 with self.assertRaises(ValueError):
                     verify(corrupt, revision, run_id, read_blob)
+                if index != 0 and index != 1:
+                    with patch('verify_artifact.git_blob', read_blob), self.assertRaises((ValueError, AssertionError)):
+                        report(corrupt)
 
 
 if __name__ == "__main__":

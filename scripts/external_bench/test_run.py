@@ -4,7 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from run import HERE, NAMES, measure, percentile, report, summary, validate_payload, load_json
+from run import (HERE, NAMES, measure, percentile, render_verified, report,
+                 summary, validate_payload, load_json, check_resolution)
 
 
 class BenchmarkTests(unittest.TestCase):
@@ -48,13 +49,27 @@ class BenchmarkTests(unittest.TestCase):
             cases.append({"id": id_, "bytes": 1, "expected": expectation,
                           "runs": {n: [dict(s, status=status if n == "gencmu" else "accept")]
                                    for n in NAMES}})
-        md = report({"environment": {"utc": "test"}, "cases": cases,
+        md = render_verified({"environment": {"utc": "test"}, "cases": cases,
                      "implementations": {n: {"revision": n, "binary_bytes": 1}
                                          for n in NAMES}})
         timing = md.split("## Common-success p50 latency")[1]
         self.assertIn("| common |", timing)
         for id_ in ("truncated", "unadjudicated", "false-positive"):
             self.assertNotIn("| " + id_ + " |", timing)
+
+    def test_lock_resolution_rejects_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'source.lock'
+            harness = Path(tmp) / 'harness.lock'
+            original = ('[[package]]\nname="a"\nversion="1.0.0"\n'
+                        'source="registry+https://example.invalid"\nchecksum="abc"\n')
+            source.write_text(original)
+            harness.write_text(original + '\n[[package]]\nname="harness"\nversion="0.0.0"\n')
+            check_resolution(source, harness)
+            for bad in (original.replace('1.0.0', '1.0.1'), original.replace('abc', 'def')):
+                harness.write_text(bad)
+                with self.assertRaises(ValueError):
+                    check_resolution(source, harness)
 
     def test_process_failure_timeout_protocol_and_success(self):
         with tempfile.TemporaryDirectory() as tmp:

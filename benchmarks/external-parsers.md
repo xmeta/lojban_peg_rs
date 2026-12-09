@@ -16,7 +16,10 @@ the same UTF-8 text.
 
 The upstream code is obtained at pinned revisions in a temporary directory,
 not vendored. The original library sources and contract checks are unchanged;
-the adapters are compiled separately and linked to the Cargo library artifacts.
+each adapter is built in a separate Cargo workspace using path dependencies.
+Its lockfile is seeded from the pinned upstream lock, and every selected
+external package (source, name, version, checksum) must match that lock before
+the locked build. The upstream and resolved harness lock hashes are recorded.
 Both upstream projects have MIT licenses (jbotci also lists
 third-party notices); no upstream binaries, dictionaries, models or corpora
 are distributed by this harness. jbotci semantic analysis, LSP, dictionary

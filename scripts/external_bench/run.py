@@ -11,10 +11,12 @@ from pathlib import Path
 import random
 import resource
 import signal
+import shutil
 import statistics
 import subprocess
 import tempfile
 import time
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
@@ -64,6 +66,19 @@ def checkout(src, revision, dest):
         raise ValueError("checkout revision mismatch")
 
 
+def registry_entries(lock):
+    return {(p['name'], p['version'], p['source'], p.get('checksum'))
+            for p in tomllib.loads(Path(lock).read_text())['package'] if 'source' in p}
+
+
+def check_resolution(upstream_lock, harness_lock):
+    """A new harness root may change lockfile shape, never dependency versions."""
+    selected = registry_entries(harness_lock)
+    pinned = registry_entries(upstream_lock) if upstream_lock.exists() else set()
+    if not selected <= pinned:
+        raise ValueError(f"dependency resolution drift: {selected - pinned}")
+
+
 def build(work, pins):
     revision = capture(["git", "rev-parse", "HEAD"], ROOT)
     if capture(["git", "status", "--porcelain", "--untracked-files=no"], ROOT):
@@ -84,27 +99,45 @@ def build(work, pins):
         crate = (root / "crates/jbotci-syntax" if name == "jbotci"
                  else root / "lib/rust" if name == "gencmu" else root)
         workspace = root if name == "jbotci" else crate
-        # Keep upstream source trees untouched. In particular jbotci scans
-        # every example for its own contracts; our adapter is not its code.
+        # A separate Cargo workspace preserves upstream contract scanning and
+        # lets Cargo resolve transitive Rust/native linkage for the adapter.
         adapter = HERE / (name + ".rs")
         lock = workspace / "Cargo.lock"
-        if not lock.exists():
-            if name != "gencmu":
-                raise ValueError("missing upstream lockfile")
-            # This crate has no dependencies; lock only the package itself.
-            run(cargo + ["generate-lockfile", "--offline"], workspace, env)
+        if not lock.exists() and name != "gencmu":
+            raise ValueError("missing upstream lockfile")
         target = work / ("target-" + name)
-        args = cargo + ["build", "--locked", "--release", "--lib",
-                        "--target-dir", str(target), "--message-format=json-render-diagnostics"]
-        libraries = ["lojban_peg_rs" if name == "peg" else "gencmu"]
-        if name == "jbotci":
-            libraries = ["jbotci_syntax", "jbotci_morphology"]
-            for library in libraries:
-                args += ["-p", library.replace("_", "-")]
+        harness = work / ("harness-" + name)
+        harness.mkdir()
+        (harness / "src").mkdir()
+        shutil.copyfile(adapter, harness / "src/main.rs")
+        shutil.copyfile(HERE / "common.rs", harness / "src/common.rs")
+        dependencies = ({"jbotci-syntax": crate, "jbotci-morphology": root / "crates/jbotci-morphology"}
+                        if name == "jbotci" else {"lojban_peg_rs" if name == "peg" else "gencmu": crate})
+        manifest = ['[package]', 'name = "external_compare"', 'version = "0.0.0"',
+                    'edition = "2021"', 'publish = false', '', '[workspace]', '', '[dependencies]']
+        for package, path in dependencies.items():
+            manifest.append(f'{package} = {{ path = {json.dumps(str(path))} }}')
+        (harness / "Cargo.toml").write_text("\n".join(manifest) + "\n")
+        harness_lock = harness / "Cargo.lock"
+        if lock.exists():
+            shutil.copyfile(lock, harness_lock)
+        # Resolve the new root before building anything. Cargo may prune the
+        # upstream workspace lock, but every external package must match it.
+        metadata = json.loads(subprocess.check_output(
+            cargo + ["metadata", "--format-version=1"], cwd=harness, env=env, text=True))
+        check_resolution(lock, harness_lock)
+        for package in metadata['packages']:
+            if package['source'] is None:
+                path = Path(package['manifest_path']).resolve()
+                if not (path.is_relative_to(root.resolve()) or path.is_relative_to(harness.resolve())):
+                    raise ValueError(f"unexpected path dependency: {path}")
+        resolved_lock = sha(harness_lock)
+        args = cargo + ["build", "--locked", "--release", "--target-dir", str(target),
+                        "--message-format=json-render-diagnostics"]
+        libraries = [package.replace('-', '_') for package in dependencies]
         print("+", " ".join(args), flush=True)
-        messages = subprocess.check_output(args, cwd=workspace, env=env, text=True)
+        messages = subprocess.check_output(args, cwd=harness, env=env, text=True)
         externs = {}
-        native_paths = set()
         for line in messages.splitlines():
             msg = json.loads(line)
             if msg.get("reason") == "compiler-artifact":
@@ -115,24 +148,20 @@ def build(work, pins):
                             if lib in externs and externs[lib] != filename:
                                 raise ValueError(f"ambiguous library artifact: {lib}")
                             externs[lib] = filename
-            elif msg.get("reason") == "build-script-executed":
-                native_paths.update(msg.get("linked_paths", []))
             elif msg.get("reason") == "compiler-message":
                 print(msg["message"].get("rendered") or "", end="", flush=True)
         if set(externs) != set(libraries):
             raise ValueError(f"missing library artifacts: {set(libraries) - set(externs)}")
-        exe = target / "external_compare"
-        command = ["rustc", "+" + tool, "--edition=2021", "--crate-name", "external_compare",
-                   "-C", "opt-level=3", "-C", "lto=off", "-C", "codegen-units=16",
-                   "-C", "strip=symbols", "-L", f"dependency={target / 'release/deps'}"]
-        for lib, path in sorted(externs.items()):
-            command += ["--extern", f"{lib}={path}"]
-        for path in sorted(native_paths):
-            command += ["-L", path]
-        run(command + [str(adapter), "-o", str(exe)], workspace, env)
+        exe = target / "release/external_compare"
+        if sha(harness_lock) != resolved_lock:
+            raise ValueError("locked build changed harness lockfile")
+        if capture(["git", "status", "--porcelain", "--untracked-files=no"], root):
+            raise ValueError("upstream tracked source modified")
         result[name] = {
             "revision": rev, "source": "https://github.com/xmeta/lojban_peg_rs" if name == "peg" else src,
-            "lock_sha256": sha(lock), "binary_sha256": sha(exe),
+            "lock_sha256": resolved_lock,
+            "upstream_lock_sha256": sha(lock) if lock.exists() else None,
+            "binary_sha256": sha(exe),
             "binary_bytes": exe.stat().st_size, "path": str(exe),
             "adapter_sha256": sha(adapter),
             "library_sha256": {lib: sha(path) for lib, path in externs.items()},
@@ -221,7 +250,8 @@ def summary(rows):
     }
 
 
-def report(raw):
+def render_verified(raw):
+    """Internal formatter. Public rendering must call report(), not this helper."""
     lines = [
         "# External parser benchmark (pilot, Native AST API)",
         "",
@@ -279,6 +309,13 @@ def report(raw):
               "warmups and all samples. CLI startup is not the warm API timing.",
               "The pilot corpus is not a representative accuracy or completeness claim.", ""]
     return "\n".join(lines)
+
+
+def report(raw):
+    from verify_artifact import verify
+    verify(raw, raw['implementations']['peg']['revision'],
+           raw['environment']['github_run_id'], fixed_ci=False)
+    return render_verified(raw)
 
 
 def main():
@@ -341,10 +378,9 @@ def main():
                 print(case["id"], name, replica, row["status"], flush=True)
             write_json(args.output / "partial.json", raw)
         write_json(args.output / "raw.json", raw)
+        # Preserve complete raw observations even if the publication gate fails.
         (args.output / "external-parsers.md").write_text(report(raw), encoding="utf-8")
         (args.output / "partial.json").unlink()
-        if any(not any(row["status"] == "accept" for row in cases[0]["runs"][n]) for n in NAMES):
-            raise SystemExit("positive smoke case failed; inspect artifact, not a valid comparison")
 
 
 if __name__ == "__main__":

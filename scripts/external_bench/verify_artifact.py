@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from run import NAMES, PROFILE, ROOT, STATUSES, report, validate_payload
+from run import NAMES, PROFILE, ROOT, STATUSES, render_verified, validate_payload
 
 HEX = re.compile(r"[0-9a-f]{64}")
 REV = re.compile(r"[0-9a-f]{40}")
@@ -28,15 +28,23 @@ def git_blob(revision, name):
         ["git", "show", f"{revision}:scripts/external_bench/{name}"], cwd=ROOT)
 
 
-def verify(raw, revision, run_id, read_blob=git_blob):
+def verify(raw, revision, run_id, read_blob=None, fixed_ci=True):
+    if read_blob is None:
+        read_blob = git_blob
     check(bool(REV.fullmatch(revision)), "invalid revision")
     check(raw["schema"] == 1, "schema")
     env = raw["environment"]
-    check(env["github_run_id"] == str(run_id), "run id")
+    check(env["github_run_id"] == (None if run_id is None else str(run_id)), "run id")
+    for key in ("samples", "replicates", "memory_mib", "timeout_seconds_per_process"):
+        check(type(env[key]) is int and env[key] > 0, f"invalid {key}")
+    check(type(env['warmups']) is int and env['warmups'] >= 0, "invalid warmups")
+    check(type(env['seed']) is int, "invalid seed")
+    check(env['profile'] == PROFILE, "profile")
     for key, expected in {"samples": 40, "replicates": 3, "warmups": 3,
                           "memory_mib": 2048, "timeout_seconds_per_process": 15,
                           "seed": 51, "profile": PROFILE}.items():
-        check(env[key] == expected, f"unexpected {key}")
+        if fixed_ci:
+            check(env[key] == expected, f"unexpected {key}")
     for key, name in {"corpus_sha256": "corpus.json", "pins_sha256": "pins.json",
                       "common_sha256": "common.rs", "runner_sha256": "run.py"}.items():
         check(raw[key] == digest(read_blob(revision, name)), f"{key} mismatch")
@@ -88,8 +96,13 @@ def verify(raw, revision, run_id, read_blob=git_blob):
                           "failure exit code mismatch")
                 rss = row.get("peak_rss_kib")
                 check(rss is None or (type(rss) is int and rss > 0), "RSS")
-    check(all(all(r["status"] == "accept" for r in raw["cases"][0]["runs"][name])
-              for name in NAMES), "positive smoke case did not pass all replicates")
+    common = [case for case in raw['cases'] if case['expected'] == 'accept'
+              and all(all(row['status'] == 'accept' for row in case['runs'][name])
+                      for name in NAMES)]
+    smoke = [case for case in raw['cases'] if case['id'] == 'simple']
+    check(len(smoke) == 1 and smoke[0] in common,
+          "positive smoke case did not pass all replicates")
+    check(bool(common), "empty common-success set")
 
 
 def main():
@@ -101,7 +114,7 @@ def main():
     args = p.parse_args()
     raw = json.loads(args.raw.read_bytes())
     verify(raw, args.revision, args.run_id)
-    check(args.report.read_bytes() == report(raw).encode("utf-8"), "report differs from raw")
+    check(args.report.read_bytes() == render_verified(raw).encode("utf-8"), "report differs from raw")
     print("PASS: complete manifest, exact revision, all replicates, and reproduced report")
 
 
