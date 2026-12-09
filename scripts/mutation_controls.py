@@ -27,7 +27,7 @@ MUTANTS = [
                             .any(|&(long_sid, _)| long_sid == sid)""",
    ["prop_trie_classification_matches_peg_ordered_choice"]),
   ("#4 token cache survives generation wrap", "src/lib.rs",
-   "            self.tok_gen = 0;\n            self.tok_pos = -1;\n            self.tok_end = -1;\n            self.tok_selmao = 0;\n", "",
+   "            self.tok_gen = [0; TOK_SLOTS];\n            self.tok_pos = [-1; TOK_SLOTS];\n            self.tok_end = [-1; TOK_SLOTS];\n            self.tok_selmao = [0; TOK_SLOTS];\n", "",
    ["prop_token_classification_survives_no_generation_wrap", "prop_generation_wrap_never_revives_stale_results"]),
   ("#4 memo survives generation wrap", "src/lib.rs",
    "                slot.key = 0;\n", "",

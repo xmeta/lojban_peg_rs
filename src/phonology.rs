@@ -14,8 +14,9 @@ impl LojbanParser {
     /// 戻り値: `(selmao_id: 0=非該当 / 1..=121, end_pos)`
     #[inline(always)]
     pub(crate) fn classify_selmao(&mut self, s: &[u8], pos: i32) -> (u8, i32) {
-        if self.tok_gen == self.gen && self.tok_pos == pos {
-            return (self.tok_selmao, self.tok_end);
+        let t = pos as usize & (crate::TOK_SLOTS - 1);
+        if self.tok_gen[t] == self.gen && self.tok_pos[t] == pos {
+            return (self.tok_selmao[t], self.tok_end[t]);
         }
         self.classify_selmao_slow(s, pos)
     }
@@ -25,10 +26,11 @@ impl LojbanParser {
         let p = pos as usize;
         let len = s.len();
         if p >= len {
-            self.tok_gen = self.gen;
-            self.tok_pos = pos;
-            self.tok_selmao = 0;
-            self.tok_end = -1;
+            let t = p & (crate::TOK_SLOTS - 1);
+            self.tok_gen[t] = self.gen;
+            self.tok_pos[t] = pos;
+            self.tok_selmao[t] = 0;
+            self.tok_end[t] = -1;
             return (0, -1);
         }
         let b0 = s[p];
@@ -145,10 +147,11 @@ impl LojbanParser {
             }
         }
 
-        self.tok_gen = self.gen;
-        self.tok_pos = pos;
-        self.tok_selmao = res_sid;
-        self.tok_end = res_end;
+        let t = p & (crate::TOK_SLOTS - 1);
+        self.tok_gen[t] = self.gen;
+        self.tok_pos[t] = pos;
+        self.tok_selmao[t] = res_sid;
+        self.tok_end[t] = res_end;
         (res_sid, res_end)
     }
 

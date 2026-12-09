@@ -381,7 +381,7 @@ fn token_cache_is_invalidated_on_generation_wrap() {
     p.gen = LojbanParser::GEN_MAX;
     p.begin_generation();
     assert_eq!(p.gen, 1);
-    assert_ne!(p.tok_gen, p.gen);
+    assert!(p.tok_gen.iter().all(|&g| g != p.gen));
     let (new, end) = p.classify_selmao(b"klama", 0);
     assert_eq!((new, end), (0, -1));
 }

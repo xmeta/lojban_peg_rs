@@ -82,6 +82,10 @@ impl StartRule {
     }
 }
 
+/// selma'o 分類キャッシュのエントリ数（2 の冪）。
+pub(crate) const TOK_SLOTS: usize = 8;
+const _: () = assert!(TOK_SLOTS.is_power_of_two());
+
 /// AST イベントバッファの固定容量（`u32` 要素数 = 128 KiB）。
 pub const AST_CAP: usize = 32_768;
 /// 再帰循環ガード規則の既定最大ネスト数。
@@ -138,10 +142,12 @@ pub struct LojbanParser {
     pub(crate) last_bu: i32,
     pub(crate) last_guard: i32,
     pub(crate) last_zohu: i32,
-    pub(crate) tok_gen: u32,
-    pub(crate) tok_pos: i32,
-    pub(crate) tok_end: i32,
-    pub(crate) tok_selmao: u8,
+    /// selma'o 分類の小さな直接マップキャッシュ（位置の下位ビットで索引）。
+    /// 同じ位置の再分類の多くは 2〜4 回後の分類呼び出しで起きる。
+    pub(crate) tok_gen: [u32; TOK_SLOTS],
+    pub(crate) tok_pos: [i32; TOK_SLOTS],
+    pub(crate) tok_end: [i32; TOK_SLOTS],
+    pub(crate) tok_selmao: [u8; TOK_SLOTS],
     pub(crate) max_pos: i32,
     pub(crate) ast_mode: bool,
     pub(crate) ast_truncated: bool,
@@ -178,10 +184,10 @@ impl LojbanParser {
             last_bu: -1,
             last_guard: -1,
             last_zohu: -1,
-            tok_gen: 0,
-            tok_pos: -1,
-            tok_end: -1,
-            tok_selmao: 0,
+            tok_gen: [0; TOK_SLOTS],
+            tok_pos: [-1; TOK_SLOTS],
+            tok_end: [-1; TOK_SLOTS],
+            tok_selmao: [0; TOK_SLOTS],
             max_pos: 0,
             ast_mode: false,
             ast_truncated: false,
@@ -377,10 +383,10 @@ impl LojbanParser {
             for slot in self.cache.iter_mut() {
                 slot.key = 0;
             }
-            self.tok_gen = 0;
-            self.tok_pos = -1;
-            self.tok_end = -1;
-            self.tok_selmao = 0;
+            self.tok_gen = [0; TOK_SLOTS];
+            self.tok_pos = [-1; TOK_SLOTS];
+            self.tok_end = [-1; TOK_SLOTS];
+            self.tok_selmao = [0; TOK_SLOTS];
             self.gen = 1;
         }
         self.gen_base = self.gen << 10;
