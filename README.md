@@ -105,7 +105,11 @@ python3 scripts/build_playground.py
 # target/playground/lojban_peg_playground.html をブラウザで直接開く
 ```
 
-プレイグラウンドは解析をメインスレッドで同期実行します（`web/index.html` のような Worker・タイムアウトはありません）。
+プレイグラウンドの解析（エディタ・一括検証・ベンチマーク）は Web Worker で実行し、UI スレッドを止めません。Worker 本体は `web/index.html` と共通の `web/parser-worker.js` です（`op` 付きメッセージがプレイグラウンド用）。単一ファイル版はこのファイルを埋め込み、Blob Worker として起動します。Wasm はページで一度だけコンパイルし、Worker に渡します。
+
+- エディタ用と一括検証・ベンチマーク用で Worker を分けています。入力を続けても一括検証は中断されません。
+- 新しい入力は実行中の解析を取り消します（同期実行中の Wasm は止められないため、Worker を terminate して次の要求で作り直します）。古い応答は破棄します。
+- 時間上限はエディタ10秒、一括検証・ベンチマーク30秒です。超えると Worker を破棄し、`TIMEOUT` として文法エラーと区別して表示します。一括検証とベンチマークはボタンで中止できます。
 
 ### GitHub Pages（公開専用リポジトリ）
 

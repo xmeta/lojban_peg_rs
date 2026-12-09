@@ -205,3 +205,14 @@ Native・Wasmで通常解析とAST記録を比較した結果、および比較�
     - `AstParser` の連接の失敗時に途中のスタックを返すように変えると、状態付きテストの AstParser 版が失敗する。
     - PUSH/POP-EQ の本体の節を残すように変えると、注釈のテストが失敗する。
 - 標本検査であり、全入力での等価性の証明ではない。再帰上限付近の挙動、AST容量超過（`ast_truncated`）、`lojban_text` 以外の開始規則のASTは対象外。
+
+## Playground の Worker 隔離（#39、2026-12-09）
+
+- `web/playground.html` は Wasm を同期実行していたため、長時間の解析で UI が止まった。`web/parser-worker.js` に `op` 付きの要求（`init`・`info`・`analyze`・`batch`・`bench`）を追加し、プレイグラウンドの全解析を Worker に移した。`web/index.html` の既存プロトコル（`op` なし）は変更していない。
+- `analyze` は認識器の時間計測のあと、全体一致時だけ AST イベント列を Wasm メモリからコピーして転送する（Wasm メモリ自体は転送できない）。構文木・カッコ構造などの描画は従来どおりページ側で行う。
+- `ParserClient`（ページ側）は Worker 1 個につき同時に 1 要求とし、新しい要求・取消・時間上限では Worker を terminate して次の要求で再生成する。応答は要求 id で照合し、`init` の応答・未知の id・破棄済み Worker の応答を捨てる。
+- 単一ファイル版は `build_playground.py` が `parser-worker.js` を JSON 文字列として埋め込み（`</` はエスケープ）、Blob Worker で起動する。`file://` でも外部通信なしで動作することを Chromium で確認した。
+- 検査:
+  - `test_worker.mjs`（Node）: 実 Wasm で各 `op` の結果、AST 列の先頭・末尾、独立バッファへのコピー、容量超過、一括検証の4状態、未知 `op` のエラーと、その後のモジュールからの再インスタンス化（fetch しない）を確認。偽 Worker と偽タイマーで `ParserClient` の取消・時間上限・古い応答の破棄・Worker エラー・再生成を確認。
+  - `test_browser.py`（Chromium）: テストサーバだけが注入する無限ループ（先頭 `!`）で、UI のタイマーが進み続けること、新しい入力による取消と再生成、2秒に短縮した時間上限での `TIMEOUT` 表示と復帰、一括検証がエディタ入力で中断されないこと、中止ボタン、一括検証の時間上限、ベンチマークを確認。既存の HTTP 版・単一ファイル版の検査（外部リクエスト0件を含む）も通る。
+  - ミューテーション: 取消で terminate しない、時間上限なし、エディタと一括検証で Worker 共用、id 照合なし、破棄済み Worker の応答を受理、時間上限で terminate しない、モジュールを使わず fetch する、AST 列をコピーしない、の各変異でテストが失敗することを確認した。
