@@ -289,9 +289,9 @@ Native・Wasmで通常解析とAST記録を比較した結果、および比較�
 
 ## プロパティベーステストと不変条件
 
-- `src/prop_tests.rs`: 修正済みバグ（#3, #4, #7, #17, #18、ZOI/ZO、AST容量など）をそれぞれ性質として書き、依存なしの生成器と縮小器で検査する。各候補は新規状態から同一 seed の先行ケースを再生し、障害キー（assertion 位置と意味上の文脈）が一致した場合だけ採用する。元の検出は縮小前に記録し、入力は可逆 hex、再実行値は `LOJBAN_PROP_SEED`・`LOJBAN_PROP_SCALE`・`LOJBAN_PROP_REPLAY_BUDGET`（既定40,000ケース分）で報告する。予算内の最終再確認に成功した候補のみ報告し、最小性は主張しない。
+- `src/prop_tests.rs`: 修正済みバグ（#3, #4, #7, #17, #18、ZOI/ZO、負の位置での葉関数のパニック、AST容量など）をそれぞれ性質として書き、依存なしの生成器と縮小器で検査する。各候補は新規状態から同一 seed の先行ケースを再生し、障害キー（assertion 位置と意味上の文脈）が一致した場合だけ採用する。元の検出は縮小前に記録し、入力は可逆 hex、再実行値は `LOJBAN_PROP_SEED`・`LOJBAN_PROP_SCALE`・`LOJBAN_PROP_REPLAY_BUDGET`（既定40,000ケース分）で報告する。予算内の最終再確認に成功した候補のみ報告し、最小性は主張しない。
 - `src/invariant_tests.rs` と `docs/INVARIANTS.md`: 暗黙の不変条件の一覧。全数検査や構成上の検査で示したもの、反例を見つけたもの（INV-9, INV-11）を記録する。
 - `src/rule_contract_tests.rs`: 全 459 規則関数を直接呼び、位置・AST の事後条件を検査する（負の位置を含む全位置で違反・パニック 0）。かつて位置 −1 でパニックした 28 関数は、原因の葉関数 8 個が負の位置を拒否するよう修正したため、呼び出し側の静的検査は不要になった。
 - `src/kani_proofs.rs`: メモキー・世代・AST テープ・再帰ガード・ZOI 区切り語の Kani による証明（`cargo kani`）。
-- `scripts/mutation_controls.py`: 12個の変異の負の対照。無変異 baseline の全指定テスト成功と、変異後の正確な property failure を区別する判定器に変更した。統合 HEAD での全変異実行結果は CI で確認する。
+- `scripts/mutation_controls.py`: 13個の変異の負の対照（負の位置のガードを外す変異を含む）。無変異 baseline の全指定テスト成功と、変異後の正確な property failure を区別する判定器に変更した。統合 HEAD での全変異実行結果は CI で確認する。
 - `src/grammar.rs` の繰り返し部分はマクロと補助関数にまとめた。開発者は旧 HEAD で callgrind 命令数と Wasm サイズを報告した。統合 HEAD の同一条件の比較は未検証。

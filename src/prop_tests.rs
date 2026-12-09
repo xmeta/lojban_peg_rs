@@ -1521,3 +1521,87 @@ fn pruning_switch_is_observable_in_gate_state() {
     assert!(p.accepts("mi klama"));
     assert_eq!(p.last_guard, -1);
 }
+
+// ---------------------------------------------------------------------------
+// 負の位置（INV-15、葉の関数 8 個のパニック修正）
+// ---------------------------------------------------------------------------
+
+/// 任意の規則関数を任意の負の位置で呼んでもパニックせず負の値（失敗）を返し、AST・最遠位置を変えない。
+/// 位置 -1 では結果も -1。-1 以外の負の位置では -1 に正規化されない（R-3、下の反例テスト）。
+/// 以前は 28 関数が位置 -1 でパニックした（`phonology.rs` の葉 8 関数で `pos as usize` が巨大値になった）。
+/// 各ケースで全規則関数を呼ぶ。生成データの先頭 1 バイトが負の位置、残りが入力文。
+#[test]
+fn prop_rules_are_total_at_negative_positions() {
+    use crate::rule_contract_tests::RULES;
+    let gen = TextGen::new();
+    forall(
+        "rules_are_total_at_negative_positions",
+        300,
+        |rng| {
+            let mut v = vec![rng.below(256) as u8];
+            if rng.chance(30) {
+                let n = rng.range(0, 24);
+                v.extend((0..n).map(|_| rng.below(256) as u8));
+            } else {
+                v.extend(gen.text(rng, 6));
+            }
+            v
+        },
+        || {
+            let mut p = Box::new(LojbanParser::new());
+            move |data: &[u8]| {
+                let Some((&sel, s)) = data.split_first() else {
+                    return Ok(());
+                };
+                // 実際の解析で現れる負の位置は -1 だけなので、半分は -1 にする。
+                let pos = match sel {
+                    0..=127 => -1,
+                    128 => i32::MIN,
+                    b => -i32::from(b - 127),
+                };
+                for ast in [false, true] {
+                    // 実際の解析と同じ状態（世代・ゲート・キャッシュ）を作ってから単独で呼ぶ。
+                    p.parse_bytes(s, StartRule::LojbanText);
+                    for &(name, rule) in RULES {
+                        p.recursion_depth = 0;
+                        p.limit_error = None;
+                        p.ast_len = 0;
+                        p.ast_truncated = false;
+                        p.ast_mode = ast;
+                        let max_before = p.max_pos;
+                        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            rule(&mut p, s, pos)
+                        }));
+                        p.ast_mode = false;
+                        let Ok(r) = r else {
+                            *p = LojbanParser::new();
+                            ensure!(false, "{name} panicked at pos={pos}, ast={ast}");
+                            unreachable!();
+                        };
+                        ensure!(r < 0, "{name}(pos={pos}, ast={ast}) = {r}");
+                        if pos == -1 {
+                            ensure!(r == -1, "{name}(pos=-1, ast={ast}) = {r}");
+                        }
+                        ensure!(
+                            p.ast_len == 0 && !p.ast_truncated && p.max_pos == max_before,
+                            "{name}(pos={pos}, ast={ast}) changed AST or farthest position"
+                        );
+                    }
+                }
+                Ok(())
+            }
+        },
+    );
+}
+
+/// R-3（反証）：「負の位置で呼んだ規則関数は -1 を返す」は -1 以外の負の位置では成り立たない。
+/// 位置をそのまま返す規則がある（失敗であることは変わらない）。解析器は失敗を -1 でしか表さないため、
+/// 実際の解析に -1 以外の負の位置は現れない（入力長の上限、K11）。
+#[test]
+fn r3_negative_positions_other_than_minus_one_are_not_normalized() {
+    let mut p = Box::new(LojbanParser::new());
+    let s = b" aa";
+    p.parse_bytes(s, StartRule::LojbanText);
+    assert_eq!(p.r_CEhE_clause(s, -97), -97);
+    assert_eq!(p.r_CEhE_clause(s, -1), -1);
+}

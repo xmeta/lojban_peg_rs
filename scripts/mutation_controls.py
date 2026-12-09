@@ -16,6 +16,10 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MUTANTS = [
+  ("negative position reaches a leaf (r_glide)", "src/phonology.rs",
+   "    pub(crate) fn r_glide(&mut self, s: &[u8], pos: i32) -> i32 {\n        if pos < 0 {\n            return -1;\n        }\n",
+   "    pub(crate) fn r_glide(&mut self, s: &[u8], pos: i32) -> i32 {\n",
+   ["prop_rules_are_total_at_negative_positions"]),
   ("#18 vowel/h follower prefilter", "src/lib.rs",
    "(b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) =>",
    "(b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) && !suffix.first().is_some_and(|c| b\"aeiouhAEIOUH'\".contains(c)) =>",
