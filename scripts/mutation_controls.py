@@ -60,8 +60,8 @@ MUTANTS = [
    "        let res = self.r_lujvo_impl_recognize(s, pos);",
    ["prop_ast_is_transactional_well_formed_and_atomic"]),
   ("v1.0.2 ZO skips hesitation y before the quoted word", "src/grammar.rs",
-   "            let n6635 = self.r_initial_spaces(s, r6633);",
-   "            let n6635 = self.r_spaces(s, r6633);",
+   "            q6628 = optional!(self, s, q6628, r_initial_spaces);",
+   "            q6628 = optional!(self, s, q6628, r_spaces);",
    ["prop_zo_quotes_exactly_the_next_word"]),
 ]
 only = sys.argv[1:]

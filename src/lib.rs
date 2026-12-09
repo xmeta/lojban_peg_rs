@@ -291,6 +291,48 @@ impl LojbanParser {
         }
     }
 
+    /// 先読みの評価：AST を記録せず、AST 状態を必ず元に戻す。
+    #[inline(always)]
+    fn lookahead(&mut self, s: &[u8], pos: i32, e: impl Fn(&mut Self, &[u8], i32) -> i32) -> i32 {
+        let mark = self.ast_checkpoint();
+        let mode = self.ast_mode;
+        self.ast_mode = false;
+        let end = e(self, s, pos);
+        self.ast_mode = mode;
+        self.ast_restore(mark);
+        end
+    }
+
+    /// PEG の `&e`：成功すれば位置を進めずに成功する。
+    #[inline(always)]
+    pub(crate) fn and_ahead(
+        &mut self,
+        s: &[u8],
+        pos: i32,
+        e: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> i32 {
+        if self.lookahead(s, pos, e) >= 0 {
+            pos
+        } else {
+            -1
+        }
+    }
+
+    /// PEG の `!e`：失敗すれば位置を進めずに成功する。
+    #[inline(always)]
+    pub(crate) fn not_ahead(
+        &mut self,
+        s: &[u8],
+        pos: i32,
+        e: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> i32 {
+        if self.lookahead(s, pos, e) < 0 {
+            pos
+        } else {
+            -1
+        }
+    }
+
     /// 固定メモ化キャッシュのバイト容量を返す（32,768 バイト）。
     pub const fn memo_bytes(&self) -> usize {
         2048 * core::mem::size_of::<Slot>()
