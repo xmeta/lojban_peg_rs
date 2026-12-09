@@ -202,9 +202,9 @@ fn start_rule_names_and_memo_capacity() {
         assert_eq!(StartRule::from_id(rule as i32), Some(rule));
     }
     assert!(StartRule::from_name("typo").is_none());
-    #[cfg(not(feature = "compact-memo"))]
+    #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-packed")))]
     assert_eq!(p.memo_bytes(), 32 * 1024);
-    #[cfg(feature = "compact-memo")]
+    #[cfg(any(feature = "compact-memo", feature = "compact-memo-packed"))]
     assert_eq!(p.memo_bytes(), 24 * 1024);
     assert!(full(&mut p, b"klama", StartRule::Gismu));
     assert!(full(&mut p, b"klama", StartRule::Brivla));
@@ -1198,4 +1198,13 @@ fn memo_layout_preserves_full_keys_and_ast_policy() {
     p.begin_generation();
     assert_eq!(p.memo_key(other_pos, rule), other);
     assert_eq!(p.memo_get_pure(idx, other), None);
+}
+
+#[cfg(all(feature = "compact-memo-packed", not(feature = "compact-memo")))]
+#[test]
+fn packed_memo_slot_has_expected_layout() {
+    assert_eq!(core::mem::size_of::<super::Slot>(), 12);
+    assert_eq!(core::mem::align_of::<super::Slot>(), 4);
+    assert_eq!(core::mem::offset_of!(super::Slot, key), 0);
+    assert_eq!(core::mem::offset_of!(super::Slot, val), 8);
 }

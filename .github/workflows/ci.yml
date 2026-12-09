@@ -128,6 +128,10 @@ jobs:
   compact-memo-experiment:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [compact-memo, compact-memo-packed]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -136,18 +140,18 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
       - name: Compact native tests and lint
         run: |
-          cargo +stable test --release --locked --features compact-memo
-          cargo +stable clippy --release --all-targets --locked --features compact-memo -- -D warnings
+          cargo +stable test --release --locked --features ${{ matrix.layout }}
+          cargo +stable clippy --release --all-targets --locked --features ${{ matrix.layout }} -- -D warnings
       - name: Compact Wasm tests (both profiles)
         run: |
-          cargo +stable clippy --release --lib --locked --target wasm32-unknown-unknown --features compact-memo -- -D warnings
-          cargo +stable build --release --lib --locked --target wasm32-unknown-unknown --features compact-memo
+          cargo +stable clippy --release --lib --locked --target wasm32-unknown-unknown --features ${{ matrix.layout }} -- -D warnings
+          cargo +stable build --release --lib --locked --target wasm32-unknown-unknown --features ${{ matrix.layout }}
           node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 24576
-          cargo +stable build --profile wasm-size --lib --locked --target wasm32-unknown-unknown --features compact-memo
+          cargo +stable build --profile wasm-size --lib --locked --target wasm32-unknown-unknown --features ${{ matrix.layout }}
           node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm 24576
       - name: Same-revision default vs compact memory and timing (timings informational)
         run: |
-          python3 scripts/bench_parser.py --baseline HEAD --candidate HEAD --candidate-features compact-memo --require-identical --report "$RUNNER_TEMP/compact-memo.json"
+          python3 scripts/bench_parser.py --baseline HEAD --candidate HEAD --candidate-features ${{ matrix.layout }} --require-identical --report "$RUNNER_TEMP/compact-memo.json"
           python3 - <<'PY'
           import json, os, pathlib
           report = json.loads((pathlib.Path(os.environ["RUNNER_TEMP"]) / "compact-memo.json").read_text())
@@ -160,6 +164,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: compact-memo-comparison
+          name: compact-memo-comparison-${{ matrix.layout }}
           path: ${{ runner.temp }}/compact-memo.json
           if-no-files-found: ignore

@@ -20,6 +20,8 @@ audit-work = []
 # Experimental: same 2048 memo entries with separate aligned key/value arrays.
 # Keep the default 32 KiB layout until differential tests and benchmarks justify adoption.
 compact-memo = []
+# Alternative 12-byte interleaved slot. If both features are enabled, SoA wins.
+compact-memo-packed = []
 
 [dependencies]
 # Zero external dependencies (works completely offline, no allocator overhead on wasm32)

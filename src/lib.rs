@@ -1,7 +1,7 @@
 //! AOT コンパイル済みロジバン PEG パーサー（固定容量トランザクション AST 記録付き）。
 //!
 //! 475 規則の文法は `grammar/lojban.peg` に収録されています。外部クレートゼロ依存・
-//! `no_std` WebAssembly 対応で、標準32 KiB（実験機能 compact-memo では24 KiB）の
+//! `no_std` WebAssembly 対応で、標準32 KiB（省メモリ実験では24 KiB）の
 //! 固定メモ化キャッシュと 128 KiB AST バッファを使用します。
 
 #![cfg_attr(target_arch = "wasm32", no_std)]
@@ -21,11 +21,13 @@ use crate::tables::{CHAR_FLAGS, F_H, F_SPACE, F_VOWEL};
 
 #[cfg(not(feature = "compact-memo"))]
 #[derive(Clone, Copy)]
-#[repr(C, align(16))]
+#[cfg_attr(feature = "compact-memo-packed", repr(C, packed(4)))]
+#[cfg_attr(not(feature = "compact-memo-packed"), repr(C, align(16)))]
 struct Slot {
     // 上位 32 ビットに pos、下位 32 ビットに (gen << 10) | rule_id を格納し、1 回の u64 比較で判定する
     key: u64,
     val: i32,
+    #[cfg(not(feature = "compact-memo-packed"))]
     _pad: u32,
 }
 
@@ -34,6 +36,7 @@ impl Slot {
     const ZERO: Self = Self {
         key: 0,
         val: -1,
+        #[cfg(not(feature = "compact-memo-packed"))]
         _pad: 0,
     };
 }
@@ -219,6 +222,7 @@ impl LojbanParser {
         #[cfg(not(feature = "compact-memo"))]
         {
             // SAFETY: idx は CACHE_MASK (2047) でマスク済み
+            // Copy by value: never create a reference to the potentially unaligned key field.
             let slot = unsafe { *self.cache.get_unchecked(idx) };
             if slot.key == key && (!self.ast_mode || slot.val < 0) {
                 Some(slot.val)
@@ -243,6 +247,7 @@ impl LojbanParser {
         }
         #[cfg(not(feature = "compact-memo"))]
         {
+            // Copy by value: never create a reference to the potentially unaligned key field.
             let slot = unsafe { *self.cache.get_unchecked(idx) };
             if slot.key == key {
                 Some(slot.val)
@@ -262,11 +267,16 @@ impl LojbanParser {
         }
         #[cfg(not(feature = "compact-memo"))]
         unsafe {
-            *self.cache.get_unchecked_mut(idx) = Slot { key, val, _pad: 0 };
+            *self.cache.get_unchecked_mut(idx) = Slot {
+                key,
+                val,
+                #[cfg(not(feature = "compact-memo-packed"))]
+                _pad: 0,
+            };
         }
     }
 
-    /// 固定メモ化キャッシュのバイト容量を返す（標準32 KiB、compact-memo 24 KiB）。
+    /// 固定メモ化キャッシュのバイト容量を返す（標準32 KiB、省メモリ実験24 KiB）。
     pub const fn memo_bytes(&self) -> usize {
         #[cfg(feature = "compact-memo")]
         {
