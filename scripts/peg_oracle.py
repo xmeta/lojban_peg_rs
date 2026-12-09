@@ -258,6 +258,15 @@ class AstParser(Parser):
         self.ast_rules = ast_rules
         self.atomic = atomic
 
+    def rule(self, name, pos=0):
+        """End position only, as Parser.rule; see ast() for the nodes."""
+        return self.rule_state(name, pos, ())[0]
+
+    def ast(self, name, pos=0):
+        """(end, nodes) from an empty stack; nodes are () on failure."""
+        end, _stack, nodes = self.rule_state(name, pos, ())
+        return end, nodes
+
     def rule_state(self, name, pos, stack):
         annotation = self.grammar.annotations.get(name)
         if annotation and not self.stateful:
