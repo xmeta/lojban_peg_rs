@@ -8,6 +8,8 @@
 mod ast_names;
 mod grammar;
 mod phonology;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod prop_tests;
 mod tables;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
@@ -145,6 +147,12 @@ pub struct LojbanParser {
     pub(crate) ast_len: usize,
     pub(crate) recursion_depth: usize,
     pub(crate) recursion_limit: usize,
+    /// テスト専用：ゲート・FIRST 集合の枝刈りを全位置で無効化し、素の PEG 経路と比較する。
+    #[cfg(test)]
+    pub(crate) no_pruning: bool,
+    /// テスト専用：メモ化キャッシュの参照を無効化し、メモ化が意味を変えないことを検査する。
+    #[cfg(test)]
+    pub(crate) no_memo: bool,
     cache: [Slot; 2048],
     pub(crate) vy_cache: vy_cache::VyRunCache,
     pub(crate) ast_buf: [u32; AST_CAP],
@@ -179,6 +187,10 @@ impl LojbanParser {
             ast_len: 0,
             recursion_depth: 0,
             recursion_limit: DEFAULT_RECURSION_LIMIT,
+            #[cfg(test)]
+            no_pruning: false,
+            #[cfg(test)]
+            no_memo: false,
             cache: [Slot::ZERO; 2048],
             vy_cache: vy_cache::VyRunCache::new(),
             ast_buf: [0u32; AST_CAP],
@@ -198,6 +210,10 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn memo_get(&self, idx: usize, key: u64) -> Option<i32> {
+        #[cfg(test)]
+        if self.no_memo {
+            return None;
+        }
         // SAFETY: idx は CACHE_MASK (2047) でマスク済み
         let slot = unsafe { *self.cache.get_unchecked(idx) };
         if slot.key == key && (!self.ast_mode || slot.val < 0) {
@@ -210,6 +226,10 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn memo_get_pure(&self, idx: usize, key: u64) -> Option<i32> {
         // AST 副作用を持たない規則は AST モードでも成功・失敗ともに再利用できる
+        #[cfg(test)]
+        if self.no_memo {
+            return None;
+        }
         let slot = unsafe { *self.cache.get_unchecked(idx) };
         if slot.key == key {
             Some(slot.val)
@@ -499,6 +519,19 @@ impl LojbanParser {
         }
         if matches!(rule, StartRule::LojbanText) {
             self.scan_erasures(s);
+        }
+        #[cfg(test)]
+        if self.no_pruning {
+            // 全ゲートを「全位置に候補あり」とみなす（最も保守的な走査結果と同値）。
+            self.last_sa = i32::MAX;
+            self.last_si = i32::MAX;
+            self.last_su = i32::MAX;
+            self.last_bahe = i32::MAX;
+            self.last_pre = i32::MAX;
+            self.last_zei = i32::MAX;
+            self.last_bu = i32::MAX;
+            self.last_guard = i32::MAX;
+            self.last_zohu = i32::MAX;
         }
         self.ast_mode = record_ast;
         let res = match rule {
