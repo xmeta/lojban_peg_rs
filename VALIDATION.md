@@ -315,5 +315,5 @@ Native・Wasmで通常解析とAST記録を比較した結果、および比較�
 | AST 容量 | 成功時に溢れた AST を消さない | `prop_ast_is_transactional_well_formed_and_atomic`（変異あり） |
 | 本ブランチ | 位置 −1 で葉 8 関数がパニック | `prop_rules_are_total_at_negative_positions`、全規則の契約テスト（変異あり） |
 | 本ブランチ | 2 GiB 近い入力で位置が溢れる | Kani K11（全域の証明。約 2 GiB の入力が要るため実行テストは置かない） |
-| aad9d8e (#8), ab2f190, fcd5ec4 | Playground（Worker の取り消し・LIMIT 表示・VAU/VEhO 推定） | ブラウザーで動かす `test_browser.py`（Rust の性質ではない） |
+| aad9d8e (#8), ab2f190, fcd5ec4 | Playground（Worker の取り消し・LIMIT 表示・VAU/VEhO 推定） | `scripts/test_playground_props.mjs`（実 Chromium・Worker・Wasm）。ランダムな編集列の後に表示される判定は最後の入力のものだけ（#8）。ランダムな一括検証の各行が Wasm の判定と一致（ab2f190）。生成文で省略表示 `(vau)` と `(ve'o)` の数が、所有する構文の数から明示した終止詞の数を引いたものに等しい（fcd5ec4）。各修正を戻す変異 4 個を `scripts/playground_mutation_controls.py` が検出。`test_browser.py` の固定例も維持 |
 | 6594aa1, 87a571a | リリース手順・clippy 対応 | 実行時の挙動を変えない |

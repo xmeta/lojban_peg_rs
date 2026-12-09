@@ -103,6 +103,13 @@ jobs:
         run: python3 scripts/build_playground.py
       - name: Chromium Worker integration
         run: '"$RUNNER_TEMP/lojban-browser-venv/bin/python" scripts/test_browser.py'
+      - name: Playground property tests and their mutation controls
+        run: |
+          # Node Playwright of the same version reuses the Chromium installed above.
+          npm install --no-save --prefix "$RUNNER_TEMP/pw-node" playwright@1.51.0
+          export NODE_PATH="$RUNNER_TEMP/pw-node/node_modules"
+          node scripts/test_playground_props.mjs
+          python3 scripts/playground_mutation_controls.py
       - name: Baseline/current suffix-DP benchmark (timings informational)
         timeout-minutes: 5
         run: python3 scripts/bench_vy_cache.py
