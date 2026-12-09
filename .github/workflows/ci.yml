@@ -24,6 +24,14 @@ jobs:
           echo "64fd226222cf168ba743b464e6baecea69e1bb63f5204c1131bd4d3b6dd64fe7  benchmarks/memo-layouts-20261209/exact-ae77d88/raw.json.gz" | sha256sum -c -
           python3 scripts/summarize_memo_frontier.py benchmarks/memo-layouts-20261209/exact-ae77d88/raw.json.gz --output "$RUNNER_TEMP/memo-legacy-summary.json"
           cmp "$RUNNER_TEMP/memo-legacy-summary.json" benchmarks/memo-layouts-20261209/exact-ae77d88/summary.json
+          python3 scripts/test_summarize_memo_instructions.py
+          python3 scripts/test_pareto_median_bounds.py
+          echo "1c234510ced33aa7e5f2151dbb48a29612737f4ff7e4287540c0dbd5b8467287  benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz" | sha256sum -c -
+          echo "a8191571dc41dd372a138badab441c525397ce60c7b5c67763020feb7add32cb  benchmarks/memo-layouts-20261209/exact-dcae4b1/instructions.json.gz" | sha256sum -c -
+          python3 scripts/summarize_memo_frontier.py benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --output "$RUNNER_TEMP/memo-v2-summary.json"
+          cmp "$RUNNER_TEMP/memo-v2-summary.json" benchmarks/memo-layouts-20261209/exact-dcae4b1/timing-summary.json
+          python3 scripts/summarize_memo_instructions.py benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/instructions.json.gz --output "$RUNNER_TEMP/memo-v2-instructions.json"
+          cmp "$RUNNER_TEMP/memo-v2-instructions.json" benchmarks/memo-layouts-20261209/exact-dcae4b1/instructions-summary.json
       - name: Check generated selma'o tables
         run: python3 scripts/generate_selmao.py --check
       - name: Check generated phonology tables and independent PEG membership
