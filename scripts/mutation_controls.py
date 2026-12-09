@@ -8,7 +8,9 @@ catch it. Every mutant must be KILLED. Files are restored afterwards.
   python3 scripts/mutation_controls.py            # all mutants
   python3 scripts/mutation_controls.py "#17"      # mutants whose name contains #17
 """
+import json
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -64,23 +66,118 @@ MUTANTS = [
    "optional!(self, s, q6628, r_spaces)",
    ["prop_zo_quotes_exactly_the_next_word"]),
 ]
-only = sys.argv[1:]
-survivors = 0
-for name, path, old, new, tests in MUTANTS:
-    if only and not any(o in name for o in only): continue
-    f = ROOT / path
-    orig = f.read_text()
-    assert orig.count(old) == 1, (name, orig.count(old))
-    f.write_text(orig.replace(old, new))
+
+
+def classify(test, code, out):
+    """Only an identified property failure in one completed test is a kill."""
+    name = f"prop_tests::{test}"
+    summary = re.findall(r"^test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; (\d+) measured;", out, re.M)
+    status = re.findall(rf"^test {re.escape(name)} \.\.\. (ok|FAILED)$", out, re.M)
+    marker = f"property {chr(96)}{test.removeprefix('prop_')}{chr(96)} failed"
+    panic = re.search(rf"^thread '{re.escape(name)}'(?: \(\d+\))? panicked at (?:.*[/\\])?src[/\\]prop_tests\.rs:\d+:\d+:\n{re.escape(marker)}(?: |\n|$)", out, re.M)
+    if code == 0 and summary == [("ok", "1", "0", "0", "0")] and status == ["ok"]:
+        return "PASSED"
+    if code == 101 and summary == [("FAILED", "0", "1", "0", "0")] and status == ["FAILED"] and panic:
+        return "PROPERTY-FAILED"
+    return "INFRA-ERROR"
+
+
+def self_test():
+    name = "prop_example"
+    full = "prop_tests::prop_example"
+    marker = "property " + chr(96) + "example" + chr(96)
+    ok = f"running 1 test\ntest {full} ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out;\n"
+    failed = f"running 1 test\ntest {full} ... FAILED\nthread '{full}' (123) panicked at src/prop_tests.rs:139:13:\n{marker} failed (case 0)\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out;\n"
+    fixtures = [
+        (0, ok, "PASSED"),
+        (101, failed, "PROPERTY-FAILED"),
+        (0, ok.replace("1 passed", "0 passed"), "INFRA-ERROR"),
+        (101, "error: could not compile crate", "INFRA-ERROR"),
+        (101, failed.replace(marker + " failed", "unexpected panic"), "INFRA-ERROR"),
+        (101, failed.replace(marker, marker.replace("example", "other")), "INFRA-ERROR"),
+        (101, failed.replace("src/prop_tests.rs", "src/lib.rs"), "INFRA-ERROR"),
+        (-9, failed, "INFRA-ERROR"),
+        (101, failed.split("test result:")[0], "INFRA-ERROR"),
+        (101, failed.replace("1 failed", "2 failed"), "INFRA-ERROR"),
+        (101, failed.replace(f"test {full}", "test another"), "INFRA-ERROR"),
+        (0, failed, "INFRA-ERROR"),
+    ]
+    for code, out, expected in fixtures:
+        actual = classify(name, code, out)
+        if actual != expected:
+            raise AssertionError((code, out, expected, actual))
+    print(f"classifier: {len(fixtures)}/{len(fixtures)} cases passed")
+
+
+def run(args):
+    return subprocess.run(args, cwd=ROOT, capture_output=True, text=True,
+                          errors="replace", timeout=1200)
+
+
+def build():
+    result = run(["cargo", "test", "--release", "--lib", "--no-run", "--message-format=json"])
+    if result.returncode != 0:
+        raise RuntimeError(f"BUILD-ERROR: {result.stdout}\n{result.stderr}")
+    executables = set()
+    for line in result.stdout.splitlines():
+        event = json.loads(line)
+        target = event.get("target", {})
+        if (event.get("reason") == "compiler-artifact" and event.get("profile", {}).get("test")
+                and target.get("name") == "lojban_peg_rs"
+                and pathlib.Path(target.get("src_path", "")).name == "lib.rs"
+                and event.get("executable")):
+            executables.add(event["executable"])
+    if len(executables) != 1:
+        raise RuntimeError(f"expected exactly one library test binary: {executables}")
+    return executables.pop()
+
+
+def check(binary, test):
+    result = run([binary, "--exact", f"prop_tests::{test}", "--test-threads=1", "--color", "never"])
+    out = result.stdout + result.stderr
+    state = classify(test, result.returncode, out)
+    if state == "INFRA-ERROR":
+        raise RuntimeError(f"{state}: {test}\n{out}")
+    print(f"  {test}: {state}", flush=True)
+    if state == "PROPERTY-FAILED":
+        print(out, flush=True)
+    return state
+
+
+def main(only):
+    selected = [m for m in MUTANTS if not only or any(o in m[0] for o in only)]
+    if not selected:
+        raise RuntimeError("no mutants matched the filter")
+    baseline = build()
+    for test in sorted({test for m in selected for test in m[4]}):
+        if check(baseline, test) != "PASSED":
+            raise RuntimeError(f"BASELINE-FAILED: {test}")
+    failed = 0
+    for name, path, old, new, tests in selected:
+        f = ROOT / path
+        orig = f.read_bytes()
+        old, new = old.encode(), new.encode()
+        if orig.count(old) != 1:
+            raise RuntimeError(f"mutation anchor count != 1: {name}")
+        try:
+            f.write_bytes(orig.replace(old, new))
+            binary = build()
+            results = [check(binary, test) for test in tests]
+            killed = "PROPERTY-FAILED" in results
+            failed += not killed
+            print(f"{'KILLED' if killed else 'SURVIVED'}: {name}", flush=True)
+        finally:
+            f.write_bytes(orig)
+    print(f"{len(selected) - failed}/{len(selected)} mutants killed", flush=True)
+    return int(bool(failed))
+
+
+if __name__ == "__main__":
     try:
-        r = subprocess.run(["cargo", "test", "--release", "--lib", "-q", "--"] + tests,
-                           cwd=ROOT, capture_output=True, text=True, timeout=1200)
-        out = r.stdout + r.stderr
-        killed = r.returncode != 0 and "error[" not in out
-        detail = [l for l in out.splitlines() if "minimal:" in l or "reason:" in l or "error[" in l][:3]
-        survivors += not killed
-        print(f"{'KILLED' if killed else 'SURVIVED' if r.returncode == 0 else 'BUILD-ERROR'}: {name}")
-        for d in detail: print("    ", d.strip()[:200])
-    finally:
-        f.write_text(orig)
-sys.exit(1 if survivors else 0)
+        if sys.argv[1:] == ["--self-test"]:
+            self_test()
+        else:
+            sys.exit(main(sys.argv[1:]))
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
+        print(f"VALIDATION-ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)
