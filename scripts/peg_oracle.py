@@ -245,6 +245,114 @@ class Parser:
                 pos, state = end, next_state
         raise AssertionError(kind)
 
+class AstParser(Parser):
+    """Stateful parser that also builds AST nodes, independently of Rust.
+
+    Each successful rule in `ast_rules` yields (name, start, end, children);
+    rules in `atomic` yield leaves without children. Predicates and the
+    bodies of PUSH/POP-EQ rules record nothing, failed alternatives discard
+    their nodes, and memo entries keep the nodes with the result.
+    """
+    def __init__(self, grammar, value, ast_rules, atomic, stateful=True):
+        super().__init__(grammar, value, stateful)
+        self.ast_rules = ast_rules
+        self.atomic = atomic
+
+    def rule(self, name, pos=0):
+        """End position only, as Parser.rule; see ast() for the nodes."""
+        return self.rule_state(name, pos, ())[0]
+
+    def ast(self, name, pos=0):
+        """(end, nodes) from an empty stack; nodes are () on failure."""
+        end, _stack, nodes = self.rule_state(name, pos, ())
+        return end, nodes
+
+    def rule_state(self, name, pos, stack):
+        annotation = self.grammar.annotations.get(name)
+        if annotation and not self.stateful:
+            raise Unsupported(f"stateful PEG annotation: {name}")
+        key = (name, pos, stack)
+        if key in self.memo:
+            return self.memo[key]
+        if (name, pos) in self.active:
+            raise Unsupported(f"left recursion: {name}@{pos}")
+        self.active.add((name, pos))
+        try:
+            node = self.grammar.rules[name]
+            if annotation in ("PUSH", "POP-EQ"):
+                end, st = self.annotated(annotation, name, node, pos, stack)
+                kids = ()
+            else:
+                end, st, kids = self.eval3(node, pos, stack)
+            if end != FAIL and name in self.ast_rules:
+                kids = ((name, pos, end, () if name in self.atomic else kids),)
+            result = (end, st, kids if end != FAIL else ())
+            self.memo[key] = result
+            return result
+        finally:
+            self.active.remove((name, pos))
+
+    def eval(self, node, pos, stack):  # used by annotated(): no AST inside
+        end, st, _ = self.eval3(node, pos, stack)
+        return end, st
+
+    def eval3(self, node, pos, stack):
+        kind, data = node
+        if kind == "ref":
+            return self.rule_state(data, pos, stack)
+        if kind == "class":
+            return (pos+1 if pos < len(self.value) and self.value[pos] in data else FAIL), stack, ()
+        if kind == "any":
+            return (pos+1 if pos < len(self.value) else FAIL), stack, ()
+        if kind == "seq":
+            st, kids = stack, ()
+            for child in data:
+                pos, st, k = self.eval3(child, pos, st)
+                if pos == FAIL:
+                    return FAIL, stack, ()
+                kids += k
+            return pos, st, kids
+        if kind == "choice":
+            for child in data:
+                end, st, k = self.eval3(child, pos, stack)
+                if end != FAIL:
+                    return end, st, k
+            return FAIL, stack, ()
+        if kind == "&":
+            return (pos if self.eval3(data, pos, stack)[0] != FAIL else FAIL), stack, ()
+        if kind == "!":
+            return (pos if self.eval3(data, pos, stack)[0] == FAIL else FAIL), stack, ()
+        if kind == "?":
+            end, st, k = self.eval3(data, pos, stack)
+            return (pos, stack, ()) if end == FAIL else (end, st, k)
+        if kind in ("*", "+"):
+            count, st, kids = 0, stack, ()
+            while True:
+                end, nst, k = self.eval3(data, pos, st)
+                if end == FAIL:
+                    return (pos, st, kids) if count or kind == "*" else (FAIL, stack, ())
+                if end <= pos:
+                    raise Unsupported("non-progressing PEG repetition")
+                count += 1
+                pos, st, kids = end, nst, kids + k
+        raise AssertionError(kind)
+
+def ast_atomic_rules(source):
+    """Rules named in the grammar's "# AST atomic rules:" comment."""
+    match = re.search(r"#\s*AST atomic rules:\s*([^.]*)\.", source)
+    if not match:
+        raise ValueError("missing AST atomic rules comment")
+    return frozenset(name for name in re.split(r"[\s,#]+", match.group(1)) if name)
+
+def ast_events(nodes, ids, out=None):
+    """Flatten AST nodes to the Rust layout: (id << 1 | exit, position) pairs."""
+    out = [] if out is None else out
+    for name, start, end, children in nodes:
+        out += [ids[name] << 1, start]
+        ast_events(children, ids, out)
+        out += [(ids[name] << 1) | 1, end]
+    return out
+
 def lexical_rules(grammar):
     result = []
     for name, node in grammar.rules.items():

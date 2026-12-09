@@ -5,19 +5,26 @@ The Rust parser (public `lojban_text` start rule, plain and AST modes) and
 `peg_oracle.py` evaluate `lojban_text <- text EOF` on the same seeded corpus:
 random word sequences, construct templates and ZOI/LA'O quotations. The
 interpreter evaluates the ZOI delimiter annotations in its opt-in stateful
-mode; any `Unsupported` result is a failure. This is a sampled check, not a proof of equivalence on all inputs.
+mode; any `Unsupported` result is a failure. For every input the PEG accepts,
+the complete AST event sequence is compared as well: the interpreter builds
+nodes for the rules of the public table in src/ast_names.rs, with the grammar's
+atomic rules and selma'o words as leaves. This is a sampled check, not a proof
+of equivalence on all inputs.
 
   python3 scripts/audit_text_peg.py
   python3 scripts/audit_text_peg.py --self-test   # negative control
 """
 import argparse
+import json
 import pathlib
+import re
 import random
 import subprocess
 import sys
 import tempfile
 from differential_audit import compile_runner
-from peg_oracle import Grammar, Unsupported, lexical_words
+from peg_oracle import (AstParser, Grammar, Unsupported, ast_atomic_rules, ast_events,
+                        lexical_rules, lexical_words)
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BRIVLA = ("klama", "gerku", "blanu", "zarci", "prenu", "viska", "cadzu", "tavla",
@@ -144,20 +151,50 @@ def quote_kind(case):
     return ("la'o" if b"la'o" in words else "zoi" if b"zoi" in words else "other")
 
 
-def compare(grammar, cases, outputs):
-    differences, accepted, verdicts = [], 0, {}
-    for case, (plain, plain_limit, ast, ast_limit, truncated, _events) in zip(cases, outputs):
+class AstSpec:
+    """Rules recorded in the AST (public ID table) and which of them are leaves."""
+    def __init__(self, grammar, source):
+        names = re.findall(r'^\s+"([^"]+)",',
+                           (ROOT / "src/ast_names.rs").read_text(encoding="utf-8"), re.M)
+        if len(names) != 187 or names != sorted(names):
+            raise RuntimeError("unexpected AST rule table")
+        self.ids = {name: i for i, name in enumerate(names)}
+        self.rules = set(names)
+        self.atomic = set(ast_atomic_rules(source)) | (set(lexical_rules(grammar)) & self.rules)
+        if not self.atomic <= self.rules or self.rules - set(grammar.rules):
+            raise RuntimeError("AST rules missing from the grammar")
+
+
+def decode(events, names):
+    return [(names[events[i] >> 1], "exit" if events[i] & 1 else "enter", events[i + 1])
+            for i in range(0, len(events), 2)]
+
+
+def compare(grammar, cases, outputs, spec):
+    differences, accepted, verdicts, ast_checked = [], 0, {}, 0
+    names = sorted(spec.ids, key=spec.ids.get)
+    for case, (plain, plain_limit, ast, ast_limit, truncated, events) in zip(cases, outputs):
         try:
-            peg = grammar.parser(case, stateful=True).rule("lojban_text")
+            parser = AstParser(grammar, case, spec.rules, spec.atomic)
+            peg, _stack, nodes = parser.rule_state("lojban_text", 0, ())
         except Unsupported as error:
             raise RuntimeError(f"PEG interpreter cannot evaluate {case!r}: {error}") from error
         expected = str(peg if peg >= 0 else -1)
         actual = (plain, plain_limit, ast, ast_limit, truncated)
         if actual != (expected, "None", expected, "None", "false"):
             differences.append((case, actual, expected))
+        elif peg >= 0:
+            ast_checked += 1
+            rust_events, peg_events = json.loads(events), ast_events(nodes, spec.ids)
+            if rust_events != peg_events:
+                rust_seq, peg_seq = decode(rust_events, names), decode(peg_events, names)
+                at = next((i for i, (r, q) in enumerate(zip(rust_seq, peg_seq)) if r != q),
+                          min(len(rust_seq), len(peg_seq)))
+                differences.append((case, f"AST event {at}: {rust_seq[max(0, at-2):at+3]}",
+                                    f"{peg_seq[max(0, at-2):at+3]}"))
         accepted += peg >= 0
         verdicts[case] = peg >= 0
-    return differences, accepted, verdicts
+    return differences, accepted, verdicts, ast_checked
 
 
 def positive_int(value):
@@ -172,24 +209,32 @@ def main():
     ap.add_argument("--cases", type=positive_int, default=6000)
     ap.add_argument("--seed", type=int, default=20261208)
     ap.add_argument("--self-test", action="store_true",
-                    help="mutate the PEG (CU_clause, ZOI POP-EQ) and require differences")
+                    help="mutate the PEG and the AST rule set; require differences")
     args = ap.parse_args()
     sys.setrecursionlimit(100000)
-    grammar = Grammar((ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"))
+    source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
+    grammar = Grammar(source)
+    spec = AstSpec(grammar, source)
     cases = corpus(grammar, args.cases, args.seed)
     outputs = run_rust(cases)
     if args.self_test:
-        # Each mutation must be detected: a syntax rule, and the ZOI delimiter
-        # check (POP-EQ dropped, so any closing word ends the quotation).
+        # Each mutation must be detected: a syntax rule, the ZOI delimiter
+        # check (POP-EQ dropped, so any closing word ends the quotation), a
+        # rule left out of the AST, and an atomic rule given children.
         failed = False
         for label, mutate in (
                 ("CU_clause never matches",
-                 lambda g: g.rules.__setitem__("CU_clause", ("class", frozenset()))),
+                 lambda g, a: g.rules.__setitem__("CU_clause", ("class", frozenset()))),
                 ("zoi_close without POP-EQ",
-                 lambda g: g.annotations.pop("zoi_close"))):
-            mutated = Grammar((ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"))
-            mutate(mutated)
-            differences, accepted, _ = compare(mutated, cases, outputs)
+                 lambda g, a: g.annotations.pop("zoi_close")),
+                ("sumti not recorded in the AST",
+                 lambda g, a: a.rules.discard("sumti")),
+                ("lujvo not atomic",
+                 lambda g, a: a.atomic.discard("lujvo"))):
+            mutated = Grammar(source)
+            mutated_spec = AstSpec(mutated, source)
+            mutate(mutated, mutated_spec)
+            differences, accepted, _, _ = compare(mutated, cases, outputs, mutated_spec)
             for case, actual, expected in differences[:3]:
                 print(f"{case!r}\n  rust: {actual}\n  peg: {expected}")
             print(f"{label}: {len(cases)} cases; {accepted} accepted by PEG; "
@@ -201,11 +246,11 @@ def main():
             return 1
         print("negative controls detected every mutated PEG")
         return 0
-    differences, accepted, verdicts = compare(grammar, cases, outputs)
+    differences, accepted, verdicts, ast_checked = compare(grammar, cases, outputs, spec)
     for case, actual, expected in differences[:30]:
         print(f"{case!r}\n  rust (plain, limit, ast, limit, truncated): {actual}\n  peg: {expected}")
     print(f"lojban_text: {len(cases)} cases; {accepted} accepted by PEG; "
-          f"{len(differences)} differences")
+          f"{len(differences)} differences; AST events compared for {ast_checked}")
     for kind in ("zoi", "la'o"):
         subset = [case for case in cases if quote_kind(case) == kind]
         print(f"  containing {kind.upper()}: {len(subset)} cases; "

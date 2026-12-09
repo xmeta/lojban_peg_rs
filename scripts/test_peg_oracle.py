@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
-from peg_oracle import Grammar, Unsupported, lexical_rules, lexical_words
+from peg_oracle import (AstParser, Grammar, Unsupported, ast_atomic_rules, ast_events,
+                        lexical_rules, lexical_words)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -47,8 +48,19 @@ class PegSemantics(unittest.TestCase):
             "zw <- ![b] ![b] #: PUSH\n"
             "lr <- zw lr / [a]\n"
             "bad <- [a] #: PUSH\n")
+        # Both evaluators must agree on the stateful semantics; AstParser has
+        # its own rule_state/eval, so every check runs against it as well.
+        factories = (("Parser", lambda text: g.parser(text, stateful=True)),
+                     ("AstParser", lambda text: AstParser(g, text, set(g.rules), set())))
+        for label, make in factories:
+            with self.subTest(label):
+                self.check_stateful(g, make)
+        with self.assertRaises(Unsupported):
+            g.parser(b"ab x ab").rule("s")
+
+    def check_stateful(self, g, make):
         def run(rule, text):
-            return g.parser(text.encode(), stateful=True).rule(rule)
+            return make(text.encode()).rule(rule)
         self.assertEqual(run("s", "ab x ab"), 7)
         self.assertEqual(run("s", "ab ab"), 5)
         self.assertEqual(run("s", "ab x ba"), -1)
@@ -68,26 +80,115 @@ class PegSemantics(unittest.TestCase):
         self.assertEqual(run("vc", "ab ab"), -1)
         self.assertEqual(run("tc", "ab "), -1)
         self.assertEqual(run("rc", "ab ab"), -1)
-        parser = g.parser(b"ab x ab", stateful=True)
-        self.assertEqual(parser.rule_state("o", 0, ()), (3, (b"ab",)))
-        self.assertEqual(parser.rule_state("f", 0, ()), (-1, ()))
-        self.assertEqual(parser.rule_state("s", 0, ()), (7, ()))
+        parser = make(b"ab x ab")
+        self.assertEqual(parser.rule_state("o", 0, ())[:2], (3, (b"ab",)))
+        self.assertEqual(parser.rule_state("f", 0, ())[:2], (-1, ()))
+        self.assertEqual(parser.rule_state("s", 0, ())[:2], (7, ()))
         # Same rule and position, different stacks: memo entries are distinct
         # and a memo hit returns the stack recorded for that key.
-        parser = g.parser(b"ab", stateful=True)
-        self.assertEqual(parser.rule_state("c", 0, (b"ab",)), (2, ()))
-        self.assertEqual(parser.rule_state("c", 0, ()), (-1, ()))
-        self.assertEqual(parser.rule_state("c", 0, (b"ba",)), (-1, (b"ba",)))
-        self.assertEqual(parser.rule_state("c", 0, (b"x", b"ab")), (2, (b"x",)))
-        self.assertEqual(parser.rule_state("c", 0, (b"ab",)), (2, ()))
+        parser = make(b"ab")
+        self.assertEqual(parser.rule_state("c", 0, (b"ab",))[:2], (2, ()))
+        self.assertEqual(parser.rule_state("c", 0, ())[:2], (-1, ()))
+        self.assertEqual(parser.rule_state("c", 0, (b"ba",))[:2], (-1, (b"ba",)))
+        self.assertEqual(parser.rule_state("c", 0, (b"x", b"ab"))[:2], (2, (b"x",)))
+        self.assertEqual(parser.rule_state("c", 0, (b"ab",))[:2], (2, ()))
         # A zero-width PUSH makes left recursion change the stack on every
         # entry; it is rejected rather than recursing without bound.
         with self.assertRaisesRegex(Unsupported, "left recursion"):
             run("lr", "a")
         with self.assertRaises(Unsupported):
             run("bad", "a")
+
+    def test_ast_nodes(self):
+        g = Grammar(
+            "s <- a (b / c) &d e? !.\n"
+            "a <- w [ ]\nw <- [x]+\n"
+            "b <- w [!]\nc <- w [?]\n"
+            "d <- w\ne <- w\n"
+            "t <- a a\n")
+        record = {"s", "a", "w", "b", "c", "d", "e", "t"}
+        def nodes(rule, text, atomic=frozenset({"w"})):
+            parser = AstParser(g, text.encode(), record, atomic)
+            return parser.rule_state(rule, 0, ())
+        # b fails after w matched: its nodes are discarded; the lookahead
+        # &d records nothing; w is atomic, so a leaf without children.
+        end, stack, tree = nodes("s", "xx x?xxx")
+        self.assertEqual((end, stack), (8, ()))
+        self.assertEqual(tree, (("s", 0, 8, (
+            ("a", 0, 3, (("w", 0, 2, ()),)),
+            ("c", 3, 5, (("w", 3, 4, ()),)),
+            ("e", 5, 8, (("w", 5, 8, ()),)))),))
+        # Rules outside the record set are transparent; children of a
+        # non-atomic rule are kept.
+        end, _, tree = nodes("a", "x ", atomic=frozenset())
+        self.assertEqual(tree, (("a", 0, 2, (("w", 0, 1, ()),)),))
+        # Memo hits return the same nodes as the first evaluation.
+        parser = AstParser(g, b"x x ", record, {"w"})
+        first = parser.rule_state("a", 0, ())
+        self.assertEqual(parser.rule_state("a", 0, ()), first)
+        self.assertEqual(parser.rule_state("t", 0, ())[2][0][3][0], first[2][0])
+        self.assertEqual(nodes("s", "xx x")[0], -1)
+        self.assertEqual(nodes("s", "xx x")[2], ())
+        ids = {"a": 0, "s": 1, "w": 2}
+        self.assertEqual(ast_events((("s", 0, 2, (("a", 0, 2, (("w", 0, 1, ()),)),)),), ids),
+                         [2, 0, 0, 0, 4, 0, 5, 1, 1, 2, 3, 2])
+
+    def test_ast_record_set_and_annotations(self):
+        g = Grammar("top <- mid [y]\nmid <- leaf leaf\nleaf <- [x]\n")
+        def tree(record, atomic):
+            return AstParser(g, b"xxy", record, atomic).ast("top")
+        # mid is not recorded: its recorded children attach to top.
+        self.assertEqual(tree({"top", "leaf"}, set()),
+                         (3, (("top", 0, 3, (("leaf", 0, 1, ()), ("leaf", 1, 2, ()))),)))
+        # Recorded and non-atomic: a level of its own.
+        self.assertEqual(tree({"top", "mid", "leaf"}, set()),
+                         (3, (("top", 0, 3, (("mid", 0, 2, (("leaf", 0, 1, ()),
+                                                             ("leaf", 1, 2, ()))),)),)))
+        # Atomic: a leaf even though its body has recorded rules.
+        self.assertEqual(tree({"top", "mid", "leaf"}, {"mid"}),
+                         (3, (("top", 0, 3, (("mid", 0, 2, ()),)),)))
+        self.assertEqual(tree({"top", "leaf"}, {"top"}), (3, (("top", 0, 3, ()),)))
+        self.assertEqual(AstParser(g, b"xx", {"top", "leaf"}, set()).ast("top"), (-1, ()))
+        # The rule() API returns the end position, as Parser.rule does.
+        self.assertEqual(AstParser(g, b"xxy", {"top"}, set()).rule("top"), 3)
+        self.assertEqual(AstParser(g, b"xy", {"top"}, set()).rule("top"), -1)
         with self.assertRaises(Unsupported):
-            g.parser(b"ab x ab").rule("s")
+            AstParser(Grammar("s <- s"), b"a", {"s"}, set()).rule("s")
+
+        # PUSH/POP-EQ bodies record nothing; a PEEK-DIFF body is ordinary.
+        z = Grammar(
+            "word <- [ab]+\nsp <- [ ]\n"
+            "o <- word sp #: PUSH\n"
+            "w <- !c [x]+ sp #: PEEK-DIFF\n"
+            "c <- word sp? #: POP-EQ\n"
+            "s <- o w* c !.\n"
+            "q <- &(o w c) o w c\n")
+        record = set(z.rules)
+        self.assertEqual(AstParser(z, b"ab x ab", record, set()).ast("s"),
+                         (7, (("s", 0, 7, (("o", 0, 3, ()), ("w", 3, 5, (("sp", 4, 5, ()),)),
+                                           ("c", 5, 7, ()))),)))
+        self.assertEqual(AstParser(z, b"ab x ba", record, set()).rule_state("s", 0, ()),
+                         (-1, (), ()))
+        # The lookahead pushes and pops; afterwards the stack and nodes are
+        # those of the main path only.
+        self.assertEqual(AstParser(z, b"ab x ab", record, set()).rule_state("q", 0, ()),
+                         (7, (), (("q", 0, 7, (("o", 0, 3, ()), ("w", 3, 5, (("sp", 4, 5, ()),)),
+                                                ("c", 5, 7, ()))),)))
+        # End and stack match the plain stateful Parser on every rule and input.
+        for text in (b"ab x ab", b"ab x ba", b"ab ab", b"ab", b"", b"ab x"):
+            for name in z.rules:
+                for stack in ((), (b"ab",)):
+                    plain = z.parser(text, stateful=True).rule_state(name, 0, stack)
+                    self.assertEqual(
+                        AstParser(z, text, record, set()).rule_state(name, 0, stack)[:2], plain)
+
+    def test_ast_atomic_rules_comment(self):
+        source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
+        self.assertEqual(ast_atomic_rules(source), {
+            "any_word", "CMEVLA", "gismu", "lujvo", "fuhivla",
+            "zoi_open", "zoi_word", "zoi_close"})
+        with self.assertRaises(ValueError):
+            ast_atomic_rules("s <- [a]\n")
 
     def test_generator_rejects_reversed_prefix_order(self):
         from generate_selmao import vocabulary
