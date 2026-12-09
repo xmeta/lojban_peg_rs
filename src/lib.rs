@@ -9,6 +9,8 @@ mod ast_names;
 mod grammar;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod invariant_tests;
+#[cfg(kani)]
+mod kani_proofs;
 mod phonology;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod prop_tests;
@@ -213,7 +215,13 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn memo_key(&self, pos: i32, rule_id: u32) -> u64 {
-        ((pos as u32 as u64) << 32) | ((self.gen_base | rule_id) as u64)
+        Self::compose_key(pos, self.gen_base, rule_id)
+    }
+
+    /// メモキー `pos << 32 | gen << 10 | rule_id`。`gen_base` は `gen << 10`。
+    #[inline(always)]
+    pub(crate) const fn compose_key(pos: i32, gen_base: u32, rule_id: u32) -> u64 {
+        ((pos as u32 as u64) << 32) | ((gen_base | rule_id) as u64)
     }
 
     #[inline(always)]
@@ -479,9 +487,21 @@ impl LojbanParser {
             .map(normalize))
     }
 
+    /// 次の世代番号と、キャッシュ全消去が必要かを返す（1..=GEN_MAX を巡回する）。
+    #[inline(always)]
+    pub(crate) const fn next_generation(gen: u32) -> (u32, bool) {
+        let g = gen.wrapping_add(1);
+        if g > Self::GEN_MAX || g == 0 {
+            (1, true)
+        } else {
+            (g, false)
+        }
+    }
+
     fn begin_generation(&mut self) {
-        self.gen = self.gen.wrapping_add(1);
-        if self.gen > Self::GEN_MAX || self.gen == 0 {
+        let (gen, wrapped) = Self::next_generation(self.gen);
+        self.gen = gen;
+        if wrapped {
             for slot in self.cache.iter_mut() {
                 slot.key = 0;
             }
@@ -489,7 +509,6 @@ impl LojbanParser {
             self.tok_pos = [-1; TOK_SLOTS];
             self.tok_end = [-1; TOK_SLOTS];
             self.tok_selmao = [0; TOK_SLOTS];
-            self.gen = 1;
         }
         self.gen_base = self.gen << 10;
     }

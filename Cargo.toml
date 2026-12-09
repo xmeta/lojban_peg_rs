@@ -18,6 +18,9 @@ path = "src/main.rs"
 # Development-only deterministic suffix-DP work accounting; no release overhead by default.
 audit-work = []
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
 [dependencies]
 # Zero external dependencies (works completely offline, no allocator overhead on wasm32)
 
