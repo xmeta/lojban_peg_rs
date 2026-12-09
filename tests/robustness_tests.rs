@@ -19,18 +19,22 @@
 //! earlier cases (within `LOJBAN_ROBUSTNESS_REPLAY_BUDGET`), and the report says
 //! which mode was used, or that the failure could not be reproduced. Inputs are
 //! reported as exact hex (see `reported_input_from_hex`).
+//!
+//! The invariants live in `support/invariants.rs`, shared with the fuzz target
+//! in `fuzz/`. Files in `corpus/regression/` are checked as sequences of cases
+//! (the fuzz input format), and a watchdog reports any single case that runs
+//! longer than `LOJBAN_ROBUSTNESS_CASE_TIMEOUT_MS` with its exact input.
 //! `LOJBAN_ROBUSTNESS_CASES` and `LOJBAN_ROBUSTNESS_SEED` widen a local run.
-use lojban_peg_rs::{ast_rule_name, LojbanParser, ParseLimit, StartRule};
+#[path = "support/invariants.rs"]
+mod invariants;
 
-const RULES: [StartRule; 7] = [
-    StartRule::LojbanText,
-    StartRule::Lujvo,
-    StartRule::Fuhivla,
-    StartRule::Gismu,
-    StartRule::Brivla,
-    StartRule::Cmevla,
-    StartRule::Cmavo,
-];
+use invariants::{
+    cases, check_ast, check_sequence, failure, run, Key, Sequence, CASE_SEPARATOR, RULES,
+};
+use lojban_peg_rs::{ast_rule_name, LojbanParser, StartRule};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 const SEEDS: &[&str] = &[
     "mi klama le zarci",
@@ -177,162 +181,6 @@ fn generate(rng: &mut Rng) -> Vec<u8> {
             s
         }
     }
-}
-
-#[derive(Debug, PartialEq, Eq)]
-struct Outcome {
-    end: i32,
-    max_pos: i32,
-    limit: Option<ParseLimit>,
-    ast_end: i32,
-    ast_limit: Option<ParseLimit>,
-    ast_truncated: bool,
-    ast: Vec<u32>,
-}
-
-fn run(parser: &mut LojbanParser, input: &[u8], rule: StartRule) -> Outcome {
-    let end = parser.parse_bytes(input, rule);
-    let max_pos = parser.max_pos();
-    let limit = parser.limit_error();
-    let ast_end = parser.parse_bytes_ast(input, rule);
-    Outcome {
-        end,
-        max_pos,
-        limit,
-        ast_end,
-        ast_limit: parser.limit_error(),
-        ast_truncated: parser.ast_truncated(),
-        ast: parser.ast_slice().to_vec(),
-    }
-}
-
-/// Structural check of a `(rule_id << 1 | exit, pos)` event tape for a match of `0..end`.
-fn check_ast(events: &[u32], end: u32) -> Result<(), String> {
-    if !events.len().is_multiple_of(2) {
-        return Err(format!("odd tape length {}", events.len()));
-    }
-    let mut stack: Vec<(u32, u32)> = Vec::new();
-    let mut last = 0u32;
-    for (i, &[tag, pos]) in events.as_chunks::<2>().0.iter().enumerate() {
-        let id = tag >> 1;
-        if ast_rule_name(id).is_none() {
-            return Err(format!("event {i}: unknown rule id {id}"));
-        }
-        if pos < last || pos > end {
-            return Err(format!("event {i}: position {pos} outside {last}..={end}"));
-        }
-        last = pos;
-        if tag & 1 == 0 {
-            stack.push((id, pos));
-        } else {
-            match stack.pop() {
-                Some((open, _)) if open == id => {}
-                Some((open, _)) => return Err(format!("event {i}: exit of {id} closes {open}")),
-                None => return Err(format!("event {i}: exit of {id} without enter")),
-            }
-        }
-    }
-    if !stack.is_empty() {
-        return Err(format!("{} unclosed rules", stack.len()));
-    }
-    Ok(())
-}
-
-fn check_outcome(
-    input: &[u8],
-    rule: StartRule,
-    got: &Outcome,
-    fresh: &Outcome,
-) -> Result<(), String> {
-    let len = input.len() as i32;
-    for (name, end) in [("end", got.end), ("ast_end", got.ast_end)] {
-        if end != -1 && !(0..=len).contains(&end) {
-            return Err(format!("{name} {end} outside -1 or 0..={len}"));
-        }
-    }
-    if got.max_pos > len {
-        return Err(format!("max_pos {} > len {len}", got.max_pos));
-    }
-    if got != fresh {
-        return Err(format!(
-            "reused parser differs from fresh parser: {got:?} vs {fresh:?}"
-        ));
-    }
-    if got.limit.is_none() && got.ast_limit.is_none() && got.end != got.ast_end {
-        return Err(format!("plain end {} != AST end {}", got.end, got.ast_end));
-    }
-    if got.ast_end < 0 || got.ast_truncated || got.ast_limit.is_some() {
-        if !got.ast.is_empty() {
-            return Err(format!(
-                "{} AST events after failure/limit/truncation",
-                got.ast.len()
-            ));
-        }
-        return Ok(());
-    }
-    check_ast(&got.ast, got.ast_end as u32).map_err(|e| format!("{rule:?} AST: {e}"))
-}
-
-/// What went wrong, independent of the exact values in the message.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Kind {
-    OutOfRange,
-    NotDeterministic,
-    ReuseMismatch,
-    PlainAstMismatch,
-    AstAfterFailure,
-    MalformedAst,
-}
-
-/// A failure is identified by its start rule and kind; shrinking must keep both.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Key {
-    rule: StartRule,
-    kind: Kind,
-}
-
-fn classify(message: &str) -> Kind {
-    if message.starts_with("reused parser differs") {
-        Kind::ReuseMismatch
-    } else if message.starts_with("plain end") {
-        Kind::PlainAstMismatch
-    } else if message.contains("AST events after") {
-        Kind::AstAfterFailure
-    } else if message.contains("AST:") {
-        Kind::MalformedAst
-    } else {
-        Kind::OutOfRange
-    }
-}
-
-fn failure(
-    reused: &mut LojbanParser,
-    fresh: &mut LojbanParser,
-    input: &[u8],
-) -> Option<(Key, String)> {
-    for rule in RULES {
-        let got = run(reused, input, rule);
-        let again = run(reused, input, rule);
-        if got != again {
-            let key = Key {
-                rule,
-                kind: Kind::NotDeterministic,
-            };
-            return Some((
-                key,
-                format!("{rule:?}: not deterministic: {got:?} vs {again:?}"),
-            ));
-        }
-        let baseline = run(fresh, input, rule);
-        if let Err(e) = check_outcome(input, rule, &got, &baseline) {
-            let key = Key {
-                rule,
-                kind: classify(&e),
-            };
-            return Some((key, format!("{rule:?}: {e}")));
-        }
-    }
-    None
 }
 
 /// Remove byte ranges while the input still fails, so a report is small.
@@ -511,6 +359,100 @@ fn describe(bytes: &[u8]) -> String {
     )
 }
 
+/// Detects a single case that runs too long, instead of relying on the CI job
+/// timeout: a background thread watches a progress counter and, if one case
+/// stays active for longer than `limit`, calls `on_hang` with that case's
+/// label and input (once). The default handler prints a reproducible report
+/// and aborts the process, because a hung parse cannot be interrupted.
+struct Watchdog {
+    state: Arc<WatchState>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+struct WatchState {
+    /// Incremented on every `enter`; odd while a case is active.
+    progress: AtomicU64,
+    done: AtomicBool,
+    current: Mutex<(String, Vec<u8>)>,
+}
+
+/// A label and the exact input of a case that overran.
+type Hang = (String, Vec<u8>);
+
+type HangHandler = Box<dyn Fn(&str, &[u8], Duration) + Send>;
+
+impl Watchdog {
+    fn start(limit: Duration, on_hang: HangHandler) -> Self {
+        let state = Arc::new(WatchState {
+            progress: AtomicU64::new(0),
+            done: AtomicBool::new(false),
+            current: Mutex::new((String::new(), Vec::new())),
+        });
+        let watched = Arc::clone(&state);
+        let tick = (limit / 10).clamp(Duration::from_millis(1), Duration::from_millis(50));
+        let thread = std::thread::spawn(move || {
+            let mut last = u64::MAX;
+            let mut since = Instant::now();
+            let mut fired = false;
+            while !watched.done.load(Ordering::Acquire) {
+                std::thread::sleep(tick);
+                let now = watched.progress.load(Ordering::Acquire);
+                if now != last {
+                    (last, since, fired) = (now, Instant::now(), false);
+                } else if now % 2 == 1 && !fired && since.elapsed() > limit {
+                    fired = true;
+                    let current = watched.current.lock().unwrap();
+                    on_hang(&current.0, &current.1, since.elapsed());
+                }
+            }
+        });
+        Watchdog {
+            state,
+            thread: Some(thread),
+        }
+    }
+
+    /// A case starts: from now on it must finish within the limit.
+    fn enter(&self, label: String, input: &[u8]) {
+        *self.state.current.lock().unwrap() = (label, input.to_vec());
+        self.state.progress.fetch_add(1, Ordering::AcqRel);
+    }
+
+    /// The case finished (or is being reduced, which is not timed).
+    fn leave(&self) {
+        self.state.progress.fetch_add(1, Ordering::AcqRel);
+    }
+}
+
+impl Drop for Watchdog {
+    fn drop(&mut self) {
+        self.state.done.store(true, Ordering::Release);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// The per-case limit (`LOJBAN_ROBUSTNESS_CASE_TIMEOUT_MS`, default 10 s) and
+/// a handler that reports the hung case and aborts.
+fn hang_watchdog() -> Watchdog {
+    let limit = Duration::from_millis(env_u64("LOJBAN_ROBUSTNESS_CASE_TIMEOUT_MS", 10_000));
+    Watchdog::start(
+        limit,
+        Box::new(move |label, input, elapsed| {
+            // Write to stderr directly: the test harness captures `eprintln!`
+            // output and would lose it when the process aborts.
+            use std::io::Write;
+            let _ = writeln!(
+                std::io::stderr(),
+                "HANG: {label} still running after {elapsed:?} (limit {limit:?})\ninput: {}",
+                describe(input)
+            );
+            std::process::abort();
+        }),
+    )
+}
+
 fn env_u64(name: &str, default: u64) -> u64 {
     std::env::var(name)
         .ok()
@@ -567,9 +509,22 @@ fn arbitrary_input_keeps_parser_invariants() {
     let mut limits = 0;
     let mut accepted = 0;
     let mut truncated = 0;
+    let watchdog = hang_watchdog();
+    let mut slowest = (Duration::ZERO, 0);
     for case in 0..cases {
         let input = generate(&mut rng);
-        let (key, message) = match step(&mut reused, &input) {
+        watchdog.enter(
+            format!(
+                "LOJBAN_ROBUSTNESS_SEED={seed} LOJBAN_ROBUSTNESS_CASES={} (case {case})",
+                case + 1
+            ),
+            &input,
+        );
+        let started = Instant::now();
+        let result = step(&mut reused, &input);
+        watchdog.leave();
+        slowest = slowest.max((started.elapsed(), case));
+        let (key, message) = match result {
             Ok((a, l, t)) => {
                 accepted += usize::from(a);
                 limits += usize::from(l);
@@ -604,8 +559,10 @@ fn arbitrary_input_keeps_parser_invariants() {
     assert!(limits > 0, "no generated input reached a resource limit");
     assert!(truncated > 0, "no accepted text exceeded the AST capacity");
     println!(
-        "robustness: {cases} cases x {} rules, {accepted} accepted texts, {limits} limit hits, {truncated} AST overflows",
-        RULES.len()
+        "robustness: {cases} cases x {} rules, {accepted} accepted texts, {limits} limit hits, {truncated} AST overflows; slowest case {} took {:?}",
+        RULES.len(),
+        slowest.1,
+        slowest.0
     );
 }
 
@@ -813,4 +770,85 @@ fn parser_replay_matches_the_main_loop() {
             run(&mut replayed, &inputs[59], rule)
         );
     }
+}
+
+#[test]
+fn watchdog_reports_only_a_case_that_overruns() {
+    let fired: Arc<Mutex<Vec<Hang>>> = Arc::default();
+    let sink = Arc::clone(&fired);
+    let watchdog = Watchdog::start(
+        Duration::from_millis(100),
+        Box::new(move |label, input, elapsed| {
+            assert!(elapsed > Duration::from_millis(100));
+            sink.lock()
+                .unwrap()
+                .push((label.to_string(), input.to_vec()));
+        }),
+    );
+    // Many quick cases, and a long pause between cases, do not fire.
+    for case in 0..20 {
+        watchdog.enter(format!("quick {case}"), b"mi");
+        std::thread::sleep(Duration::from_millis(10));
+        watchdog.leave();
+    }
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(fired.lock().unwrap().is_empty(), "fired between cases");
+    // A case that overruns fires once, with its own label and exact bytes.
+    watchdog.enter("slow case".to_string(), b"\xff\xfe");
+    std::thread::sleep(Duration::from_millis(400));
+    watchdog.leave();
+    drop(watchdog);
+    let fired = fired.lock().unwrap();
+    assert_eq!(*fired, [("slow case".to_string(), b"\xff\xfe".to_vec())]);
+}
+
+/// Every file in `tests/corpus/regression` is a sequence of cases separated by
+/// `0x1e` (the fuzz target's input format, so a fuzz crash artifact can be
+/// added as is). One long-lived parser checks the cases of a file in order.
+#[test]
+fn regression_corpus_keeps_parser_invariants() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/regression");
+    let mut files: Vec<_> = std::fs::read_dir(&dir)
+        .expect("regression corpus directory")
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "bin"))
+        .collect();
+    files.sort();
+    assert!(
+        files.len() >= 10,
+        "regression corpus has only {} files",
+        files.len()
+    );
+    let watchdog = hang_watchdog();
+    let mut total = 0;
+    for path in &files {
+        let data = std::fs::read(path).unwrap();
+        let mut sequence = Sequence::default();
+        for (index, case) in cases(&data).enumerate() {
+            watchdog.enter(format!("{} case {index}", path.display()), case);
+            let result = sequence.check(case);
+            watchdog.leave();
+            if let Some((key, message)) = result {
+                panic!(
+                    "{}: case {index}: {key:?}: {message}\ncase: {}\nfile: {}",
+                    path.display(),
+                    describe(case),
+                    describe(&data)
+                );
+            }
+            total += 1;
+        }
+    }
+    println!("regression corpus: {} files, {total} cases", files.len());
+}
+
+#[test]
+fn sequence_format_splits_cases() {
+    let data = [&b"mi"[..], b"", b"\xff"].join(&CASE_SEPARATOR);
+    assert_eq!(check_sequence(&data), Ok(3));
+    assert_eq!(check_sequence(b""), Ok(1));
+    assert_eq!(
+        cases(b"a\x1e\x1eb").collect::<Vec<_>>(),
+        [&b"a"[..], b"", b"b"]
+    );
 }
