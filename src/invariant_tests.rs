@@ -27,10 +27,16 @@ fn inv1_memo_rule_ids_are_unique_and_below_1024() {
             if let Some(i) = line.find("fn r_") {
                 current = line[i + 3..line[i..].find('(').unwrap() + i].to_string();
             }
-            if let Some(i) = line.find("memo_key(pos, ") {
-                let rest = &line[i + "memo_key(pos, ".len()..];
-                if rest.starts_with(|c: char| c.is_ascii_digit()) {
-                    ids.push((digits(rest), current.clone()));
+            for site in [
+                "memo_key(pos, ",
+                "memo_lookup!(self, pos, ",
+                "memo_lookup_pure!(self, pos, ",
+            ] {
+                if let Some(i) = line.find(site) {
+                    let rest = &line[i + site.len()..];
+                    if rest.starts_with(|c: char| c.is_ascii_digit()) {
+                        ids.push((digits(rest), current.clone()));
+                    }
                 }
             }
             // `eval_selmao_clause(s, pos, SELMAO_X, ast_id, memo_rid)` の第 5 引数

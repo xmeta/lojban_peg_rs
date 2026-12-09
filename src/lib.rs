@@ -253,6 +253,44 @@ impl LojbanParser {
         }
     }
 
+    /// 最遠成功位置を更新する。
+    #[inline(always)]
+    pub(crate) fn note_max_pos(&mut self, end: i32) {
+        if end > self.max_pos {
+            self.max_pos = end;
+        }
+    }
+
+    /// メモ化規則の終了処理：最遠位置を更新し、結果を記録して返す。
+    #[inline(always)]
+    pub(crate) fn memo_finish(&mut self, idx: usize, key: u64, res: i32) -> i32 {
+        self.note_max_pos(res);
+        self.memo_set(idx, key, res);
+        res
+    }
+
+    /// PEG の `e*`：`e` が失敗するか前進しなくなるまで繰り返す。
+    /// 最後の（失敗・空成功の）試行の AST は巻き戻す。`(終了位置, 成功回数)` を返す。
+    #[inline(always)]
+    pub(crate) fn repeat(
+        &mut self,
+        s: &[u8],
+        mut pos: i32,
+        e: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> (i32, i32) {
+        let mut count = 0;
+        loop {
+            let mark = self.ast_checkpoint();
+            let next = e(self, s, pos);
+            if next < 0 || next == pos {
+                self.ast_restore(mark);
+                return (pos, count);
+            }
+            pos = next;
+            count += 1;
+        }
+    }
+
     /// 固定メモ化キャッシュのバイト容量を返す（32,768 バイト）。
     pub const fn memo_bytes(&self) -> usize {
         2048 * core::mem::size_of::<Slot>()
