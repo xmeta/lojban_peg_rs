@@ -65,8 +65,12 @@ def validate_samples(m,ref,target,layout):
     batch=ref["batches"][target]
     if len(m["elapsed_ns"])!=7 or len(m["individual_ns"])!=64:
         raise ValueError("wrong sample count")
-    if any(type(x) is not int or x<=0 for x in m["elapsed_ns"]+m["individual_ns"]):
-        raise ValueError("invalid samples")
+    if any(type(x) is not int or x<=0 for x in m["elapsed_ns"]):
+        raise ValueError(f"invalid batch samples: {layout} {target} {ref['case']} {ref['rule']} {ref['mode']} {m['elapsed_ns']}")
+    if any(type(x) is not int or x<0 for x in m["individual_ns"]):
+        raise ValueError(f"invalid individual samples: {layout} {target} {ref['case']} {ref['rule']} {ref['mode']} {m['individual_ns']}")
+    # Zero is a measured clock-resolution observation, not a zero-cost call.
+    # Keep it verbatim and never divide by it or fabricate a positive latency.
     if m["memo_bytes"]!=(32768 if layout=="default" else 24576):
         raise ValueError("memo capacity mismatch")
     if target=="wasm" and m["memory_bytes"]!=1507328:
@@ -119,19 +123,27 @@ def summarize(report,timing):
                 values=[bounds[a,c,t,i] for i in indices]
                 tails={}
                 for p in (50,95,99):
-                    ratios=[percentile(latency[a,t,i],p)/percentile(latency[c,t,i],p) for i in indices]
-                    tails[str(p)]={"geomean_ratio":math.exp(statistics.mean(map(math.log,ratios))),
-                                   "worst_ratio":max(ratios)}
+                    pairs=[(percentile(latency[a,t,i],p),percentile(latency[c,t,i],p)) for i in indices]
+                    if any(x<=0 or y<=0 for x,y in pairs):
+                        tails[str(p)]={"geomean_ratio":None,"worst_ratio":None,
+                                       "reason":"zero observed quantile; ratio unresolved"}
+                    else:
+                        ratios=[x/y for x,y in pairs]
+                        tails[str(p)]={"geomean_ratio":math.exp(statistics.mean(map(math.log,ratios))),
+                                       "worst_ratio":max(ratios)}
                 groups[pair][t+"_"+mode]={**aggregate(values),"individual_latency_point_ratios":tails}
     return {"blocks":BLOCKS,"family_size":len(keys),
             "batch_samples":BLOCKS*len(expected)*len(TARGETS)*len(LAYOUTS)*7,
             "individual_samples":BLOCKS*len(expected)*len(TARGETS)*len(LAYOUTS)*64,
             "conditional_median_ratio_bounds":groups,
+            "individual_zero_observations":{n:{t:sum(v.count(0) for (layout,target,_),v in latency.items()
+                                                if layout==n and target==t) for t in TARGETS} for n in LAYOUTS},
             "simultaneous_bounds_verified":False,
             "formal_admission":"hold",
             "limitations":["95% family-wise order-statistic intervals conditional on i.i.d. blocks",
                            "fresh processes and balanced order do not prove block independence",
                            "individual call timing includes timer/loop overhead; tails descriptive",
+                           "zero individual observations retained; zero quantiles produce unresolved ratios",
                            "not total memory or final admission evidence"]}
 
 
