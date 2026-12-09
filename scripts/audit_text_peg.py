@@ -134,15 +134,20 @@ def corpus(grammar, count, seed):
     return sorted(cases)
 
 
-def run_rust(cases):
-    payload = "".join(f"0\t{case.hex()}\n" for case in cases)
+def run_rust_rules(requests):
+    """Run (StartRule id, bytes) requests through one long-lived Rust parser."""
+    payload = "".join(f"{rule}\t{case.hex()}\n" for rule, case in requests)
     with tempfile.TemporaryDirectory() as tmp:
         exe = compile_runner(ROOT / "src/lib.rs", pathlib.Path(tmp) / "current")
         lines = subprocess.run([str(exe)], input=payload, stdout=subprocess.PIPE,
-                               text=True, check=True, timeout=180).stdout.splitlines()
-    if len(lines) != len(cases):
+                               text=True, check=True, timeout=600).stdout.splitlines()
+    if len(lines) != len(requests):
         raise RuntimeError("unexpected runner output count")
     return [line.split("\t") for line in lines]
+
+
+def run_rust(cases):
+    return run_rust_rules([(0, case) for case in cases])
 
 
 def quote_kind(case):

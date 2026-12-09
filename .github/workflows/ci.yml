@@ -68,8 +68,15 @@ jobs:
         run: |
           python3 scripts/audit_text_peg.py
           python3 scripts/audit_text_peg.py --self-test
-      - name: Prove partial rule functions never receive a negative position
+      - name: Mutation result classifier negative controls
+        run: python3 scripts/mutation_controls.py --self-test
+      - name: Check recognized partial rule position guards
         run: python3 scripts/check_position_guards.py --self-test --partial "$(paste -sd, grammar/partial_rules.txt)"
+      - name: Arbitrary-input audit of all start rules against the independent PEG interpreter
+        timeout-minutes: 5
+        run: |
+          python3 scripts/audit_arbitrary_peg.py
+          python3 scripts/audit_arbitrary_peg.py --self-test --cases 1000
       - name: Compare gate optimization across eight recursion limits
         run: python3 scripts/differential_audit.py --mode gate-limits
       - name: Differential audit (legacy)
@@ -99,3 +106,41 @@ jobs:
       - name: Baseline/current suffix-DP benchmark (timings informational)
         timeout-minutes: 5
         run: python3 scripts/bench_vy_cache.py
+  fuzz:
+    # Coverage-guided fuzzing (#44). Development only: fuzz/ is its own Cargo
+    # workspace, so libfuzzer-sys never enters the parser's dependency graph.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install nightly --profile minimal
+      - run: cargo +stable install cargo-fuzz --version 0.13.2 --locked
+      - name: Fuzz parser invariants (60 s, seeded with the regression corpus)
+        working-directory: fuzz
+        run: |
+          mkdir -p corpus/parse_invariants
+          cargo +nightly fuzz run parse_invariants corpus/parse_invariants ../tests/corpus/regression -- \
+            -dict=parse_invariants.dict -max_total_time=60 -timeout=10 -max_len=4096 -rss_limit_mb=2048
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts
+          if-no-files-found: ignore
+  mutation-controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Verify mutation result classifier
+        run: python3 scripts/mutation_controls.py --self-test
+      - name: Baseline and twelve mutation controls
+        run: python3 scripts/mutation_controls.py
+      - name: Verify sources restored
+        if: always()
+        run: git diff --exit-code
