@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 import random
 import resource
-import shutil
 import signal
 import statistics
 import subprocess
@@ -85,10 +84,9 @@ def build(work, pins):
         crate = (root / "crates/jbotci-syntax" if name == "jbotci"
                  else root / "lib/rust" if name == "gencmu" else root)
         workspace = root if name == "jbotci" else crate
-        example = crate / "examples/external_compare"
-        example.mkdir(parents=True, exist_ok=False)
-        shutil.copyfile(HERE / (name + ".rs"), example / "main.rs")
-        shutil.copyfile(HERE / "common.rs", example / "common.rs")
+        # Keep upstream source trees untouched. In particular jbotci scans
+        # every example for its own contracts; our adapter is not its code.
+        adapter = HERE / (name + ".rs")
         lock = workspace / "Cargo.lock"
         if not lock.exists():
             if name != "gencmu":
@@ -96,17 +94,48 @@ def build(work, pins):
             # This crate has no dependencies; lock only the package itself.
             run(cargo + ["generate-lockfile", "--offline"], workspace, env)
         target = work / ("target-" + name)
-        args = cargo + ["build", "--locked", "--release", "--example",
-                        "external_compare", "--target-dir", str(target)]
+        args = cargo + ["build", "--locked", "--release", "--lib",
+                        "--target-dir", str(target), "--message-format=json-render-diagnostics"]
+        libraries = ["lojban_peg_rs" if name == "peg" else "gencmu"]
         if name == "jbotci":
-            args += ["-p", cfg["package"]]
-        run(args, workspace, env)
-        exe = target / "release/examples/external_compare"
+            libraries = ["jbotci_syntax", "jbotci_morphology"]
+            for library in libraries:
+                args += ["-p", library.replace("_", "-")]
+        print("+", " ".join(args), flush=True)
+        messages = subprocess.check_output(args, cwd=workspace, env=env, text=True)
+        externs = {}
+        native_paths = set()
+        for line in messages.splitlines():
+            msg = json.loads(line)
+            if msg.get("reason") == "compiler-artifact":
+                lib = msg["target"]["name"]
+                if lib in libraries:
+                    for filename in msg["filenames"]:
+                        if filename.endswith(".rlib"):
+                            if lib in externs and externs[lib] != filename:
+                                raise ValueError(f"ambiguous library artifact: {lib}")
+                            externs[lib] = filename
+            elif msg.get("reason") == "build-script-executed":
+                native_paths.update(msg.get("linked_paths", []))
+            elif msg.get("reason") == "compiler-message":
+                print(msg["message"].get("rendered") or "", end="", flush=True)
+        if set(externs) != set(libraries):
+            raise ValueError(f"missing library artifacts: {set(libraries) - set(externs)}")
+        exe = target / "external_compare"
+        command = ["rustc", "+" + tool, "--edition=2021", "--crate-name", "external_compare",
+                   "-C", "opt-level=3", "-C", "lto=off", "-C", "codegen-units=16",
+                   "-C", "strip=symbols", "-L", f"dependency={target / 'release/deps'}"]
+        for lib, path in sorted(externs.items()):
+            command += ["--extern", f"{lib}={path}"]
+        for path in sorted(native_paths):
+            command += ["-L", path]
+        run(command + [str(adapter), "-o", str(exe)], workspace, env)
         result[name] = {
             "revision": rev, "source": "https://github.com/xmeta/lojban_peg_rs" if name == "peg" else src,
             "lock_sha256": sha(lock), "binary_sha256": sha(exe),
             "binary_bytes": exe.stat().st_size, "path": str(exe),
-            "adapter_sha256": sha(example / "main.rs"),
+            "adapter_sha256": sha(adapter),
+            "library_sha256": {lib: sha(path) for lib, path in externs.items()},
             "license_sha256": sha(root / cfg["license"]) if cfg else None,
         }
     return result

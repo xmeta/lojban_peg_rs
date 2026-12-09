@@ -15,7 +15,9 @@ the same UTF-8 text.
 | gencmu | 0a09450db0c80802a76354b8f6457813d7e0105a, Rust library, lojban/bpfk, default ParseOptions |
 
 The upstream code is obtained at pinned revisions in a temporary directory,
-not vendored. Both upstream projects have MIT licenses (jbotci also lists
+not vendored. The original library sources and contract checks are unchanged;
+the adapters are compiled separately and linked to the Cargo library artifacts.
+Both upstream projects have MIT licenses (jbotci also lists
 third-party notices); no upstream binaries, dictionaries, models or corpora
 are distributed by this harness. jbotci semantic analysis, LSP, dictionary
 and embeddings are not exercised. BPFK, CLL and the project's PEG are not

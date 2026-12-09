@@ -14,7 +14,7 @@ fn main() {
                         "accept-warnings"
                     }
                 } else {
-                    match result.error.as_ref().map(|e| e.kind) {
+                    match result.error.as_ref().map(|e| &e.kind) {
                         Some(ParseErrorKind::Rejected) => "reject",
                         Some(ParseErrorKind::Reported) => "reported-error",
                         Some(ParseErrorKind::Ambiguous) => "ambiguous",
