@@ -10,6 +10,7 @@ import resource
 import shutil
 import subprocess
 import tempfile
+from memo_measurement_provenance import capture, require_same, timestamp
 
 from bench_parser import ROOT, command, summarize
 from bench_memo_frontier import cases, LAYOUTS
@@ -46,6 +47,7 @@ def main():
     p.add_argument("--revision", required=True)
     p.add_argument("--timing", type=Path, required=True)
     p.add_argument("--report", type=Path, required=True)
+    p.add_argument("--cpu", type=int, default=2)
     args = p.parse_args()
     rev = command("git", "rev-parse", "--verify", args.revision+"^{commit}")
     if rev != command("git", "rev-parse", "HEAD") or os.environ.get("CARGO_NET_OFFLINE") != "true":
@@ -62,8 +64,12 @@ def main():
     timing = json.loads(raw)
     validate_timing(timing)
     subprocess.run(["git", "diff", "--quiet", timing["revision"], rev, "--", "src", "Cargo.toml", "Cargo.lock", "build.rs", "grammar"], cwd=ROOT, check=True)
+    # A fresh boot/toolchain is allowed only as explicitly separate evidence.
+    provenance = capture(rev, args.cpu, timing["provenance"]["nonce"])
+    same_environment = provenance == timing["provenance"]
     refs = {(r["case"], r["rule"], r["mode"]): r["semantic"] for r in timing["cases"]}
-    report = {"revision": rev, "files": files, "timing_raw_sha256": sha(raw),
+    report = {"schema": 2, "revision": rev, "provenance": provenance,
+              "same_timing_environment": same_environment, "started_at": timestamp(), "files": files, "timing_raw_sha256": sha(raw),
               "rust": command("rustc", "+stable", "-vV"), "page_bytes": os.sysconf("SC_PAGE_SIZE"),
               "build": BUILD, "layouts": {}, "complete": False,
               "limitations": ["separate alternate-stack harness, parser object outside measured stack",
@@ -80,6 +86,8 @@ def main():
             subprocess.run(BUILD+(["--features", feature] if feature else []), cwd=folder, check=True)
             exe = folder/"target/release/examples/memo_stack"
             calibration = []
+            affinity = os.sched_getaffinity(0)
+            os.sched_setaffinity(0, {args.cpu})
             for paint in (165, 90):
                 # A known assembly frame touches precisely top-8200.
                 # This is distinct from the parser measurements.
@@ -127,8 +135,11 @@ def main():
                                          "broad":probes,"attempts":attempts,
                                          "observed_write_extent_lower_bound_bytes":lower,
                                          "successful_guarded_capacity_bytes":pages*page})
+            os.sched_setaffinity(0, affinity)
             print(layout, len(item["rows"]), flush=True)
             args.report.write_text(json.dumps(report,indent=2)+"\n")
+    require_same(provenance, capture(rev, args.cpu, provenance["nonce"]))
+    report["finished_at"] = timestamp()
     report["complete"] = True
     report["summary"] = {n:{mode: {
         "max_observed_write_extent_lower_bound_bytes": max(r["observed_write_extent_lower_bound_bytes"] for r in item["rows"] if r["mode"]==mode),
