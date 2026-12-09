@@ -28,9 +28,8 @@ permissions:
 
 jobs:
   verify:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    # Trusted same-repository events only; use the existing dedicated WSL runner.
-    runs-on: [self-hosted, Linux, X64, lojban-peg-ci]
+    # GitHub-hosted; same Ubuntu release as Parser tests. Fork PRs get no secrets.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
@@ -83,7 +82,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: '["self-hosted","Linux","X64","lojban-peg-ci"]'
+          - runner: '["ubuntu-24.04"]'
             target: x86_64-unknown-linux-gnu
             python: python3
           - runner: '["windows-latest"]'
@@ -125,7 +124,7 @@ jobs:
 
   assemble:
     needs: [verify, build-cli]
-    runs-on: [self-hosted, Linux, X64, lojban-peg-ci]
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       TAG: ${{ needs.verify.outputs.tag }}
@@ -155,7 +154,7 @@ jobs:
   publish:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)
     needs: [verify, assemble]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
