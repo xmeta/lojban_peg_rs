@@ -202,7 +202,10 @@ fn start_rule_names_and_memo_capacity() {
         assert_eq!(StartRule::from_id(rule as i32), Some(rule));
     }
     assert!(StartRule::from_name("typo").is_none());
+    #[cfg(not(feature = "compact-memo"))]
     assert_eq!(p.memo_bytes(), 32 * 1024);
+    #[cfg(feature = "compact-memo")]
+    assert_eq!(p.memo_bytes(), 24 * 1024);
     assert!(full(&mut p, b"klama", StartRule::Gismu));
     assert!(full(&mut p, b"klama", StartRule::Brivla));
     assert!(full(&mut p, b"mi", StartRule::Cmavo));
@@ -1163,4 +1166,36 @@ fn erasure_scan_is_conservative_against_all_position_classifier() {
         failures.is_empty(),
         "scanner false negatives (first 20): {failures:?}"
     );
+}
+
+#[test]
+fn memo_layout_preserves_full_keys_and_ast_policy() {
+    let mut p = LojbanParser::new();
+    p.begin_generation();
+    let rule = 475;
+    let pos = 9;
+    let idx = LojbanParser::memo_idx(pos, rule);
+    let key = p.memo_key(pos, rule);
+    assert_eq!(p.memo_get_pure(idx, key), None);
+    p.memo_set(idx, key, i32::MAX);
+    assert_eq!(p.memo_get(idx, key), Some(i32::MAX));
+    p.ast_mode = true;
+    assert_eq!(p.memo_get(idx, key), None);
+    assert_eq!(p.memo_get_pure(idx, key), Some(i32::MAX));
+    p.memo_set(idx, key, -1);
+    assert_eq!(p.memo_get(idx, key), Some(-1));
+
+    // Same hash bucket, distinct full position: overwrite, never false hit.
+    let other_pos = pos + LojbanParser::CACHE_SLOTS as i32;
+    assert_eq!(idx, LojbanParser::memo_idx(other_pos, rule));
+    let other = p.memo_key(other_pos, rule);
+    p.memo_set(idx, other, other_pos);
+    assert_eq!(p.memo_get_pure(idx, key), None);
+    assert_eq!(p.memo_get_pure(idx, other), Some(other_pos));
+
+    // On rollover generation 1 is reused; old generation-1 keys must disappear.
+    p.gen = LojbanParser::GEN_MAX;
+    p.begin_generation();
+    assert_eq!(p.memo_key(other_pos, rule), other);
+    assert_eq!(p.memo_get_pure(idx, other), None);
 }
