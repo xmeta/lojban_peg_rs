@@ -1,8 +1,8 @@
 use jbotci_morphology::{
-    segment_words_with_modifiers_with_options_and_source_id_attempt, MorphologyErrorData,
+    segment_words_with_modifiers_with_options_and_source_id_attempt, MorphologyError,
     MorphologyOptions,
 };
-use jbotci_syntax::{parse_syntax_tree_with_source_and_options, ParseOptions, SyntaxErrorData};
+use jbotci_syntax::{parse_syntax_tree_with_source_and_options, ParseOptions, SyntaxError};
 include!("common.rs");
 fn main() {
     measure(|| {
@@ -18,11 +18,11 @@ fn main() {
             let words = match attempt.result {
                 Ok(words) => words,
                 Err(error) => {
-                    return match error.as_data() {
-                        MorphologyErrorData::Interrupted => "limit",
-                        MorphologyErrorData::Invalid { .. }
-                        | MorphologyErrorData::UnterminatedZoiQuote { .. } => "reject",
-                        MorphologyErrorData::DialectExpansion(_) => "limit",
+                    return match error {
+                        MorphologyError::Interrupted => "limit",
+                        MorphologyError::Invalid { .. }
+                        | MorphologyError::UnterminatedZoiQuote { .. } => "reject",
+                        MorphologyError::DialectExpansion(_) => "limit",
                         _ => "engine-error",
                     }
                 }
@@ -38,9 +38,9 @@ fn main() {
                         "accept"
                     }
                 }
-                Err(error) => match error.as_data() {
-                    SyntaxErrorData::Interrupted => "limit",
-                    SyntaxErrorData::Parse { .. } => "reject",
+                Err(error) => match error {
+                    SyntaxError::Interrupted => "limit",
+                    SyntaxError::Parse { .. } => "reject",
                     _ => "engine-error",
                 },
             }
