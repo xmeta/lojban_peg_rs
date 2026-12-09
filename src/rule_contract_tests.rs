@@ -1,17 +1,14 @@
 //! 全規則関数（`fn r_*(&mut self, s, pos) -> i32`）を1つずつ直接呼び出す網羅的な契約テスト。
 //!
-//! 生成コードは「位置が負なら次の要素を呼ばない」ガード（`step!` など）に依存しているが、
-//! その前提がなくても安全であること、および各規則の事後条件を、規則集合について網羅的に検査する。
+//! 生成コードは「位置が負なら次の要素を呼ばない」ガード（`step!` など）を持つが、
+//! 安全性はそのガードに依存しない。各規則関数が任意の位置で安全であることと事後条件を、
+//! 規則集合について網羅的に検査する。どの規則関数もパニックしてはならない。
 //!
-//! - INV-15（反例あり）: 「失敗位置 `-1` で呼ばれた規則はパニックせず `-1` を返す」は偽。
-//!   `grammar/partial_rules.txt` の 28 関数は `-1` でパニックする（添字の範囲外）。
-//!   それ以外の全規則は `-1` を返し、AST・最遠位置を変えない。28 関数が負の位置で
-//!   呼ばれないことは `scripts/check_position_guards.py` が静的に証明する。
+//! - INV-15: 失敗位置 `-1` で呼ばれた規則はパニックせず `-1` を返し、AST・最遠位置を変えない。
+//!   以前は 28 関数が `-1` でパニックした（字句層の葉 8 関数で `pos as usize` が巨大値になり、
+//!   `p + 1 >= len` の比較が溢れて素通りした）。葉の関数の先頭で負の位置を拒否して解消した。
 //! - INV-16: 位置 `0..=len` で呼ばれた規則は `-1` か `pos..=len` を返す（制限エラー時を除く）。
 //! - INV-17: AST モードで失敗した規則は AST テープを呼び出し前の状態に戻す（全規則で原子的）。
-//!
-//! 例外: `r_post_word_slow` は事前条件 `pos < len` を持つ補助関数で、唯一の呼び出し元
-//! `r_post_word` がその直前に `p >= len` を除外している（下のテストで検査）。
 
 use crate::{LojbanParser, StartRule};
 
@@ -609,17 +606,6 @@ fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T 
         .unwrap()
 }
 
-fn partial_rules() -> Vec<String> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/grammar/partial_rules.txt");
-    std::fs::read_to_string(path)
-        .unwrap()
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .map(String::from)
-        .collect()
-}
-
 #[test]
 fn every_rule_satisfies_the_position_and_ast_contract() {
     std::panic::set_hook(Box::new(|_| {}));
@@ -628,37 +614,7 @@ fn every_rule_satisfies_the_position_and_ast_contract() {
     if let Ok(path) = std::env::var("LOJBAN_CONTRACT_DUMP") {
         std::fs::write(path, all.join("\n")).unwrap();
     }
-    // INV-15 の反例：-1 でパニックする関数の集合は、静的証明器に渡す一覧と一致しなければならない。
-    let mut observed: Vec<String> = all
-        .iter()
-        .filter(|m| m.starts_with("panic: ") && m.contains("pos=-1,"))
-        .map(|m| m["panic: ".len()..m.find('(').unwrap()].to_string())
-        .collect();
-    observed.sort();
-    observed.dedup();
-    assert_eq!(
-        observed,
-        partial_rules(),
-        "update grammar/partial_rules.txt"
-    );
-    let failures: Vec<&String> = all
-        .iter()
-        .filter(|m| {
-            !(m.starts_with("panic: ") && m.contains("pos=-1,"))
-                && !m.starts_with("panic: r_post_word_slow(")
-        })
-        .collect();
-    // r_post_word_slow のパニックは事前条件 pos < len の違反（pos == len）のときだけ。
-    for m in all
-        .iter()
-        .filter(|m| m.starts_with("panic: r_post_word_slow("))
-    {
-        let text = &m[m.find('"').unwrap() + 1..m.rfind('"').unwrap()];
-        let pos: usize = m[m.find("pos=").unwrap() + 4..m.find(", ast").unwrap()]
-            .parse()
-            .unwrap_or(usize::MAX);
-        assert!(pos == usize::MAX || pos >= text.len(), "{m}");
-    }
+    let failures = &all;
     assert!(
         failures.is_empty(),
         "{} violations, first: {:#?}",
@@ -711,17 +667,11 @@ fn contract_checker_detects_a_broken_rule() {
     let f = on_big_stack(|| run_contract(&[("overshoots", overshoots), ("neg", negative_ok)]));
     assert!(f.iter().any(|m| m.starts_with("INV-16")));
     assert!(f.iter().any(|m| m.starts_with("INV-15 result")));
-}
-
-/// `r_post_word_slow` の事前条件 `pos < len` を唯一の呼び出し元が保証していること。
-#[test]
-fn post_word_slow_precondition_is_established_by_its_only_caller() {
-    let src = include_str!("phonology.rs");
-    assert_eq!(src.matches("self.r_post_word_slow(").count(), 1);
-    let caller =
-        &src[src.find("fn r_post_word(").unwrap()..src.find("fn r_post_word_slow(").unwrap()];
-    let guard = caller.find("if p >= s.len() {").unwrap();
-    let ret = caller[guard..].find("return pos;").unwrap();
-    assert!(guard + ret < caller.find("self.r_post_word_slow(").unwrap());
-    assert!(caller.contains("let p = pos as usize;"));
+    fn panics(_: &mut LojbanParser, s: &[u8], pos: i32) -> i32 {
+        i32::from(s[pos as usize])
+    }
+    std::panic::set_hook(Box::new(|_| {}));
+    let f = on_big_stack(|| run_contract(&[("panics", panics)]));
+    let _ = std::panic::take_hook();
+    assert!(f.iter().any(|m| m.starts_with("panic: panics(")));
 }

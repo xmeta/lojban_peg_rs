@@ -331,6 +331,9 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_cmevla_char(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1;
+        }
         let n = self.r_nucleus(s, pos);
         let a = if n >= 0 { n } else { self.r_h(s, pos) };
         if a >= 0 && self.r_cmevla_forbidden(s, a) < 0 {
@@ -348,6 +351,9 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_cmevla_forbidden(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1;
+        }
         let p = pos as usize;
         let len = s.len();
         if p + 1 >= len {
@@ -380,6 +386,9 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_gismu_impl_recognize(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1;
+        }
         let p = pos as usize;
         let len = s.len();
         if p + 5 <= len {
@@ -635,6 +644,9 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_initial_triple(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1;
+        }
         let p = pos as usize;
         if p + 2 >= s.len() || !is_sibilant_byte(s[p]) {
             return -1;
@@ -654,6 +666,9 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_initial_pair(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1;
+        }
         let p = pos as usize;
         if p + 1 >= s.len() {
             return -1;
@@ -698,6 +713,9 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_glide(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1;
+        }
         let p = pos as usize;
         let len = s.len();
         if p + 1 >= len {
@@ -721,6 +739,9 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_falling_diphthong(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1;
+        }
         let p = pos as usize;
         let len = s.len();
         if p + 1 >= len || !is_fd_pair(s[p], s[p + 1]) {
@@ -889,6 +910,10 @@ impl LojbanParser {
     pub(crate) fn r_post_word_slow(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
         let len = s.len();
+        if p >= len {
+            // r_post_word と同じ結果（負の位置は巨大な usize になり -1 を返す）。
+            return pos;
+        }
         let b0 = s[p];
         let f0 = CHAR_FLAGS[b0 as usize];
         if (f0 & F_CONS) != 0 && p + 1 < len {

@@ -70,8 +70,6 @@ jobs:
           python3 scripts/audit_text_peg.py --self-test
       - name: Mutation result classifier negative controls
         run: python3 scripts/mutation_controls.py --self-test
-      - name: Check recognized partial rule position guards
-        run: python3 scripts/check_position_guards.py --self-test --partial "$(paste -sd, grammar/partial_rules.txt)"
       - name: Arbitrary-input audit of all start rules against the independent PEG interpreter
         timeout-minutes: 5
         run: |
