@@ -134,7 +134,8 @@ fn ast_push_preserves_tape_invariants() {
     assert!(!before.1 || p.ast_truncated); // 打ち切りは単調
 }
 
-/// INV-K8: チェックポイントへの巻き戻しは記録を完全に取り消す（打ち切りフラグも含む）。
+/// INV-K8: leaf と enter の後の restore は長さ・打ち切りフラグを戻す。
+/// 記録内容の一致や任意の操作列はこの harness の対象外。
 #[kani::proof]
 fn ast_restore_undoes_pushes() {
     let mut p = symbolic_ast_parser();
@@ -145,7 +146,7 @@ fn ast_restore_undoes_pushes() {
     assert!(p.ast_checkpoint() == mark);
 }
 
-/// INV-K9: 再帰ガードは深さを上限以下に保ち、上限到達は全有限状態で制限エラーとして記録される。
+/// INV-K9: 有効な初期深さと設定値 <= 2^20 の下で、ガード1回の深さと制限エラーを検証する。
 #[kani::proof]
 fn recursion_guard_never_exceeds_limit() {
     let mut p = LojbanParser::new();

@@ -168,3 +168,29 @@ jobs:
         run: env -u RUSTUP_TOOLCHAIN cargo kani setup
       - name: Verify all Kani harnesses
         run: env -u RUSTUP_TOOLCHAIN cargo kani
+  performance-pr62:
+    # Issue #61 acceptance evidence; only run for PR #62 and its push branch.
+    if: (github.event_name == 'pull_request' && github.event.pull_request.number == 62) || github.ref == 'refs/heads/claude/funny-archimedes-ljfyl7'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - name: Install Callgrind
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind
+      - name: Performance gate negative controls
+        run: python3 scripts/bench_pr62.py --self-test
+      - name: Fixed main baseline versus exact candidate
+        run: python3 scripts/bench_pr62.py --baseline 6216ef2866b59b3ac62e55192d3ac21d47bd3a22 --candidate HEAD --report "$RUNNER_TEMP/pr62-performance.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pr62-performance
+          path: ${{ runner.temp }}/pr62-performance.json
+          if-no-files-found: ignore
