@@ -2,7 +2,7 @@
 //!
 //! 外部クレートに依存しない小さな生成・縮小器（SplitMix64）を使う。各テストは
 //! 過去に修正したバグ（Issue 番号を併記）を、固定例ではなく入力空間全体に対する
-//! 性質として表現する。失敗時は縮小した最小反例とシードを報告する。
+//! 性質として表現する。失敗時は同一障害を再現した予算付き縮小候補とシードを報告する。
 //!
 //! `LOJBAN_PROP_SEED` でシード、`LOJBAN_PROP_SCALE` でケース数の倍率を変更できる。
 
@@ -63,31 +63,46 @@ fn name_hash(name: &str) -> u64 {
     })
 }
 
-/// 入力を縮小しながら `prop` が失敗し続ける最小のバイト列を探す（評価回数に上限あり）。
+#[derive(Debug)]
+struct Failure {
+    // Assertion site and stable semantic context, not the changing diagnostic text.
+    key: (u32, u32, String),
+    detail: String,
+}
+
+impl Failure {
+    fn new(line: u32, col: u32, context: impl Into<String>, detail: String) -> Self {
+        Self {
+            key: (line, col, context.into()),
+            detail,
+        }
+    }
+}
+
+/// Bounded reduction, accepting only the original failure key.
 fn shrink(
     mut input: Vec<u8>,
-    mut err: String,
-    prop: &mut dyn FnMut(&[u8]) -> Result<(), String>,
-) -> (Vec<u8>, String) {
+    mut err: Failure,
+    prop: &mut dyn FnMut(&[u8]) -> Result<(), Failure>,
+) -> (Vec<u8>, Failure) {
     let mut budget = 3000usize;
     let mut try_candidate =
-        |candidate: Vec<u8>, input: &mut Vec<u8>, err: &mut String, budget: &mut usize| -> bool {
+        |candidate: Vec<u8>, input: &mut Vec<u8>, err: &mut Failure, budget: &mut usize| -> bool {
             if *budget == 0 {
                 return false;
             }
             *budget -= 1;
             match prop(&candidate) {
-                Err(e) => {
+                Err(e) if e.key == err.key => {
                     *input = candidate;
                     *err = e;
                     true
                 }
-                Ok(()) => false,
+                _ => false,
             }
         };
     loop {
         let mut improved = false;
-        // 部分列の削除（大きい塊から 1 バイトまで）
         let mut chunk = input.len().max(1);
         while chunk >= 1 {
             let mut start = 0;
@@ -103,7 +118,6 @@ fn shrink(
             }
             chunk /= 2;
         }
-        // 1 バイトの単純化（大文字→小文字、その他→'a'）
         for i in 0..input.len() {
             for simpler in [input[i].to_ascii_lowercase(), b'a'] {
                 if simpler < input[i] || (simpler == b'a' && input[i] > b'z') {
@@ -122,35 +136,142 @@ fn shrink(
     }
 }
 
-/// `cases` 個の入力を生成し、性質 `prop` を検査する。失敗時は最小反例付きで panic する。
-fn forall(
+fn seed_for_case(seed: u64, case: usize) -> u64 {
+    seed.wrapping_add((case as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    for b in bytes {
+        write!(&mut out, "{b:02x}").unwrap();
+    }
+    out
+}
+
+enum Replay {
+    Evaluated(Result<(), Failure>),
+    HistoryDiverged,
+    NoBudget,
+}
+
+/// Every attempt starts with new property state and replays the exact prefix.
+fn replay<P: FnMut(&[u8]) -> Result<(), Failure>>(
+    make_prop: &impl Fn() -> P,
+    generate: &impl Fn(&mut Rng) -> Vec<u8>,
+    seed: u64,
+    case: usize,
+    input: &[u8],
+    remaining: &mut usize,
+) -> Replay {
+    let cost = case.saturating_add(1);
+    if *remaining < cost {
+        return Replay::NoBudget;
+    }
+    *remaining -= cost;
+    let mut prop = make_prop();
+    for prior in 0..case {
+        let previous = generate(&mut Rng::new(seed_for_case(seed, prior)));
+        if prop(&previous).is_err() {
+            return Replay::HistoryDiverged;
+        }
+    }
+    Replay::Evaluated(prop(input))
+}
+
+/// Keep long-lived state in the original run; use fresh factories for replay.
+fn forall<P: FnMut(&[u8]) -> Result<(), Failure>>(
     name: &str,
     cases: usize,
-    mut generate: impl FnMut(&mut Rng) -> Vec<u8>,
-    mut prop: impl FnMut(&[u8]) -> Result<(), String>,
+    generate: impl Fn(&mut Rng) -> Vec<u8>,
+    make_prop: impl Fn() -> P,
 ) {
-    let seed = env_u64("LOJBAN_PROP_SEED", 0x5eed_1234) ^ name_hash(name);
+    let base_seed = env_u64("LOJBAN_PROP_SEED", 0x5eed_1234);
+    let seed = base_seed ^ name_hash(name);
+    let scale = env_u64("LOJBAN_PROP_SCALE", 1);
+    let replay_budget = env_u64("LOJBAN_PROP_REPLAY_BUDGET", 40_000);
+    let mut prop = make_prop();
     for case in 0..scaled(cases) {
-        let case_seed = seed.wrapping_add((case as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        let case_seed = seed_for_case(seed, case);
         let input = generate(&mut Rng::new(case_seed));
         if let Err(err) = prop(&input) {
-            let original = input.clone();
-            let (minimal, min_err) = shrink(input, err, &mut prop);
+            eprintln!(
+                "original failure before reduction: {name} case={case} case_seed={case_seed:#x}\n\
+                 LOJBAN_PROP_SEED={base_seed} LOJBAN_PROP_SCALE={scale} \
+                 LOJBAN_PROP_REPLAY_BUDGET={replay_budget}\n\
+                 original_hex={} key={:?} reason={}",
+                hex(&input),
+                err.key,
+                err.detail
+            );
+            let mut remaining = usize::try_from(replay_budget).unwrap_or(usize::MAX);
+            let cost = case.saturating_add(1);
+            let mut report = String::new();
+            match replay(&make_prop, &generate, seed, case, &input, &mut remaining) {
+                Replay::Evaluated(Err(reproduced)) if reproduced.key == err.key => {
+                    report.push_str("original independently replayed");
+                    if remaining >= cost {
+                        let mut diverged = false;
+                        let mut candidate = |bytes: &[u8]| {
+                            // Reserve one complete replay for the final candidate.
+                            if remaining < cost.saturating_mul(2) {
+                                return Ok(());
+                            }
+                            match replay(&make_prop, &generate, seed, case, bytes, &mut remaining) {
+                                Replay::Evaluated(result) => result,
+                                Replay::HistoryDiverged => {
+                                    diverged = true;
+                                    Ok(())
+                                }
+                                Replay::NoBudget => Ok(()),
+                            }
+                        };
+                        let (reduced, _) = shrink(input.clone(), reproduced, &mut candidate);
+                        match replay(&make_prop, &generate, seed, case, &reduced, &mut remaining) {
+                            Replay::Evaluated(Err(final_err))
+                                if !diverged && final_err.key == err.key =>
+                            {
+                                report.push_str(&format!(
+                                    "\nrechecked bounded candidate (not necessarily minimal): \
+                                     {}\nreason: {}",
+                                    hex(&reduced),
+                                    final_err.detail
+                                ));
+                            }
+                            _ => report.push_str("\nreduction discarded: final replay did not match"),
+                        }
+                    } else {
+                        report.push_str("\nno reduction: replay budget exhausted");
+                    }
+                }
+                Replay::NoBudget => report.push_str("no reduction: original not rechecked (budget)"),
+                _ => report.push_str("no reduction: original failure did not reproduce"),
+            }
             panic!(
-                "property `{name}` failed (case {case}, seed {case_seed:#x})\n  \
-                 original: {:?}\n  minimal:  {:?}\n  reason:   {min_err}",
-                String::from_utf8_lossy(&original),
-                String::from_utf8_lossy(&minimal),
+                "property {tick}{name}{tick} failed (case {case}, seed {case_seed:#x})\n\
+                 LOJBAN_PROP_SEED={base_seed} LOJBAN_PROP_SCALE={scale} \
+                 LOJBAN_PROP_REPLAY_BUDGET={replay_budget}\n\
+                 original_hex: {}\nkey: {:?}\nreason: {}\n{report}",
+                hex(&input),
+                err.key,
+                err.detail,
+                tick = '\u{60}'
             );
         }
     }
 }
 
+macro_rules! ensure_key {
+    ($cond:expr, $context:expr, $($fmt:tt)*) => {
+        if !$cond {
+            return Err(Failure::new(line!(), column!(), $context, format!($($fmt)*)));
+        }
+    };
+}
+
 macro_rules! ensure {
     ($cond:expr, $($fmt:tt)*) => {
-        if !$cond {
-            return Err(format!($($fmt)*));
-        }
+        ensure_key!($cond, "", $($fmt)*)
     };
 }
 
@@ -443,7 +564,7 @@ fn run(p: &mut LojbanParser, s: &[u8], rule: StartRule, ast: bool) -> Outcome {
 }
 
 /// AST イベント列が整形式（入れ子・ID・位置の単調性）であることを検査する。
-fn ast_well_formed(events: &[u32], len: usize, consumed: usize) -> Result<(), String> {
+fn ast_well_formed(events: &[u32], len: usize, consumed: usize) -> Result<(), Failure> {
     ensure!(
         events.len().is_multiple_of(2),
         "odd event tape length {}",
@@ -465,7 +586,12 @@ fn ast_well_formed(events: &[u32], len: usize, consumed: usize) -> Result<(), St
         last_pos = pos;
         if exit {
             let Some((open, _)) = stack.pop() else {
-                return Err(format!("event {i}: unmatched exit {id}"));
+                return Err(Failure::new(
+                    line!(),
+                    column!(),
+                    "",
+                    format!("event {i}: unmatched exit {id}"),
+                ));
             };
             ensure!(open == id, "event {i}: exit {id} closes {open}");
         } else {
@@ -498,12 +624,13 @@ fn atomic_ids() -> [u32; 8] {
     .map(|n| ast_rule_id(n).unwrap())
 }
 
-fn atomic_leaves(events: &[u32]) -> Result<(), String> {
+fn atomic_leaves(events: &[u32]) -> Result<(), Failure> {
     let atomic = atomic_ids();
     for (i, e) in events.as_chunks::<2>().0.iter().enumerate() {
         if e[0] & 1 == 0 && atomic.contains(&(e[0] >> 1)) {
-            ensure!(
+            ensure_key!(
                 events.get(i * 2 + 2) == Some(&(e[0] | 1)),
+                format!("{}", e[0] >> 1),
                 "atomic node {:?} at event {i} has a child",
                 ast_rule_name(e[0] >> 1)
             );
@@ -530,9 +657,6 @@ fn reset_for_probe(p: &mut LojbanParser) {
 #[test]
 fn prop_pruning_never_changes_the_parse() {
     let gen = TextGen::new();
-    let mut pruned = Box::new(LojbanParser::new());
-    let mut plain = Box::new(LojbanParser::new());
-    plain.no_pruning = true;
     const RULES: [StartRule; 7] = [
         StartRule::LojbanText,
         StartRule::Lujvo,
@@ -551,17 +675,26 @@ fn prop_pruning_never_changes_the_parse() {
             v.insert(0, b'0' + rng.below(100).min(85) as u8 / 13);
             v
         },
-        |input| {
-            let Some((&tag, s)) = input.split_first() else {
-                return Ok(());
-            };
-            let rule = RULES[(tag.wrapping_sub(b'0') as usize) % RULES.len()];
-            for ast in [false, true] {
-                let a = run(&mut pruned, s, rule, ast);
-                let b = run(&mut plain, s, rule, ast);
-                ensure!(a == b, "{rule:?} ast={ast}: pruned {a:?} != unpruned {b:?}");
+        || {
+            let mut pruned = Box::new(LojbanParser::new());
+            let mut plain = Box::new(LojbanParser::new());
+            plain.no_pruning = true;
+            move |input: &[u8]| {
+                let Some((&tag, s)) = input.split_first() else {
+                    return Ok(());
+                };
+                let rule = RULES[(tag.wrapping_sub(b'0') as usize) % RULES.len()];
+                for ast in [false, true] {
+                    let a = run(&mut pruned, s, rule, ast);
+                    let b = run(&mut plain, s, rule, ast);
+                    ensure_key!(
+                        a == b,
+                        format!("{rule:?}/{ast}"),
+                        "{rule:?} ast={ast}: pruned {a:?} != unpruned {b:?}"
+                    );
+                }
+                Ok(())
             }
-            Ok(())
         },
     );
 }
@@ -572,8 +705,6 @@ fn prop_pruning_never_changes_the_parse() {
 fn prop_erasure_scan_is_conservative() {
     use crate::tables::selmao::*;
     let gen = TextGen::new();
-    let mut scanner = Box::new(LojbanParser::new());
-    let mut reference = Box::new(LojbanParser::new());
     let ids = [
         SELMAO_SA,
         SELMAO_SI,
@@ -587,46 +718,54 @@ fn prop_erasure_scan_is_conservative() {
         "erasure_scan_is_conservative",
         4000,
         |rng| gen.text(rng, 12),
-        |s| {
-            reset_for_probe(&mut reference);
-            let mut truth = [-1i32; 7];
-            for pos in 0..s.len() {
-                let (sid, _) = reference.classify_selmao(s, pos as i32);
-                if let Some(i) = ids.iter().position(|&id| id == sid) {
-                    truth[i] = pos as i32;
+        || {
+            let mut scanner = Box::new(LojbanParser::new());
+            let mut reference = Box::new(LojbanParser::new());
+            move |s: &[u8]| {
+                reset_for_probe(&mut reference);
+                let mut truth = [-1i32; 7];
+                for pos in 0..s.len() {
+                    let (sid, _) = reference.classify_selmao(s, pos as i32);
+                    if let Some(i) = ids.iter().position(|&id| id == sid) {
+                        truth[i] = pos as i32;
+                    }
                 }
+                if reference.limit_error().is_some() {
+                    return Ok(());
+                }
+                reset_for_probe(&mut scanner);
+                scanner.last_sa = -1;
+                scanner.last_si = -1;
+                scanner.last_su = -1;
+                scanner.last_bahe = -1;
+                scanner.last_bu = -1;
+                scanner.last_zei = -1;
+                scanner.last_zohu = -1;
+                scanner.scan_erasures(s);
+                let got = [
+                    scanner.last_sa,
+                    scanner.last_si,
+                    scanner.last_su,
+                    scanner.last_bahe,
+                    scanner.last_bu,
+                    scanner.last_zei,
+                    scanner.last_zohu,
+                ];
+                if let Some(missed) = got.iter().zip(truth).position(|(&g, t)| g < t) {
+                    return Err(Failure::new(
+                        line!(),
+                        column!(),
+                        format!("{}", ids[missed]),
+                        format!("scan {got:?} misses true last positions {truth:?}"),
+                    ));
+                }
+                ensure!(
+                    scanner.last_pre == got[0].max(got[1]).max(got[3])
+                        && scanner.last_guard == scanner.last_pre.max(got[4]).max(got[5]),
+                    "derived guards inconsistent"
+                );
+                Ok(())
             }
-            if reference.limit_error().is_some() {
-                return Ok(());
-            }
-            reset_for_probe(&mut scanner);
-            scanner.last_sa = -1;
-            scanner.last_si = -1;
-            scanner.last_su = -1;
-            scanner.last_bahe = -1;
-            scanner.last_bu = -1;
-            scanner.last_zei = -1;
-            scanner.last_zohu = -1;
-            scanner.scan_erasures(s);
-            let got = [
-                scanner.last_sa,
-                scanner.last_si,
-                scanner.last_su,
-                scanner.last_bahe,
-                scanner.last_bu,
-                scanner.last_zei,
-                scanner.last_zohu,
-            ];
-            ensure!(
-                got.iter().zip(truth).all(|(&g, t)| g >= t),
-                "scan {got:?} misses true last positions {truth:?}"
-            );
-            ensure!(
-                scanner.last_pre == got[0].max(got[1]).max(got[3])
-                    && scanner.last_guard == scanner.last_pre.max(got[4]).max(got[5]),
-                "derived guards inconsistent"
-            );
-            Ok(())
         },
     );
 }
@@ -693,8 +832,6 @@ fn prop_trie_classification_matches_peg_ordered_choice() {
     let with_ids: Vec<(u8, &SelmaoRule)> = rules.iter().map(|r| (selmao_id(&r.name), r)).collect();
     assert_eq!(with_ids.len(), 121, "selma'o class count");
     let vocab = cmavo_vocabulary();
-    let mut trie = Box::new(LojbanParser::new());
-    let mut peg = Box::new(LojbanParser::new());
     forall(
         "trie_classification_matches_peg_ordered_choice",
         4000,
@@ -712,20 +849,25 @@ fn prop_trie_classification_matches_peg_ordered_choice() {
             }
             w.into_bytes()
         },
-        |s| {
-            reset_for_probe(&mut trie);
-            let got = trie.classify_selmao(s, 0);
-            let trie_limited = trie.limit_error().is_some();
-            reset_for_probe(&mut peg);
-            let hits = reference_selmao_for_tests(&mut peg, &with_ids, s);
-            if trie_limited || peg.limit_error().is_some() {
-                return Ok(());
+        || {
+            let mut trie = Box::new(LojbanParser::new());
+            let mut peg = Box::new(LojbanParser::new());
+            let with_ids = with_ids.as_slice();
+            move |s: &[u8]| {
+                reset_for_probe(&mut trie);
+                let got = trie.classify_selmao(s, 0);
+                let trie_limited = trie.limit_error().is_some();
+                reset_for_probe(&mut peg);
+                let hits = reference_selmao_for_tests(&mut peg, with_ids, s);
+                if trie_limited || peg.limit_error().is_some() {
+                    return Ok(());
+                }
+                // 暗黙の不変条件：同一位置で成立する selma'o は高々 1 つ
+                ensure!(hits.len() <= 1, "several selma'o classes match: {hits:?}");
+                let want = hits.first().copied().unwrap_or((0, -1));
+                ensure!(got == want, "trie {got:?} != PEG {want:?}");
+                Ok(())
             }
-            // 暗黙の不変条件：同一位置で成立する selma'o は高々 1 つ
-            ensure!(hits.len() <= 1, "several selma'o classes match: {hits:?}");
-            let want = hits.first().copied().unwrap_or((0, -1));
-            ensure!(got == want, "trie {got:?} != PEG {want:?}");
-            Ok(())
         },
     );
 }
@@ -737,8 +879,6 @@ fn prop_trie_classification_matches_peg_ordered_choice() {
 #[test]
 fn prop_generation_wrap_never_revives_stale_results() {
     let gen = TextGen::new();
-    let mut reused = Box::new(LojbanParser::new());
-    let mut fresh = Box::new(LojbanParser::new());
     forall(
         "generation_wrap_never_revives_stale_results",
         600,
@@ -752,42 +892,48 @@ fn prop_generation_wrap_never_revives_stale_results() {
             v.extend(b);
             v
         },
-        |input| {
-            let Some((&offset, rest)) = input.split_first() else {
-                return Ok(());
-            };
-            let split = rest
-                .windows(2)
-                .position(|w| w == b"\0\0")
-                .unwrap_or(rest.len());
-            let (a, b) = (&rest[..split], rest.get(split + 2..).unwrap_or(&[]));
-            for rule in [StartRule::LojbanText, StartRule::Cmavo] {
-                // a を周回後と同じ小さな世代番号で解析し、その結果をキャッシュに残す。
-                // 世代番号は前進のみ（公開 API で到達可能な状態）とするため新品から始める。
-                *reused = LojbanParser::new();
-                reused.gen = offset as u32 % 3;
-                let _ = run(&mut reused, a, rule, offset & 4 != 0);
-                // 世代番号を前方へ飛ばし（間の解析を省略したのと同値）、次の解析で周回させて
-                // b の世代を a の世代と衝突させる
-                reused.gen = LojbanParser::GEN_MAX - (offset as u32 >> 3) % 3;
-                for ast in [false, true] {
-                    let got = run(&mut reused, b, rule, ast);
-                    *fresh = LojbanParser::new();
-                    let want = run(&mut fresh, b, rule, ast);
-                    ensure!(
-                        got == want,
-                        "{rule:?} ast={ast} gen={}: reused {got:?} != fresh {want:?}",
-                        reused.gen
-                    );
-                    ensure!(
-                        reused.max_pos() == fresh.max_pos(),
-                        "max_pos {} != {}",
-                        reused.max_pos(),
-                        fresh.max_pos()
-                    );
+        || {
+            let mut reused = Box::new(LojbanParser::new());
+            let mut fresh = Box::new(LojbanParser::new());
+            move |input: &[u8]| {
+                let Some((&offset, rest)) = input.split_first() else {
+                    return Ok(());
+                };
+                let split = rest
+                    .windows(2)
+                    .position(|w| w == b"\0\0")
+                    .unwrap_or(rest.len());
+                let (a, b) = (&rest[..split], rest.get(split + 2..).unwrap_or(&[]));
+                for rule in [StartRule::LojbanText, StartRule::Cmavo] {
+                    // a を周回後と同じ小さな世代番号で解析し、その結果をキャッシュに残す。
+                    // 世代番号は前進のみ（公開 API で到達可能な状態）とするため新品から始める。
+                    *reused = LojbanParser::new();
+                    reused.gen = offset as u32 % 3;
+                    let _ = run(&mut reused, a, rule, offset & 4 != 0);
+                    // 世代番号を前方へ飛ばし（間の解析を省略したのと同値）、次の解析で周回させて
+                    // b の世代を a の世代と衝突させる
+                    reused.gen = LojbanParser::GEN_MAX - (offset as u32 >> 3) % 3;
+                    for ast in [false, true] {
+                        let got = run(&mut reused, b, rule, ast);
+                        *fresh = LojbanParser::new();
+                        let want = run(&mut fresh, b, rule, ast);
+                        ensure_key!(
+                            got == want,
+                            format!("{rule:?}/{ast}"),
+                            "{rule:?} ast={ast} gen={}: reused {got:?} != fresh {want:?}",
+                            reused.gen
+                        );
+                        ensure_key!(
+                            reused.max_pos() == fresh.max_pos(),
+                            format!("{rule:?}/{ast}"),
+                            "max_pos {} != {}",
+                            reused.max_pos(),
+                            fresh.max_pos()
+                        );
+                    }
                 }
+                Ok(())
             }
-            Ok(())
         },
     );
 }
@@ -797,8 +943,6 @@ fn prop_generation_wrap_never_revives_stale_results() {
 #[test]
 fn prop_token_classification_survives_no_generation_wrap() {
     let vocab = cmavo_vocabulary();
-    let mut reused = Box::new(LojbanParser::new());
-    let mut fresh = Box::new(LojbanParser::new());
     forall(
         "token_classification_survives_no_generation_wrap",
         2000,
@@ -812,24 +956,28 @@ fn prop_token_classification_survives_no_generation_wrap() {
             let prefix = " ".repeat(rng.below(3));
             format!("{prefix}{a}\0{prefix}{b}").into_bytes()
         },
-        |input| {
-            let Some(split) = input.iter().position(|&b| b == 0) else {
-                return Ok(());
-            };
-            let (a, b) = (&input[..split], &input[split + 1..]);
-            let pos = a.iter().take_while(|&&c| c == b' ').count() as i32;
-            *reused = LojbanParser::new();
-            reused.gen = 0;
-            reset_for_probe(&mut reused);
-            let _ = reused.classify_selmao(a, pos);
-            reused.gen = LojbanParser::GEN_MAX;
-            reset_for_probe(&mut reused);
-            ensure!(reused.gen == 1, "generation did not wrap");
-            let got = reused.classify_selmao(b, pos);
-            reset_for_probe(&mut fresh);
-            let want = fresh.classify_selmao(b, pos);
-            ensure!(got == want, "after wrap {got:?} != fresh {want:?}");
-            Ok(())
+        || {
+            let mut reused = Box::new(LojbanParser::new());
+            let mut fresh = Box::new(LojbanParser::new());
+            move |input: &[u8]| {
+                let Some(split) = input.iter().position(|&b| b == 0) else {
+                    return Ok(());
+                };
+                let (a, b) = (&input[..split], &input[split + 1..]);
+                let pos = a.iter().take_while(|&&c| c == b' ').count() as i32;
+                *reused = LojbanParser::new();
+                reused.gen = 0;
+                reset_for_probe(&mut reused);
+                let _ = reused.classify_selmao(a, pos);
+                reused.gen = LojbanParser::GEN_MAX;
+                reset_for_probe(&mut reused);
+                ensure!(reused.gen == 1, "generation did not wrap");
+                let got = reused.classify_selmao(b, pos);
+                reset_for_probe(&mut fresh);
+                let want = fresh.classify_selmao(b, pos);
+                ensure!(got == want, "after wrap {got:?} != fresh {want:?}");
+                Ok(())
+            }
         },
     );
 }
@@ -844,9 +992,6 @@ fn prop_token_classification_survives_no_generation_wrap() {
 #[test]
 fn prop_memoization_never_changes_the_parse() {
     let gen = TextGen::new();
-    let mut memo = Box::new(LojbanParser::new());
-    let mut bare = Box::new(LojbanParser::new());
-    bare.no_memo = true;
     forall(
         "memoization_never_changes_the_parse",
         1000,
@@ -855,31 +1000,38 @@ fn prop_memoization_never_changes_the_parse() {
             v.extend(gen.text(rng, 7));
             v
         },
-        |input| {
-            let Some((&limit, s)) = input.split_first() else {
-                return Ok(());
-            };
-            memo.set_recursion_limit(limit as usize);
-            bare.set_recursion_limit(limit as usize);
-            for ast in [false, true] {
-                let a = run(&mut memo, s, StartRule::LojbanText, ast);
-                let b = run(&mut bare, s, StartRule::LojbanText, ast);
-                // メモ化ありの呼び出し木はメモ化なしの部分木なので、上限到達は一方向のみ
-                // 含意する（反例 "aaa", 上限 15：メモ化なしのみ上限到達。docs/INVARIANTS.md）。
-                if a.limit.is_some() {
-                    ensure!(
-                        b.limit.is_some(),
-                        "limit {limit}: only memoized parse hit it"
-                    );
+        || {
+            let mut memo = Box::new(LojbanParser::new());
+            let mut bare = Box::new(LojbanParser::new());
+            bare.no_memo = true;
+            move |input: &[u8]| {
+                let Some((&limit, s)) = input.split_first() else {
+                    return Ok(());
+                };
+                memo.set_recursion_limit(limit as usize);
+                bare.set_recursion_limit(limit as usize);
+                for ast in [false, true] {
+                    let a = run(&mut memo, s, StartRule::LojbanText, ast);
+                    let b = run(&mut bare, s, StartRule::LojbanText, ast);
+                    // メモ化ありの呼び出し木はメモ化なしの部分木なので、上限到達は一方向のみ
+                    // 含意する（反例 "aaa", 上限 15：メモ化なしのみ上限到達。docs/INVARIANTS.md）。
+                    if a.limit.is_some() {
+                        ensure_key!(
+                            b.limit.is_some(),
+                            format!("{ast}"),
+                            "limit {limit}: only memoized parse hit it"
+                        );
+                    }
+                    if b.limit.is_none() {
+                        ensure_key!(
+                            a == b,
+                            format!("{ast}"),
+                            "limit {limit} ast={ast}: memo {a:?} != no-memo {b:?}"
+                        );
+                    }
                 }
-                if b.limit.is_none() {
-                    ensure!(
-                        a == b,
-                        "limit {limit} ast={ast}: memo {a:?} != no-memo {b:?}"
-                    );
-                }
+                Ok(())
             }
-            Ok(())
         },
     );
 }
@@ -890,8 +1042,6 @@ fn prop_memoization_never_changes_the_parse() {
 
 #[test]
 fn prop_vowel_run_cache_matches_dp() {
-    let mut cache = VyRunCache::new();
-    let mut oracle = VyRunCache::new();
     forall(
         "vowel_run_cache_matches_dp",
         400,
@@ -908,30 +1058,33 @@ fn prop_vowel_run_cache_matches_dp() {
             };
             (0..n).map(|_| *rng.pick(alphabet)).collect()
         },
-        |s| {
-            cache.clear();
-            // 前進・後退の両方向で全位置を問い合わせる
-            for pos in (0..s.len()).chain((0..s.len()).rev()) {
-                let got = cache.eval(s, pos);
-                let want = eval_vy_run(s, pos, &mut oracle);
-                ensure!(got == want, "pos {pos}: cache {got:?} != DP {want:?}");
+        || {
+            let mut cache = VyRunCache::new();
+            let mut oracle = VyRunCache::new();
+            move |s: &[u8]| {
+                cache.clear();
+                // 前進・後退の両方向で全位置を問い合わせる
+                for pos in (0..s.len()).chain((0..s.len()).rev()) {
+                    let got = cache.eval(s, pos);
+                    let want = eval_vy_run(s, pos, &mut oracle);
+                    ensure!(got == want, "pos {pos}: cache {got:?} != DP {want:?}");
+                }
+                // 1 位置 2 回の問い合わせで線形（実測 6〜46/バイト）。二次の再走査は
+                // n ≳ 140 でこの上限を超える。
+                let n = s.len() as u64;
+                ensure!(
+                    cache.work <= 128 * n + 1024,
+                    "cache work {} for {n} bytes",
+                    cache.work
+                );
+                Ok(())
             }
-            // 1 位置 2 回の問い合わせで線形（実測 6〜46/バイト）。二次の再走査は
-            // n ≳ 140 でこの上限を超える。
-            let n = s.len() as u64;
-            ensure!(
-                cache.work <= 128 * n + 1024,
-                "cache work {} for {n} bytes",
-                cache.work
-            );
-            Ok(())
         },
     );
 }
 
 #[test]
 fn prop_public_vowel_run_work_is_linear() {
-    let mut p = Box::new(LojbanParser::new());
     forall(
         "public_vowel_run_work_is_linear",
         120,
@@ -947,22 +1100,27 @@ fn prop_public_vowel_run_work_is_linear() {
             }
             v
         },
-        |s| {
-            for rule in [StartRule::LojbanText, StartRule::Cmavo] {
-                let plain = run(&mut p, s, rule, false);
-                let budget = 1024 * s.len() as u64 + 4096;
-                ensure!(
-                    p.vy_cache.work <= budget,
-                    "{rule:?}: vowel work {} > {budget}",
-                    p.vy_cache.work
-                );
-                let ast = run(&mut p, s, rule, true);
-                ensure!(
-                    (plain.result, plain.limit) == (ast.result, ast.limit),
-                    "{rule:?}: plain {plain:?} vs AST {ast:?}"
-                );
+        || {
+            let mut p = Box::new(LojbanParser::new());
+            move |s: &[u8]| {
+                for rule in [StartRule::LojbanText, StartRule::Cmavo] {
+                    let plain = run(&mut p, s, rule, false);
+                    let budget = 1024 * s.len() as u64 + 4096;
+                    ensure_key!(
+                        p.vy_cache.work <= budget,
+                        format!("{rule:?}"),
+                        "{rule:?}: vowel work {} > {budget}",
+                        p.vy_cache.work
+                    );
+                    let ast = run(&mut p, s, rule, true);
+                    ensure_key!(
+                        (plain.result, plain.limit) == (ast.result, ast.limit),
+                        format!("{rule:?}"),
+                        "{rule:?}: plain {plain:?} vs AST {ast:?}"
+                    );
+                }
+                Ok(())
             }
-            Ok(())
         },
     );
 }
@@ -974,9 +1132,6 @@ fn prop_public_vowel_run_work_is_linear() {
 #[test]
 fn prop_recursion_limit_is_all_or_nothing() {
     let gen = TextGen::new();
-    let mut limited = Box::new(LojbanParser::new());
-    let mut unlimited = Box::new(LojbanParser::new());
-    unlimited.set_recursion_limit(10_000);
     const WRAPPERS: &[(&str, &str)] = &[
         ("lu ", " li'u"),
         ("lo nu ", " kei"),
@@ -1008,33 +1163,43 @@ fn prop_recursion_limit_is_all_or_nothing() {
             v.extend(format!("{open}{core}{close}").into_bytes());
             v
         },
-        |input| {
-            let Some((&limit, s)) = input.split_first() else {
-                return Ok(());
-            };
-            limited.set_recursion_limit(limit as usize);
-            for ast in [false, true] {
-                let got = run(&mut limited, s, StartRule::LojbanText, ast);
-                ensure!(limited.recursion_depth == 0, "depth not restored");
-                let want = run(&mut unlimited, s, StartRule::LojbanText, ast);
-                match got.limit {
-                    // 上限到達は解析全体を -1 とし、AST を公開しない
-                    Some(_) => ensure!(
-                        got.result == -1 && got.ast.is_empty() && !got.truncated,
-                        "limit hit but result {got:?}"
-                    ),
-                    // 上限に達しなかった解析は上限なしと完全に一致する
-                    None => ensure!(got == want, "limit {limit}: {got:?} != unlimited {want:?}"),
+        || {
+            let mut limited = Box::new(LojbanParser::new());
+            let mut unlimited = Box::new(LojbanParser::new());
+            unlimited.set_recursion_limit(10_000);
+            move |input: &[u8]| {
+                let Some((&limit, s)) = input.split_first() else {
+                    return Ok(());
+                };
+                limited.set_recursion_limit(limit as usize);
+                for ast in [false, true] {
+                    let got = run(&mut limited, s, StartRule::LojbanText, ast);
+                    ensure_key!(limited.recursion_depth == 0, format!("{ast}"), "depth not restored");
+                    let want = run(&mut unlimited, s, StartRule::LojbanText, ast);
+                    match got.limit {
+                        // 上限到達は解析全体を -1 とし、AST を公開しない
+                        Some(_) => ensure_key!(
+                            got.result == -1 && got.ast.is_empty() && !got.truncated,
+                            format!("{ast}"),
+                            "limit hit but result {got:?}"
+                        ),
+                        // 上限に達しなかった解析は上限なしと完全に一致する
+                        None => ensure_key!(
+                            got == want,
+                            format!("{ast}"),
+                            "limit {limit}: {got:?} != unlimited {want:?}"
+                        ),
+                    }
                 }
+                // 上限到達後もパーサーは再利用できる
+                limited.set_recursion_limit(DEFAULT_RECURSION_LIMIT);
+                let reuse = run(&mut limited, b"mi klama", StartRule::LojbanText, true);
+                ensure!(
+                    reuse.result == 8 && reuse.limit.is_none() && !reuse.ast.is_empty(),
+                    "parser not reusable: {reuse:?}"
+                );
+                Ok(())
             }
-            // 上限到達後もパーサーは再利用できる
-            limited.set_recursion_limit(DEFAULT_RECURSION_LIMIT);
-            let reuse = run(&mut limited, b"mi klama", StartRule::LojbanText, true);
-            ensure!(
-                reuse.result == 8 && reuse.limit.is_none() && !reuse.ast.is_empty(),
-                "parser not reusable: {reuse:?}"
-            );
-            Ok(())
         },
     );
 }
@@ -1046,7 +1211,6 @@ fn prop_recursion_limit_is_all_or_nothing() {
 #[test]
 fn prop_ast_is_transactional_well_formed_and_atomic() {
     let gen = TextGen::new();
-    let mut p = Box::new(LojbanParser::new());
     forall(
         "ast_is_transactional_well_formed_and_atomic",
         800,
@@ -1063,28 +1227,31 @@ fn prop_ast_is_transactional_well_formed_and_atomic() {
                 gen.text(rng, 14)
             }
         },
-        |s| {
-            let plain = run(&mut p, s, StartRule::LojbanText, false);
-            let ast = run(&mut p, s, StartRule::LojbanText, true);
-            ensure!(
-                (plain.result, plain.limit) == (ast.result, ast.limit),
-                "plain {:?} vs AST {:?}",
-                (plain.result, plain.limit),
-                (ast.result, ast.limit)
-            );
-            ensure!(plain.ast.is_empty(), "plain mode exposed AST events");
-            if ast.result < 0 || ast.truncated {
-                ensure!(ast.ast.is_empty(), "failed/truncated parse exposed AST");
-                return Ok(());
+        || {
+            let mut p = Box::new(LojbanParser::new());
+            move |s: &[u8]| {
+                let plain = run(&mut p, s, StartRule::LojbanText, false);
+                let ast = run(&mut p, s, StartRule::LojbanText, true);
+                ensure!(
+                    (plain.result, plain.limit) == (ast.result, ast.limit),
+                    "plain {:?} vs AST {:?}",
+                    (plain.result, plain.limit),
+                    (ast.result, ast.limit)
+                );
+                ensure!(plain.ast.is_empty(), "plain mode exposed AST events");
+                if ast.result < 0 || ast.truncated {
+                    ensure!(ast.ast.is_empty(), "failed/truncated parse exposed AST");
+                    return Ok(());
+                }
+                ensure!(!ast.ast.is_empty(), "successful parse has empty AST");
+                ensure!(
+                    ast.ast[0] == ast_rule_id("text").unwrap() << 1 && ast.ast[1] == 0,
+                    "root is not text@0"
+                );
+                ast_well_formed(&ast.ast, s.len(), ast.result as usize)?;
+                atomic_leaves(&ast.ast)?;
+                Ok(())
             }
-            ensure!(!ast.ast.is_empty(), "successful parse has empty AST");
-            ensure!(
-                ast.ast[0] == ast_rule_id("text").unwrap() << 1 && ast.ast[1] == 0,
-                "root is not text@0"
-            );
-            ast_well_formed(&ast.ast, s.len(), ast.result as usize)?;
-            atomic_leaves(&ast.ast)?;
-            Ok(())
         },
     );
 }
@@ -1113,28 +1280,30 @@ fn prop_zoi_delimiter_equality_is_a_normalized_equivalence() {
             };
             [a.as_bytes(), b"\0", b.as_bytes()].concat()
         },
-        |input| {
-            let Some(split) = input.iter().position(|&b| b == 0) else {
-                return Ok(());
-            };
-            let (a, b) = (&input[..split], &input[split + 1..]);
-            let eq = LojbanParser::zoi_delimiters_equal;
-            ensure!(eq(a, a) && eq(b, b), "not reflexive");
-            ensure!(eq(a, b) == eq(b, a), "not symmetric");
-            let canon = |w: &[u8]| -> Vec<u8> {
-                w.iter()
-                    .filter(|&&c| c != b',')
-                    .map(|c| match c.to_ascii_lowercase() {
-                        b'h' => b'\'',
-                        c => c,
-                    })
-                    .collect()
-            };
-            ensure!(
-                eq(a, b) == (canon(a) == canon(b)),
-                "disagrees with canonical form"
-            );
-            Ok(())
+        || {
+            move |input: &[u8]| {
+                let Some(split) = input.iter().position(|&b| b == 0) else {
+                    return Ok(());
+                };
+                let (a, b) = (&input[..split], &input[split + 1..]);
+                let eq = LojbanParser::zoi_delimiters_equal;
+                ensure!(eq(a, a) && eq(b, b), "not reflexive");
+                ensure!(eq(a, b) == eq(b, a), "not symmetric");
+                let canon = |w: &[u8]| -> Vec<u8> {
+                    w.iter()
+                        .filter(|&&c| c != b',')
+                        .map(|c| match c.to_ascii_lowercase() {
+                            b'h' => b'\'',
+                            c => c,
+                        })
+                        .collect()
+                };
+                ensure!(
+                    eq(a, b) == (canon(a) == canon(b)),
+                    "disagrees with canonical form"
+                );
+                Ok(())
+            }
         },
     );
 }
@@ -1142,7 +1311,6 @@ fn prop_zoi_delimiter_equality_is_a_normalized_equivalence() {
 /// 長い区切り語でも全体を比較する（旧 256 バイト制限の回帰）。
 #[test]
 fn prop_long_zoi_delimiters_are_compared_in_full() {
-    let mut p = Box::new(LojbanParser::new());
     forall(
         "long_zoi_delimiters_are_compared_in_full",
         150,
@@ -1152,29 +1320,32 @@ fn prop_long_zoi_delimiters_are_compared_in_full() {
             v.extend(std::iter::repeat_n(*b"ba", k).flatten());
             v
         },
-        |input| {
-            let Some((&mode, stem)) = input.split_first() else {
-                return Ok(());
-            };
-            if stem.len() < 2 || stem.len() % 2 != 0 || !stem.chunks(2).all(|c| c == b"ba") {
-                return Ok(()); // 縮小で形が崩れた候補は対象外
+        || {
+            let mut p = Box::new(LojbanParser::new());
+            move |input: &[u8]| {
+                let Some((&mode, stem)) = input.split_first() else {
+                    return Ok(());
+                };
+                if stem.len() < 2 || stem.len() % 2 != 0 || !stem.chunks(2).all(|c| c == b"ba") {
+                    return Ok(()); // 縮小で形が崩れた候補は対象外
+                }
+                let stem = std::str::from_utf8(stem).unwrap();
+                let open = format!("{stem}b");
+                let other = format!("{stem}d");
+                let ok = p.accepts(&format!("zoi {open} hi {open}"));
+                ensure!(ok, "same delimiter rejected (len {})", open.len());
+                let mismatch = p.accepts(&format!("zoi {open} hi {other}"));
+                ensure!(
+                    !mismatch,
+                    "different delimiter accepted (len {})",
+                    open.len()
+                );
+                if mode == 1 {
+                    let reopened = p.accepts(&format!("zoi {open} hi {other} {open}"));
+                    ensure!(reopened, "close after a near-miss rejected");
+                }
+                Ok(())
             }
-            let stem = std::str::from_utf8(stem).unwrap();
-            let open = format!("{stem}b");
-            let other = format!("{stem}d");
-            let ok = p.accepts(&format!("zoi {open} hi {open}"));
-            ensure!(ok, "same delimiter rejected (len {})", open.len());
-            let mismatch = p.accepts(&format!("zoi {open} hi {other}"));
-            ensure!(
-                !mismatch,
-                "different delimiter accepted (len {})",
-                open.len()
-            );
-            if mode == 1 {
-                let reopened = p.accepts(&format!("zoi {open} hi {other} {open}"));
-                ensure!(reopened, "close after a near-miss rejected");
-            }
-            Ok(())
         },
     );
 }
@@ -1183,8 +1354,6 @@ fn prop_long_zoi_delimiters_are_compared_in_full() {
 #[test]
 fn prop_zoi_word_does_not_leak_between_delimiters() {
     let vocab = cmavo_vocabulary();
-    let mut p = Box::new(LojbanParser::new());
-    let mut q = Box::new(LojbanParser::new());
     forall(
         "zoi_word_does_not_leak_between_delimiters",
         1500,
@@ -1199,20 +1368,24 @@ fn prop_zoi_word_does_not_leak_between_delimiters() {
             };
             format!("{w} \0{d1}\0{d2}").into_bytes()
         },
-        |input| {
-            let parts: Vec<&[u8]> = input.split(|&b| b == 0).collect();
-            let [s, d1, d2] = parts[..] else {
-                return Ok(());
-            };
-            p.parse_bytes(s, StartRule::Cmavo);
-            let first = p.r_zoi_word(s, 0, d1);
-            let second = p.r_zoi_word(s, 0, d2);
-            let again = p.r_zoi_word(s, 0, d1);
-            q.parse_bytes(s, StartRule::Cmavo);
-            let fresh = q.r_zoi_word(s, 0, d2);
-            ensure!(first == again, "d1 result changed: {first} then {again}");
-            ensure!(second == fresh, "d2 result {second} != fresh {fresh}");
-            Ok(())
+        || {
+            let mut p = Box::new(LojbanParser::new());
+            let mut q = Box::new(LojbanParser::new());
+            move |input: &[u8]| {
+                let parts: Vec<&[u8]> = input.split(|&b| b == 0).collect();
+                let [s, d1, d2] = parts[..] else {
+                    return Ok(());
+                };
+                p.parse_bytes(s, StartRule::Cmavo);
+                let first = p.r_zoi_word(s, 0, d1);
+                let second = p.r_zoi_word(s, 0, d2);
+                let again = p.r_zoi_word(s, 0, d1);
+                q.parse_bytes(s, StartRule::Cmavo);
+                let fresh = q.r_zoi_word(s, 0, d2);
+                ensure!(first == again, "d1 result changed: {first} then {again}");
+                ensure!(second == fresh, "d2 result {second} != fresh {fresh}");
+                Ok(())
+            }
         },
     );
 }
@@ -1224,9 +1397,6 @@ fn prop_zoi_word_does_not_leak_between_delimiters() {
 #[test]
 fn prop_zo_quotes_exactly_the_next_word() {
     let vocab = cmavo_vocabulary();
-    let mut p = Box::new(LojbanParser::new());
-    let mut plain = Box::new(LojbanParser::new());
-    plain.no_pruning = true;
     let any_word = ast_rule_id("any_word").unwrap();
     forall(
         "zo_quotes_exactly_the_next_word",
@@ -1241,32 +1411,42 @@ fn prop_zo_quotes_exactly_the_next_word() {
             let tail = *rng.pick(&[" cu valsi", "", " si mi klama", " .i mi klama"]);
             format!("zo {w}{tail}").into_bytes()
         },
-        |s| {
-            if !s.starts_with(b"zo ") {
-                return Ok(()); // 縮小で生成器の定義域を外れた候補
+        || {
+            let mut p = Box::new(LojbanParser::new());
+            let mut plain = Box::new(LojbanParser::new());
+            plain.no_pruning = true;
+            move |s: &[u8]| {
+                if !s.starts_with(b"zo ") {
+                    return Ok(()); // 縮小で生成器の定義域を外れた候補
+                }
+                let got = run(&mut p, s, StartRule::LojbanText, true);
+                let want = run(&mut plain, s, StartRule::LojbanText, true);
+                ensure!(got == want, "pruned {got:?} != unpruned {want:?}");
+                if got.result == s.len() as i32 && !got.truncated {
+                    // 引用語は位置 3 から始まる不可分リーフとして記録される
+                    let leaf = got
+                        .ast
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .position(|e| e[0] == any_word << 1);
+                    let Some(i) = leaf else {
+                        return Err(Failure::new(
+                            line!(),
+                            column!(),
+                            "",
+                            "accepted ZO quotation without any_word leaf".into(),
+                        ));
+                    };
+                    ensure!(
+                        got.ast[i * 2 + 1] == 3,
+                        "quoted word starts at {}",
+                        got.ast[i * 2 + 1]
+                    );
+                    atomic_leaves(&got.ast)?;
+                }
+                Ok(())
             }
-            let got = run(&mut p, s, StartRule::LojbanText, true);
-            let want = run(&mut plain, s, StartRule::LojbanText, true);
-            ensure!(got == want, "pruned {got:?} != unpruned {want:?}");
-            if got.result == s.len() as i32 && !got.truncated {
-                // 引用語は位置 3 から始まる不可分リーフとして記録される
-                let leaf = got
-                    .ast
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .position(|e| e[0] == any_word << 1);
-                let Some(i) = leaf else {
-                    return Err("accepted ZO quotation without any_word leaf".into());
-                };
-                ensure!(
-                    got.ast[i * 2 + 1] == 3,
-                    "quoted word starts at {}",
-                    got.ast[i * 2 + 1]
-                );
-                atomic_leaves(&got.ast)?;
-            }
-            Ok(())
         },
     );
 }
@@ -1276,16 +1456,51 @@ fn prop_zo_quotes_exactly_the_next_word() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn shrinker_reaches_minimal_counterexample() {
-    let mut prop = |s: &[u8]| -> Result<(), String> {
+fn shrinker_preserves_failure_key() {
+    let mut prop = |s: &[u8]| -> Result<(), Failure> {
         if s.windows(2).any(|w| w == b"si") {
-            Err("contains si".into())
+            Err(Failure::new(1, 1, "si", "contains si".into()))
+        } else if s.contains(&b's') {
+            Err(Failure::new(2, 1, "s", "contains s".into()))
         } else {
             Ok(())
         }
     };
-    let (minimal, _) = shrink(b"mi klama si do .i ko".to_vec(), "x".into(), &mut prop);
-    assert_eq!(minimal, b"si");
+    let original = b"mi klama si do .i ko".to_vec();
+    let err = prop(&original).unwrap_err();
+    let (reduced, err) = shrink(original, err, &mut prop);
+    assert_eq!(reduced, b"si");
+    assert_eq!(err.key.2, "si");
+}
+
+#[test]
+fn replay_recreates_state_and_respects_budget() {
+    let factory = || {
+        let mut seen = false;
+        move |input: &[u8]| {
+            if seen && input.contains(&b'z') {
+                return Err(Failure::new(1, 1, "history", "history-dependent".into()));
+            }
+            seen |= input.contains(&b'x');
+            Ok(())
+        }
+    };
+    let generate = |_: &mut Rng| b"x".to_vec();
+    let mut budget = 3;
+    assert!(matches!(
+        replay(&factory, &generate, 0, 0, b"z", &mut budget),
+        Replay::Evaluated(Ok(()))
+    ));
+    assert!(matches!(
+        replay(&factory, &generate, 0, 1, b"z", &mut budget),
+        Replay::Evaluated(Err(err)) if err.key.2 == "history"
+    ));
+    assert!(matches!(
+        replay(&factory, &generate, 0, 1, b"z", &mut budget),
+        Replay::NoBudget
+    ));
+    assert_eq!(hex(b"mi \xff"), "6d6920ff");
+    assert_eq!(hex(b"mi \xfe"), "6d6920fe");
 }
 
 #[test]
