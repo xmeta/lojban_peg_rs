@@ -7,6 +7,15 @@
 use crate::tables::{first::*, has_2_vowels_in_word, mask128_has, selmao::*};
 use crate::LojbanParser;
 
+/// PEG の連接の 1 要素：直前までが成功していれば次の要素を評価する。
+macro_rules! step {
+    ($q:ident = $e:expr) => {
+        if $q >= 0 {
+            $q = $e;
+        }
+    };
+}
+
 /// メモ表を引き、当たれば呼び出し元の規則関数から即座に返す。外れたら `(添字, キー)`。
 macro_rules! memo_lookup {
     ($self:ident, $pos:expr, $rule:expr) => {{
@@ -55,9 +64,7 @@ impl LojbanParser {
         let mut q1: i32 = pos;
         let sv2 = self.ast_checkpoint();
         q1 = self.r_text(s, q1);
-        if q1 >= 0 {
-            q1 = self.r_EOF(s, q1);
-        }
+        step!(q1 = self.r_EOF(s, q1));
         if q1 < 0 {
             self.ast_restore(sv2);
         }
@@ -73,21 +80,15 @@ impl LojbanParser {
         let mut q5: i32 = pos;
         let sv6 = self.ast_checkpoint();
         q5 = self.r_intro_null(s, q5);
-        if q5 >= 0 {
-            (q5, _) = self.repeat(s, q5, Self::r_NAI_clause);
-        }
-        if q5 >= 0 {
-            q5 = self.r_text_part_2(s, q5);
-        }
+        step!(q5 = self.repeat(s, q5, Self::r_NAI_clause).0);
+        step!(q5 = self.r_text_part_2(s, q5));
         if q5 >= 0 {
             let mut r16: i32 = q5;
             let sv19 = self.ast_checkpoint();
             let mut q20: i32 = r16;
             let sv21 = self.ast_checkpoint();
             q20 = self.not_ahead(s, q20, Self::r_text_1);
-            if q20 >= 0 {
-                q20 = self.r_joik_jek(s, q20);
-            }
+            step!(q20 = self.r_joik_jek(s, q20));
             if q20 < 0 {
                 self.ast_restore(sv21);
             }
@@ -97,15 +98,9 @@ impl LojbanParser {
             }
             q5 = if n18 >= 0 { n18 } else { r16 };
         }
-        if q5 >= 0 {
-            q5 = optional!(self, s, q5, r_text_1);
-        }
-        if q5 >= 0 {
-            q5 = optional!(self, s, q5, r_si_clause);
-        }
-        if q5 >= 0 {
-            q5 = self.r_faho_clause(s, q5);
-        }
+        step!(q5 = optional!(self, s, q5, r_text_1));
+        step!(q5 = optional!(self, s, q5, r_si_clause));
+        step!(q5 = self.r_faho_clause(s, q5));
         if q5 < 0 {
             self.ast_restore(sv6);
         }
@@ -124,9 +119,7 @@ impl LojbanParser {
         let mut q38: i32 = pos;
         let sv39 = self.ast_checkpoint();
         q38 = optional!(self, s, q38, r_initial_spaces);
-        if q38 >= 0 {
-            (q38, _) = self.repeat(s, q38, Self::r_su_clause);
-        }
+        step!(q38 = self.repeat(s, q38, Self::r_su_clause).0);
         if q38 < 0 {
             self.ast_restore(sv39);
         }
@@ -164,9 +157,7 @@ impl LojbanParser {
             t53 = a61;
         }
         q51 = t53;
-        if q51 >= 0 {
-            (q51, _) = self.repeat(s, q51, Self::r_free);
-        }
+        step!(q51 = self.repeat(s, q51, Self::r_free).0);
         if q51 < 0 {
             self.ast_restore(sv52);
         }
@@ -218,9 +209,7 @@ impl LojbanParser {
             let mut q92: i32 = r88;
             let sv93 = self.ast_checkpoint();
             q92 = optional!(self, s, q92, r_stag);
-            if q92 >= 0 {
-                q92 = self.r_BO_clause(s, q92);
-            }
+            step!(q92 = self.r_BO_clause(s, q92));
             if q92 < 0 {
                 self.ast_restore(sv93);
             }
@@ -230,12 +219,8 @@ impl LojbanParser {
             }
             q75 = if n90 >= 0 { n90 } else { r88 };
         }
-        if q75 >= 0 {
-            (q75, _) = self.repeat(s, q75, Self::r_free);
-        }
-        if q75 >= 0 {
-            q75 = optional!(self, s, q75, r_text_1);
-        }
+        step!(q75 = self.repeat(s, q75, Self::r_free).0);
+        step!(q75 = optional!(self, s, q75, r_text_1));
         if q75 < 0 {
             self.ast_restore(sv76);
         }
@@ -254,15 +239,9 @@ impl LojbanParser {
                 self.ast_restore(sa120);
             }
             q113 = if k117 >= 1 { r116 } else { -1 };
-            if q113 >= 0 {
-                (q113, _) = self.repeat(s, q113, Self::r_free);
-            }
-            if q113 >= 0 {
-                (q113, _) = self.repeat(s, q113, Self::r_su_clause);
-            }
-            if q113 >= 0 {
-                q113 = self.r_paragraphs(s, q113);
-            }
+            step!(q113 = self.repeat(s, q113, Self::r_free).0);
+            step!(q113 = self.repeat(s, q113, Self::r_su_clause).0);
+            step!(q113 = self.r_paragraphs(s, q113));
             if q113 < 0 {
                 self.ast_restore(sv114);
             }
@@ -393,18 +372,10 @@ impl LojbanParser {
                 let mut q178: i32 = r173;
                 let sv179 = self.ast_checkpoint();
                 q178 = self.r_I_clause(s, q178);
-                if q178 >= 0 {
-                    q178 = self.not_ahead(s, q178, Self::r_jek);
-                }
-                if q178 >= 0 {
-                    q178 = self.not_ahead(s, q178, Self::r_joik);
-                }
-                if q178 >= 0 {
-                    q178 = self.not_ahead(s, q178, Self::r_joik_jek);
-                }
-                if q178 >= 0 {
-                    (q178, _) = self.repeat(s, q178, Self::r_free);
-                }
+                step!(q178 = self.not_ahead(s, q178, Self::r_jek));
+                step!(q178 = self.not_ahead(s, q178, Self::r_joik));
+                step!(q178 = self.not_ahead(s, q178, Self::r_joik_jek));
+                step!(q178 = self.repeat(s, q178, Self::r_free).0);
                 if q178 >= 0 {
                     let mut r200: i32 = q178;
                     let sv203 = self.ast_checkpoint();
@@ -481,9 +452,7 @@ impl LojbanParser {
             let mut q212: i32 = pos;
             let sv213 = self.ast_checkpoint();
             q212 = self.r_prenex(s, q212);
-            if q212 >= 0 {
-                q212 = self.r_statement(s, q212);
-            }
+            step!(q212 = self.r_statement(s, q212));
             if q212 < 0 {
                 self.ast_restore(sv213);
             }
@@ -516,12 +485,8 @@ impl LojbanParser {
                 let mut q225: i32 = r220;
                 let sv226 = self.ast_checkpoint();
                 q225 = self.r_I_clause(s, q225);
-                if q225 >= 0 {
-                    q225 = self.r_joik_jek(s, q225);
-                }
-                if q225 >= 0 {
-                    q225 = optional!(self, s, q225, r_statement_2);
-                }
+                step!(q225 = self.r_joik_jek(s, q225));
+                step!(q225 = optional!(self, s, q225, r_statement_2));
                 if q225 < 0 {
                     self.ast_restore(sv226);
                 }
@@ -585,18 +550,10 @@ impl LojbanParser {
                 }
                 q242 = if n248 >= 0 { n248 } else { r246 };
             }
-            if q242 >= 0 {
-                q242 = optional!(self, s, q242, r_stag);
-            }
-            if q242 >= 0 {
-                q242 = self.r_BO_clause(s, q242);
-            }
-            if q242 >= 0 {
-                (q242, _) = self.repeat(s, q242, Self::r_free);
-            }
-            if q242 >= 0 {
-                q242 = self.r_statement_2(s, q242);
-            }
+            step!(q242 = optional!(self, s, q242, r_stag));
+            step!(q242 = self.r_BO_clause(s, q242));
+            step!(q242 = self.repeat(s, q242, Self::r_free).0);
+            step!(q242 = self.r_statement_2(s, q242));
             if q242 < 0 {
                 self.ast_restore(sv243);
             }
@@ -627,21 +584,11 @@ impl LojbanParser {
             let mut q271: i32 = pos;
             let sv272 = self.ast_checkpoint();
             q271 = optional!(self, s, q271, r_tag);
-            if q271 >= 0 {
-                q271 = self.r_TUhE_clause(s, q271);
-            }
-            if q271 >= 0 {
-                (q271, _) = self.repeat(s, q271, Self::r_free);
-            }
-            if q271 >= 0 {
-                q271 = self.r_text_1(s, q271);
-            }
-            if q271 >= 0 {
-                q271 = optional!(self, s, q271, r_TUhU_elidable);
-            }
-            if q271 >= 0 {
-                (q271, _) = self.repeat(s, q271, Self::r_free);
-            }
+            step!(q271 = self.r_TUhE_clause(s, q271));
+            step!(q271 = self.repeat(s, q271, Self::r_free).0);
+            step!(q271 = self.r_text_1(s, q271));
+            step!(q271 = optional!(self, s, q271, r_TUhU_elidable));
+            step!(q271 = self.repeat(s, q271, Self::r_free).0);
             if q271 < 0 {
                 self.ast_restore(sv272);
             }
@@ -676,9 +623,7 @@ impl LojbanParser {
         let mut q299: i32 = pos;
         let sv300 = self.ast_checkpoint();
         q299 = self.r_ek(s, q299);
-        if q299 >= 0 {
-            (q299, _) = self.repeat(s, q299, Self::r_free);
-        }
+        step!(q299 = self.repeat(s, q299, Self::r_free).0);
         if q299 < 0 {
             self.ast_restore(sv300);
         }
@@ -692,9 +637,7 @@ impl LojbanParser {
             let mut q310: i32 = pos;
             let sv311 = self.ast_checkpoint();
             q310 = self.r_gihek(s, q310);
-            if q310 >= 0 {
-                (q310, _) = self.repeat(s, q310, Self::r_free);
-            }
+            step!(q310 = self.repeat(s, q310, Self::r_free).0);
             if q310 < 0 {
                 self.ast_restore(sv311);
             }
@@ -717,12 +660,8 @@ impl LojbanParser {
             let mut q323: i32 = pos;
             let sv324 = self.ast_checkpoint();
             q323 = self.r_NA_clause(s, q323);
-            if q323 >= 0 {
-                q323 = self.not_ahead(s, q323, Self::r_JA_clause);
-            }
-            if q323 >= 0 {
-                (q323, _) = self.repeat(s, q323, Self::r_free);
-            }
+            step!(q323 = self.not_ahead(s, q323, Self::r_JA_clause));
+            step!(q323 = self.repeat(s, q323, Self::r_free).0);
             if q323 < 0 {
                 self.ast_restore(sv324);
             }
@@ -737,12 +676,8 @@ impl LojbanParser {
             let mut q338: i32 = pos;
             let sv339 = self.ast_checkpoint();
             q338 = self.r_terms(s, q338);
-            if q338 >= 0 {
-                q338 = optional!(self, s, q338, r_VAU_elidable);
-            }
-            if q338 >= 0 {
-                (q338, _) = self.repeat(s, q338, Self::r_free);
-            }
+            step!(q338 = optional!(self, s, q338, r_VAU_elidable));
+            step!(q338 = self.repeat(s, q338, Self::r_free).0);
             if q338 < 0 {
                 self.ast_restore(sv339);
             }
@@ -816,12 +751,8 @@ impl LojbanParser {
         let mut q360: i32 = pos;
         let sv361 = self.ast_checkpoint();
         q360 = self.r_terms(s, q360);
-        if q360 >= 0 {
-            q360 = self.r_ZOhU_clause(s, q360);
-        }
-        if q360 >= 0 {
-            (q360, _) = self.repeat(s, q360, Self::r_free);
-        }
+        step!(q360 = self.r_ZOhU_clause(s, q360));
+        step!(q360 = self.repeat(s, q360, Self::r_free).0);
         if q360 < 0 {
             self.ast_restore(sv361);
         }
@@ -848,12 +779,8 @@ impl LojbanParser {
         let mut q377: i32 = r373;
         let sv378 = self.ast_checkpoint();
         q377 = self.r_terms(s, q377);
-        if q377 >= 0 {
-            q377 = optional!(self, s, q377, r_CU_elidable);
-        }
-        if q377 >= 0 {
-            (q377, _) = self.repeat(s, q377, Self::r_free);
-        }
+        step!(q377 = optional!(self, s, q377, r_CU_elidable));
+        step!(q377 = self.repeat(s, q377, Self::r_free).0);
         if q377 < 0 {
             self.ast_restore(sv378);
         }
@@ -862,9 +789,7 @@ impl LojbanParser {
             self.ast_restore(sv376);
         }
         q370 = if n375 >= 0 { n375 } else { r373 };
-        if q370 >= 0 {
-            q370 = self.r_bridi_tail(s, q370);
-        }
+        step!(q370 = self.r_bridi_tail(s, q370));
         if q370 < 0 {
             self.ast_restore(sv371);
         }
@@ -905,9 +830,7 @@ impl LojbanParser {
             let mut q396: i32 = pos;
             let sv397 = self.ast_checkpoint();
             q396 = self.r_prenex(s, q396);
-            if q396 >= 0 {
-                q396 = self.r_subsentence(s, q396);
-            }
+            step!(q396 = self.r_subsentence(s, q396));
             if q396 < 0 {
                 self.ast_restore(sv397);
             }
@@ -956,27 +879,13 @@ impl LojbanParser {
             let mut q408: i32 = r404;
             let sv409 = self.ast_checkpoint();
             q408 = self.r_gihek(s, q408);
-            if q408 >= 0 {
-                q408 = optional!(self, s, q408, r_stag);
-            }
-            if q408 >= 0 {
-                q408 = self.r_KE_clause(s, q408);
-            }
-            if q408 >= 0 {
-                (q408, _) = self.repeat(s, q408, Self::r_free);
-            }
-            if q408 >= 0 {
-                q408 = self.r_bridi_tail(s, q408);
-            }
-            if q408 >= 0 {
-                q408 = optional!(self, s, q408, r_KEhE_elidable);
-            }
-            if q408 >= 0 {
-                (q408, _) = self.repeat(s, q408, Self::r_free);
-            }
-            if q408 >= 0 {
-                q408 = self.r_tail_terms(s, q408);
-            }
+            step!(q408 = optional!(self, s, q408, r_stag));
+            step!(q408 = self.r_KE_clause(s, q408));
+            step!(q408 = self.repeat(s, q408, Self::r_free).0);
+            step!(q408 = self.r_bridi_tail(s, q408));
+            step!(q408 = optional!(self, s, q408, r_KEhE_elidable));
+            step!(q408 = self.repeat(s, q408, Self::r_free).0);
+            step!(q408 = self.r_tail_terms(s, q408));
             if q408 < 0 {
                 self.ast_restore(sv409);
             }
@@ -1020,9 +929,7 @@ impl LojbanParser {
                     let mut q452: i32 = q445;
                     let sv453 = self.ast_checkpoint();
                     q452 = optional!(self, s, q452, r_stag);
-                    if q452 >= 0 {
-                        q452 = self.r_BO_clause(s, q452);
-                    }
+                    step!(q452 = self.r_BO_clause(s, q452));
                     if q452 < 0 {
                         self.ast_restore(sv453);
                     }
@@ -1038,9 +945,7 @@ impl LojbanParser {
                     let mut q464: i32 = q445;
                     let sv465 = self.ast_checkpoint();
                     q464 = optional!(self, s, q464, r_stag);
-                    if q464 >= 0 {
-                        q464 = self.r_KE_clause(s, q464);
-                    }
+                    step!(q464 = self.r_KE_clause(s, q464));
                     if q464 < 0 {
                         self.ast_restore(sv465);
                     }
@@ -1049,15 +954,9 @@ impl LojbanParser {
                     self.ast_restore(sv462);
                     q445 = if l461 < 0 { q445 } else { -1 };
                 }
-                if q445 >= 0 {
-                    (q445, _) = self.repeat(s, q445, Self::r_free);
-                }
-                if q445 >= 0 {
-                    q445 = self.r_bridi_tail_2(s, q445);
-                }
-                if q445 >= 0 {
-                    q445 = self.r_tail_terms(s, q445);
-                }
+                step!(q445 = self.repeat(s, q445, Self::r_free).0);
+                step!(q445 = self.r_bridi_tail_2(s, q445));
+                step!(q445 = self.r_tail_terms(s, q445));
                 if q445 < 0 {
                     self.ast_restore(sv446);
                 }
@@ -1104,21 +1003,11 @@ impl LojbanParser {
             let mut q488: i32 = r484;
             let sv489 = self.ast_checkpoint();
             q488 = self.r_gihek(s, q488);
-            if q488 >= 0 {
-                q488 = optional!(self, s, q488, r_stag);
-            }
-            if q488 >= 0 {
-                q488 = self.r_BO_clause(s, q488);
-            }
-            if q488 >= 0 {
-                (q488, _) = self.repeat(s, q488, Self::r_free);
-            }
-            if q488 >= 0 {
-                q488 = self.r_bridi_tail_2(s, q488);
-            }
-            if q488 >= 0 {
-                q488 = self.r_tail_terms(s, q488);
-            }
+            step!(q488 = optional!(self, s, q488, r_stag));
+            step!(q488 = self.r_BO_clause(s, q488));
+            step!(q488 = self.repeat(s, q488, Self::r_free).0);
+            step!(q488 = self.r_bridi_tail_2(s, q488));
+            step!(q488 = self.r_tail_terms(s, q488));
             if q488 < 0 {
                 self.ast_restore(sv489);
             }
@@ -1142,9 +1031,7 @@ impl LojbanParser {
         let mut q507: i32 = pos;
         let sv508 = self.ast_checkpoint();
         q507 = self.r_selbri(s, q507);
-        if q507 >= 0 {
-            q507 = self.r_tail_terms(s, q507);
-        }
+        step!(q507 = self.r_tail_terms(s, q507));
         if q507 < 0 {
             self.ast_restore(sv508);
         }
@@ -1190,18 +1077,10 @@ impl LojbanParser {
         let mut q515: i32 = pos;
         let sv516 = self.ast_checkpoint();
         q515 = self.r_gek(s, q515);
-        if q515 >= 0 {
-            q515 = self.r_subsentence(s, q515);
-        }
-        if q515 >= 0 {
-            q515 = self.r_gik(s, q515);
-        }
-        if q515 >= 0 {
-            q515 = self.r_subsentence(s, q515);
-        }
-        if q515 >= 0 {
-            q515 = self.r_tail_terms(s, q515);
-        }
+        step!(q515 = self.r_subsentence(s, q515));
+        step!(q515 = self.r_gik(s, q515));
+        step!(q515 = self.r_subsentence(s, q515));
+        step!(q515 = self.r_tail_terms(s, q515));
         if q515 < 0 {
             self.ast_restore(sv516);
         }
@@ -1215,21 +1094,11 @@ impl LojbanParser {
             let mut q524: i32 = pos;
             let sv525 = self.ast_checkpoint();
             q524 = optional!(self, s, q524, r_tag);
-            if q524 >= 0 {
-                q524 = self.r_KE_clause(s, q524);
-            }
-            if q524 >= 0 {
-                (q524, _) = self.repeat(s, q524, Self::r_free);
-            }
-            if q524 >= 0 {
-                q524 = self.r_gek_sentence(s, q524);
-            }
-            if q524 >= 0 {
-                q524 = optional!(self, s, q524, r_KEhE_elidable);
-            }
-            if q524 >= 0 {
-                (q524, _) = self.repeat(s, q524, Self::r_free);
-            }
+            step!(q524 = self.r_KE_clause(s, q524));
+            step!(q524 = self.repeat(s, q524, Self::r_free).0);
+            step!(q524 = self.r_gek_sentence(s, q524));
+            step!(q524 = optional!(self, s, q524, r_KEhE_elidable));
+            step!(q524 = self.repeat(s, q524, Self::r_free).0);
             if q524 < 0 {
                 self.ast_restore(sv525);
             }
@@ -1244,12 +1113,8 @@ impl LojbanParser {
             let mut q552: i32 = pos;
             let sv553 = self.ast_checkpoint();
             q552 = self.r_NA_clause(s, q552);
-            if q552 >= 0 {
-                (q552, _) = self.repeat(s, q552, Self::r_free);
-            }
-            if q552 >= 0 {
-                q552 = self.r_gek_sentence(s, q552);
-            }
+            step!(q552 = self.repeat(s, q552, Self::r_free).0);
+            step!(q552 = self.r_gek_sentence(s, q552));
             if q552 < 0 {
                 self.ast_restore(sv553);
             }
@@ -1277,12 +1142,8 @@ impl LojbanParser {
         let mut q562: i32 = pos;
         let sv563 = self.ast_checkpoint();
         q562 = optional!(self, s, q562, r_terms);
-        if q562 >= 0 {
-            q562 = optional!(self, s, q562, r_VAU_elidable);
-        }
-        if q562 >= 0 {
-            (q562, _) = self.repeat(s, q562, Self::r_free);
-        }
+        step!(q562 = optional!(self, s, q562, r_VAU_elidable));
+        step!(q562 = self.repeat(s, q562, Self::r_free).0);
         if q562 < 0 {
             self.ast_restore(sv563);
         }
@@ -1343,15 +1204,9 @@ impl LojbanParser {
                 let mut q594: i32 = r589;
                 let sv595 = self.ast_checkpoint();
                 q594 = self.r_PEhE_clause(s, q594);
-                if q594 >= 0 {
-                    (q594, _) = self.repeat(s, q594, Self::r_free);
-                }
-                if q594 >= 0 {
-                    q594 = self.r_joik_jek(s, q594);
-                }
-                if q594 >= 0 {
-                    q594 = self.r_terms_2(s, q594);
-                }
+                step!(q594 = self.repeat(s, q594, Self::r_free).0);
+                step!(q594 = self.r_joik_jek(s, q594));
+                step!(q594 = self.r_terms_2(s, q594));
                 if q594 < 0 {
                     self.ast_restore(sv595);
                 }
@@ -1386,12 +1241,8 @@ impl LojbanParser {
                 let mut q614: i32 = r609;
                 let sv615 = self.ast_checkpoint();
                 q614 = self.r_CEhE_clause(s, q614);
-                if q614 >= 0 {
-                    (q614, _) = self.repeat(s, q614, Self::r_free);
-                }
-                if q614 >= 0 {
-                    q614 = self.r_term(s, q614);
-                }
+                step!(q614 = self.repeat(s, q614, Self::r_free).0);
+                step!(q614 = self.r_term(s, q614));
                 if q614 < 0 {
                     self.ast_restore(sv615);
                 }
@@ -1470,9 +1321,7 @@ impl LojbanParser {
                     let mut q639: i32 = q628;
                     let sv640 = self.ast_checkpoint();
                     q639 = self.r_FA_clause(s, q639);
-                    if q639 >= 0 {
-                        (q639, _) = self.repeat(s, q639, Self::r_free);
-                    }
+                    step!(q639 = self.repeat(s, q639, Self::r_free).0);
                     if q639 < 0 {
                         self.ast_restore(sv640);
                     }
@@ -1497,9 +1346,7 @@ impl LojbanParser {
                     let mut q653: i32 = q628;
                     let sv654 = self.ast_checkpoint();
                     q653 = optional!(self, s, q653, r_KU_elidable);
-                    if q653 >= 0 {
-                        (q653, _) = self.repeat(s, q653, Self::r_free);
-                    }
+                    step!(q653 = self.repeat(s, q653, Self::r_free).0);
                     if q653 < 0 {
                         self.ast_restore(sv654);
                     }
@@ -1533,12 +1380,8 @@ impl LojbanParser {
             let mut q670: i32 = pos;
             let sv671 = self.ast_checkpoint();
             q670 = self.r_NA_clause(s, q670);
-            if q670 >= 0 {
-                q670 = self.r_KU_clause(s, q670);
-            }
-            if q670 >= 0 {
-                (q670, _) = self.repeat(s, q670, Self::r_free);
-            }
+            step!(q670 = self.r_KU_clause(s, q670));
+            step!(q670 = self.repeat(s, q670, Self::r_free).0);
             if q670 < 0 {
                 self.ast_restore(sv671);
             }
@@ -1570,33 +1413,15 @@ impl LojbanParser {
         let mut q682: i32 = pos;
         let sv683 = self.ast_checkpoint();
         q682 = self.r_NUhI_clause(s, q682);
-        if q682 >= 0 {
-            (q682, _) = self.repeat(s, q682, Self::r_free);
-        }
-        if q682 >= 0 {
-            q682 = self.r_gek(s, q682);
-        }
-        if q682 >= 0 {
-            q682 = self.r_terms(s, q682);
-        }
-        if q682 >= 0 {
-            q682 = optional!(self, s, q682, r_NUhU_elidable);
-        }
-        if q682 >= 0 {
-            (q682, _) = self.repeat(s, q682, Self::r_free);
-        }
-        if q682 >= 0 {
-            q682 = self.r_gik(s, q682);
-        }
-        if q682 >= 0 {
-            q682 = self.r_terms(s, q682);
-        }
-        if q682 >= 0 {
-            q682 = optional!(self, s, q682, r_NUhU_elidable);
-        }
-        if q682 >= 0 {
-            (q682, _) = self.repeat(s, q682, Self::r_free);
-        }
+        step!(q682 = self.repeat(s, q682, Self::r_free).0);
+        step!(q682 = self.r_gek(s, q682));
+        step!(q682 = self.r_terms(s, q682));
+        step!(q682 = optional!(self, s, q682, r_NUhU_elidable));
+        step!(q682 = self.repeat(s, q682, Self::r_free).0);
+        step!(q682 = self.r_gik(s, q682));
+        step!(q682 = self.r_terms(s, q682));
+        step!(q682 = optional!(self, s, q682, r_NUhU_elidable));
+        step!(q682 = self.repeat(s, q682, Self::r_free).0);
         if q682 < 0 {
             self.ast_restore(sv683);
         }
@@ -1610,18 +1435,10 @@ impl LojbanParser {
             let mut q719: i32 = pos;
             let sv720 = self.ast_checkpoint();
             q719 = self.r_NUhI_clause(s, q719);
-            if q719 >= 0 {
-                (q719, _) = self.repeat(s, q719, Self::r_free);
-            }
-            if q719 >= 0 {
-                q719 = self.r_terms(s, q719);
-            }
-            if q719 >= 0 {
-                q719 = optional!(self, s, q719, r_NUhU_elidable);
-            }
-            if q719 >= 0 {
-                (q719, _) = self.repeat(s, q719, Self::r_free);
-            }
+            step!(q719 = self.repeat(s, q719, Self::r_free).0);
+            step!(q719 = self.r_terms(s, q719));
+            step!(q719 = optional!(self, s, q719, r_NUhU_elidable));
+            step!(q719 = self.repeat(s, q719, Self::r_free).0);
             if q719 < 0 {
                 self.ast_restore(sv720);
             }
@@ -1670,12 +1487,8 @@ impl LojbanParser {
             let mut q748: i32 = r744;
             let sv749 = self.ast_checkpoint();
             q748 = self.r_VUhO_clause(s, q748);
-            if q748 >= 0 {
-                (q748, _) = self.repeat(s, q748, Self::r_free);
-            }
-            if q748 >= 0 {
-                q748 = self.r_relative_clauses(s, q748);
-            }
+            step!(q748 = self.repeat(s, q748, Self::r_free).0);
+            step!(q748 = self.r_relative_clauses(s, q748));
             if q748 < 0 {
                 self.ast_restore(sv749);
             }
@@ -1709,24 +1522,12 @@ impl LojbanParser {
             let mut q766: i32 = r762;
             let sv767 = self.ast_checkpoint();
             q766 = self.r_joik_ek(s, q766);
-            if q766 >= 0 {
-                q766 = optional!(self, s, q766, r_stag);
-            }
-            if q766 >= 0 {
-                q766 = self.r_KE_clause(s, q766);
-            }
-            if q766 >= 0 {
-                (q766, _) = self.repeat(s, q766, Self::r_free);
-            }
-            if q766 >= 0 {
-                q766 = self.r_sumti(s, q766);
-            }
-            if q766 >= 0 {
-                q766 = optional!(self, s, q766, r_KEhE_elidable);
-            }
-            if q766 >= 0 {
-                (q766, _) = self.repeat(s, q766, Self::r_free);
-            }
+            step!(q766 = optional!(self, s, q766, r_stag));
+            step!(q766 = self.r_KE_clause(s, q766));
+            step!(q766 = self.repeat(s, q766, Self::r_free).0);
+            step!(q766 = self.r_sumti(s, q766));
+            step!(q766 = optional!(self, s, q766, r_KEhE_elidable));
+            step!(q766 = self.repeat(s, q766, Self::r_free).0);
             if q766 < 0 {
                 self.ast_restore(sv767);
             }
@@ -1757,9 +1558,7 @@ impl LojbanParser {
                 let mut q802: i32 = r797;
                 let sv803 = self.ast_checkpoint();
                 q802 = self.r_joik_ek(s, q802);
-                if q802 >= 0 {
-                    q802 = self.r_sumti_3(s, q802);
-                }
+                step!(q802 = self.r_sumti_3(s, q802));
                 if q802 < 0 {
                     self.ast_restore(sv803);
                 }
@@ -1806,18 +1605,10 @@ impl LojbanParser {
             let mut q814: i32 = r810;
             let sv815 = self.ast_checkpoint();
             q814 = self.r_joik_ek(s, q814);
-            if q814 >= 0 {
-                q814 = optional!(self, s, q814, r_stag);
-            }
-            if q814 >= 0 {
-                q814 = self.r_BO_clause(s, q814);
-            }
-            if q814 >= 0 {
-                (q814, _) = self.repeat(s, q814, Self::r_free);
-            }
-            if q814 >= 0 {
-                q814 = self.r_sumti_3(s, q814);
-            }
+            step!(q814 = optional!(self, s, q814, r_stag));
+            step!(q814 = self.r_BO_clause(s, q814));
+            step!(q814 = self.repeat(s, q814, Self::r_free).0);
+            step!(q814 = self.r_sumti_3(s, q814));
             if q814 < 0 {
                 self.ast_restore(sv815);
             }
@@ -1863,15 +1654,9 @@ impl LojbanParser {
             let mut q834: i32 = pos;
             let sv835 = self.ast_checkpoint();
             q834 = self.r_gek(s, q834);
-            if q834 >= 0 {
-                q834 = self.r_sumti(s, q834);
-            }
-            if q834 >= 0 {
-                q834 = self.r_gik(s, q834);
-            }
-            if q834 >= 0 {
-                q834 = self.r_sumti_4(s, q834);
-            }
+            step!(q834 = self.r_sumti(s, q834));
+            step!(q834 = self.r_gik(s, q834));
+            step!(q834 = self.r_sumti_4(s, q834));
             if q834 < 0 {
                 self.ast_restore(sv835);
             }
@@ -1891,12 +1676,8 @@ impl LojbanParser {
         let mut q842: i32 = pos;
         let sv843 = self.ast_checkpoint();
         q842 = optional!(self, s, q842, r_quantifier);
-        if q842 >= 0 {
-            q842 = self.r_sumti_6(s, q842);
-        }
-        if q842 >= 0 {
-            q842 = optional!(self, s, q842, r_relative_clauses);
-        }
+        step!(q842 = self.r_sumti_6(s, q842));
+        step!(q842 = optional!(self, s, q842, r_relative_clauses));
         if q842 < 0 {
             self.ast_restore(sv843);
         }
@@ -1910,18 +1691,10 @@ impl LojbanParser {
             let mut q857: i32 = pos;
             let sv858 = self.ast_checkpoint();
             q857 = self.r_quantifier(s, q857);
-            if q857 >= 0 {
-                q857 = self.r_selbri(s, q857);
-            }
-            if q857 >= 0 {
-                q857 = optional!(self, s, q857, r_KU_elidable);
-            }
-            if q857 >= 0 {
-                (q857, _) = self.repeat(s, q857, Self::r_free);
-            }
-            if q857 >= 0 {
-                q857 = optional!(self, s, q857, r_relative_clauses);
-            }
+            step!(q857 = self.r_selbri(s, q857));
+            step!(q857 = optional!(self, s, q857, r_KU_elidable));
+            step!(q857 = self.repeat(s, q857, Self::r_free).0);
+            step!(q857 = optional!(self, s, q857, r_relative_clauses));
             if q857 < 0 {
                 self.ast_restore(sv858);
             }
@@ -1960,9 +1733,7 @@ impl LojbanParser {
         let mut q879: i32 = pos;
         let sv880 = self.ast_checkpoint();
         q879 = self.r_ZO_clause(s, q879);
-        if q879 >= 0 {
-            (q879, _) = self.repeat(s, q879, Self::r_free);
-        }
+        step!(q879 = self.repeat(s, q879, Self::r_free).0);
         if q879 < 0 {
             self.ast_restore(sv880);
         }
@@ -1976,9 +1747,7 @@ impl LojbanParser {
             let mut q890: i32 = pos;
             let sv891 = self.ast_checkpoint();
             q890 = self.r_ZOI_clause(s, q890);
-            if q890 >= 0 {
-                (q890, _) = self.repeat(s, q890, Self::r_free);
-            }
+            step!(q890 = self.repeat(s, q890, Self::r_free).0);
             if q890 < 0 {
                 self.ast_restore(sv891);
             }
@@ -1993,9 +1762,7 @@ impl LojbanParser {
             let mut q901: i32 = pos;
             let sv902 = self.ast_checkpoint();
             q901 = self.r_LOhU_clause(s, q901);
-            if q901 >= 0 {
-                (q901, _) = self.repeat(s, q901, Self::r_free);
-            }
+            step!(q901 = self.repeat(s, q901, Self::r_free).0);
             if q901 < 0 {
                 self.ast_restore(sv902);
             }
@@ -2010,15 +1777,9 @@ impl LojbanParser {
             let mut q912: i32 = pos;
             let sv913 = self.ast_checkpoint();
             q912 = self.r_lerfu_string(s, q912);
-            if q912 >= 0 {
-                q912 = self.not_ahead(s, q912, Self::r_MOI_clause);
-            }
-            if q912 >= 0 {
-                q912 = optional!(self, s, q912, r_BOI_elidable);
-            }
-            if q912 >= 0 {
-                (q912, _) = self.repeat(s, q912, Self::r_free);
-            }
+            step!(q912 = self.not_ahead(s, q912, Self::r_MOI_clause));
+            step!(q912 = optional!(self, s, q912, r_BOI_elidable));
+            step!(q912 = self.repeat(s, q912, Self::r_free).0);
             if q912 < 0 {
                 self.ast_restore(sv913);
             }
@@ -2033,15 +1794,9 @@ impl LojbanParser {
             let mut q932: i32 = pos;
             let sv933 = self.ast_checkpoint();
             q932 = self.r_LU_clause(s, q932);
-            if q932 >= 0 {
-                q932 = self.r_text(s, q932);
-            }
-            if q932 >= 0 {
-                q932 = optional!(self, s, q932, r_LIhU_elidable);
-            }
-            if q932 >= 0 {
-                (q932, _) = self.repeat(s, q932, Self::r_free);
-            }
+            step!(q932 = self.r_text(s, q932));
+            step!(q932 = optional!(self, s, q932, r_LIhU_elidable));
+            step!(q932 = self.repeat(s, q932, Self::r_free).0);
             if q932 < 0 {
                 self.ast_restore(sv933);
             }
@@ -2060,9 +1815,7 @@ impl LojbanParser {
             let mut q954: i32 = q949;
             let sv955 = self.ast_checkpoint();
             q954 = self.r_LAhE_clause(s, q954);
-            if q954 >= 0 {
-                (q954, _) = self.repeat(s, q954, Self::r_free);
-            }
+            step!(q954 = self.repeat(s, q954, Self::r_free).0);
             if q954 < 0 {
                 self.ast_restore(sv955);
             }
@@ -2076,12 +1829,8 @@ impl LojbanParser {
                 let mut q965: i32 = q949;
                 let sv966 = self.ast_checkpoint();
                 q965 = self.r_NAhE_clause(s, q965);
-                if q965 >= 0 {
-                    q965 = self.r_BO_clause(s, q965);
-                }
-                if q965 >= 0 {
-                    (q965, _) = self.repeat(s, q965, Self::r_free);
-                }
+                step!(q965 = self.r_BO_clause(s, q965));
+                step!(q965 = self.repeat(s, q965, Self::r_free).0);
                 if q965 < 0 {
                     self.ast_restore(sv966);
                 }
@@ -2092,18 +1841,10 @@ impl LojbanParser {
                 t951 = a963;
             }
             q949 = t951;
-            if q949 >= 0 {
-                q949 = optional!(self, s, q949, r_relative_clauses);
-            }
-            if q949 >= 0 {
-                q949 = self.r_sumti(s, q949);
-            }
-            if q949 >= 0 {
-                q949 = optional!(self, s, q949, r_LUhU_elidable);
-            }
-            if q949 >= 0 {
-                (q949, _) = self.repeat(s, q949, Self::r_free);
-            }
+            step!(q949 = optional!(self, s, q949, r_relative_clauses));
+            step!(q949 = self.r_sumti(s, q949));
+            step!(q949 = optional!(self, s, q949, r_LUhU_elidable));
+            step!(q949 = self.repeat(s, q949, Self::r_free).0);
             if q949 < 0 {
                 self.ast_restore(sv950);
             }
@@ -2118,9 +1859,7 @@ impl LojbanParser {
             let mut q994: i32 = pos;
             let sv995 = self.ast_checkpoint();
             q994 = self.r_KOhA_clause(s, q994);
-            if q994 >= 0 {
-                (q994, _) = self.repeat(s, q994, Self::r_free);
-            }
+            step!(q994 = self.repeat(s, q994, Self::r_free).0);
             if q994 < 0 {
                 self.ast_restore(sv995);
             }
@@ -2135,12 +1874,8 @@ impl LojbanParser {
             let mut q1005: i32 = pos;
             let sv1006 = self.ast_checkpoint();
             q1005 = self.r_LA_clause(s, q1005);
-            if q1005 >= 0 {
-                (q1005, _) = self.repeat(s, q1005, Self::r_free);
-            }
-            if q1005 >= 0 {
-                q1005 = optional!(self, s, q1005, r_relative_clauses);
-            }
+            step!(q1005 = self.repeat(s, q1005, Self::r_free).0);
+            step!(q1005 = optional!(self, s, q1005, r_relative_clauses));
             if q1005 >= 0 {
                 let sa1024 = self.ast_checkpoint();
                 let (r1020, k1021) = self.repeat(s, q1005, Self::r_CMENE_clause);
@@ -2149,9 +1884,7 @@ impl LojbanParser {
                 }
                 q1005 = if k1021 >= 1 { r1020 } else { -1 };
             }
-            if q1005 >= 0 {
-                (q1005, _) = self.repeat(s, q1005, Self::r_free);
-            }
+            step!(q1005 = self.repeat(s, q1005, Self::r_free).0);
             if q1005 < 0 {
                 self.ast_restore(sv1006);
             }
@@ -2181,18 +1914,10 @@ impl LojbanParser {
                 t1035 = a1038;
             }
             q1033 = t1035;
-            if q1033 >= 0 {
-                (q1033, _) = self.repeat(s, q1033, Self::r_free);
-            }
-            if q1033 >= 0 {
-                q1033 = self.r_sumti_tail(s, q1033);
-            }
-            if q1033 >= 0 {
-                q1033 = optional!(self, s, q1033, r_KU_elidable);
-            }
-            if q1033 >= 0 {
-                (q1033, _) = self.repeat(s, q1033, Self::r_free);
-            }
+            step!(q1033 = self.repeat(s, q1033, Self::r_free).0);
+            step!(q1033 = self.r_sumti_tail(s, q1033));
+            step!(q1033 = optional!(self, s, q1033, r_KU_elidable));
+            step!(q1033 = self.repeat(s, q1033, Self::r_free).0);
             if q1033 < 0 {
                 self.ast_restore(sv1034);
             }
@@ -2207,18 +1932,10 @@ impl LojbanParser {
             let mut q1060: i32 = pos;
             let sv1061 = self.ast_checkpoint();
             q1060 = self.r_LI_clause(s, q1060);
-            if q1060 >= 0 {
-                (q1060, _) = self.repeat(s, q1060, Self::r_free);
-            }
-            if q1060 >= 0 {
-                q1060 = self.r_mex(s, q1060);
-            }
-            if q1060 >= 0 {
-                q1060 = optional!(self, s, q1060, r_LOhO_elidable);
-            }
-            if q1060 >= 0 {
-                (q1060, _) = self.repeat(s, q1060, Self::r_free);
-            }
+            step!(q1060 = self.repeat(s, q1060, Self::r_free).0);
+            step!(q1060 = self.r_mex(s, q1060));
+            step!(q1060 = optional!(self, s, q1060, r_LOhO_elidable));
+            step!(q1060 = self.repeat(s, q1060, Self::r_free).0);
             if q1060 < 0 {
                 self.ast_restore(sv1061);
             }
@@ -2252,9 +1969,7 @@ impl LojbanParser {
         let mut q1090: i32 = r1086;
         let sv1091 = self.ast_checkpoint();
         q1090 = self.r_sumti_6(s, q1090);
-        if q1090 >= 0 {
-            q1090 = optional!(self, s, q1090, r_relative_clauses);
-        }
+        step!(q1090 = optional!(self, s, q1090, r_relative_clauses));
         if q1090 < 0 {
             self.ast_restore(sv1091);
         }
@@ -2263,9 +1978,7 @@ impl LojbanParser {
             self.ast_restore(sv1089);
         }
         q1083 = if n1088 >= 0 { n1088 } else { r1086 };
-        if q1083 >= 0 {
-            q1083 = self.r_sumti_tail_1(s, q1083);
-        }
+        step!(q1083 = self.r_sumti_tail_1(s, q1083));
         if q1083 < 0 {
             self.ast_restore(sv1084);
         }
@@ -2279,9 +1992,7 @@ impl LojbanParser {
             let mut q1101: i32 = pos;
             let sv1102 = self.ast_checkpoint();
             q1101 = self.r_relative_clauses(s, q1101);
-            if q1101 >= 0 {
-                q1101 = self.r_sumti_tail_1(s, q1101);
-            }
+            step!(q1101 = self.r_sumti_tail_1(s, q1101));
             if q1101 < 0 {
                 self.ast_restore(sv1102);
             }
@@ -2307,9 +2018,7 @@ impl LojbanParser {
         let mut q1107: i32 = pos;
         let sv1108 = self.ast_checkpoint();
         q1107 = self.r_selbri(s, q1107);
-        if q1107 >= 0 {
-            q1107 = optional!(self, s, q1107, r_relative_clauses);
-        }
+        step!(q1107 = optional!(self, s, q1107, r_relative_clauses));
         if q1107 < 0 {
             self.ast_restore(sv1108);
         }
@@ -2323,12 +2032,8 @@ impl LojbanParser {
             let mut q1117: i32 = pos;
             let sv1118 = self.ast_checkpoint();
             q1117 = self.r_quantifier(s, q1117);
-            if q1117 >= 0 {
-                q1117 = self.r_selbri(s, q1117);
-            }
-            if q1117 >= 0 {
-                q1117 = optional!(self, s, q1117, r_relative_clauses);
-            }
+            step!(q1117 = self.r_selbri(s, q1117));
+            step!(q1117 = optional!(self, s, q1117, r_relative_clauses));
             if q1117 < 0 {
                 self.ast_restore(sv1118);
             }
@@ -2343,9 +2048,7 @@ impl LojbanParser {
             let mut q1128: i32 = pos;
             let sv1129 = self.ast_checkpoint();
             q1128 = self.r_quantifier(s, q1128);
-            if q1128 >= 0 {
-                q1128 = self.r_sumti(s, q1128);
-            }
+            step!(q1128 = self.r_sumti(s, q1128));
             if q1128 < 0 {
                 self.ast_restore(sv1129);
             }
@@ -2387,12 +2090,8 @@ impl LojbanParser {
                 let mut q1141: i32 = r1136;
                 let sv1142 = self.ast_checkpoint();
                 q1141 = self.r_ZIhE_clause(s, q1141);
-                if q1141 >= 0 {
-                    (q1141, _) = self.repeat(s, q1141, Self::r_free);
-                }
-                if q1141 >= 0 {
-                    q1141 = self.r_relative_clause(s, q1141);
-                }
+                step!(q1141 = self.repeat(s, q1141, Self::r_free).0);
+                step!(q1141 = self.r_relative_clause(s, q1141));
                 if q1141 < 0 {
                     self.ast_restore(sv1142);
                 }
@@ -2441,18 +2140,10 @@ impl LojbanParser {
         let mut q1153: i32 = pos;
         let sv1154 = self.ast_checkpoint();
         q1153 = self.r_GOI_clause(s, q1153);
-        if q1153 >= 0 {
-            (q1153, _) = self.repeat(s, q1153, Self::r_free);
-        }
-        if q1153 >= 0 {
-            q1153 = self.r_term(s, q1153);
-        }
-        if q1153 >= 0 {
-            q1153 = optional!(self, s, q1153, r_GEhU_elidable);
-        }
-        if q1153 >= 0 {
-            (q1153, _) = self.repeat(s, q1153, Self::r_free);
-        }
+        step!(q1153 = self.repeat(s, q1153, Self::r_free).0);
+        step!(q1153 = self.r_term(s, q1153));
+        step!(q1153 = optional!(self, s, q1153, r_GEhU_elidable));
+        step!(q1153 = self.repeat(s, q1153, Self::r_free).0);
         if q1153 < 0 {
             self.ast_restore(sv1154);
         }
@@ -2466,18 +2157,10 @@ impl LojbanParser {
             let mut q1176: i32 = pos;
             let sv1177 = self.ast_checkpoint();
             q1176 = self.r_NOI_clause(s, q1176);
-            if q1176 >= 0 {
-                (q1176, _) = self.repeat(s, q1176, Self::r_free);
-            }
-            if q1176 >= 0 {
-                q1176 = self.r_subsentence(s, q1176);
-            }
-            if q1176 >= 0 {
-                q1176 = optional!(self, s, q1176, r_KUhO_elidable);
-            }
-            if q1176 >= 0 {
-                (q1176, _) = self.repeat(s, q1176, Self::r_free);
-            }
+            step!(q1176 = self.repeat(s, q1176, Self::r_free).0);
+            step!(q1176 = self.r_subsentence(s, q1176));
+            step!(q1176 = optional!(self, s, q1176, r_KUhO_elidable));
+            step!(q1176 = self.repeat(s, q1176, Self::r_free).0);
             if q1176 < 0 {
                 self.ast_restore(sv1177);
             }
@@ -2520,9 +2203,7 @@ impl LojbanParser {
         let mut q1197: i32 = pos;
         let sv1198 = self.ast_checkpoint();
         q1197 = optional!(self, s, q1197, r_tag);
-        if q1197 >= 0 {
-            q1197 = self.r_selbri_1(s, q1197);
-        }
+        step!(q1197 = self.r_selbri_1(s, q1197));
         if q1197 < 0 {
             self.ast_restore(sv1198);
         }
@@ -2550,12 +2231,8 @@ impl LojbanParser {
             let mut q1209: i32 = pos;
             let sv1210 = self.ast_checkpoint();
             q1209 = self.r_NA_clause(s, q1209);
-            if q1209 >= 0 {
-                (q1209, _) = self.repeat(s, q1209, Self::r_free);
-            }
-            if q1209 >= 0 {
-                q1209 = self.r_selbri(s, q1209);
-            }
+            step!(q1209 = self.repeat(s, q1209, Self::r_free).0);
+            step!(q1209 = self.r_selbri(s, q1209));
             if q1209 < 0 {
                 self.ast_restore(sv1210);
             }
@@ -2594,12 +2271,8 @@ impl LojbanParser {
             let mut q1227: i32 = r1223;
             let sv1228 = self.ast_checkpoint();
             q1227 = self.r_CO_clause(s, q1227);
-            if q1227 >= 0 {
-                (q1227, _) = self.repeat(s, q1227, Self::r_free);
-            }
-            if q1227 >= 0 {
-                q1227 = self.r_selbri_2(s, q1227);
-            }
+            step!(q1227 = self.repeat(s, q1227, Self::r_free).0);
+            step!(q1227 = self.r_selbri_2(s, q1227));
             if q1227 < 0 {
                 self.ast_restore(sv1228);
             }
@@ -2658,9 +2331,7 @@ impl LojbanParser {
                 let mut q1253: i32 = r1246;
                 let sv1254 = self.ast_checkpoint();
                 q1253 = self.r_joik_jek(s, q1253);
-                if q1253 >= 0 {
-                    q1253 = self.r_selbri_5(s, q1253);
-                }
+                step!(q1253 = self.r_selbri_5(s, q1253));
                 if q1253 < 0 {
                     self.ast_restore(sv1254);
                 }
@@ -2674,24 +2345,12 @@ impl LojbanParser {
                     let mut q1259: i32 = r1246;
                     let sv1260 = self.ast_checkpoint();
                     q1259 = self.r_joik(s, q1259);
-                    if q1259 >= 0 {
-                        q1259 = optional!(self, s, q1259, r_stag);
-                    }
-                    if q1259 >= 0 {
-                        q1259 = self.r_KE_clause(s, q1259);
-                    }
-                    if q1259 >= 0 {
-                        (q1259, _) = self.repeat(s, q1259, Self::r_free);
-                    }
-                    if q1259 >= 0 {
-                        q1259 = self.r_selbri_3(s, q1259);
-                    }
-                    if q1259 >= 0 {
-                        q1259 = optional!(self, s, q1259, r_KEhE_elidable);
-                    }
-                    if q1259 >= 0 {
-                        (q1259, _) = self.repeat(s, q1259, Self::r_free);
-                    }
+                    step!(q1259 = optional!(self, s, q1259, r_stag));
+                    step!(q1259 = self.r_KE_clause(s, q1259));
+                    step!(q1259 = self.repeat(s, q1259, Self::r_free).0);
+                    step!(q1259 = self.r_selbri_3(s, q1259));
+                    step!(q1259 = optional!(self, s, q1259, r_KEhE_elidable));
+                    step!(q1259 = self.repeat(s, q1259, Self::r_free).0);
                     if q1259 < 0 {
                         self.ast_restore(sv1260);
                     }
@@ -2758,18 +2417,10 @@ impl LojbanParser {
                 t1296 = a1299;
             }
             q1294 = t1296;
-            if q1294 >= 0 {
-                q1294 = optional!(self, s, q1294, r_stag);
-            }
-            if q1294 >= 0 {
-                q1294 = self.r_BO_clause(s, q1294);
-            }
-            if q1294 >= 0 {
-                (q1294, _) = self.repeat(s, q1294, Self::r_free);
-            }
-            if q1294 >= 0 {
-                q1294 = self.r_selbri_5(s, q1294);
-            }
+            step!(q1294 = optional!(self, s, q1294, r_stag));
+            step!(q1294 = self.r_BO_clause(s, q1294));
+            step!(q1294 = self.repeat(s, q1294, Self::r_free).0);
+            step!(q1294 = self.r_selbri_5(s, q1294));
             if q1294 < 0 {
                 self.ast_restore(sv1295);
             }
@@ -2814,12 +2465,8 @@ impl LojbanParser {
             let mut q1324: i32 = r1320;
             let sv1325 = self.ast_checkpoint();
             q1324 = self.r_BO_clause(s, q1324);
-            if q1324 >= 0 {
-                (q1324, _) = self.repeat(s, q1324, Self::r_free);
-            }
-            if q1324 >= 0 {
-                q1324 = self.r_selbri_6(s, q1324);
-            }
+            step!(q1324 = self.repeat(s, q1324, Self::r_free).0);
+            step!(q1324 = self.r_selbri_6(s, q1324));
             if q1324 < 0 {
                 self.ast_restore(sv1325);
             }
@@ -2842,21 +2489,11 @@ impl LojbanParser {
             let mut q1336: i32 = pos;
             let sv1337 = self.ast_checkpoint();
             q1336 = optional!(self, s, q1336, r_NAhE_clause);
-            if q1336 >= 0 {
-                (q1336, _) = self.repeat(s, q1336, Self::r_free);
-            }
-            if q1336 >= 0 {
-                q1336 = self.r_guhek(s, q1336);
-            }
-            if q1336 >= 0 {
-                q1336 = self.r_selbri(s, q1336);
-            }
-            if q1336 >= 0 {
-                q1336 = self.r_gik(s, q1336);
-            }
-            if q1336 >= 0 {
-                q1336 = self.r_selbri_6(s, q1336);
-            }
+            step!(q1336 = self.repeat(s, q1336, Self::r_free).0);
+            step!(q1336 = self.r_guhek(s, q1336));
+            step!(q1336 = self.r_selbri(s, q1336));
+            step!(q1336 = self.r_gik(s, q1336));
+            step!(q1336 = self.r_selbri_6(s, q1336));
             if q1336 < 0 {
                 self.ast_restore(sv1337);
             }
@@ -2887,12 +2524,8 @@ impl LojbanParser {
                 let mut q1362: i32 = r1357;
                 let sv1363 = self.ast_checkpoint();
                 q1362 = self.r_CEI_clause(s, q1362);
-                if q1362 >= 0 {
-                    (q1362, _) = self.repeat(s, q1362, Self::r_free);
-                }
-                if q1362 >= 0 {
-                    q1362 = self.r_tanru_unit_1(s, q1362);
-                }
+                step!(q1362 = self.repeat(s, q1362, Self::r_free).0);
+                step!(q1362 = self.r_tanru_unit_1(s, q1362));
                 if q1362 < 0 {
                     self.ast_restore(sv1363);
                 }
@@ -2925,9 +2558,7 @@ impl LojbanParser {
         let mut q1372: i32 = pos;
         let sv1373 = self.ast_checkpoint();
         q1372 = self.r_tanru_unit_2(s, q1372);
-        if q1372 >= 0 {
-            q1372 = optional!(self, s, q1372, r_linkargs);
-        }
+        step!(q1372 = optional!(self, s, q1372, r_linkargs));
         if q1372 < 0 {
             self.ast_restore(sv1373);
         }
@@ -2961,12 +2592,8 @@ impl LojbanParser {
         let mut q1382: i32 = pos;
         let sv1383 = self.ast_checkpoint();
         q1382 = self.r_GOhA_clause(s, q1382);
-        if q1382 >= 0 {
-            q1382 = optional!(self, s, q1382, r_RAhO_clause);
-        }
-        if q1382 >= 0 {
-            (q1382, _) = self.repeat(s, q1382, Self::r_free);
-        }
+        step!(q1382 = optional!(self, s, q1382, r_RAhO_clause));
+        step!(q1382 = self.repeat(s, q1382, Self::r_free).0);
         if q1382 < 0 {
             self.ast_restore(sv1383);
         }
@@ -2980,9 +2607,7 @@ impl LojbanParser {
             let mut q1398: i32 = pos;
             let sv1399 = self.ast_checkpoint();
             q1398 = self.r_BRIVLA_clause(s, q1398);
-            if q1398 >= 0 {
-                (q1398, _) = self.repeat(s, q1398, Self::r_free);
-            }
+            step!(q1398 = self.repeat(s, q1398, Self::r_free).0);
             if q1398 < 0 {
                 self.ast_restore(sv1399);
             }
@@ -2997,18 +2622,10 @@ impl LojbanParser {
             let mut q1409: i32 = pos;
             let sv1410 = self.ast_checkpoint();
             q1409 = self.r_KE_clause(s, q1409);
-            if q1409 >= 0 {
-                (q1409, _) = self.repeat(s, q1409, Self::r_free);
-            }
-            if q1409 >= 0 {
-                q1409 = self.r_selbri_3(s, q1409);
-            }
-            if q1409 >= 0 {
-                q1409 = optional!(self, s, q1409, r_KEhE_elidable);
-            }
-            if q1409 >= 0 {
-                (q1409, _) = self.repeat(s, q1409, Self::r_free);
-            }
+            step!(q1409 = self.repeat(s, q1409, Self::r_free).0);
+            step!(q1409 = self.r_selbri_3(s, q1409));
+            step!(q1409 = optional!(self, s, q1409, r_KEhE_elidable));
+            step!(q1409 = self.repeat(s, q1409, Self::r_free).0);
             if q1409 < 0 {
                 self.ast_restore(sv1410);
             }
@@ -3023,9 +2640,7 @@ impl LojbanParser {
             let mut q1432: i32 = pos;
             let sv1433 = self.ast_checkpoint();
             q1432 = self.r_ME_clause(s, q1432);
-            if q1432 >= 0 {
-                (q1432, _) = self.repeat(s, q1432, Self::r_free);
-            }
+            step!(q1432 = self.repeat(s, q1432, Self::r_free).0);
             if q1432 >= 0 {
                 let mut t1441: i32 = -1;
                 let sv1443 = self.ast_checkpoint();
@@ -3044,18 +2659,10 @@ impl LojbanParser {
                 }
                 q1432 = t1441;
             }
-            if q1432 >= 0 {
-                q1432 = optional!(self, s, q1432, r_MEhU_elidable);
-            }
-            if q1432 >= 0 {
-                (q1432, _) = self.repeat(s, q1432, Self::r_free);
-            }
-            if q1432 >= 0 {
-                q1432 = optional!(self, s, q1432, r_MOI_clause);
-            }
-            if q1432 >= 0 {
-                (q1432, _) = self.repeat(s, q1432, Self::r_free);
-            }
+            step!(q1432 = optional!(self, s, q1432, r_MEhU_elidable));
+            step!(q1432 = self.repeat(s, q1432, Self::r_free).0);
+            step!(q1432 = optional!(self, s, q1432, r_MOI_clause));
+            step!(q1432 = self.repeat(s, q1432, Self::r_free).0);
             if q1432 < 0 {
                 self.ast_restore(sv1433);
             }
@@ -3085,12 +2692,8 @@ impl LojbanParser {
                 t1472 = a1475;
             }
             q1470 = t1472;
-            if q1470 >= 0 {
-                q1470 = self.r_MOI_clause(s, q1470);
-            }
-            if q1470 >= 0 {
-                (q1470, _) = self.repeat(s, q1470, Self::r_free);
-            }
+            step!(q1470 = self.r_MOI_clause(s, q1470));
+            step!(q1470 = self.repeat(s, q1470, Self::r_free).0);
             if q1470 < 0 {
                 self.ast_restore(sv1471);
             }
@@ -3105,12 +2708,8 @@ impl LojbanParser {
             let mut q1486: i32 = pos;
             let sv1487 = self.ast_checkpoint();
             q1486 = self.r_NUhA_clause(s, q1486);
-            if q1486 >= 0 {
-                (q1486, _) = self.repeat(s, q1486, Self::r_free);
-            }
-            if q1486 >= 0 {
-                q1486 = self.r_mex_operator(s, q1486);
-            }
+            step!(q1486 = self.repeat(s, q1486, Self::r_free).0);
+            step!(q1486 = self.r_mex_operator(s, q1486));
             if q1486 < 0 {
                 self.ast_restore(sv1487);
             }
@@ -3125,12 +2724,8 @@ impl LojbanParser {
             let mut q1498: i32 = pos;
             let sv1499 = self.ast_checkpoint();
             q1498 = self.r_SE_clause(s, q1498);
-            if q1498 >= 0 {
-                (q1498, _) = self.repeat(s, q1498, Self::r_free);
-            }
-            if q1498 >= 0 {
-                q1498 = self.r_tanru_unit_2(s, q1498);
-            }
+            step!(q1498 = self.repeat(s, q1498, Self::r_free).0);
+            step!(q1498 = self.r_tanru_unit_2(s, q1498));
             if q1498 < 0 {
                 self.ast_restore(sv1499);
             }
@@ -3145,15 +2740,9 @@ impl LojbanParser {
             let mut q1510: i32 = pos;
             let sv1511 = self.ast_checkpoint();
             q1510 = self.r_JAI_clause(s, q1510);
-            if q1510 >= 0 {
-                (q1510, _) = self.repeat(s, q1510, Self::r_free);
-            }
-            if q1510 >= 0 {
-                q1510 = optional!(self, s, q1510, r_tag);
-            }
-            if q1510 >= 0 {
-                q1510 = self.r_tanru_unit_2(s, q1510);
-            }
+            step!(q1510 = self.repeat(s, q1510, Self::r_free).0);
+            step!(q1510 = optional!(self, s, q1510, r_tag));
+            step!(q1510 = self.r_tanru_unit_2(s, q1510));
             if q1510 < 0 {
                 self.ast_restore(sv1511);
             }
@@ -3168,12 +2757,8 @@ impl LojbanParser {
             let mut q1527: i32 = pos;
             let sv1528 = self.ast_checkpoint();
             q1527 = self.r_NAhE_clause(s, q1527);
-            if q1527 >= 0 {
-                (q1527, _) = self.repeat(s, q1527, Self::r_free);
-            }
-            if q1527 >= 0 {
-                q1527 = self.r_tanru_unit_2(s, q1527);
-            }
+            step!(q1527 = self.repeat(s, q1527, Self::r_free).0);
+            step!(q1527 = self.r_tanru_unit_2(s, q1527));
             if q1527 < 0 {
                 self.ast_restore(sv1528);
             }
@@ -3188,12 +2773,8 @@ impl LojbanParser {
             let mut q1539: i32 = pos;
             let sv1540 = self.ast_checkpoint();
             q1539 = self.r_NU_clause(s, q1539);
-            if q1539 >= 0 {
-                q1539 = optional!(self, s, q1539, r_NAI_clause);
-            }
-            if q1539 >= 0 {
-                (q1539, _) = self.repeat(s, q1539, Self::r_free);
-            }
+            step!(q1539 = optional!(self, s, q1539, r_NAI_clause));
+            step!(q1539 = self.repeat(s, q1539, Self::r_free).0);
             if q1539 >= 0 {
                 let mut r1554: i32 = q1539;
                 let sa1558 = self.ast_checkpoint();
@@ -3203,15 +2784,9 @@ impl LojbanParser {
                     let mut q1559: i32 = r1554;
                     let sv1560 = self.ast_checkpoint();
                     q1559 = self.r_joik_jek(s, q1559);
-                    if q1559 >= 0 {
-                        q1559 = self.r_NU_clause(s, q1559);
-                    }
-                    if q1559 >= 0 {
-                        q1559 = optional!(self, s, q1559, r_NAI_clause);
-                    }
-                    if q1559 >= 0 {
-                        (q1559, _) = self.repeat(s, q1559, Self::r_free);
-                    }
+                    step!(q1559 = self.r_NU_clause(s, q1559));
+                    step!(q1559 = optional!(self, s, q1559, r_NAI_clause));
+                    step!(q1559 = self.repeat(s, q1559, Self::r_free).0);
                     if q1559 < 0 {
                         self.ast_restore(sv1560);
                     }
@@ -3225,15 +2800,9 @@ impl LojbanParser {
                 }
                 q1539 = r1554;
             }
-            if q1539 >= 0 {
-                q1539 = self.r_subsentence(s, q1539);
-            }
-            if q1539 >= 0 {
-                q1539 = optional!(self, s, q1539, r_KEI_elidable);
-            }
-            if q1539 >= 0 {
-                (q1539, _) = self.repeat(s, q1539, Self::r_free);
-            }
+            step!(q1539 = self.r_subsentence(s, q1539));
+            step!(q1539 = optional!(self, s, q1539, r_KEI_elidable));
+            step!(q1539 = self.repeat(s, q1539, Self::r_free).0);
             if q1539 < 0 {
                 self.ast_restore(sv1540);
             }
@@ -3269,21 +2838,11 @@ impl LojbanParser {
         let mut q1586: i32 = pos;
         let sv1587 = self.ast_checkpoint();
         q1586 = self.r_BE_clause(s, q1586);
-        if q1586 >= 0 {
-            (q1586, _) = self.repeat(s, q1586, Self::r_free);
-        }
-        if q1586 >= 0 {
-            q1586 = self.r_term(s, q1586);
-        }
-        if q1586 >= 0 {
-            q1586 = optional!(self, s, q1586, r_links);
-        }
-        if q1586 >= 0 {
-            q1586 = optional!(self, s, q1586, r_BEhO_elidable);
-        }
-        if q1586 >= 0 {
-            (q1586, _) = self.repeat(s, q1586, Self::r_free);
-        }
+        step!(q1586 = self.repeat(s, q1586, Self::r_free).0);
+        step!(q1586 = self.r_term(s, q1586));
+        step!(q1586 = optional!(self, s, q1586, r_links));
+        step!(q1586 = optional!(self, s, q1586, r_BEhO_elidable));
+        step!(q1586 = self.repeat(s, q1586, Self::r_free).0);
         if q1586 < 0 {
             self.ast_restore(sv1587);
         }
@@ -3318,15 +2877,9 @@ impl LojbanParser {
         let mut q1612: i32 = pos;
         let sv1613 = self.ast_checkpoint();
         q1612 = self.r_BEI_clause(s, q1612);
-        if q1612 >= 0 {
-            (q1612, _) = self.repeat(s, q1612, Self::r_free);
-        }
-        if q1612 >= 0 {
-            q1612 = self.r_term(s, q1612);
-        }
-        if q1612 >= 0 {
-            q1612 = optional!(self, s, q1612, r_links);
-        }
+        step!(q1612 = self.repeat(s, q1612, Self::r_free).0);
+        step!(q1612 = self.r_term(s, q1612));
+        step!(q1612 = optional!(self, s, q1612, r_links));
         if q1612 < 0 {
             self.ast_restore(sv1613);
         }
@@ -3362,15 +2915,9 @@ impl LojbanParser {
         let mut q1629: i32 = pos;
         let sv1630 = self.ast_checkpoint();
         q1629 = self.r_number(s, q1629);
-        if q1629 >= 0 {
-            q1629 = self.not_ahead(s, q1629, Self::r_MOI_clause);
-        }
-        if q1629 >= 0 {
-            q1629 = optional!(self, s, q1629, r_BOI_elidable);
-        }
-        if q1629 >= 0 {
-            (q1629, _) = self.repeat(s, q1629, Self::r_free);
-        }
+        step!(q1629 = self.not_ahead(s, q1629, Self::r_MOI_clause));
+        step!(q1629 = optional!(self, s, q1629, r_BOI_elidable));
+        step!(q1629 = self.repeat(s, q1629, Self::r_free).0);
         if q1629 < 0 {
             self.ast_restore(sv1630);
         }
@@ -3384,18 +2931,10 @@ impl LojbanParser {
             let mut q1649: i32 = pos;
             let sv1650 = self.ast_checkpoint();
             q1649 = self.r_VEI_clause(s, q1649);
-            if q1649 >= 0 {
-                (q1649, _) = self.repeat(s, q1649, Self::r_free);
-            }
-            if q1649 >= 0 {
-                q1649 = self.r_mex(s, q1649);
-            }
-            if q1649 >= 0 {
-                q1649 = optional!(self, s, q1649, r_VEhO_elidable);
-            }
-            if q1649 >= 0 {
-                (q1649, _) = self.repeat(s, q1649, Self::r_free);
-            }
+            step!(q1649 = self.repeat(s, q1649, Self::r_free).0);
+            step!(q1649 = self.r_mex(s, q1649));
+            step!(q1649 = optional!(self, s, q1649, r_VEhO_elidable));
+            step!(q1649 = self.repeat(s, q1649, Self::r_free).0);
             if q1649 < 0 {
                 self.ast_restore(sv1650);
             }
@@ -3445,9 +2984,7 @@ impl LojbanParser {
                 let mut q1681: i32 = r1676;
                 let sv1682 = self.ast_checkpoint();
                 q1681 = self.r_operator(s, q1681);
-                if q1681 >= 0 {
-                    q1681 = self.r_mex_1(s, q1681);
-                }
+                step!(q1681 = self.r_mex_1(s, q1681));
                 if q1681 < 0 {
                     self.ast_restore(sv1682);
                 }
@@ -3512,15 +3049,9 @@ impl LojbanParser {
             let mut q1695: i32 = r1691;
             let sv1696 = self.ast_checkpoint();
             q1695 = self.r_BIhE_clause(s, q1695);
-            if q1695 >= 0 {
-                (q1695, _) = self.repeat(s, q1695, Self::r_free);
-            }
-            if q1695 >= 0 {
-                q1695 = self.r_operator(s, q1695);
-            }
-            if q1695 >= 0 {
-                q1695 = self.r_mex_1(s, q1695);
-            }
+            step!(q1695 = self.repeat(s, q1695, Self::r_free).0);
+            step!(q1695 = self.r_operator(s, q1695));
+            step!(q1695 = self.r_mex_1(s, q1695));
             if q1695 < 0 {
                 self.ast_restore(sv1696);
             }
@@ -3565,12 +3096,8 @@ impl LojbanParser {
             let mut q1710: i32 = pos;
             let sv1711 = self.ast_checkpoint();
             q1710 = optional!(self, s, q1710, r_PEhO_clause);
-            if q1710 >= 0 {
-                (q1710, _) = self.repeat(s, q1710, Self::r_free);
-            }
-            if q1710 >= 0 {
-                q1710 = self.r_operator(s, q1710);
-            }
+            step!(q1710 = self.repeat(s, q1710, Self::r_free).0);
+            step!(q1710 = self.r_operator(s, q1710));
             if q1710 >= 0 {
                 let sa1729 = self.ast_checkpoint();
                 let (r1725, k1726) = self.repeat(s, q1710, Self::r_mex_2);
@@ -3579,12 +3106,8 @@ impl LojbanParser {
                 }
                 q1710 = if k1726 >= 1 { r1725 } else { -1 };
             }
-            if q1710 >= 0 {
-                q1710 = optional!(self, s, q1710, r_KUhE_elidable);
-            }
-            if q1710 >= 0 {
-                (q1710, _) = self.repeat(s, q1710, Self::r_free);
-            }
+            step!(q1710 = optional!(self, s, q1710, r_KUhE_elidable));
+            step!(q1710 = self.repeat(s, q1710, Self::r_free).0);
             if q1710 < 0 {
                 self.ast_restore(sv1711);
             }
@@ -3613,12 +3136,8 @@ impl LojbanParser {
         let mut q1741: i32 = pos;
         let sv1742 = self.ast_checkpoint();
         q1741 = self.r_FUhA_clause(s, q1741);
-        if q1741 >= 0 {
-            (q1741, _) = self.repeat(s, q1741, Self::r_free);
-        }
-        if q1741 >= 0 {
-            q1741 = self.r_rp_expression(s, q1741);
-        }
+        step!(q1741 = self.repeat(s, q1741, Self::r_free).0);
+        step!(q1741 = self.r_rp_expression(s, q1741));
         if q1741 < 0 {
             self.ast_restore(sv1742);
         }
@@ -3661,9 +3180,7 @@ impl LojbanParser {
                 let mut q1760: i32 = r1755;
                 let sv1761 = self.ast_checkpoint();
                 q1760 = self.r_rp_expression(s, q1760);
-                if q1760 >= 0 {
-                    q1760 = self.r_operator(s, q1760);
-                }
+                step!(q1760 = self.r_operator(s, q1760));
                 if q1760 < 0 {
                     self.ast_restore(sv1761);
                 }
@@ -3718,9 +3235,7 @@ impl LojbanParser {
                 let mut q1775: i32 = r1768;
                 let sv1776 = self.ast_checkpoint();
                 q1775 = self.r_joik_jek(s, q1775);
-                if q1775 >= 0 {
-                    q1775 = self.r_operator_1(s, q1775);
-                }
+                step!(q1775 = self.r_operator_1(s, q1775));
                 if q1775 < 0 {
                     self.ast_restore(sv1776);
                 }
@@ -3734,24 +3249,12 @@ impl LojbanParser {
                     let mut q1781: i32 = r1768;
                     let sv1782 = self.ast_checkpoint();
                     q1781 = self.r_joik(s, q1781);
-                    if q1781 >= 0 {
-                        q1781 = optional!(self, s, q1781, r_stag);
-                    }
-                    if q1781 >= 0 {
-                        q1781 = self.r_KE_clause(s, q1781);
-                    }
-                    if q1781 >= 0 {
-                        (q1781, _) = self.repeat(s, q1781, Self::r_free);
-                    }
-                    if q1781 >= 0 {
-                        q1781 = self.r_operator(s, q1781);
-                    }
-                    if q1781 >= 0 {
-                        q1781 = optional!(self, s, q1781, r_KEhE_elidable);
-                    }
-                    if q1781 >= 0 {
-                        (q1781, _) = self.repeat(s, q1781, Self::r_free);
-                    }
+                    step!(q1781 = optional!(self, s, q1781, r_stag));
+                    step!(q1781 = self.r_KE_clause(s, q1781));
+                    step!(q1781 = self.repeat(s, q1781, Self::r_free).0);
+                    step!(q1781 = self.r_operator(s, q1781));
+                    step!(q1781 = optional!(self, s, q1781, r_KEhE_elidable));
+                    step!(q1781 = self.repeat(s, q1781, Self::r_free).0);
                     if q1781 < 0 {
                         self.ast_restore(sv1782);
                     }
@@ -3812,15 +3315,9 @@ impl LojbanParser {
             let mut q1812: i32 = pos;
             let sv1813 = self.ast_checkpoint();
             q1812 = self.r_guhek(s, q1812);
-            if q1812 >= 0 {
-                q1812 = self.r_operator_1(s, q1812);
-            }
-            if q1812 >= 0 {
-                q1812 = self.r_gik(s, q1812);
-            }
-            if q1812 >= 0 {
-                q1812 = self.r_operator_2(s, q1812);
-            }
+            step!(q1812 = self.r_operator_1(s, q1812));
+            step!(q1812 = self.r_gik(s, q1812));
+            step!(q1812 = self.r_operator_2(s, q1812));
             if q1812 < 0 {
                 self.ast_restore(sv1813);
             }
@@ -3853,18 +3350,10 @@ impl LojbanParser {
                 }
                 q1820 = t1823;
             }
-            if q1820 >= 0 {
-                q1820 = optional!(self, s, q1820, r_stag);
-            }
-            if q1820 >= 0 {
-                q1820 = self.r_BO_clause(s, q1820);
-            }
-            if q1820 >= 0 {
-                (q1820, _) = self.repeat(s, q1820, Self::r_free);
-            }
-            if q1820 >= 0 {
-                q1820 = self.r_operator_1(s, q1820);
-            }
+            step!(q1820 = optional!(self, s, q1820, r_stag));
+            step!(q1820 = self.r_BO_clause(s, q1820));
+            step!(q1820 = self.repeat(s, q1820, Self::r_free).0);
+            step!(q1820 = self.r_operator_1(s, q1820));
             if q1820 < 0 {
                 self.ast_restore(sv1821);
             }
@@ -3901,18 +3390,10 @@ impl LojbanParser {
             let mut q1845: i32 = pos;
             let sv1846 = self.ast_checkpoint();
             q1845 = self.r_KE_clause(s, q1845);
-            if q1845 >= 0 {
-                (q1845, _) = self.repeat(s, q1845, Self::r_free);
-            }
-            if q1845 >= 0 {
-                q1845 = self.r_operator(s, q1845);
-            }
-            if q1845 >= 0 {
-                q1845 = optional!(self, s, q1845, r_KEhE_elidable);
-            }
-            if q1845 >= 0 {
-                (q1845, _) = self.repeat(s, q1845, Self::r_free);
-            }
+            step!(q1845 = self.repeat(s, q1845, Self::r_free).0);
+            step!(q1845 = self.r_operator(s, q1845));
+            step!(q1845 = optional!(self, s, q1845, r_KEhE_elidable));
+            step!(q1845 = self.repeat(s, q1845, Self::r_free).0);
             if q1845 < 0 {
                 self.ast_restore(sv1846);
             }
@@ -3950,12 +3431,8 @@ impl LojbanParser {
         let mut q1868: i32 = pos;
         let sv1869 = self.ast_checkpoint();
         q1868 = self.r_SE_clause(s, q1868);
-        if q1868 >= 0 {
-            (q1868, _) = self.repeat(s, q1868, Self::r_free);
-        }
-        if q1868 >= 0 {
-            q1868 = self.r_mex_operator(s, q1868);
-        }
+        step!(q1868 = self.repeat(s, q1868, Self::r_free).0);
+        step!(q1868 = self.r_mex_operator(s, q1868));
         if q1868 < 0 {
             self.ast_restore(sv1869);
         }
@@ -3969,12 +3446,8 @@ impl LojbanParser {
             let mut q1880: i32 = pos;
             let sv1881 = self.ast_checkpoint();
             q1880 = self.r_NAhE_clause(s, q1880);
-            if q1880 >= 0 {
-                (q1880, _) = self.repeat(s, q1880, Self::r_free);
-            }
-            if q1880 >= 0 {
-                q1880 = self.r_mex_operator(s, q1880);
-            }
+            step!(q1880 = self.repeat(s, q1880, Self::r_free).0);
+            step!(q1880 = self.r_mex_operator(s, q1880));
             if q1880 < 0 {
                 self.ast_restore(sv1881);
             }
@@ -3989,18 +3462,10 @@ impl LojbanParser {
             let mut q1892: i32 = pos;
             let sv1893 = self.ast_checkpoint();
             q1892 = self.r_MAhO_clause(s, q1892);
-            if q1892 >= 0 {
-                (q1892, _) = self.repeat(s, q1892, Self::r_free);
-            }
-            if q1892 >= 0 {
-                q1892 = self.r_mex(s, q1892);
-            }
-            if q1892 >= 0 {
-                q1892 = optional!(self, s, q1892, r_TEhU_elidable);
-            }
-            if q1892 >= 0 {
-                (q1892, _) = self.repeat(s, q1892, Self::r_free);
-            }
+            step!(q1892 = self.repeat(s, q1892, Self::r_free).0);
+            step!(q1892 = self.r_mex(s, q1892));
+            step!(q1892 = optional!(self, s, q1892, r_TEhU_elidable));
+            step!(q1892 = self.repeat(s, q1892, Self::r_free).0);
             if q1892 < 0 {
                 self.ast_restore(sv1893);
             }
@@ -4015,18 +3480,10 @@ impl LojbanParser {
             let mut q1915: i32 = pos;
             let sv1916 = self.ast_checkpoint();
             q1915 = self.r_NAhU_clause(s, q1915);
-            if q1915 >= 0 {
-                (q1915, _) = self.repeat(s, q1915, Self::r_free);
-            }
-            if q1915 >= 0 {
-                q1915 = self.r_selbri(s, q1915);
-            }
-            if q1915 >= 0 {
-                q1915 = optional!(self, s, q1915, r_TEhU_elidable);
-            }
-            if q1915 >= 0 {
-                (q1915, _) = self.repeat(s, q1915, Self::r_free);
-            }
+            step!(q1915 = self.repeat(s, q1915, Self::r_free).0);
+            step!(q1915 = self.r_selbri(s, q1915));
+            step!(q1915 = optional!(self, s, q1915, r_TEhU_elidable));
+            step!(q1915 = self.repeat(s, q1915, Self::r_free).0);
             if q1915 < 0 {
                 self.ast_restore(sv1916);
             }
@@ -4041,9 +3498,7 @@ impl LojbanParser {
             let mut q1938: i32 = pos;
             let sv1939 = self.ast_checkpoint();
             q1938 = self.r_VUhU_clause(s, q1938);
-            if q1938 >= 0 {
-                (q1938, _) = self.repeat(s, q1938, Self::r_free);
-            }
+            step!(q1938 = self.repeat(s, q1938, Self::r_free).0);
             if q1938 < 0 {
                 self.ast_restore(sv1939);
             }
@@ -4092,24 +3547,12 @@ impl LojbanParser {
             let mut q1955: i32 = r1951;
             let sv1956 = self.ast_checkpoint();
             q1955 = self.r_joik_ek(s, q1955);
-            if q1955 >= 0 {
-                q1955 = optional!(self, s, q1955, r_stag);
-            }
-            if q1955 >= 0 {
-                q1955 = self.r_KE_clause(s, q1955);
-            }
-            if q1955 >= 0 {
-                (q1955, _) = self.repeat(s, q1955, Self::r_free);
-            }
-            if q1955 >= 0 {
-                q1955 = self.r_operand(s, q1955);
-            }
-            if q1955 >= 0 {
-                q1955 = optional!(self, s, q1955, r_KEhE_elidable);
-            }
-            if q1955 >= 0 {
-                (q1955, _) = self.repeat(s, q1955, Self::r_free);
-            }
+            step!(q1955 = optional!(self, s, q1955, r_stag));
+            step!(q1955 = self.r_KE_clause(s, q1955));
+            step!(q1955 = self.repeat(s, q1955, Self::r_free).0);
+            step!(q1955 = self.r_operand(s, q1955));
+            step!(q1955 = optional!(self, s, q1955, r_KEhE_elidable));
+            step!(q1955 = self.repeat(s, q1955, Self::r_free).0);
             if q1955 < 0 {
                 self.ast_restore(sv1956);
             }
@@ -4157,9 +3600,7 @@ impl LojbanParser {
                 let mut q1991: i32 = r1986;
                 let sv1992 = self.ast_checkpoint();
                 q1991 = self.r_joik_ek(s, q1991);
-                if q1991 >= 0 {
-                    q1991 = self.r_operand_2(s, q1991);
-                }
+                step!(q1991 = self.r_operand_2(s, q1991));
                 if q1991 < 0 {
                     self.ast_restore(sv1992);
                 }
@@ -4205,18 +3646,10 @@ impl LojbanParser {
             let mut q2003: i32 = r1999;
             let sv2004 = self.ast_checkpoint();
             q2003 = self.r_joik_ek(s, q2003);
-            if q2003 >= 0 {
-                q2003 = optional!(self, s, q2003, r_stag);
-            }
-            if q2003 >= 0 {
-                q2003 = self.r_BO_clause(s, q2003);
-            }
-            if q2003 >= 0 {
-                (q2003, _) = self.repeat(s, q2003, Self::r_free);
-            }
-            if q2003 >= 0 {
-                q2003 = self.r_operand_2(s, q2003);
-            }
+            step!(q2003 = optional!(self, s, q2003, r_stag));
+            step!(q2003 = self.r_BO_clause(s, q2003));
+            step!(q2003 = self.repeat(s, q2003, Self::r_free).0);
+            step!(q2003 = self.r_operand_2(s, q2003));
             if q2003 < 0 {
                 self.ast_restore(sv2004);
             }
@@ -4261,15 +3694,9 @@ impl LojbanParser {
             let mut q2023: i32 = pos;
             let sv2024 = self.ast_checkpoint();
             q2023 = self.r_lerfu_string(s, q2023);
-            if q2023 >= 0 {
-                q2023 = self.not_ahead(s, q2023, Self::r_MOI_clause);
-            }
-            if q2023 >= 0 {
-                q2023 = optional!(self, s, q2023, r_BOI_elidable);
-            }
-            if q2023 >= 0 {
-                (q2023, _) = self.repeat(s, q2023, Self::r_free);
-            }
+            step!(q2023 = self.not_ahead(s, q2023, Self::r_MOI_clause));
+            step!(q2023 = optional!(self, s, q2023, r_BOI_elidable));
+            step!(q2023 = self.repeat(s, q2023, Self::r_free).0);
             if q2023 < 0 {
                 self.ast_restore(sv2024);
             }
@@ -4284,18 +3711,10 @@ impl LojbanParser {
             let mut q2043: i32 = pos;
             let sv2044 = self.ast_checkpoint();
             q2043 = self.r_NIhE_clause(s, q2043);
-            if q2043 >= 0 {
-                (q2043, _) = self.repeat(s, q2043, Self::r_free);
-            }
-            if q2043 >= 0 {
-                q2043 = self.r_selbri(s, q2043);
-            }
-            if q2043 >= 0 {
-                q2043 = optional!(self, s, q2043, r_TEhU_elidable);
-            }
-            if q2043 >= 0 {
-                (q2043, _) = self.repeat(s, q2043, Self::r_free);
-            }
+            step!(q2043 = self.repeat(s, q2043, Self::r_free).0);
+            step!(q2043 = self.r_selbri(s, q2043));
+            step!(q2043 = optional!(self, s, q2043, r_TEhU_elidable));
+            step!(q2043 = self.repeat(s, q2043, Self::r_free).0);
             if q2043 < 0 {
                 self.ast_restore(sv2044);
             }
@@ -4310,18 +3729,10 @@ impl LojbanParser {
             let mut q2066: i32 = pos;
             let sv2067 = self.ast_checkpoint();
             q2066 = self.r_MOhE_clause(s, q2066);
-            if q2066 >= 0 {
-                (q2066, _) = self.repeat(s, q2066, Self::r_free);
-            }
-            if q2066 >= 0 {
-                q2066 = self.r_sumti(s, q2066);
-            }
-            if q2066 >= 0 {
-                q2066 = optional!(self, s, q2066, r_TEhU_elidable);
-            }
-            if q2066 >= 0 {
-                (q2066, _) = self.repeat(s, q2066, Self::r_free);
-            }
+            step!(q2066 = self.repeat(s, q2066, Self::r_free).0);
+            step!(q2066 = self.r_sumti(s, q2066));
+            step!(q2066 = optional!(self, s, q2066, r_TEhU_elidable));
+            step!(q2066 = self.repeat(s, q2066, Self::r_free).0);
             if q2066 < 0 {
                 self.ast_restore(sv2067);
             }
@@ -4336,9 +3747,7 @@ impl LojbanParser {
             let mut q2089: i32 = pos;
             let sv2090 = self.ast_checkpoint();
             q2089 = self.r_JOhI_clause(s, q2089);
-            if q2089 >= 0 {
-                (q2089, _) = self.repeat(s, q2089, Self::r_free);
-            }
+            step!(q2089 = self.repeat(s, q2089, Self::r_free).0);
             if q2089 >= 0 {
                 let sa2103 = self.ast_checkpoint();
                 let (r2099, k2100) = self.repeat(s, q2089, Self::r_mex_2);
@@ -4347,12 +3756,8 @@ impl LojbanParser {
                 }
                 q2089 = if k2100 >= 1 { r2099 } else { -1 };
             }
-            if q2089 >= 0 {
-                q2089 = optional!(self, s, q2089, r_TEhU_elidable);
-            }
-            if q2089 >= 0 {
-                (q2089, _) = self.repeat(s, q2089, Self::r_free);
-            }
+            step!(q2089 = optional!(self, s, q2089, r_TEhU_elidable));
+            step!(q2089 = self.repeat(s, q2089, Self::r_free).0);
             if q2089 < 0 {
                 self.ast_restore(sv2090);
             }
@@ -4367,15 +3772,9 @@ impl LojbanParser {
             let mut q2117: i32 = pos;
             let sv2118 = self.ast_checkpoint();
             q2117 = self.r_gek(s, q2117);
-            if q2117 >= 0 {
-                q2117 = self.r_operand(s, q2117);
-            }
-            if q2117 >= 0 {
-                q2117 = self.r_gik(s, q2117);
-            }
-            if q2117 >= 0 {
-                q2117 = self.r_operand_3(s, q2117);
-            }
+            step!(q2117 = self.r_operand(s, q2117));
+            step!(q2117 = self.r_gik(s, q2117));
+            step!(q2117 = self.r_operand_3(s, q2117));
             if q2117 < 0 {
                 self.ast_restore(sv2118);
             }
@@ -4394,9 +3793,7 @@ impl LojbanParser {
             let mut q2130: i32 = q2125;
             let sv2131 = self.ast_checkpoint();
             q2130 = self.r_LAhE_clause(s, q2130);
-            if q2130 >= 0 {
-                (q2130, _) = self.repeat(s, q2130, Self::r_free);
-            }
+            step!(q2130 = self.repeat(s, q2130, Self::r_free).0);
             if q2130 < 0 {
                 self.ast_restore(sv2131);
             }
@@ -4410,12 +3807,8 @@ impl LojbanParser {
                 let mut q2141: i32 = q2125;
                 let sv2142 = self.ast_checkpoint();
                 q2141 = self.r_NAhE_clause(s, q2141);
-                if q2141 >= 0 {
-                    q2141 = self.r_BO_clause(s, q2141);
-                }
-                if q2141 >= 0 {
-                    (q2141, _) = self.repeat(s, q2141, Self::r_free);
-                }
+                step!(q2141 = self.r_BO_clause(s, q2141));
+                step!(q2141 = self.repeat(s, q2141, Self::r_free).0);
                 if q2141 < 0 {
                     self.ast_restore(sv2142);
                 }
@@ -4426,15 +3819,9 @@ impl LojbanParser {
                 t2127 = a2139;
             }
             q2125 = t2127;
-            if q2125 >= 0 {
-                q2125 = self.r_operand(s, q2125);
-            }
-            if q2125 >= 0 {
-                q2125 = optional!(self, s, q2125, r_LUhU_elidable);
-            }
-            if q2125 >= 0 {
-                (q2125, _) = self.repeat(s, q2125, Self::r_free);
-            }
+            step!(q2125 = self.r_operand(s, q2125));
+            step!(q2125 = optional!(self, s, q2125, r_LUhU_elidable));
+            step!(q2125 = self.repeat(s, q2125, Self::r_free).0);
             if q2125 < 0 {
                 self.ast_restore(sv2126);
             }
@@ -4602,9 +3989,7 @@ impl LojbanParser {
             let mut q2193: i32 = pos;
             let sv2194 = self.ast_checkpoint();
             q2193 = self.r_LAU_clause(s, q2193);
-            if q2193 >= 0 {
-                q2193 = self.r_lerfu_word(s, q2193);
-            }
+            step!(q2193 = self.r_lerfu_word(s, q2193));
             if q2193 < 0 {
                 self.ast_restore(sv2194);
             }
@@ -4619,12 +4004,8 @@ impl LojbanParser {
             let mut q2199: i32 = pos;
             let sv2200 = self.ast_checkpoint();
             q2199 = self.r_TEI_clause(s, q2199);
-            if q2199 >= 0 {
-                q2199 = self.r_lerfu_string(s, q2199);
-            }
-            if q2199 >= 0 {
-                q2199 = self.r_FOI_clause(s, q2199);
-            }
+            step!(q2199 = self.r_lerfu_string(s, q2199));
+            step!(q2199 = self.r_FOI_clause(s, q2199));
             if q2199 < 0 {
                 self.ast_restore(sv2200);
             }
@@ -4663,15 +4044,9 @@ impl LojbanParser {
         let mut q2204: i32 = pos;
         let sv2205 = self.ast_checkpoint();
         q2204 = optional!(self, s, q2204, r_NA_clause);
-        if q2204 >= 0 {
-            q2204 = optional!(self, s, q2204, r_SE_clause);
-        }
-        if q2204 >= 0 {
-            q2204 = self.r_A_clause(s, q2204);
-        }
-        if q2204 >= 0 {
-            q2204 = optional!(self, s, q2204, r_NAI_clause);
-        }
+        step!(q2204 = optional!(self, s, q2204, r_SE_clause));
+        step!(q2204 = self.r_A_clause(s, q2204));
+        step!(q2204 = optional!(self, s, q2204, r_NAI_clause));
         if q2204 < 0 {
             self.ast_restore(sv2205);
         }
@@ -4705,15 +4080,9 @@ impl LojbanParser {
         let mut q2222: i32 = pos;
         let sv2223 = self.ast_checkpoint();
         q2222 = optional!(self, s, q2222, r_NA_clause);
-        if q2222 >= 0 {
-            q2222 = optional!(self, s, q2222, r_SE_clause);
-        }
-        if q2222 >= 0 {
-            q2222 = self.r_GIhA_clause(s, q2222);
-        }
-        if q2222 >= 0 {
-            q2222 = optional!(self, s, q2222, r_NAI_clause);
-        }
+        step!(q2222 = optional!(self, s, q2222, r_SE_clause));
+        step!(q2222 = self.r_GIhA_clause(s, q2222));
+        step!(q2222 = optional!(self, s, q2222, r_NAI_clause));
         if q2222 < 0 {
             self.ast_restore(sv2223);
         }
@@ -4747,15 +4116,9 @@ impl LojbanParser {
         let mut q2240: i32 = pos;
         let sv2241 = self.ast_checkpoint();
         q2240 = optional!(self, s, q2240, r_NA_clause);
-        if q2240 >= 0 {
-            q2240 = optional!(self, s, q2240, r_SE_clause);
-        }
-        if q2240 >= 0 {
-            q2240 = self.r_JA_clause(s, q2240);
-        }
-        if q2240 >= 0 {
-            q2240 = optional!(self, s, q2240, r_NAI_clause);
-        }
+        step!(q2240 = optional!(self, s, q2240, r_SE_clause));
+        step!(q2240 = self.r_JA_clause(s, q2240));
+        step!(q2240 = optional!(self, s, q2240, r_NAI_clause));
         if q2240 < 0 {
             self.ast_restore(sv2241);
         }
@@ -4791,12 +4154,8 @@ impl LojbanParser {
         let mut q2260: i32 = pos;
         let sv2261 = self.ast_checkpoint();
         q2260 = optional!(self, s, q2260, r_SE_clause);
-        if q2260 >= 0 {
-            q2260 = self.r_JOI_clause(s, q2260);
-        }
-        if q2260 >= 0 {
-            q2260 = optional!(self, s, q2260, r_NAI_clause);
-        }
+        step!(q2260 = self.r_JOI_clause(s, q2260));
+        step!(q2260 = optional!(self, s, q2260, r_NAI_clause));
         if q2260 < 0 {
             self.ast_restore(sv2261);
         }
@@ -4818,12 +4177,8 @@ impl LojbanParser {
             let mut q2277: i32 = pos;
             let sv2278 = self.ast_checkpoint();
             q2277 = self.r_GAhO_clause(s, q2277);
-            if q2277 >= 0 {
-                q2277 = self.r_interval(s, q2277);
-            }
-            if q2277 >= 0 {
-                q2277 = self.r_GAhO_clause(s, q2277);
-            }
+            step!(q2277 = self.r_interval(s, q2277));
+            step!(q2277 = self.r_GAhO_clause(s, q2277));
             if q2277 < 0 {
                 self.ast_restore(sv2278);
             }
@@ -4858,12 +4213,8 @@ impl LojbanParser {
         let mut q2282: i32 = pos;
         let sv2283 = self.ast_checkpoint();
         q2282 = optional!(self, s, q2282, r_SE_clause);
-        if q2282 >= 0 {
-            q2282 = self.r_BIhI_clause(s, q2282);
-        }
-        if q2282 >= 0 {
-            q2282 = optional!(self, s, q2282, r_NAI_clause);
-        }
+        step!(q2282 = self.r_BIhI_clause(s, q2282));
+        step!(q2282 = optional!(self, s, q2282, r_NAI_clause));
         if q2282 < 0 {
             self.ast_restore(sv2283);
         }
@@ -4888,9 +4239,7 @@ impl LojbanParser {
         let mut q2297: i32 = pos;
         let sv2298 = self.ast_checkpoint();
         q2297 = self.r_joik(s, q2297);
-        if q2297 >= 0 {
-            (q2297, _) = self.repeat(s, q2297, Self::r_free);
-        }
+        step!(q2297 = self.repeat(s, q2297, Self::r_free).0);
         if q2297 < 0 {
             self.ast_restore(sv2298);
         }
@@ -4904,9 +4253,7 @@ impl LojbanParser {
             let mut q2308: i32 = pos;
             let sv2309 = self.ast_checkpoint();
             q2308 = self.r_ek(s, q2308);
-            if q2308 >= 0 {
-                (q2308, _) = self.repeat(s, q2308, Self::r_free);
-            }
+            step!(q2308 = self.repeat(s, q2308, Self::r_free).0);
             if q2308 < 0 {
                 self.ast_restore(sv2309);
             }
@@ -4936,9 +4283,7 @@ impl LojbanParser {
         let mut q2319: i32 = pos;
         let sv2320 = self.ast_checkpoint();
         q2319 = self.r_joik(s, q2319);
-        if q2319 >= 0 {
-            (q2319, _) = self.repeat(s, q2319, Self::r_free);
-        }
+        step!(q2319 = self.repeat(s, q2319, Self::r_free).0);
         if q2319 < 0 {
             self.ast_restore(sv2320);
         }
@@ -4952,9 +4297,7 @@ impl LojbanParser {
             let mut q2330: i32 = pos;
             let sv2331 = self.ast_checkpoint();
             q2330 = self.r_jek(s, q2330);
-            if q2330 >= 0 {
-                (q2330, _) = self.repeat(s, q2330, Self::r_free);
-            }
+            step!(q2330 = self.repeat(s, q2330, Self::r_free).0);
             if q2330 < 0 {
                 self.ast_restore(sv2331);
             }
@@ -4988,15 +4331,9 @@ impl LojbanParser {
         let mut q2341: i32 = pos;
         let sv2342 = self.ast_checkpoint();
         q2341 = optional!(self, s, q2341, r_SE_clause);
-        if q2341 >= 0 {
-            q2341 = self.r_GA_clause(s, q2341);
-        }
-        if q2341 >= 0 {
-            q2341 = optional!(self, s, q2341, r_NAI_clause);
-        }
-        if q2341 >= 0 {
-            (q2341, _) = self.repeat(s, q2341, Self::r_free);
-        }
+        step!(q2341 = self.r_GA_clause(s, q2341));
+        step!(q2341 = optional!(self, s, q2341, r_NAI_clause));
+        step!(q2341 = self.repeat(s, q2341, Self::r_free).0);
         if q2341 < 0 {
             self.ast_restore(sv2342);
         }
@@ -5010,12 +4347,8 @@ impl LojbanParser {
             let mut q2362: i32 = pos;
             let sv2363 = self.ast_checkpoint();
             q2362 = self.r_joik(s, q2362);
-            if q2362 >= 0 {
-                q2362 = self.r_GI_clause(s, q2362);
-            }
-            if q2362 >= 0 {
-                (q2362, _) = self.repeat(s, q2362, Self::r_free);
-            }
+            step!(q2362 = self.r_GI_clause(s, q2362));
+            step!(q2362 = self.repeat(s, q2362, Self::r_free).0);
             if q2362 < 0 {
                 self.ast_restore(sv2363);
             }
@@ -5030,9 +4363,7 @@ impl LojbanParser {
             let mut q2374: i32 = pos;
             let sv2375 = self.ast_checkpoint();
             q2374 = self.r_stag(s, q2374);
-            if q2374 >= 0 {
-                q2374 = self.r_gik(s, q2374);
-            }
+            step!(q2374 = self.r_gik(s, q2374));
             if q2374 < 0 {
                 self.ast_restore(sv2375);
             }
@@ -5071,15 +4402,9 @@ impl LojbanParser {
         let mut q2378: i32 = pos;
         let sv2379 = self.ast_checkpoint();
         q2378 = optional!(self, s, q2378, r_SE_clause);
-        if q2378 >= 0 {
-            q2378 = self.r_GUhA_clause(s, q2378);
-        }
-        if q2378 >= 0 {
-            q2378 = optional!(self, s, q2378, r_NAI_clause);
-        }
-        if q2378 >= 0 {
-            (q2378, _) = self.repeat(s, q2378, Self::r_free);
-        }
+        step!(q2378 = self.r_GUhA_clause(s, q2378));
+        step!(q2378 = optional!(self, s, q2378, r_NAI_clause));
+        step!(q2378 = self.repeat(s, q2378, Self::r_free).0);
         if q2378 < 0 {
             self.ast_restore(sv2379);
         }
@@ -5110,12 +4435,8 @@ impl LojbanParser {
         let mut q2397: i32 = pos;
         let sv2398 = self.ast_checkpoint();
         q2397 = self.r_GI_clause(s, q2397);
-        if q2397 >= 0 {
-            q2397 = optional!(self, s, q2397, r_NAI_clause);
-        }
-        if q2397 >= 0 {
-            (q2397, _) = self.repeat(s, q2397, Self::r_free);
-        }
+        step!(q2397 = optional!(self, s, q2397, r_NAI_clause));
+        step!(q2397 = self.repeat(s, q2397, Self::r_free).0);
         if q2397 < 0 {
             self.ast_restore(sv2398);
         }
@@ -5158,9 +4479,7 @@ impl LojbanParser {
                 let mut q2420: i32 = r2415;
                 let sv2421 = self.ast_checkpoint();
                 q2420 = self.r_joik_jek(s, q2420);
-                if q2420 >= 0 {
-                    q2420 = self.r_tense_modal(s, q2420);
-                }
+                step!(q2420 = self.r_tense_modal(s, q2420));
                 if q2420 < 0 {
                     self.ast_restore(sv2421);
                 }
@@ -5233,9 +4552,7 @@ impl LojbanParser {
                     t2437 = a2440;
                 }
                 q2435 = t2437;
-                if q2435 >= 0 {
-                    q2435 = self.r_simple_tense_modal(s, q2435);
-                }
+                step!(q2435 = self.r_simple_tense_modal(s, q2435));
                 if q2435 < 0 {
                     self.ast_restore(sv2436);
                 }
@@ -5271,9 +4588,7 @@ impl LojbanParser {
                     let mut q2454: i32 = r2449;
                     let sv2455 = self.ast_checkpoint();
                     q2454 = self.r_joik_jek(s, q2454);
-                    if q2454 >= 0 {
-                        q2454 = self.r_tense_modal(s, q2454);
-                    }
+                    step!(q2454 = self.r_tense_modal(s, q2454));
                     if q2454 < 0 {
                         self.ast_restore(sv2455);
                     }
@@ -5327,9 +4642,7 @@ impl LojbanParser {
         let mut q2460: i32 = pos;
         let sv2461 = self.ast_checkpoint();
         q2460 = self.r_simple_tense_modal(s, q2460);
-        if q2460 >= 0 {
-            (q2460, _) = self.repeat(s, q2460, Self::r_free);
-        }
+        step!(q2460 = self.repeat(s, q2460, Self::r_free).0);
         if q2460 < 0 {
             self.ast_restore(sv2461);
         }
@@ -5343,18 +4656,10 @@ impl LojbanParser {
             let mut q2471: i32 = pos;
             let sv2472 = self.ast_checkpoint();
             q2471 = self.r_FIhO_clause(s, q2471);
-            if q2471 >= 0 {
-                (q2471, _) = self.repeat(s, q2471, Self::r_free);
-            }
-            if q2471 >= 0 {
-                q2471 = self.r_selbri(s, q2471);
-            }
-            if q2471 >= 0 {
-                q2471 = optional!(self, s, q2471, r_FEhU_elidable);
-            }
-            if q2471 >= 0 {
-                (q2471, _) = self.repeat(s, q2471, Self::r_free);
-            }
+            step!(q2471 = self.repeat(s, q2471, Self::r_free).0);
+            step!(q2471 = self.r_selbri(s, q2471));
+            step!(q2471 = optional!(self, s, q2471, r_FEhU_elidable));
+            step!(q2471 = self.repeat(s, q2471, Self::r_free).0);
             if q2471 < 0 {
                 self.ast_restore(sv2472);
             }
@@ -5391,18 +4696,10 @@ impl LojbanParser {
         let mut q2494: i32 = pos;
         let sv2495 = self.ast_checkpoint();
         q2494 = optional!(self, s, q2494, r_NAhE_clause);
-        if q2494 >= 0 {
-            q2494 = optional!(self, s, q2494, r_SE_clause);
-        }
-        if q2494 >= 0 {
-            q2494 = self.r_BAI_clause(s, q2494);
-        }
-        if q2494 >= 0 {
-            q2494 = optional!(self, s, q2494, r_NAI_clause);
-        }
-        if q2494 >= 0 {
-            q2494 = optional!(self, s, q2494, r_KI_clause);
-        }
+        step!(q2494 = optional!(self, s, q2494, r_SE_clause));
+        step!(q2494 = self.r_BAI_clause(s, q2494));
+        step!(q2494 = optional!(self, s, q2494, r_NAI_clause));
+        step!(q2494 = optional!(self, s, q2494, r_KI_clause));
         if q2494 < 0 {
             self.ast_restore(sv2495);
         }
@@ -5422,9 +4719,7 @@ impl LojbanParser {
                 let mut q2529: i32 = q2519;
                 let sv2530 = self.ast_checkpoint();
                 q2529 = self.r_time(s, q2529);
-                if q2529 >= 0 {
-                    q2529 = optional!(self, s, q2529, r_space);
-                }
+                step!(q2529 = optional!(self, s, q2529, r_space));
                 if q2529 < 0 {
                     self.ast_restore(sv2530);
                 }
@@ -5438,9 +4733,7 @@ impl LojbanParser {
                     let mut q2539: i32 = q2519;
                     let sv2540 = self.ast_checkpoint();
                     q2539 = self.r_space(s, q2539);
-                    if q2539 >= 0 {
-                        q2539 = optional!(self, s, q2539, r_time);
-                    }
+                    step!(q2539 = optional!(self, s, q2539, r_time));
                     if q2539 < 0 {
                         self.ast_restore(sv2540);
                     }
@@ -5452,9 +4745,7 @@ impl LojbanParser {
                 }
                 q2519 = t2526;
             }
-            if q2519 >= 0 {
-                q2519 = optional!(self, s, q2519, r_CAhA_clause);
-            }
+            step!(q2519 = optional!(self, s, q2519, r_CAhA_clause));
             if q2519 < 0 {
                 self.ast_restore(sv2520);
             }
@@ -5477,9 +4768,7 @@ impl LojbanParser {
                 let mut q2568: i32 = r2562;
                 let sv2569 = self.ast_checkpoint();
                 q2568 = self.r_time(s, q2568);
-                if q2568 >= 0 {
-                    q2568 = optional!(self, s, q2568, r_space);
-                }
+                step!(q2568 = optional!(self, s, q2568, r_space));
                 if q2568 < 0 {
                     self.ast_restore(sv2569);
                 }
@@ -5493,9 +4782,7 @@ impl LojbanParser {
                     let mut q2578: i32 = r2562;
                     let sv2579 = self.ast_checkpoint();
                     q2578 = self.r_space(s, q2578);
-                    if q2578 >= 0 {
-                        q2578 = optional!(self, s, q2578, r_time);
-                    }
+                    step!(q2578 = optional!(self, s, q2578, r_time));
                     if q2578 < 0 {
                         self.ast_restore(sv2579);
                     }
@@ -5510,9 +4797,7 @@ impl LojbanParser {
                 }
                 q2554 = if n2564 >= 0 { n2564 } else { r2562 };
             }
-            if q2554 >= 0 {
-                q2554 = self.r_CAhA_clause(s, q2554);
-            }
+            step!(q2554 = self.r_CAhA_clause(s, q2554));
             if q2554 < 0 {
                 self.ast_restore(sv2555);
             }
@@ -5562,9 +4847,7 @@ impl LojbanParser {
         let mut q2593: i32 = pos;
         let sv2594 = self.ast_checkpoint();
         q2593 = self.r_ZI_clause(s, q2593);
-        if q2593 >= 0 {
-            (q2593, _) = self.repeat(s, q2593, Self::r_time_offset);
-        }
+        step!(q2593 = self.repeat(s, q2593, Self::r_time_offset).0);
         if q2593 >= 0 {
             let mut r2603: i32 = q2593;
             let sv2606 = self.ast_checkpoint();
@@ -5577,9 +4860,7 @@ impl LojbanParser {
                 let mut q2615: i32 = r2611;
                 let sv2616 = self.ast_checkpoint();
                 q2615 = self.r_PU_clause(s, q2615);
-                if q2615 >= 0 {
-                    q2615 = optional!(self, s, q2615, r_NAI_clause);
-                }
+                step!(q2615 = optional!(self, s, q2615, r_NAI_clause));
                 if q2615 < 0 {
                     self.ast_restore(sv2616);
                 }
@@ -5598,9 +4879,7 @@ impl LojbanParser {
             }
             q2593 = if n2605 >= 0 { n2605 } else { r2603 };
         }
-        if q2593 >= 0 {
-            (q2593, _) = self.repeat(s, q2593, Self::r_interval_property);
-        }
+        step!(q2593 = self.repeat(s, q2593, Self::r_interval_property).0);
         if q2593 < 0 {
             self.ast_restore(sv2594);
         }
@@ -5634,9 +4913,7 @@ impl LojbanParser {
                     let mut q2657: i32 = r2653;
                     let sv2658 = self.ast_checkpoint();
                     q2657 = self.r_PU_clause(s, q2657);
-                    if q2657 >= 0 {
-                        q2657 = optional!(self, s, q2657, r_NAI_clause);
-                    }
+                    step!(q2657 = optional!(self, s, q2657, r_NAI_clause));
                     if q2657 < 0 {
                         self.ast_restore(sv2658);
                     }
@@ -5655,9 +4932,7 @@ impl LojbanParser {
                 }
                 q2631 = if n2647 >= 0 { n2647 } else { r2645 };
             }
-            if q2631 >= 0 {
-                (q2631, _) = self.repeat(s, q2631, Self::r_interval_property);
-            }
+            step!(q2631 = self.repeat(s, q2631, Self::r_interval_property).0);
             if q2631 < 0 {
                 self.ast_restore(sv2632);
             }
@@ -5672,21 +4947,15 @@ impl LojbanParser {
             let mut q2673: i32 = pos;
             let sv2674 = self.ast_checkpoint();
             q2673 = optional!(self, s, q2673, r_ZI_clause);
-            if q2673 >= 0 {
-                (q2673, _) = self.repeat(s, q2673, Self::r_time_offset);
-            }
-            if q2673 >= 0 {
-                q2673 = self.r_ZEhA_clause(s, q2673);
-            }
+            step!(q2673 = self.repeat(s, q2673, Self::r_time_offset).0);
+            step!(q2673 = self.r_ZEhA_clause(s, q2673));
             if q2673 >= 0 {
                 let mut r2688: i32 = q2673;
                 let sv2691 = self.ast_checkpoint();
                 let mut q2692: i32 = r2688;
                 let sv2693 = self.ast_checkpoint();
                 q2692 = self.r_PU_clause(s, q2692);
-                if q2692 >= 0 {
-                    q2692 = optional!(self, s, q2692, r_NAI_clause);
-                }
+                step!(q2692 = optional!(self, s, q2692, r_NAI_clause));
                 if q2692 < 0 {
                     self.ast_restore(sv2693);
                 }
@@ -5696,9 +4965,7 @@ impl LojbanParser {
                 }
                 q2673 = if n2690 >= 0 { n2690 } else { r2688 };
             }
-            if q2673 >= 0 {
-                (q2673, _) = self.repeat(s, q2673, Self::r_interval_property);
-            }
+            step!(q2673 = self.repeat(s, q2673, Self::r_interval_property).0);
             if q2673 < 0 {
                 self.ast_restore(sv2674);
             }
@@ -5713,9 +4980,7 @@ impl LojbanParser {
             let mut q2708: i32 = pos;
             let sv2709 = self.ast_checkpoint();
             q2708 = optional!(self, s, q2708, r_ZI_clause);
-            if q2708 >= 0 {
-                (q2708, _) = self.repeat(s, q2708, Self::r_time_offset);
-            }
+            step!(q2708 = self.repeat(s, q2708, Self::r_time_offset).0);
             if q2708 >= 0 {
                 let mut r2722: i32 = q2708;
                 let sv2725 = self.ast_checkpoint();
@@ -5728,9 +4993,7 @@ impl LojbanParser {
                     let mut q2734: i32 = r2730;
                     let sv2735 = self.ast_checkpoint();
                     q2734 = self.r_PU_clause(s, q2734);
-                    if q2734 >= 0 {
-                        q2734 = optional!(self, s, q2734, r_NAI_clause);
-                    }
+                    step!(q2734 = optional!(self, s, q2734, r_NAI_clause));
                     if q2734 < 0 {
                         self.ast_restore(sv2735);
                     }
@@ -5788,12 +5051,8 @@ impl LojbanParser {
         let mut q2748: i32 = pos;
         let sv2749 = self.ast_checkpoint();
         q2748 = self.r_PU_clause(s, q2748);
-        if q2748 >= 0 {
-            q2748 = optional!(self, s, q2748, r_NAI_clause);
-        }
-        if q2748 >= 0 {
-            q2748 = optional!(self, s, q2748, r_ZI_clause);
-        }
+        step!(q2748 = optional!(self, s, q2748, r_NAI_clause));
+        step!(q2748 = optional!(self, s, q2748, r_ZI_clause));
         if q2748 < 0 {
             self.ast_restore(sv2749);
         }
@@ -5822,21 +5081,15 @@ impl LojbanParser {
         let mut q2763: i32 = pos;
         let sv2764 = self.ast_checkpoint();
         q2763 = self.r_VA_clause(s, q2763);
-        if q2763 >= 0 {
-            (q2763, _) = self.repeat(s, q2763, Self::r_space_offset);
-        }
-        if q2763 >= 0 {
-            q2763 = optional!(self, s, q2763, r_space_interval);
-        }
+        step!(q2763 = self.repeat(s, q2763, Self::r_space_offset).0);
+        step!(q2763 = optional!(self, s, q2763, r_space_interval));
         if q2763 >= 0 {
             let mut r2778: i32 = q2763;
             let sv2781 = self.ast_checkpoint();
             let mut q2782: i32 = r2778;
             let sv2783 = self.ast_checkpoint();
             q2782 = self.r_MOhI_clause(s, q2782);
-            if q2782 >= 0 {
-                q2782 = self.r_space_offset(s, q2782);
-            }
+            step!(q2782 = self.r_space_offset(s, q2782));
             if q2782 < 0 {
                 self.ast_restore(sv2783);
             }
@@ -5867,18 +5120,14 @@ impl LojbanParser {
                 }
                 q2788 = if k2797 >= 1 { r2796 } else { -1 };
             }
-            if q2788 >= 0 {
-                q2788 = optional!(self, s, q2788, r_space_interval);
-            }
+            step!(q2788 = optional!(self, s, q2788, r_space_interval));
             if q2788 >= 0 {
                 let mut r2807: i32 = q2788;
                 let sv2810 = self.ast_checkpoint();
                 let mut q2811: i32 = r2807;
                 let sv2812 = self.ast_checkpoint();
                 q2811 = self.r_MOhI_clause(s, q2811);
-                if q2811 >= 0 {
-                    q2811 = self.r_space_offset(s, q2811);
-                }
+                step!(q2811 = self.r_space_offset(s, q2811));
                 if q2811 < 0 {
                     self.ast_restore(sv2812);
                 }
@@ -5902,21 +5151,15 @@ impl LojbanParser {
             let mut q2817: i32 = pos;
             let sv2818 = self.ast_checkpoint();
             q2817 = optional!(self, s, q2817, r_VA_clause);
-            if q2817 >= 0 {
-                (q2817, _) = self.repeat(s, q2817, Self::r_space_offset);
-            }
-            if q2817 >= 0 {
-                q2817 = self.r_space_interval(s, q2817);
-            }
+            step!(q2817 = self.repeat(s, q2817, Self::r_space_offset).0);
+            step!(q2817 = self.r_space_interval(s, q2817));
             if q2817 >= 0 {
                 let mut r2832: i32 = q2817;
                 let sv2835 = self.ast_checkpoint();
                 let mut q2836: i32 = r2832;
                 let sv2837 = self.ast_checkpoint();
                 q2836 = self.r_MOhI_clause(s, q2836);
-                if q2836 >= 0 {
-                    q2836 = self.r_space_offset(s, q2836);
-                }
+                step!(q2836 = self.r_space_offset(s, q2836));
                 if q2836 < 0 {
                     self.ast_restore(sv2837);
                 }
@@ -5940,18 +5183,10 @@ impl LojbanParser {
             let mut q2842: i32 = pos;
             let sv2843 = self.ast_checkpoint();
             q2842 = optional!(self, s, q2842, r_VA_clause);
-            if q2842 >= 0 {
-                (q2842, _) = self.repeat(s, q2842, Self::r_space_offset);
-            }
-            if q2842 >= 0 {
-                q2842 = optional!(self, s, q2842, r_space_interval);
-            }
-            if q2842 >= 0 {
-                q2842 = self.r_MOhI_clause(s, q2842);
-            }
-            if q2842 >= 0 {
-                q2842 = self.r_space_offset(s, q2842);
-            }
+            step!(q2842 = self.repeat(s, q2842, Self::r_space_offset).0);
+            step!(q2842 = optional!(self, s, q2842, r_space_interval));
+            step!(q2842 = self.r_MOhI_clause(s, q2842));
+            step!(q2842 = self.r_space_offset(s, q2842));
             if q2842 < 0 {
                 self.ast_restore(sv2843);
             }
@@ -5983,12 +5218,8 @@ impl LojbanParser {
         let mut q2862: i32 = pos;
         let sv2863 = self.ast_checkpoint();
         q2862 = self.r_FAhA_clause(s, q2862);
-        if q2862 >= 0 {
-            q2862 = optional!(self, s, q2862, r_NAI_clause);
-        }
-        if q2862 >= 0 {
-            q2862 = optional!(self, s, q2862, r_VA_clause);
-        }
+        step!(q2862 = optional!(self, s, q2862, r_NAI_clause));
+        step!(q2862 = optional!(self, s, q2862, r_VA_clause));
         if q2862 < 0 {
             self.ast_restore(sv2863);
         }
@@ -6017,9 +5248,7 @@ impl LojbanParser {
         let mut q2882: i32 = q2877;
         let sv2883 = self.ast_checkpoint();
         q2882 = self.r_VEhA_clause(s, q2882);
-        if q2882 >= 0 {
-            q2882 = optional!(self, s, q2882, r_VIhA_clause);
-        }
+        step!(q2882 = optional!(self, s, q2882, r_VIhA_clause));
         if q2882 < 0 {
             self.ast_restore(sv2883);
         }
@@ -6043,9 +5272,7 @@ impl LojbanParser {
             let mut q2897: i32 = r2893;
             let sv2898 = self.ast_checkpoint();
             q2897 = self.r_FAhA_clause(s, q2897);
-            if q2897 >= 0 {
-                q2897 = optional!(self, s, q2897, r_NAI_clause);
-            }
+            step!(q2897 = optional!(self, s, q2897, r_NAI_clause));
             if q2897 < 0 {
                 self.ast_restore(sv2898);
             }
@@ -6055,9 +5282,7 @@ impl LojbanParser {
             }
             q2877 = if n2895 >= 0 { n2895 } else { r2893 };
         }
-        if q2877 >= 0 {
-            q2877 = optional!(self, s, q2877, r_space_int_props);
-        }
+        step!(q2877 = optional!(self, s, q2877, r_space_int_props));
         if q2877 < 0 {
             self.ast_restore(sv2878);
         }
@@ -6094,9 +5319,7 @@ impl LojbanParser {
             let mut q2917: i32 = r2912;
             let sv2918 = self.ast_checkpoint();
             q2917 = self.r_FEhE_clause(s, q2917);
-            if q2917 >= 0 {
-                q2917 = self.r_interval_property(s, q2917);
-            }
+            step!(q2917 = self.r_interval_property(s, q2917));
             if q2917 < 0 {
                 self.ast_restore(sv2918);
             }
@@ -6132,12 +5355,8 @@ impl LojbanParser {
         let mut q2923: i32 = pos;
         let sv2924 = self.ast_checkpoint();
         q2923 = self.r_number(s, q2923);
-        if q2923 >= 0 {
-            q2923 = self.r_ROI_clause(s, q2923);
-        }
-        if q2923 >= 0 {
-            q2923 = optional!(self, s, q2923, r_NAI_clause);
-        }
+        step!(q2923 = self.r_ROI_clause(s, q2923));
+        step!(q2923 = optional!(self, s, q2923, r_NAI_clause));
         if q2923 < 0 {
             self.ast_restore(sv2924);
         }
@@ -6151,9 +5370,7 @@ impl LojbanParser {
             let mut q2934: i32 = pos;
             let sv2935 = self.ast_checkpoint();
             q2934 = self.r_TAhE_clause(s, q2934);
-            if q2934 >= 0 {
-                q2934 = optional!(self, s, q2934, r_NAI_clause);
-            }
+            step!(q2934 = optional!(self, s, q2934, r_NAI_clause));
             if q2934 < 0 {
                 self.ast_restore(sv2935);
             }
@@ -6168,9 +5385,7 @@ impl LojbanParser {
             let mut q2944: i32 = pos;
             let sv2945 = self.ast_checkpoint();
             q2944 = self.r_ZAhO_clause(s, q2944);
-            if q2944 >= 0 {
-                q2944 = optional!(self, s, q2944, r_NAI_clause);
-            }
+            step!(q2944 = optional!(self, s, q2944, r_NAI_clause));
             if q2944 < 0 {
                 self.ast_restore(sv2945);
             }
@@ -6208,21 +5423,15 @@ impl LojbanParser {
         let mut q2954: i32 = pos;
         let sv2955 = self.ast_checkpoint();
         q2954 = self.r_SEI_clause(s, q2954);
-        if q2954 >= 0 {
-            (q2954, _) = self.repeat(s, q2954, Self::r_free);
-        }
+        step!(q2954 = self.repeat(s, q2954, Self::r_free).0);
         if q2954 >= 0 {
             let mut r2964: i32 = q2954;
             let sv2967 = self.ast_checkpoint();
             let mut q2968: i32 = r2964;
             let sv2969 = self.ast_checkpoint();
             q2968 = self.r_terms(s, q2968);
-            if q2968 >= 0 {
-                q2968 = optional!(self, s, q2968, r_CU_elidable);
-            }
-            if q2968 >= 0 {
-                (q2968, _) = self.repeat(s, q2968, Self::r_free);
-            }
+            step!(q2968 = optional!(self, s, q2968, r_CU_elidable));
+            step!(q2968 = self.repeat(s, q2968, Self::r_free).0);
             if q2968 < 0 {
                 self.ast_restore(sv2969);
             }
@@ -6232,12 +5441,8 @@ impl LojbanParser {
             }
             q2954 = if n2966 >= 0 { n2966 } else { r2964 };
         }
-        if q2954 >= 0 {
-            q2954 = self.r_selbri(s, q2954);
-        }
-        if q2954 >= 0 {
-            q2954 = optional!(self, s, q2954, r_SEhU_elidable);
-        }
+        step!(q2954 = self.r_selbri(s, q2954));
+        step!(q2954 = optional!(self, s, q2954, r_SEhU_elidable));
         if q2954 < 0 {
             self.ast_restore(sv2955);
         }
@@ -6251,18 +5456,10 @@ impl LojbanParser {
             let mut q2990: i32 = pos;
             let sv2991 = self.ast_checkpoint();
             q2990 = self.r_SOI_clause(s, q2990);
-            if q2990 >= 0 {
-                (q2990, _) = self.repeat(s, q2990, Self::r_free);
-            }
-            if q2990 >= 0 {
-                q2990 = self.r_sumti(s, q2990);
-            }
-            if q2990 >= 0 {
-                q2990 = optional!(self, s, q2990, r_sumti);
-            }
-            if q2990 >= 0 {
-                q2990 = optional!(self, s, q2990, r_SEhU_elidable);
-            }
+            step!(q2990 = self.repeat(s, q2990, Self::r_free).0);
+            step!(q2990 = self.r_sumti(s, q2990));
+            step!(q2990 = optional!(self, s, q2990, r_sumti));
+            step!(q2990 = optional!(self, s, q2990, r_SEhU_elidable));
             if q2990 < 0 {
                 self.ast_restore(sv2991);
             }
@@ -6277,18 +5474,10 @@ impl LojbanParser {
             let mut q3012: i32 = pos;
             let sv3013 = self.ast_checkpoint();
             q3012 = self.r_vocative(s, q3012);
-            if q3012 >= 0 {
-                q3012 = optional!(self, s, q3012, r_relative_clauses);
-            }
-            if q3012 >= 0 {
-                q3012 = self.r_selbri(s, q3012);
-            }
-            if q3012 >= 0 {
-                q3012 = optional!(self, s, q3012, r_relative_clauses);
-            }
-            if q3012 >= 0 {
-                q3012 = optional!(self, s, q3012, r_DOhU_elidable);
-            }
+            step!(q3012 = optional!(self, s, q3012, r_relative_clauses));
+            step!(q3012 = self.r_selbri(s, q3012));
+            step!(q3012 = optional!(self, s, q3012, r_relative_clauses));
+            step!(q3012 = optional!(self, s, q3012, r_DOhU_elidable));
             if q3012 < 0 {
                 self.ast_restore(sv3013);
             }
@@ -6303,9 +5492,7 @@ impl LojbanParser {
             let mut q3033: i32 = pos;
             let sv3034 = self.ast_checkpoint();
             q3033 = self.r_vocative(s, q3033);
-            if q3033 >= 0 {
-                q3033 = optional!(self, s, q3033, r_relative_clauses);
-            }
+            step!(q3033 = optional!(self, s, q3033, r_relative_clauses));
             if q3033 >= 0 {
                 let sa3046 = self.ast_checkpoint();
                 let (r3042, k3043) = self.repeat(s, q3033, Self::r_CMENE_clause);
@@ -6314,15 +5501,9 @@ impl LojbanParser {
                 }
                 q3033 = if k3043 >= 1 { r3042 } else { -1 };
             }
-            if q3033 >= 0 {
-                (q3033, _) = self.repeat(s, q3033, Self::r_free);
-            }
-            if q3033 >= 0 {
-                q3033 = optional!(self, s, q3033, r_relative_clauses);
-            }
-            if q3033 >= 0 {
-                q3033 = optional!(self, s, q3033, r_DOhU_elidable);
-            }
+            step!(q3033 = self.repeat(s, q3033, Self::r_free).0);
+            step!(q3033 = optional!(self, s, q3033, r_relative_clauses));
+            step!(q3033 = optional!(self, s, q3033, r_DOhU_elidable));
             if q3033 < 0 {
                 self.ast_restore(sv3034);
             }
@@ -6337,12 +5518,8 @@ impl LojbanParser {
             let mut q3065: i32 = pos;
             let sv3066 = self.ast_checkpoint();
             q3065 = self.r_vocative(s, q3065);
-            if q3065 >= 0 {
-                q3065 = optional!(self, s, q3065, r_sumti);
-            }
-            if q3065 >= 0 {
-                q3065 = optional!(self, s, q3065, r_DOhU_elidable);
-            }
+            step!(q3065 = optional!(self, s, q3065, r_sumti));
+            step!(q3065 = optional!(self, s, q3065, r_DOhU_elidable));
             if q3065 < 0 {
                 self.ast_restore(sv3066);
             }
@@ -6372,9 +5549,7 @@ impl LojbanParser {
                 t3082 = a3085;
             }
             q3080 = t3082;
-            if q3080 >= 0 {
-                q3080 = self.r_MAI_clause(s, q3080);
-            }
+            step!(q3080 = self.r_MAI_clause(s, q3080));
             if q3080 < 0 {
                 self.ast_restore(sv3081);
             }
@@ -6389,12 +5564,8 @@ impl LojbanParser {
             let mut q3090: i32 = pos;
             let sv3091 = self.ast_checkpoint();
             q3090 = self.r_TO_clause(s, q3090);
-            if q3090 >= 0 {
-                q3090 = self.r_text(s, q3090);
-            }
-            if q3090 >= 0 {
-                q3090 = optional!(self, s, q3090, r_TOI_elidable);
-            }
+            step!(q3090 = self.r_text(s, q3090));
+            step!(q3090 = optional!(self, s, q3090, r_TOI_elidable));
             if q3090 < 0 {
                 self.ast_restore(sv3091);
             }
@@ -6409,9 +5580,7 @@ impl LojbanParser {
             let mut q3101: i32 = pos;
             let sv3102 = self.ast_checkpoint();
             q3101 = self.r_XI_clause(s, q3101);
-            if q3101 >= 0 {
-                (q3101, _) = self.repeat(s, q3101, Self::r_free);
-            }
+            step!(q3101 = self.repeat(s, q3101, Self::r_free).0);
             if q3101 >= 0 {
                 let mut t3110: i32 = -1;
                 let sv3112 = self.ast_checkpoint();
@@ -6430,9 +5599,7 @@ impl LojbanParser {
                 }
                 q3101 = t3110;
             }
-            if q3101 >= 0 {
-                q3101 = optional!(self, s, q3101, r_BOI_elidable);
-            }
+            step!(q3101 = optional!(self, s, q3101, r_BOI_elidable));
             if q3101 < 0 {
                 self.ast_restore(sv3102);
             }
@@ -6447,21 +5614,11 @@ impl LojbanParser {
             let mut q3122: i32 = pos;
             let sv3123 = self.ast_checkpoint();
             q3122 = self.r_XI_clause(s, q3122);
-            if q3122 >= 0 {
-                (q3122, _) = self.repeat(s, q3122, Self::r_free);
-            }
-            if q3122 >= 0 {
-                q3122 = self.r_VEI_clause(s, q3122);
-            }
-            if q3122 >= 0 {
-                (q3122, _) = self.repeat(s, q3122, Self::r_free);
-            }
-            if q3122 >= 0 {
-                q3122 = self.r_mex(s, q3122);
-            }
-            if q3122 >= 0 {
-                q3122 = optional!(self, s, q3122, r_VEhO_elidable);
-            }
+            step!(q3122 = self.repeat(s, q3122, Self::r_free).0);
+            step!(q3122 = self.r_VEI_clause(s, q3122));
+            step!(q3122 = self.repeat(s, q3122, Self::r_free).0);
+            step!(q3122 = self.r_mex(s, q3122));
+            step!(q3122 = optional!(self, s, q3122, r_VEhO_elidable));
             if q3122 < 0 {
                 self.ast_restore(sv3123);
             }
@@ -6509,9 +5666,7 @@ impl LojbanParser {
             let mut q3154: i32 = r3149;
             let sv3155 = self.ast_checkpoint();
             q3154 = self.r_COI_clause(s, q3154);
-            if q3154 >= 0 {
-                q3154 = optional!(self, s, q3154, r_NAI_clause);
-            }
+            step!(q3154 = optional!(self, s, q3154, r_NAI_clause));
             if q3154 < 0 {
                 self.ast_restore(sv3155);
             }
@@ -6527,9 +5682,7 @@ impl LojbanParser {
             self.ast_restore(sa3153);
         }
         q3146 = if k3150 >= 1 { r3149 } else { -1 };
-        if q3146 >= 0 {
-            q3146 = optional!(self, s, q3146, r_DOI_clause);
-        }
+        step!(q3146 = optional!(self, s, q3146, r_DOI_clause));
         if q3146 < 0 {
             self.ast_restore(sv3147);
         }
@@ -6550,9 +5703,7 @@ impl LojbanParser {
                 let mut q3177: i32 = r3172;
                 let sv3178 = self.ast_checkpoint();
                 q3177 = self.r_COI_clause(s, q3177);
-                if q3177 >= 0 {
-                    q3177 = optional!(self, s, q3177, r_NAI_clause);
-                }
+                step!(q3177 = optional!(self, s, q3177, r_NAI_clause));
                 if q3177 < 0 {
                     self.ast_restore(sv3178);
                 }
@@ -6565,9 +5716,7 @@ impl LojbanParser {
                 k3173 += 1;
             }
             q3169 = r3172;
-            if q3169 >= 0 {
-                q3169 = self.r_DOI_clause(s, q3169);
-            }
+            step!(q3169 = self.r_DOI_clause(s, q3169));
             if q3169 < 0 {
                 self.ast_restore(sv3170);
             }
@@ -6654,9 +5803,7 @@ impl LojbanParser {
             t3203 = a3206;
         }
         q3201 = t3203;
-        if q3201 >= 0 {
-            q3201 = optional!(self, s, q3201, r_NAI_clause);
-        }
+        step!(q3201 = optional!(self, s, q3201, r_NAI_clause));
         if q3201 < 0 {
             self.ast_restore(sv3202);
         }
@@ -6696,12 +5843,8 @@ impl LojbanParser {
         let mut q3217: i32 = pos;
         let sv3218 = self.ast_checkpoint();
         q3217 = optional!(self, s, q3217, r_sa_clause);
-        if q3217 >= 0 {
-            q3217 = optional!(self, s, q3217, r_si_clause);
-        }
-        if q3217 >= 0 {
-            (q3217, _) = self.repeat(s, q3217, Self::r_BAhE_clause);
-        }
+        step!(q3217 = optional!(self, s, q3217, r_si_clause));
+        step!(q3217 = self.repeat(s, q3217, Self::r_BAhE_clause).0);
         if q3217 < 0 {
             self.ast_restore(sv3218);
         }
@@ -6713,15 +5856,9 @@ impl LojbanParser {
         let mut q3235: i32 = pos;
         let sv3236 = self.ast_checkpoint();
         q3235 = optional!(self, s, q3235, r_spaces);
-        if q3235 >= 0 {
-            q3235 = self.not_ahead(s, q3235, Self::r_ZEI_clause);
-        }
-        if q3235 >= 0 {
-            q3235 = self.not_ahead(s, q3235, Self::r_BU_clause);
-        }
-        if q3235 >= 0 {
-            (q3235, _) = self.repeat(s, q3235, Self::r_indicators);
-        }
+        step!(q3235 = self.not_ahead(s, q3235, Self::r_ZEI_clause));
+        step!(q3235 = self.not_ahead(s, q3235, Self::r_BU_clause));
+        step!(q3235 = self.repeat(s, q3235, Self::r_indicators).0);
         if q3235 < 0 {
             self.ast_restore(sv3236);
         }
@@ -6756,9 +5893,7 @@ impl LojbanParser {
                 let mut q3268: i32 = r3259;
                 let sv3269 = self.ast_checkpoint();
                 q3268 = self.not_ahead(s, q3268, Self::r_SU_clause);
-                if q3268 >= 0 {
-                    q3268 = self.r_any_word(s, q3268);
-                }
+                step!(q3268 = self.r_any_word(s, q3268));
                 if q3268 < 0 {
                     self.ast_restore(sv3269);
                 }
@@ -6776,9 +5911,7 @@ impl LojbanParser {
             k3260 += 1;
         }
         q3256 = r3259;
-        if q3256 >= 0 {
-            q3256 = self.r_SU_clause(s, q3256);
-        }
+        step!(q3256 = self.r_SU_clause(s, q3256));
         if q3256 < 0 {
             self.ast_restore(sv3257);
         }
@@ -6797,12 +5930,8 @@ impl LojbanParser {
         let mut q3276: i32 = pos;
         let sv3277 = self.ast_checkpoint();
         q3276 = self.not_ahead(s, q3276, Self::r_SA);
-        if q3276 >= 0 {
-            q3276 = self.not_ahead(s, q3276, Self::r_SU);
-        }
-        if q3276 >= 0 {
-            q3276 = self.r_erasable_clause(s, q3276);
-        }
+        step!(q3276 = self.not_ahead(s, q3276, Self::r_SU));
+        step!(q3276 = self.r_erasable_clause(s, q3276));
         if q3276 < 0 {
             self.ast_restore(sv3277);
         }
@@ -6836,15 +5965,9 @@ impl LojbanParser {
                 }
                 q3294 = if k3302 >= 1 { r3301 } else { -1 };
             }
-            if q3294 >= 0 {
-                q3294 = self.r_SA(s, q3294);
-            }
-            if q3294 >= 0 {
-                q3294 = optional!(self, s, q3294, r_spaces);
-            }
-            if q3294 >= 0 {
-                q3294 = self.and_ahead(s, q3294, Self::r_BRIVLA);
-            }
+            step!(q3294 = self.r_SA(s, q3294));
+            step!(q3294 = optional!(self, s, q3294, r_spaces));
+            step!(q3294 = self.and_ahead(s, q3294, Self::r_BRIVLA));
             if q3294 < 0 {
                 self.ast_restore(sv3295);
             }
@@ -6866,15 +5989,9 @@ impl LojbanParser {
                     }
                     q3318 = if k3326 >= 1 { r3325 } else { -1 };
                 }
-                if q3318 >= 0 {
-                    q3318 = self.r_SA(s, q3318);
-                }
-                if q3318 >= 0 {
-                    q3318 = optional!(self, s, q3318, r_spaces);
-                }
-                if q3318 >= 0 {
-                    q3318 = self.and_ahead(s, q3318, Self::r_CMEVLA);
-                }
+                step!(q3318 = self.r_SA(s, q3318));
+                step!(q3318 = optional!(self, s, q3318, r_spaces));
+                step!(q3318 = self.and_ahead(s, q3318, Self::r_CMEVLA));
                 if q3318 < 0 {
                     self.ast_restore(sv3319);
                 }
@@ -6897,15 +6014,9 @@ impl LojbanParser {
                     }
                     q3342 = if k3350 >= 1 { r3349 } else { -1 };
                 }
-                if q3342 >= 0 {
-                    q3342 = self.r_SA(s, q3342);
-                }
-                if q3342 >= 0 {
-                    q3342 = optional!(self, s, q3342, r_spaces);
-                }
-                if q3342 >= 0 {
-                    q3342 = self.and_ahead(s, q3342, Self::r_LE);
-                }
+                step!(q3342 = self.r_SA(s, q3342));
+                step!(q3342 = optional!(self, s, q3342, r_spaces));
+                step!(q3342 = self.and_ahead(s, q3342, Self::r_LE));
                 if q3342 < 0 {
                     self.ast_restore(sv3343);
                 }
@@ -6928,15 +6039,9 @@ impl LojbanParser {
                     }
                     q3366 = if k3374 >= 1 { r3373 } else { -1 };
                 }
-                if q3366 >= 0 {
-                    q3366 = self.r_SA(s, q3366);
-                }
-                if q3366 >= 0 {
-                    q3366 = optional!(self, s, q3366, r_spaces);
-                }
-                if q3366 >= 0 {
-                    q3366 = self.and_ahead(s, q3366, Self::r_LA);
-                }
+                step!(q3366 = self.r_SA(s, q3366));
+                step!(q3366 = optional!(self, s, q3366, r_spaces));
+                step!(q3366 = self.and_ahead(s, q3366, Self::r_LA));
                 if q3366 < 0 {
                     self.ast_restore(sv3367);
                 }
@@ -6959,15 +6064,9 @@ impl LojbanParser {
                     }
                     q3390 = if k3398 >= 1 { r3397 } else { -1 };
                 }
-                if q3390 >= 0 {
-                    q3390 = self.r_SA(s, q3390);
-                }
-                if q3390 >= 0 {
-                    q3390 = optional!(self, s, q3390, r_spaces);
-                }
-                if q3390 >= 0 {
-                    q3390 = self.and_ahead(s, q3390, Self::r_KOhA);
-                }
+                step!(q3390 = self.r_SA(s, q3390));
+                step!(q3390 = optional!(self, s, q3390, r_spaces));
+                step!(q3390 = self.and_ahead(s, q3390, Self::r_KOhA));
                 if q3390 < 0 {
                     self.ast_restore(sv3391);
                 }
@@ -6990,15 +6089,9 @@ impl LojbanParser {
                     }
                     q3414 = if k3422 >= 1 { r3421 } else { -1 };
                 }
-                if q3414 >= 0 {
-                    q3414 = self.r_SA(s, q3414);
-                }
-                if q3414 >= 0 {
-                    q3414 = optional!(self, s, q3414, r_spaces);
-                }
-                if q3414 >= 0 {
-                    q3414 = self.and_ahead(s, q3414, Self::r_I);
-                }
+                step!(q3414 = self.r_SA(s, q3414));
+                step!(q3414 = optional!(self, s, q3414, r_spaces));
+                step!(q3414 = self.and_ahead(s, q3414, Self::r_I));
                 if q3414 < 0 {
                     self.ast_restore(sv3415);
                 }
@@ -7021,15 +6114,9 @@ impl LojbanParser {
                     }
                     q3438 = if k3446 >= 1 { r3445 } else { -1 };
                 }
-                if q3438 >= 0 {
-                    q3438 = self.r_SA(s, q3438);
-                }
-                if q3438 >= 0 {
-                    q3438 = optional!(self, s, q3438, r_spaces);
-                }
-                if q3438 >= 0 {
-                    q3438 = self.and_ahead(s, q3438, Self::r_NIhO);
-                }
+                step!(q3438 = self.r_SA(s, q3438));
+                step!(q3438 = optional!(self, s, q3438, r_spaces));
+                step!(q3438 = self.and_ahead(s, q3438, Self::r_NIhO));
                 if q3438 < 0 {
                     self.ast_restore(sv3439);
                 }
@@ -7052,15 +6139,9 @@ impl LojbanParser {
                     }
                     q3462 = if k3470 >= 1 { r3469 } else { -1 };
                 }
-                if q3462 >= 0 {
-                    q3462 = self.r_SA(s, q3462);
-                }
-                if q3462 >= 0 {
-                    q3462 = optional!(self, s, q3462, r_spaces);
-                }
-                if q3462 >= 0 {
-                    q3462 = self.and_ahead(s, q3462, Self::r_NU);
-                }
+                step!(q3462 = self.r_SA(s, q3462));
+                step!(q3462 = optional!(self, s, q3462, r_spaces));
+                step!(q3462 = self.and_ahead(s, q3462, Self::r_NU));
                 if q3462 < 0 {
                     self.ast_restore(sv3463);
                 }
@@ -7083,15 +6164,9 @@ impl LojbanParser {
                     }
                     q3486 = if k3494 >= 1 { r3493 } else { -1 };
                 }
-                if q3486 >= 0 {
-                    q3486 = self.r_SA(s, q3486);
-                }
-                if q3486 >= 0 {
-                    q3486 = optional!(self, s, q3486, r_spaces);
-                }
-                if q3486 >= 0 {
-                    q3486 = self.and_ahead(s, q3486, Self::r_NOI);
-                }
+                step!(q3486 = self.r_SA(s, q3486));
+                step!(q3486 = optional!(self, s, q3486, r_spaces));
+                step!(q3486 = self.and_ahead(s, q3486, Self::r_NOI));
                 if q3486 < 0 {
                     self.ast_restore(sv3487);
                 }
@@ -7114,15 +6189,9 @@ impl LojbanParser {
                     }
                     q3510 = if k3518 >= 1 { r3517 } else { -1 };
                 }
-                if q3510 >= 0 {
-                    q3510 = self.r_SA(s, q3510);
-                }
-                if q3510 >= 0 {
-                    q3510 = optional!(self, s, q3510, r_spaces);
-                }
-                if q3510 >= 0 {
-                    q3510 = self.and_ahead(s, q3510, Self::r_GOI);
-                }
+                step!(q3510 = self.r_SA(s, q3510));
+                step!(q3510 = optional!(self, s, q3510, r_spaces));
+                step!(q3510 = self.and_ahead(s, q3510, Self::r_GOI));
                 if q3510 < 0 {
                     self.ast_restore(sv3511);
                 }
@@ -7145,15 +6214,9 @@ impl LojbanParser {
                     }
                     q3534 = if k3542 >= 1 { r3541 } else { -1 };
                 }
-                if q3534 >= 0 {
-                    q3534 = self.r_SA(s, q3534);
-                }
-                if q3534 >= 0 {
-                    q3534 = optional!(self, s, q3534, r_spaces);
-                }
-                if q3534 >= 0 {
-                    q3534 = self.and_ahead(s, q3534, Self::r_FA);
-                }
+                step!(q3534 = self.r_SA(s, q3534));
+                step!(q3534 = optional!(self, s, q3534, r_spaces));
+                step!(q3534 = self.and_ahead(s, q3534, Self::r_FA));
                 if q3534 < 0 {
                     self.ast_restore(sv3535);
                 }
@@ -7176,15 +6239,9 @@ impl LojbanParser {
                     }
                     q3558 = if k3566 >= 1 { r3565 } else { -1 };
                 }
-                if q3558 >= 0 {
-                    q3558 = self.r_SA(s, q3558);
-                }
-                if q3558 >= 0 {
-                    q3558 = optional!(self, s, q3558, r_spaces);
-                }
-                if q3558 >= 0 {
-                    q3558 = self.and_ahead(s, q3558, Self::r_PU);
-                }
+                step!(q3558 = self.r_SA(s, q3558));
+                step!(q3558 = optional!(self, s, q3558, r_spaces));
+                step!(q3558 = self.and_ahead(s, q3558, Self::r_PU));
                 if q3558 < 0 {
                     self.ast_restore(sv3559);
                 }
@@ -7207,15 +6264,9 @@ impl LojbanParser {
                     }
                     q3582 = if k3590 >= 1 { r3589 } else { -1 };
                 }
-                if q3582 >= 0 {
-                    q3582 = self.r_SA(s, q3582);
-                }
-                if q3582 >= 0 {
-                    q3582 = optional!(self, s, q3582, r_spaces);
-                }
-                if q3582 >= 0 {
-                    q3582 = self.and_ahead(s, q3582, Self::r_BAI);
-                }
+                step!(q3582 = self.r_SA(s, q3582));
+                step!(q3582 = optional!(self, s, q3582, r_spaces));
+                step!(q3582 = self.and_ahead(s, q3582, Self::r_BAI));
                 if q3582 < 0 {
                     self.ast_restore(sv3583);
                 }
@@ -7238,15 +6289,9 @@ impl LojbanParser {
                     }
                     q3606 = if k3614 >= 1 { r3613 } else { -1 };
                 }
-                if q3606 >= 0 {
-                    q3606 = self.r_SA(s, q3606);
-                }
-                if q3606 >= 0 {
-                    q3606 = optional!(self, s, q3606, r_spaces);
-                }
-                if q3606 >= 0 {
-                    q3606 = self.and_ahead(s, q3606, Self::r_A);
-                }
+                step!(q3606 = self.r_SA(s, q3606));
+                step!(q3606 = optional!(self, s, q3606, r_spaces));
+                step!(q3606 = self.and_ahead(s, q3606, Self::r_A));
                 if q3606 < 0 {
                     self.ast_restore(sv3607);
                 }
@@ -7269,15 +6314,9 @@ impl LojbanParser {
                     }
                     q3630 = if k3638 >= 1 { r3637 } else { -1 };
                 }
-                if q3630 >= 0 {
-                    q3630 = self.r_SA(s, q3630);
-                }
-                if q3630 >= 0 {
-                    q3630 = optional!(self, s, q3630, r_spaces);
-                }
-                if q3630 >= 0 {
-                    q3630 = self.and_ahead(s, q3630, Self::r_JA);
-                }
+                step!(q3630 = self.r_SA(s, q3630));
+                step!(q3630 = optional!(self, s, q3630, r_spaces));
+                step!(q3630 = self.and_ahead(s, q3630, Self::r_JA));
                 if q3630 < 0 {
                     self.ast_restore(sv3631);
                 }
@@ -7300,15 +6339,9 @@ impl LojbanParser {
                     }
                     q3654 = if k3662 >= 1 { r3661 } else { -1 };
                 }
-                if q3654 >= 0 {
-                    q3654 = self.r_SA(s, q3654);
-                }
-                if q3654 >= 0 {
-                    q3654 = optional!(self, s, q3654, r_spaces);
-                }
-                if q3654 >= 0 {
-                    q3654 = self.and_ahead(s, q3654, Self::r_GIhA);
-                }
+                step!(q3654 = self.r_SA(s, q3654));
+                step!(q3654 = optional!(self, s, q3654, r_spaces));
+                step!(q3654 = self.and_ahead(s, q3654, Self::r_GIhA));
                 if q3654 < 0 {
                     self.ast_restore(sv3655);
                 }
@@ -7331,15 +6364,9 @@ impl LojbanParser {
                     }
                     q3678 = if k3686 >= 1 { r3685 } else { -1 };
                 }
-                if q3678 >= 0 {
-                    q3678 = self.r_SA(s, q3678);
-                }
-                if q3678 >= 0 {
-                    q3678 = optional!(self, s, q3678, r_spaces);
-                }
-                if q3678 >= 0 {
-                    q3678 = self.and_ahead(s, q3678, Self::r_JOI);
-                }
+                step!(q3678 = self.r_SA(s, q3678));
+                step!(q3678 = optional!(self, s, q3678, r_spaces));
+                step!(q3678 = self.and_ahead(s, q3678, Self::r_JOI));
                 if q3678 < 0 {
                     self.ast_restore(sv3679);
                 }
@@ -7362,15 +6389,9 @@ impl LojbanParser {
                     }
                     q3702 = if k3710 >= 1 { r3709 } else { -1 };
                 }
-                if q3702 >= 0 {
-                    q3702 = self.r_SA(s, q3702);
-                }
-                if q3702 >= 0 {
-                    q3702 = optional!(self, s, q3702, r_spaces);
-                }
-                if q3702 >= 0 {
-                    q3702 = self.and_ahead(s, q3702, Self::r_GA);
-                }
+                step!(q3702 = self.r_SA(s, q3702));
+                step!(q3702 = optional!(self, s, q3702, r_spaces));
+                step!(q3702 = self.and_ahead(s, q3702, Self::r_GA));
                 if q3702 < 0 {
                     self.ast_restore(sv3703);
                 }
@@ -7393,15 +6414,9 @@ impl LojbanParser {
                     }
                     q3726 = if k3734 >= 1 { r3733 } else { -1 };
                 }
-                if q3726 >= 0 {
-                    q3726 = self.r_SA(s, q3726);
-                }
-                if q3726 >= 0 {
-                    q3726 = optional!(self, s, q3726, r_spaces);
-                }
-                if q3726 >= 0 {
-                    q3726 = self.and_ahead(s, q3726, Self::r_KE);
-                }
+                step!(q3726 = self.r_SA(s, q3726));
+                step!(q3726 = optional!(self, s, q3726, r_spaces));
+                step!(q3726 = self.and_ahead(s, q3726, Self::r_KE));
                 if q3726 < 0 {
                     self.ast_restore(sv3727);
                 }
@@ -7424,15 +6439,9 @@ impl LojbanParser {
                     }
                     q3750 = if k3758 >= 1 { r3757 } else { -1 };
                 }
-                if q3750 >= 0 {
-                    q3750 = self.r_SA(s, q3750);
-                }
-                if q3750 >= 0 {
-                    q3750 = optional!(self, s, q3750, r_spaces);
-                }
-                if q3750 >= 0 {
-                    q3750 = self.and_ahead(s, q3750, Self::r_TO);
-                }
+                step!(q3750 = self.r_SA(s, q3750));
+                step!(q3750 = optional!(self, s, q3750, r_spaces));
+                step!(q3750 = self.and_ahead(s, q3750, Self::r_TO));
                 if q3750 < 0 {
                     self.ast_restore(sv3751);
                 }
@@ -7455,15 +6464,9 @@ impl LojbanParser {
                     }
                     q3774 = if k3782 >= 1 { r3781 } else { -1 };
                 }
-                if q3774 >= 0 {
-                    q3774 = self.r_SA(s, q3774);
-                }
-                if q3774 >= 0 {
-                    q3774 = optional!(self, s, q3774, r_spaces);
-                }
-                if q3774 >= 0 {
-                    q3774 = self.and_ahead(s, q3774, Self::r_SEI);
-                }
+                step!(q3774 = self.r_SA(s, q3774));
+                step!(q3774 = optional!(self, s, q3774, r_spaces));
+                step!(q3774 = self.and_ahead(s, q3774, Self::r_SEI));
                 if q3774 < 0 {
                     self.ast_restore(sv3775);
                 }
@@ -7486,15 +6489,9 @@ impl LojbanParser {
                     }
                     q3798 = if k3806 >= 1 { r3805 } else { -1 };
                 }
-                if q3798 >= 0 {
-                    q3798 = self.r_SA(s, q3798);
-                }
-                if q3798 >= 0 {
-                    q3798 = optional!(self, s, q3798, r_spaces);
-                }
-                if q3798 >= 0 {
-                    q3798 = self.and_ahead(s, q3798, Self::r_LU);
-                }
+                step!(q3798 = self.r_SA(s, q3798));
+                step!(q3798 = optional!(self, s, q3798, r_spaces));
+                step!(q3798 = self.and_ahead(s, q3798, Self::r_LU));
                 if q3798 < 0 {
                     self.ast_restore(sv3799);
                 }
@@ -7517,15 +6514,9 @@ impl LojbanParser {
                     }
                     q3822 = if k3830 >= 1 { r3829 } else { -1 };
                 }
-                if q3822 >= 0 {
-                    q3822 = self.r_SA(s, q3822);
-                }
-                if q3822 >= 0 {
-                    q3822 = optional!(self, s, q3822, r_spaces);
-                }
-                if q3822 >= 0 {
-                    q3822 = self.and_ahead(s, q3822, Self::r_ZO);
-                }
+                step!(q3822 = self.r_SA(s, q3822));
+                step!(q3822 = optional!(self, s, q3822, r_spaces));
+                step!(q3822 = self.and_ahead(s, q3822, Self::r_ZO));
                 if q3822 < 0 {
                     self.ast_restore(sv3823);
                 }
@@ -7548,15 +6539,9 @@ impl LojbanParser {
                     }
                     q3846 = if k3854 >= 1 { r3853 } else { -1 };
                 }
-                if q3846 >= 0 {
-                    q3846 = self.r_SA(s, q3846);
-                }
-                if q3846 >= 0 {
-                    q3846 = optional!(self, s, q3846, r_spaces);
-                }
-                if q3846 >= 0 {
-                    q3846 = self.and_ahead(s, q3846, Self::r_ZOI);
-                }
+                step!(q3846 = self.r_SA(s, q3846));
+                step!(q3846 = optional!(self, s, q3846, r_spaces));
+                step!(q3846 = self.and_ahead(s, q3846, Self::r_ZOI));
                 if q3846 < 0 {
                     self.ast_restore(sv3847);
                 }
@@ -7579,15 +6564,9 @@ impl LojbanParser {
                     }
                     q3870 = if k3878 >= 1 { r3877 } else { -1 };
                 }
-                if q3870 >= 0 {
-                    q3870 = self.r_SA(s, q3870);
-                }
-                if q3870 >= 0 {
-                    q3870 = optional!(self, s, q3870, r_spaces);
-                }
-                if q3870 >= 0 {
-                    q3870 = self.and_ahead(s, q3870, Self::r_LOhU);
-                }
+                step!(q3870 = self.r_SA(s, q3870));
+                step!(q3870 = optional!(self, s, q3870, r_spaces));
+                step!(q3870 = self.and_ahead(s, q3870, Self::r_LOhU));
                 if q3870 < 0 {
                     self.ast_restore(sv3871);
                 }
@@ -7610,15 +6589,9 @@ impl LojbanParser {
                     }
                     q3894 = if k3902 >= 1 { r3901 } else { -1 };
                 }
-                if q3894 >= 0 {
-                    q3894 = self.r_SA(s, q3894);
-                }
-                if q3894 >= 0 {
-                    q3894 = optional!(self, s, q3894, r_spaces);
-                }
-                if q3894 >= 0 {
-                    q3894 = self.and_ahead(s, q3894, Self::r_COI);
-                }
+                step!(q3894 = self.r_SA(s, q3894));
+                step!(q3894 = optional!(self, s, q3894, r_spaces));
+                step!(q3894 = self.and_ahead(s, q3894, Self::r_COI));
                 if q3894 < 0 {
                     self.ast_restore(sv3895);
                 }
@@ -7641,15 +6614,9 @@ impl LojbanParser {
                     }
                     q3918 = if k3926 >= 1 { r3925 } else { -1 };
                 }
-                if q3918 >= 0 {
-                    q3918 = self.r_SA(s, q3918);
-                }
-                if q3918 >= 0 {
-                    q3918 = optional!(self, s, q3918, r_spaces);
-                }
-                if q3918 >= 0 {
-                    q3918 = self.and_ahead(s, q3918, Self::r_PA);
-                }
+                step!(q3918 = self.r_SA(s, q3918));
+                step!(q3918 = optional!(self, s, q3918, r_spaces));
+                step!(q3918 = self.and_ahead(s, q3918, Self::r_PA));
                 if q3918 < 0 {
                     self.ast_restore(sv3919);
                 }
@@ -7672,15 +6639,9 @@ impl LojbanParser {
                     }
                     q3942 = if k3950 >= 1 { r3949 } else { -1 };
                 }
-                if q3942 >= 0 {
-                    q3942 = self.r_SA(s, q3942);
-                }
-                if q3942 >= 0 {
-                    q3942 = optional!(self, s, q3942, r_spaces);
-                }
-                if q3942 >= 0 {
-                    q3942 = self.and_ahead(s, q3942, Self::r_LI);
-                }
+                step!(q3942 = self.r_SA(s, q3942));
+                step!(q3942 = optional!(self, s, q3942, r_spaces));
+                step!(q3942 = self.and_ahead(s, q3942, Self::r_LI));
                 if q3942 < 0 {
                     self.ast_restore(sv3943);
                 }
@@ -7703,15 +6664,9 @@ impl LojbanParser {
                     }
                     q3966 = if k3974 >= 1 { r3973 } else { -1 };
                 }
-                if q3966 >= 0 {
-                    q3966 = self.r_SA(s, q3966);
-                }
-                if q3966 >= 0 {
-                    q3966 = optional!(self, s, q3966, r_spaces);
-                }
-                if q3966 >= 0 {
-                    q3966 = self.and_ahead(s, q3966, Self::r_PEhO);
-                }
+                step!(q3966 = self.r_SA(s, q3966));
+                step!(q3966 = optional!(self, s, q3966, r_spaces));
+                step!(q3966 = self.and_ahead(s, q3966, Self::r_PEhO));
                 if q3966 < 0 {
                     self.ast_restore(sv3967);
                 }
@@ -7734,15 +6689,9 @@ impl LojbanParser {
                     }
                     q3990 = if k3998 >= 1 { r3997 } else { -1 };
                 }
-                if q3990 >= 0 {
-                    q3990 = self.r_SA(s, q3990);
-                }
-                if q3990 >= 0 {
-                    q3990 = optional!(self, s, q3990, r_spaces);
-                }
-                if q3990 >= 0 {
-                    q3990 = self.and_ahead(s, q3990, Self::r_VEI);
-                }
+                step!(q3990 = self.r_SA(s, q3990));
+                step!(q3990 = optional!(self, s, q3990, r_spaces));
+                step!(q3990 = self.and_ahead(s, q3990, Self::r_VEI));
                 if q3990 < 0 {
                     self.ast_restore(sv3991);
                 }
@@ -7765,15 +6714,9 @@ impl LojbanParser {
                     }
                     q4014 = if k4022 >= 1 { r4021 } else { -1 };
                 }
-                if q4014 >= 0 {
-                    q4014 = self.r_SA(s, q4014);
-                }
-                if q4014 >= 0 {
-                    q4014 = optional!(self, s, q4014, r_spaces);
-                }
-                if q4014 >= 0 {
-                    q4014 = self.and_ahead(s, q4014, Self::r_NUhI);
-                }
+                step!(q4014 = self.r_SA(s, q4014));
+                step!(q4014 = optional!(self, s, q4014, r_spaces));
+                step!(q4014 = self.and_ahead(s, q4014, Self::r_NUhI));
                 if q4014 < 0 {
                     self.ast_restore(sv4015);
                 }
@@ -7796,15 +6739,9 @@ impl LojbanParser {
                     }
                     q4038 = if k4046 >= 1 { r4045 } else { -1 };
                 }
-                if q4038 >= 0 {
-                    q4038 = self.r_SA(s, q4038);
-                }
-                if q4038 >= 0 {
-                    q4038 = optional!(self, s, q4038, r_spaces);
-                }
-                if q4038 >= 0 {
-                    q4038 = self.and_ahead(s, q4038, Self::r_FIhO);
-                }
+                step!(q4038 = self.r_SA(s, q4038));
+                step!(q4038 = optional!(self, s, q4038, r_spaces));
+                step!(q4038 = self.and_ahead(s, q4038, Self::r_FIhO));
                 if q4038 < 0 {
                     self.ast_restore(sv4039);
                 }
@@ -7827,15 +6764,9 @@ impl LojbanParser {
                     }
                     q4062 = if k4070 >= 1 { r4069 } else { -1 };
                 }
-                if q4062 >= 0 {
-                    q4062 = self.r_SA(s, q4062);
-                }
-                if q4062 >= 0 {
-                    q4062 = optional!(self, s, q4062, r_spaces);
-                }
-                if q4062 >= 0 {
-                    q4062 = self.and_ahead(s, q4062, Self::r_TUhE);
-                }
+                step!(q4062 = self.r_SA(s, q4062));
+                step!(q4062 = optional!(self, s, q4062, r_spaces));
+                step!(q4062 = self.and_ahead(s, q4062, Self::r_TUhE));
                 if q4062 < 0 {
                     self.ast_restore(sv4063);
                 }
@@ -7891,15 +6822,9 @@ impl LojbanParser {
             let mut q4089: i32 = r4084;
             let sv4090 = self.ast_checkpoint();
             q4089 = self.r_erasable_clause(s, q4089);
-            if q4089 >= 0 {
-                q4089 = optional!(self, s, q4089, r_si_clause);
-            }
-            if q4089 >= 0 {
-                q4089 = self.r_SI(s, q4089);
-            }
-            if q4089 >= 0 {
-                q4089 = optional!(self, s, q4089, r_spaces);
-            }
+            step!(q4089 = optional!(self, s, q4089, r_si_clause));
+            step!(q4089 = self.r_SI(s, q4089));
+            step!(q4089 = optional!(self, s, q4089, r_spaces));
             if q4089 < 0 {
                 self.ast_restore(sv4090);
             }
@@ -7929,21 +6854,15 @@ impl LojbanParser {
         let mut q4103: i32 = pos;
         let sv4104 = self.ast_checkpoint();
         q4103 = self.not_ahead(s, q4103, Self::r_SI);
-        if q4103 >= 0 {
-            q4103 = self.not_ahead(s, q4103, Self::r_SU);
-        }
+        step!(q4103 = self.not_ahead(s, q4103, Self::r_SU));
         if q4103 >= 0 {
             let mut t4113: i32 = -1;
             let sv4115 = self.ast_checkpoint();
             let mut q4116: i32 = q4103;
             let sv4117 = self.ast_checkpoint();
             q4116 = self.r_ZO(s, q4116);
-            if q4116 >= 0 {
-                q4116 = optional!(self, s, q4116, r_initial_spaces);
-            }
-            if q4116 >= 0 {
-                q4116 = self.r_any_word(s, q4116);
-            }
+            step!(q4116 = optional!(self, s, q4116, r_initial_spaces));
+            step!(q4116 = self.r_any_word(s, q4116));
             if q4116 < 0 {
                 self.ast_restore(sv4117);
             }
@@ -7957,9 +6876,7 @@ impl LojbanParser {
                 let mut q4127: i32 = q4103;
                 let sv4128 = self.ast_checkpoint();
                 q4127 = self.r_ZOI(s, q4127);
-                if q4127 >= 0 {
-                    q4127 = optional!(self, s, q4127, r_spaces);
-                }
+                step!(q4127 = optional!(self, s, q4127, r_spaces));
                 let mut zoi_delim: &[u8] = &[];
                 if q4127 >= 0 {
                     let (t4135, delim) = self.r_zoi_open(s, q4127);
@@ -7982,9 +6899,7 @@ impl LojbanParser {
                     }
                     q4127 = r4137;
                 }
-                if q4127 >= 0 {
-                    q4127 = self.r_zoi_close(s, q4127, zoi_delim);
-                }
+                step!(q4127 = self.r_zoi_close(s, q4127, zoi_delim));
                 if q4127 < 0 {
                     self.ast_restore(sv4128);
                 }
@@ -7999,9 +6914,7 @@ impl LojbanParser {
                 let mut q4145: i32 = q4103;
                 let sv4146 = self.ast_checkpoint();
                 q4145 = self.r_LOhU(s, q4145);
-                if q4145 >= 0 {
-                    q4145 = optional!(self, s, q4145, r_spaces);
-                }
+                step!(q4145 = optional!(self, s, q4145, r_spaces));
                 if q4145 >= 0 {
                     let mut r4154: i32 = q4145;
                     let sa4158 = self.ast_checkpoint();
@@ -8011,9 +6924,7 @@ impl LojbanParser {
                         let mut q4159: i32 = r4154;
                         let sv4160 = self.ast_checkpoint();
                         q4159 = self.not_ahead(s, q4159, Self::r_LEhU);
-                        if q4159 >= 0 {
-                            q4159 = self.r_any_word(s, q4159);
-                        }
+                        step!(q4159 = self.r_any_word(s, q4159));
                         if q4159 < 0 {
                             self.ast_restore(sv4160);
                         }
@@ -8027,12 +6938,8 @@ impl LojbanParser {
                     }
                     q4145 = r4154;
                 }
-                if q4145 >= 0 {
-                    q4145 = self.r_LEhU(s, q4145);
-                }
-                if q4145 >= 0 {
-                    q4145 = optional!(self, s, q4145, r_spaces);
-                }
+                step!(q4145 = self.r_LEhU(s, q4145));
+                step!(q4145 = optional!(self, s, q4145, r_spaces));
                 if q4145 < 0 {
                     self.ast_restore(sv4146);
                 }
@@ -8063,15 +6970,9 @@ impl LojbanParser {
                 let mut q4178: i32 = q4103;
                 let sv4179 = self.ast_checkpoint();
                 q4178 = self.not_ahead(s, q4178, Self::r_ZO);
-                if q4178 >= 0 {
-                    q4178 = self.not_ahead(s, q4178, Self::r_ZOI);
-                }
-                if q4178 >= 0 {
-                    q4178 = self.not_ahead(s, q4178, Self::r_LOhU);
-                }
-                if q4178 >= 0 {
-                    q4178 = self.r_any_word(s, q4178);
-                }
+                step!(q4178 = self.not_ahead(s, q4178, Self::r_ZOI));
+                step!(q4178 = self.not_ahead(s, q4178, Self::r_LOhU));
+                step!(q4178 = self.r_any_word(s, q4178));
                 if q4178 < 0 {
                     self.ast_restore(sv4179);
                 }
@@ -8197,9 +7098,7 @@ impl LojbanParser {
             }
         }
         q4219 = t4221;
-        if q4219 >= 0 {
-            q4219 = optional!(self, s, q4219, r_spaces);
-        }
+        step!(q4219 = optional!(self, s, q4219, r_spaces));
         if q4219 < 0 {
             self.ast_restore(sv4220);
         }
@@ -8216,12 +7115,8 @@ impl LojbanParser {
         let mut q4227: i32 = pos;
         let sv4228 = self.ast_checkpoint();
         q4227 = self.r_pre_clause(s, q4227);
-        if q4227 >= 0 {
-            q4227 = self.r_CMEVLA(s, q4227);
-        }
-        if q4227 >= 0 {
-            q4227 = self.r_post_clause(s, q4227);
-        }
+        step!(q4227 = self.r_CMEVLA(s, q4227));
+        step!(q4227 = self.r_post_clause(s, q4227));
         if q4227 < 0 {
             self.ast_restore(sv4228);
         }
@@ -8266,9 +7161,7 @@ impl LojbanParser {
             }
             q4304 = t4307;
         }
-        if q4304 >= 0 {
-            q4304 = self.r_post_clause(s, q4304);
-        }
+        step!(q4304 = self.r_post_clause(s, q4304));
         if q4304 < 0 {
             self.ast_restore(sv4305);
         }
@@ -8285,19 +7178,13 @@ impl LojbanParser {
             let mut q4318: i32 = r4313;
             let sv4319 = self.ast_checkpoint();
             q4318 = self.r_ZEI(s, q4318);
-            if q4318 >= 0 {
-                q4318 = optional!(self, s, q4318, r_spaces);
-            }
+            step!(q4318 = optional!(self, s, q4318, r_spaces));
             if q4318 >= 0 {
                 let mut q4327: i32 = q4318;
                 let sv4328 = self.ast_checkpoint();
                 q4327 = self.not_ahead(s, q4327, Self::r_ZEI);
-                if q4327 >= 0 {
-                    q4327 = self.not_ahead(s, q4327, Self::r_BU);
-                }
-                if q4327 >= 0 {
-                    q4327 = self.r_any_word(s, q4327);
-                }
+                step!(q4327 = self.not_ahead(s, q4327, Self::r_BU));
+                step!(q4327 = self.r_any_word(s, q4327));
                 if q4327 < 0 {
                     self.ast_restore(sv4328);
                 }
@@ -8330,9 +7217,7 @@ impl LojbanParser {
             let mut q4343: i32 = r4338;
             let sv4344 = self.ast_checkpoint();
             q4343 = self.r_BU(s, q4343);
-            if q4343 >= 0 {
-                q4343 = optional!(self, s, q4343, r_spaces);
-            }
+            step!(q4343 = optional!(self, s, q4343, r_spaces));
             if q4343 < 0 {
                 self.ast_restore(sv4344);
             }
@@ -8362,22 +7247,14 @@ impl LojbanParser {
         let mut q4354: i32 = q4351;
         let sv4355 = self.ast_checkpoint();
         q4354 = self.not_ahead(s, q4354, Self::r_ZEI);
-        if q4354 >= 0 {
-            q4354 = self.not_ahead(s, q4354, Self::r_BU);
-        }
-        if q4354 >= 0 {
-            q4354 = self.r_any_word(s, q4354);
-        }
+        step!(q4354 = self.not_ahead(s, q4354, Self::r_BU));
+        step!(q4354 = self.r_any_word(s, q4354));
         if q4354 < 0 {
             self.ast_restore(sv4355);
         }
         q4351 = q4354;
-        if q4351 >= 0 {
-            q4351 = optional!(self, s, q4351, r_bu_tail);
-        }
-        if q4351 >= 0 {
-            q4351 = self.r_zei_tail(s, q4351);
-        }
+        step!(q4351 = optional!(self, s, q4351, r_bu_tail));
+        step!(q4351 = self.r_zei_tail(s, q4351));
         if q4351 < 0 {
             self.ast_restore(sv4352);
         }
@@ -8450,9 +7327,7 @@ impl LojbanParser {
         let mut q4382: i32 = q4377;
         let sv4383 = self.ast_checkpoint();
         q4382 = self.r_initial_pair(s, q4382);
-        if q4382 >= 0 {
-            q4382 = self.r_stressed_vowel(s, q4382);
-        }
+        step!(q4382 = self.r_stressed_vowel(s, q4382));
         if q4382 < 0 {
             self.ast_restore(sv4383);
         }
@@ -8466,12 +7341,8 @@ impl LojbanParser {
             let mut q4388: i32 = q4377;
             let sv4389 = self.ast_checkpoint();
             q4388 = self.r_consonant(s, q4388);
-            if q4388 >= 0 {
-                q4388 = self.r_stressed_vowel(s, q4388);
-            }
-            if q4388 >= 0 {
-                q4388 = self.r_consonant(s, q4388);
-            }
+            step!(q4388 = self.r_stressed_vowel(s, q4388));
+            step!(q4388 = self.r_consonant(s, q4388));
             if q4388 < 0 {
                 self.ast_restore(sv4389);
             }
@@ -8482,18 +7353,10 @@ impl LojbanParser {
             t4379 = a4386;
         }
         q4377 = t4379;
-        if q4377 >= 0 {
-            q4377 = self.and_ahead(s, q4377, Self::r_final_syllable);
-        }
-        if q4377 >= 0 {
-            q4377 = self.r_consonant(s, q4377);
-        }
-        if q4377 >= 0 {
-            q4377 = self.r_vowel(s, q4377);
-        }
-        if q4377 >= 0 {
-            q4377 = self.and_ahead(s, q4377, Self::r_post_word);
-        }
+        step!(q4377 = self.and_ahead(s, q4377, Self::r_final_syllable));
+        step!(q4377 = self.r_consonant(s, q4377));
+        step!(q4377 = self.r_vowel(s, q4377));
+        step!(q4377 = self.and_ahead(s, q4377, Self::r_post_word));
         if q4377 < 0 {
             self.ast_restore(sv4378);
         }
@@ -8527,15 +7390,9 @@ impl LojbanParser {
         let mut q4403: i32 = pos;
         let sv4404 = self.ast_checkpoint();
         q4403 = self.not_ahead(s, q4403, Self::r_gismu);
-        if q4403 >= 0 {
-            q4403 = self.not_ahead(s, q4403, Self::r_fuhivla);
-        }
-        if q4403 >= 0 {
-            q4403 = self.not_ahead(s, q4403, Self::r_cmavo);
-        }
-        if q4403 >= 0 {
-            (q4403, _) = self.repeat(s, q4403, Self::r_initial_rafsi);
-        }
+        step!(q4403 = self.not_ahead(s, q4403, Self::r_fuhivla));
+        step!(q4403 = self.not_ahead(s, q4403, Self::r_cmavo));
+        step!(q4403 = self.repeat(s, q4403, Self::r_initial_rafsi).0);
         if q4403 >= 0 {
             let mut t4423: i32 = -1;
             let sv4425 = self.ast_checkpoint();
@@ -8578,9 +7435,7 @@ impl LojbanParser {
             }
             q4403 = t4423;
         }
-        if q4403 >= 0 {
-            q4403 = self.and_ahead(s, q4403, Self::r_post_word);
-        }
+        step!(q4403 = self.and_ahead(s, q4403, Self::r_post_word));
         if q4403 < 0 {
             self.ast_restore(sv4404);
         }
@@ -8614,21 +7469,11 @@ impl LojbanParser {
         let mut q4440: i32 = pos;
         let sv4441 = self.ast_checkpoint();
         q4440 = self.and_ahead(s, q4440, Self::r_has_cluster_in_5);
-        if q4440 >= 0 {
-            q4440 = self.r_fuhivla_head(s, q4440);
-        }
-        if q4440 >= 0 {
-            q4440 = self.r_stressed_syllable(s, q4440);
-        }
-        if q4440 >= 0 {
-            (q4440, _) = self.repeat(s, q4440, Self::r_consonantal_syllable);
-        }
-        if q4440 >= 0 {
-            q4440 = self.r_final_syllable(s, q4440);
-        }
-        if q4440 >= 0 {
-            q4440 = self.and_ahead(s, q4440, Self::r_post_word);
-        }
+        step!(q4440 = self.r_fuhivla_head(s, q4440));
+        step!(q4440 = self.r_stressed_syllable(s, q4440));
+        step!(q4440 = self.repeat(s, q4440, Self::r_consonantal_syllable).0);
+        step!(q4440 = self.r_final_syllable(s, q4440));
+        step!(q4440 = self.and_ahead(s, q4440, Self::r_post_word));
         if q4440 < 0 {
             self.ast_restore(sv4441);
         }
@@ -8640,9 +7485,7 @@ impl LojbanParser {
         let mut q4520: i32 = pos;
         let sv4521 = self.ast_checkpoint();
         q4520 = self.not_ahead(s, q4520, Self::r_rafsi_string);
-        if q4520 >= 0 {
-            q4520 = self.r_brivla_head(s, q4520);
-        }
+        step!(q4520 = self.r_brivla_head(s, q4520));
         if q4520 < 0 {
             self.ast_restore(sv4521);
         }
@@ -8654,18 +7497,10 @@ impl LojbanParser {
         let mut q4527: i32 = pos;
         let sv4528 = self.ast_checkpoint();
         q4527 = self.not_ahead(s, q4527, Self::r_cmavo);
-        if q4527 >= 0 {
-            q4527 = self.not_ahead(s, q4527, Self::r_slinkuhi);
-        }
-        if q4527 >= 0 {
-            q4527 = self.not_ahead(s, q4527, Self::r_h);
-        }
-        if q4527 >= 0 {
-            q4527 = self.and_ahead(s, q4527, Self::r_onset);
-        }
-        if q4527 >= 0 {
-            (q4527, _) = self.repeat(s, q4527, Self::r_unstressed_syllable);
-        }
+        step!(q4527 = self.not_ahead(s, q4527, Self::r_slinkuhi));
+        step!(q4527 = self.not_ahead(s, q4527, Self::r_h));
+        step!(q4527 = self.and_ahead(s, q4527, Self::r_onset));
+        step!(q4527 = self.repeat(s, q4527, Self::r_unstressed_syllable).0);
         if q4527 < 0 {
             self.ast_restore(sv4528);
         }
@@ -8702,9 +7537,7 @@ impl LojbanParser {
             let mut q4559: i32 = pos;
             let sv4560 = self.ast_checkpoint();
             q4559 = self.r_stressed_brivla_rafsi(s, q4559);
-            if q4559 >= 0 {
-                q4559 = self.r_short_final_rafsi(s, q4559);
-            }
+            step!(q4559 = self.r_short_final_rafsi(s, q4559));
             if q4559 < 0 {
                 self.ast_restore(sv4560);
             }
@@ -8721,12 +7554,8 @@ impl LojbanParser {
         let mut q4563: i32 = pos;
         let sv4564 = self.ast_checkpoint();
         q4563 = self.not_ahead(s, q4563, Self::r_rafsi_string);
-        if q4563 >= 0 {
-            q4563 = self.r_consonant(s, q4563);
-        }
-        if q4563 >= 0 {
-            q4563 = self.r_rafsi_string(s, q4563);
-        }
+        step!(q4563 = self.r_consonant(s, q4563));
+        step!(q4563 = self.r_rafsi_string(s, q4563));
         if q4563 < 0 {
             self.ast_restore(sv4564);
         }
@@ -8840,9 +7669,7 @@ impl LojbanParser {
             }
             q4571 = t4583;
         }
-        if q4571 >= 0 {
-            q4571 = self.and_ahead(s, q4571, Self::r_post_word);
-        }
+        step!(q4571 = self.and_ahead(s, q4571, Self::r_post_word));
         if q4571 < 0 {
             self.ast_restore(sv4572);
         }
@@ -8888,9 +7715,7 @@ impl LojbanParser {
             t4612 = a4615;
         }
         q4610 = t4612;
-        if q4610 >= 0 {
-            q4610 = self.r_y(s, q4610);
-        }
+        step!(q4610 = self.r_y(s, q4610));
         if q4610 < 0 {
             self.ast_restore(sv4611);
         }
@@ -8904,9 +7729,7 @@ impl LojbanParser {
         let mut q4620: i32 = pos;
         let sv4621 = self.ast_checkpoint();
         q4620 = self.r_stressed_CVC_rafsi(s, q4620);
-        if q4620 >= 0 {
-            q4620 = self.not_ahead(s, q4620, Self::r_y);
-        }
+        step!(q4620 = self.not_ahead(s, q4620, Self::r_y));
         if q4620 < 0 {
             self.ast_restore(sv4621);
         }
@@ -8940,12 +7763,8 @@ impl LojbanParser {
         let mut q4633: i32 = pos;
         let sv4634 = self.ast_checkpoint();
         q4633 = self.r_initial_pair(s, q4633);
-        if q4633 >= 0 {
-            q4633 = self.r_stressed_vowel(s, q4633);
-        }
-        if q4633 >= 0 {
-            q4633 = self.r_consonant(s, q4633);
-        }
+        step!(q4633 = self.r_stressed_vowel(s, q4633));
+        step!(q4633 = self.r_consonant(s, q4633));
         if q4633 < 0 {
             self.ast_restore(sv4634);
         }
@@ -8959,15 +7778,9 @@ impl LojbanParser {
             let mut q4640: i32 = pos;
             let sv4641 = self.ast_checkpoint();
             q4640 = self.r_consonant(s, q4640);
-            if q4640 >= 0 {
-                q4640 = self.r_stressed_vowel(s, q4640);
-            }
-            if q4640 >= 0 {
-                q4640 = self.r_consonant(s, q4640);
-            }
-            if q4640 >= 0 {
-                q4640 = self.r_consonant(s, q4640);
-            }
+            step!(q4640 = self.r_stressed_vowel(s, q4640));
+            step!(q4640 = self.r_consonant(s, q4640));
+            step!(q4640 = self.r_consonant(s, q4640));
             if q4640 < 0 {
                 self.ast_restore(sv4641);
             }
@@ -8984,12 +7797,8 @@ impl LojbanParser {
         let mut q4646: i32 = pos;
         let sv4647 = self.ast_checkpoint();
         q4646 = self.r_consonant(s, q4646);
-        if q4646 >= 0 {
-            q4646 = self.r_stressed_vowel(s, q4646);
-        }
-        if q4646 >= 0 {
-            q4646 = self.r_consonant(s, q4646);
-        }
+        step!(q4646 = self.r_stressed_vowel(s, q4646));
+        step!(q4646 = self.r_consonant(s, q4646));
         if q4646 < 0 {
             self.ast_restore(sv4647);
         }
@@ -9001,9 +7810,7 @@ impl LojbanParser {
         let mut q4651: i32 = pos;
         let sv4652 = self.ast_checkpoint();
         q4651 = self.r_initial_pair(s, q4651);
-        if q4651 >= 0 {
-            q4651 = self.r_stressed_vowel(s, q4651);
-        }
+        step!(q4651 = self.r_stressed_vowel(s, q4651));
         if q4651 < 0 {
             self.ast_restore(sv4652);
         }
@@ -9021,12 +7828,8 @@ impl LojbanParser {
             let mut q4661: i32 = q4655;
             let sv4662 = self.ast_checkpoint();
             q4661 = self.r_unstressed_vowel(s, q4661);
-            if q4661 >= 0 {
-                q4661 = self.r_h(s, q4661);
-            }
-            if q4661 >= 0 {
-                q4661 = self.r_stressed_vowel(s, q4661);
-            }
+            step!(q4661 = self.r_h(s, q4661));
+            step!(q4661 = self.r_stressed_vowel(s, q4661));
             if q4661 < 0 {
                 self.ast_restore(sv4662);
             }
@@ -9045,9 +7848,7 @@ impl LojbanParser {
             }
             q4655 = t4658;
         }
-        if q4655 >= 0 {
-            q4655 = optional!(self, s, q4655, r_r_hyphen);
-        }
+        step!(q4655 = optional!(self, s, q4655, r_r_hyphen));
         if q4655 < 0 {
             self.ast_restore(sv4656);
         }
@@ -9074,12 +7875,8 @@ impl LojbanParser {
             t4675 = a4678;
         }
         q4673 = t4675;
-        if q4673 >= 0 {
-            q4673 = self.r_y(s, q4673);
-        }
-        if q4673 >= 0 {
-            q4673 = optional!(self, s, q4673, r_h);
-        }
+        step!(q4673 = self.r_y(s, q4673));
+        step!(q4673 = optional!(self, s, q4673, r_h));
         if q4673 < 0 {
             self.ast_restore(sv4674);
         }
@@ -9091,12 +7888,8 @@ impl LojbanParser {
         let mut q4686: i32 = pos;
         let sv4687 = self.ast_checkpoint();
         q4686 = self.not_ahead(s, q4686, Self::r_y_rafsi);
-        if q4686 >= 0 {
-            q4686 = self.not_ahead(s, q4686, Self::r_stressed_y_rafsi);
-        }
-        if q4686 >= 0 {
-            q4686 = self.not_ahead(s, q4686, Self::r_stressed_y_less_rafsi);
-        }
+        step!(q4686 = self.not_ahead(s, q4686, Self::r_stressed_y_rafsi));
+        step!(q4686 = self.not_ahead(s, q4686, Self::r_stressed_y_less_rafsi));
         if q4686 >= 0 {
             let mut t4700: i32 = -1;
             let sv4702 = self.ast_checkpoint();
@@ -9136,12 +7929,8 @@ impl LojbanParser {
         let mut q4709: i32 = pos;
         let sv4710 = self.ast_checkpoint();
         q4709 = self.r_initial_pair(s, q4709);
-        if q4709 >= 0 {
-            q4709 = self.r_unstressed_vowel(s, q4709);
-        }
-        if q4709 >= 0 {
-            q4709 = self.r_consonant(s, q4709);
-        }
+        step!(q4709 = self.r_unstressed_vowel(s, q4709));
+        step!(q4709 = self.r_consonant(s, q4709));
         if q4709 < 0 {
             self.ast_restore(sv4710);
         }
@@ -9155,15 +7944,9 @@ impl LojbanParser {
             let mut q4716: i32 = pos;
             let sv4717 = self.ast_checkpoint();
             q4716 = self.r_consonant(s, q4716);
-            if q4716 >= 0 {
-                q4716 = self.r_unstressed_vowel(s, q4716);
-            }
-            if q4716 >= 0 {
-                q4716 = self.r_consonant(s, q4716);
-            }
-            if q4716 >= 0 {
-                q4716 = self.r_consonant(s, q4716);
-            }
+            step!(q4716 = self.r_unstressed_vowel(s, q4716));
+            step!(q4716 = self.r_consonant(s, q4716));
+            step!(q4716 = self.r_consonant(s, q4716));
             if q4716 < 0 {
                 self.ast_restore(sv4717);
             }
@@ -9180,12 +7963,8 @@ impl LojbanParser {
         let mut q4722: i32 = pos;
         let sv4723 = self.ast_checkpoint();
         q4722 = self.r_consonant(s, q4722);
-        if q4722 >= 0 {
-            q4722 = self.r_unstressed_vowel(s, q4722);
-        }
-        if q4722 >= 0 {
-            q4722 = self.r_consonant(s, q4722);
-        }
+        step!(q4722 = self.r_unstressed_vowel(s, q4722));
+        step!(q4722 = self.r_consonant(s, q4722));
         if q4722 < 0 {
             self.ast_restore(sv4723);
         }
@@ -9197,9 +7976,7 @@ impl LojbanParser {
         let mut q4727: i32 = pos;
         let sv4728 = self.ast_checkpoint();
         q4727 = self.r_initial_pair(s, q4727);
-        if q4727 >= 0 {
-            q4727 = self.r_unstressed_vowel(s, q4727);
-        }
+        step!(q4727 = self.r_unstressed_vowel(s, q4727));
         if q4727 < 0 {
             self.ast_restore(sv4728);
         }
@@ -9217,12 +7994,8 @@ impl LojbanParser {
             let mut q4737: i32 = q4731;
             let sv4738 = self.ast_checkpoint();
             q4737 = self.r_unstressed_vowel(s, q4737);
-            if q4737 >= 0 {
-                q4737 = self.r_h(s, q4737);
-            }
-            if q4737 >= 0 {
-                q4737 = self.r_unstressed_vowel(s, q4737);
-            }
+            step!(q4737 = self.r_h(s, q4737));
+            step!(q4737 = self.r_unstressed_vowel(s, q4737));
             if q4737 < 0 {
                 self.ast_restore(sv4738);
             }
@@ -9241,9 +8014,7 @@ impl LojbanParser {
             }
             q4731 = t4734;
         }
-        if q4731 >= 0 {
-            q4731 = optional!(self, s, q4731, r_r_hyphen);
-        }
+        step!(q4731 = optional!(self, s, q4731, r_r_hyphen));
         if q4731 < 0 {
             self.ast_restore(sv4732);
         }
@@ -9261,12 +8032,8 @@ impl LojbanParser {
             let mut q4755: i32 = q4749;
             let sv4756 = self.ast_checkpoint();
             q4755 = self.r_stressed_vowel(s, q4755);
-            if q4755 >= 0 {
-                q4755 = self.r_h(s, q4755);
-            }
-            if q4755 >= 0 {
-                q4755 = self.r_unstressed_vowel(s, q4755);
-            }
+            step!(q4755 = self.r_h(s, q4755));
+            step!(q4755 = self.r_unstressed_vowel(s, q4755));
             if q4755 < 0 {
                 self.ast_restore(sv4756);
             }
@@ -9285,9 +8052,7 @@ impl LojbanParser {
             }
             q4749 = t4752;
         }
-        if q4749 >= 0 {
-            q4749 = self.and_ahead(s, q4749, Self::r_post_word);
-        }
+        step!(q4749 = self.and_ahead(s, q4749, Self::r_post_word));
         if q4749 < 0 {
             self.ast_restore(sv4750);
         }
@@ -9319,9 +8084,7 @@ impl LojbanParser {
             self.ast_restore(sv4773);
             q4768 = if l4772 < 0 { q4768 } else { -1 };
         }
-        if q4768 >= 0 {
-            q4768 = self.and_ahead(s, q4768, Self::r_consonant);
-        }
+        step!(q4768 = self.and_ahead(s, q4768, Self::r_consonant));
         if q4768 < 0 {
             self.ast_restore(sv4769);
         }
@@ -9395,18 +8158,10 @@ impl LojbanParser {
         let mut q4858: i32 = pos;
         let sv4859 = self.ast_checkpoint();
         q4858 = self.r_CVC_rafsi(s, q4858);
-        if q4858 >= 0 {
-            q4858 = self.r_y(s, q4858);
-        }
-        if q4858 >= 0 {
-            q4858 = optional!(self, s, q4858, r_h);
-        }
-        if q4858 >= 0 {
-            (q4858, _) = self.repeat(s, q4858, Self::r_initial_rafsi);
-        }
-        if q4858 >= 0 {
-            q4858 = self.r_brivla_core(s, q4858);
-        }
+        step!(q4858 = self.r_y(s, q4858));
+        step!(q4858 = optional!(self, s, q4858, r_h));
+        step!(q4858 = self.repeat(s, q4858, Self::r_initial_rafsi).0);
+        step!(q4858 = self.r_brivla_core(s, q4858));
         if q4858 < 0 {
             self.ast_restore(sv4859);
         }
@@ -9420,12 +8175,8 @@ impl LojbanParser {
             let mut q4876: i32 = pos;
             let sv4877 = self.ast_checkpoint();
             q4876 = self.r_stressed_CVC_rafsi(s, q4876);
-            if q4876 >= 0 {
-                q4876 = self.r_y(s, q4876);
-            }
-            if q4876 >= 0 {
-                q4876 = self.r_short_final_rafsi(s, q4876);
-            }
+            step!(q4876 = self.r_y(s, q4876));
+            step!(q4876 = self.r_short_final_rafsi(s, q4876));
             if q4876 < 0 {
                 self.ast_restore(sv4877);
             }
@@ -9451,9 +8202,7 @@ impl LojbanParser {
             let mut q4885: i32 = pos;
             let sv4886 = self.ast_checkpoint();
             q4885 = self.not_ahead(s, q4885, Self::r_any_fuhivla_head);
-            if q4885 >= 0 {
-                q4885 = self.r_y_less_rafsi(s, q4885);
-            }
+            step!(q4885 = self.r_y_less_rafsi(s, q4885));
             if q4885 < 0 {
                 self.ast_restore(sv4886);
             }
@@ -9490,9 +8239,7 @@ impl LojbanParser {
             let mut q4901: i32 = q4892;
             let sv4902 = self.ast_checkpoint();
             q4901 = self.r_consonant(s, q4901);
-            if q4901 >= 0 {
-                q4901 = self.r_falling_diphthong(s, q4901);
-            }
+            step!(q4901 = self.r_falling_diphthong(s, q4901));
             if q4901 < 0 {
                 self.ast_restore(sv4902);
             }
@@ -9506,9 +8253,7 @@ impl LojbanParser {
                 let mut q4907: i32 = q4892;
                 let sv4908 = self.ast_checkpoint();
                 q4907 = self.r_initial_pair(s, q4907);
-                if q4907 >= 0 {
-                    q4907 = self.r_vowel(s, q4907);
-                }
+                step!(q4907 = self.r_vowel(s, q4907));
                 if q4907 < 0 {
                     self.ast_restore(sv4908);
                 }
@@ -9520,9 +8265,7 @@ impl LojbanParser {
             }
             q4892 = t4898;
         }
-        if q4892 >= 0 {
-            q4892 = self.and_ahead(s, q4892, Self::r_post_word);
-        }
+        step!(q4892 = self.and_ahead(s, q4892, Self::r_post_word));
         if q4892 < 0 {
             self.ast_restore(sv4893);
         }
@@ -9534,21 +8277,11 @@ impl LojbanParser {
         let mut q4915: i32 = pos;
         let sv4916 = self.ast_checkpoint();
         q4915 = self.r_onset(s, q4915);
-        if q4915 >= 0 {
-            q4915 = self.not_ahead(s, q4915, Self::r_y);
-        }
-        if q4915 >= 0 {
-            q4915 = self.not_ahead(s, q4915, Self::r_stressed);
-        }
-        if q4915 >= 0 {
-            q4915 = self.r_nucleus(s, q4915);
-        }
-        if q4915 >= 0 {
-            q4915 = self.not_ahead(s, q4915, Self::r_cmevla);
-        }
-        if q4915 >= 0 {
-            q4915 = self.and_ahead(s, q4915, Self::r_post_word);
-        }
+        step!(q4915 = self.not_ahead(s, q4915, Self::r_y));
+        step!(q4915 = self.not_ahead(s, q4915, Self::r_stressed));
+        step!(q4915 = self.r_nucleus(s, q4915));
+        step!(q4915 = self.not_ahead(s, q4915, Self::r_cmevla));
+        step!(q4915 = self.and_ahead(s, q4915, Self::r_post_word));
         if q4915 < 0 {
             self.ast_restore(sv4916);
         }
@@ -9562,9 +8295,7 @@ impl LojbanParser {
         let mut q4937: i32 = pos;
         let sv4938 = self.ast_checkpoint();
         q4937 = self.and_ahead(s, q4937, Self::r_stressed);
-        if q4937 >= 0 {
-            q4937 = self.r_syllable(s, q4937);
-        }
+        step!(q4937 = self.r_syllable(s, q4937));
         if q4937 < 0 {
             self.ast_restore(sv4938);
         }
@@ -9578,9 +8309,7 @@ impl LojbanParser {
             let mut q4946: i32 = pos;
             let sv4947 = self.ast_checkpoint();
             q4946 = self.r_syllable(s, q4946);
-            if q4946 >= 0 {
-                q4946 = self.and_ahead(s, q4946, Self::r_stress);
-            }
+            step!(q4946 = self.and_ahead(s, q4946, Self::r_stress));
             if q4946 < 0 {
                 self.ast_restore(sv4947);
             }
@@ -9599,9 +8328,7 @@ impl LojbanParser {
         let mut q4955: i32 = pos;
         let sv4956 = self.ast_checkpoint();
         q4955 = self.and_ahead(s, q4955, Self::r_stressed);
-        if q4955 >= 0 {
-            q4955 = self.r_falling_diphthong(s, q4955);
-        }
+        step!(q4955 = self.r_falling_diphthong(s, q4955));
         if q4955 < 0 {
             self.ast_restore(sv4956);
         }
@@ -9615,9 +8342,7 @@ impl LojbanParser {
             let mut q4964: i32 = pos;
             let sv4965 = self.ast_checkpoint();
             q4964 = self.r_falling_diphthong(s, q4964);
-            if q4964 >= 0 {
-                q4964 = self.and_ahead(s, q4964, Self::r_stress);
-            }
+            step!(q4964 = self.and_ahead(s, q4964, Self::r_stress));
             if q4964 < 0 {
                 self.ast_restore(sv4965);
             }
@@ -9636,9 +8361,7 @@ impl LojbanParser {
         let mut q4973: i32 = pos;
         let sv4974 = self.ast_checkpoint();
         q4973 = self.and_ahead(s, q4973, Self::r_stressed);
-        if q4973 >= 0 {
-            q4973 = self.r_vowel(s, q4973);
-        }
+        step!(q4973 = self.r_vowel(s, q4973));
         if q4973 < 0 {
             self.ast_restore(sv4974);
         }
@@ -9652,9 +8375,7 @@ impl LojbanParser {
             let mut q4982: i32 = pos;
             let sv4983 = self.ast_checkpoint();
             q4982 = self.r_vowel(s, q4982);
-            if q4982 >= 0 {
-                q4982 = self.and_ahead(s, q4982, Self::r_stress);
-            }
+            step!(q4982 = self.and_ahead(s, q4982, Self::r_stress));
             if q4982 < 0 {
                 self.ast_restore(sv4983);
             }
@@ -9673,21 +8394,11 @@ impl LojbanParser {
         let mut q4991: i32 = pos;
         let sv4992 = self.ast_checkpoint();
         q4991 = self.r_onset(s, q4991);
-        if q4991 >= 0 {
-            q4991 = self.not_ahead(s, q4991, Self::r_y);
-        }
-        if q4991 >= 0 {
-            q4991 = self.not_ahead(s, q4991, Self::r_stressed);
-        }
-        if q4991 >= 0 {
-            q4991 = self.r_nucleus(s, q4991);
-        }
-        if q4991 >= 0 {
-            q4991 = self.not_ahead(s, q4991, Self::r_stress);
-        }
-        if q4991 >= 0 {
-            q4991 = optional!(self, s, q4991, r_coda);
-        }
+        step!(q4991 = self.not_ahead(s, q4991, Self::r_y));
+        step!(q4991 = self.not_ahead(s, q4991, Self::r_stressed));
+        step!(q4991 = self.r_nucleus(s, q4991));
+        step!(q4991 = self.not_ahead(s, q4991, Self::r_stress));
+        step!(q4991 = optional!(self, s, q4991, r_coda));
         if q4991 < 0 {
             self.ast_restore(sv4992);
         }
@@ -9711,12 +8422,8 @@ impl LojbanParser {
         let mut q5014: i32 = pos;
         let sv5015 = self.ast_checkpoint();
         q5014 = self.not_ahead(s, q5014, Self::r_stressed);
-        if q5014 >= 0 {
-            q5014 = self.r_falling_diphthong(s, q5014);
-        }
-        if q5014 >= 0 {
-            q5014 = self.not_ahead(s, q5014, Self::r_stress);
-        }
+        step!(q5014 = self.r_falling_diphthong(s, q5014));
+        step!(q5014 = self.not_ahead(s, q5014, Self::r_stress));
         if q5014 < 0 {
             self.ast_restore(sv5015);
         }
@@ -9728,12 +8435,8 @@ impl LojbanParser {
         let mut q5025: i32 = pos;
         let sv5026 = self.ast_checkpoint();
         q5025 = self.not_ahead(s, q5025, Self::r_stressed);
-        if q5025 >= 0 {
-            q5025 = self.r_vowel(s, q5025);
-        }
-        if q5025 >= 0 {
-            q5025 = self.not_ahead(s, q5025, Self::r_stress);
-        }
+        step!(q5025 = self.r_vowel(s, q5025));
+        step!(q5025 = self.not_ahead(s, q5025, Self::r_stress));
         if q5025 < 0 {
             self.ast_restore(sv5026);
         }
@@ -9782,15 +8485,9 @@ impl LojbanParser {
             k5040 += 1;
         }
         q5036 = r5039;
-        if q5036 >= 0 {
-            q5036 = optional!(self, s, q5036, r_y);
-        }
-        if q5036 >= 0 {
-            q5036 = self.r_syllable(s, q5036);
-        }
-        if q5036 >= 0 {
-            q5036 = self.r_pause(s, q5036);
-        }
+        step!(q5036 = optional!(self, s, q5036, r_y));
+        step!(q5036 = self.r_syllable(s, q5036));
+        step!(q5036 = self.r_pause(s, q5036));
         if q5036 < 0 {
             self.ast_restore(sv5037);
         }
@@ -9813,12 +8510,8 @@ impl LojbanParser {
         let mut q5064: i32 = pos;
         let sv5065 = self.ast_checkpoint();
         q5064 = optional!(self, s, q5064, r_onset);
-        if q5064 >= 0 {
-            q5064 = self.r_nucleus(s, q5064);
-        }
-        if q5064 >= 0 {
-            q5064 = optional!(self, s, q5064, r_coda);
-        }
+        step!(q5064 = self.r_nucleus(s, q5064));
+        step!(q5064 = optional!(self, s, q5064, r_coda));
         if q5064 < 0 {
             self.ast_restore(sv5065);
         }
@@ -9842,15 +8535,9 @@ impl LojbanParser {
         let mut q5079: i32 = pos;
         let sv5080 = self.ast_checkpoint();
         q5079 = self.r_onset(s, q5079);
-        if q5079 >= 0 {
-            q5079 = self.not_ahead(s, q5079, Self::r_y);
-        }
-        if q5079 >= 0 {
-            q5079 = self.r_nucleus(s, q5079);
-        }
-        if q5079 >= 0 {
-            q5079 = optional!(self, s, q5079, r_coda);
-        }
+        step!(q5079 = self.not_ahead(s, q5079, Self::r_y));
+        step!(q5079 = self.r_nucleus(s, q5079));
+        step!(q5079 = optional!(self, s, q5079, r_coda));
         if q5079 < 0 {
             self.ast_restore(sv5080);
         }
@@ -9862,12 +8549,8 @@ impl LojbanParser {
         let mut q5092: i32 = pos;
         let sv5093 = self.ast_checkpoint();
         q5092 = self.r_consonant(s, q5092);
-        if q5092 >= 0 {
-            q5092 = self.and_ahead(s, q5092, Self::r_syllabic);
-        }
-        if q5092 >= 0 {
-            q5092 = self.r_coda(s, q5092);
-        }
+        step!(q5092 = self.and_ahead(s, q5092, Self::r_syllabic));
+        step!(q5092 = self.r_coda(s, q5092));
         if q5092 < 0 {
             self.ast_restore(sv5093);
         }
@@ -9881,12 +8564,8 @@ impl LojbanParser {
         let mut q5102: i32 = pos;
         let sv5103 = self.ast_checkpoint();
         q5102 = self.not_ahead(s, q5102, Self::r_any_syllable);
-        if q5102 >= 0 {
-            q5102 = self.r_consonant(s, q5102);
-        }
-        if q5102 >= 0 {
-            q5102 = self.and_ahead(s, q5102, Self::r_any_syllable);
-        }
+        step!(q5102 = self.r_consonant(s, q5102));
+        step!(q5102 = self.and_ahead(s, q5102, Self::r_any_syllable));
         if q5102 < 0 {
             self.ast_restore(sv5103);
         }
@@ -9900,12 +8579,8 @@ impl LojbanParser {
             let mut q5115: i32 = pos;
             let sv5116 = self.ast_checkpoint();
             q5115 = optional!(self, s, q5115, r_syllabic);
-            if q5115 >= 0 {
-                q5115 = optional!(self, s, q5115, r_consonant);
-            }
-            if q5115 >= 0 {
-                q5115 = self.and_ahead(s, q5115, Self::r_pause);
-            }
+            step!(q5115 = optional!(self, s, q5115, r_consonant));
+            step!(q5115 = self.and_ahead(s, q5115, Self::r_pause));
             if q5115 < 0 {
                 self.ast_restore(sv5116);
             }
@@ -9967,9 +8642,7 @@ impl LojbanParser {
         let mut q5985: i32 = pos;
         let sv5986 = self.ast_checkpoint();
         q5985 = self.r_BAhE(s, q5985);
-        if q5985 >= 0 {
-            q5985 = self.r_post_clause(s, q5985);
-        }
+        step!(q5985 = self.r_post_clause(s, q5985));
         if q5985 < 0 {
             self.ast_restore(sv5986);
         }
@@ -10043,9 +8716,7 @@ impl LojbanParser {
             }
             q6029 = t6032;
         }
-        if q6029 >= 0 {
-            q6029 = self.r_post_clause(s, q6029);
-        }
+        step!(q6029 = self.r_post_clause(s, q6029));
         if q6029 < 0 {
             self.ast_restore(sv6030);
         }
@@ -10064,22 +8735,14 @@ impl LojbanParser {
         let mut q6043: i32 = q6040;
         let sv6044 = self.ast_checkpoint();
         q6043 = self.not_ahead(s, q6043, Self::r_ZEI);
-        if q6043 >= 0 {
-            q6043 = self.not_ahead(s, q6043, Self::r_BU);
-        }
-        if q6043 >= 0 {
-            q6043 = self.r_any_word(s, q6043);
-        }
+        step!(q6043 = self.not_ahead(s, q6043, Self::r_BU));
+        step!(q6043 = self.r_any_word(s, q6043));
         if q6043 < 0 {
             self.ast_restore(sv6044);
         }
         q6040 = q6043;
-        if q6040 >= 0 {
-            q6040 = optional!(self, s, q6040, r_zei_tail);
-        }
-        if q6040 >= 0 {
-            q6040 = self.r_bu_tail(s, q6040);
-        }
+        step!(q6040 = optional!(self, s, q6040, r_zei_tail));
+        step!(q6040 = self.r_bu_tail(s, q6040));
         if q6040 < 0 {
             self.ast_restore(sv6041);
         }
@@ -10185,12 +8848,8 @@ impl LojbanParser {
         let mut q6155: i32 = pos;
         let sv6156 = self.ast_checkpoint();
         q6155 = self.r_pre_clause(s, q6155);
-        if q6155 >= 0 {
-            q6155 = self.r_FUhE(s, q6155);
-        }
-        if q6155 >= 0 {
-            q6155 = optional!(self, s, q6155, r_spaces);
-        }
+        step!(q6155 = self.r_FUhE(s, q6155));
+        step!(q6155 = optional!(self, s, q6155, r_spaces));
         if q6155 < 0 {
             self.ast_restore(sv6156);
         }
@@ -10337,12 +8996,8 @@ impl LojbanParser {
         let mut q6314: i32 = pos;
         let sv6315 = self.ast_checkpoint();
         q6314 = self.r_pre_clause(s, q6314);
-        if q6314 >= 0 {
-            q6314 = self.r_LOhU(s, q6314);
-        }
-        if q6314 >= 0 {
-            q6314 = optional!(self, s, q6314, r_spaces);
-        }
+        step!(q6314 = self.r_LOhU(s, q6314));
+        step!(q6314 = optional!(self, s, q6314, r_spaces));
         if q6314 >= 0 {
             let mut r6324: i32 = q6314;
             let sa6328 = self.ast_checkpoint();
@@ -10352,9 +9007,7 @@ impl LojbanParser {
                 let mut q6329: i32 = r6324;
                 let sv6330 = self.ast_checkpoint();
                 q6329 = self.not_ahead(s, q6329, Self::r_LEhU);
-                if q6329 >= 0 {
-                    q6329 = self.r_any_word(s, q6329);
-                }
+                step!(q6329 = self.r_any_word(s, q6329));
                 if q6329 < 0 {
                     self.ast_restore(sv6330);
                 }
@@ -10368,12 +9021,8 @@ impl LojbanParser {
             }
             q6314 = r6324;
         }
-        if q6314 >= 0 {
-            q6314 = self.r_LEhU_clause(s, q6314);
-        }
-        if q6314 >= 0 {
-            q6314 = self.r_post_clause(s, q6314);
-        }
+        step!(q6314 = self.r_LEhU_clause(s, q6314));
+        step!(q6314 = self.r_post_clause(s, q6314));
         if q6314 < 0 {
             self.ast_restore(sv6315);
         }
@@ -10594,18 +9243,10 @@ impl LojbanParser {
             self.ast_restore(sa6585);
         }
         q6578 = if k6582 >= 1 { r6581 } else { -1 };
-        if q6578 >= 0 {
-            q6578 = self.not_ahead(s, q6578, Self::r_h);
-        }
-        if q6578 >= 0 {
-            q6578 = self.not_ahead(s, q6578, Self::r_BU);
-        }
-        if q6578 >= 0 {
-            q6578 = self.and_ahead(s, q6578, Self::r_pause);
-        }
-        if q6578 >= 0 {
-            q6578 = optional!(self, s, q6578, r_initial_spaces);
-        }
+        step!(q6578 = self.not_ahead(s, q6578, Self::r_h));
+        step!(q6578 = self.not_ahead(s, q6578, Self::r_BU));
+        step!(q6578 = self.and_ahead(s, q6578, Self::r_pause));
+        step!(q6578 = optional!(self, s, q6578, r_initial_spaces));
         if q6578 < 0 {
             self.ast_restore(sv6579);
         }
@@ -10662,18 +9303,10 @@ impl LojbanParser {
         let mut q6628: i32 = pos;
         let sv6629 = self.ast_checkpoint();
         q6628 = self.r_pre_clause(s, q6628);
-        if q6628 >= 0 {
-            q6628 = self.r_ZO(s, q6628);
-        }
-        if q6628 >= 0 {
-            q6628 = optional!(self, s, q6628, r_initial_spaces);
-        }
-        if q6628 >= 0 {
-            q6628 = self.r_any_word(s, q6628);
-        }
-        if q6628 >= 0 {
-            q6628 = self.r_post_clause(s, q6628);
-        }
+        step!(q6628 = self.r_ZO(s, q6628));
+        step!(q6628 = optional!(self, s, q6628, r_initial_spaces));
+        step!(q6628 = self.r_any_word(s, q6628));
+        step!(q6628 = self.r_post_clause(s, q6628));
         if q6628 < 0 {
             self.ast_restore(sv6629);
         }
@@ -10707,12 +9340,8 @@ impl LojbanParser {
         let mut q6639: i32 = pos;
         let sv6640 = self.ast_checkpoint();
         q6639 = self.r_pre_clause(s, q6639);
-        if q6639 >= 0 {
-            q6639 = self.r_ZOI(s, q6639);
-        }
-        if q6639 >= 0 {
-            q6639 = optional!(self, s, q6639, r_spaces);
-        }
+        step!(q6639 = self.r_ZOI(s, q6639));
+        step!(q6639 = optional!(self, s, q6639, r_spaces));
         let mut zoi_delim: &[u8] = &[];
         if q6639 >= 0 {
             let (t6648, delim) = self.r_zoi_open(s, q6639);
@@ -10735,12 +9364,8 @@ impl LojbanParser {
             }
             q6639 = r6650;
         }
-        if q6639 >= 0 {
-            q6639 = self.r_zoi_close(s, q6639, zoi_delim);
-        }
-        if q6639 >= 0 {
-            q6639 = self.r_post_clause(s, q6639);
-        }
+        step!(q6639 = self.r_zoi_close(s, q6639, zoi_delim));
+        step!(q6639 = self.r_post_clause(s, q6639));
         if q6639 < 0 {
             self.ast_restore(sv6640);
         }
@@ -11081,12 +9706,8 @@ impl LojbanParser {
         let sv6751 = self.ast_checkpoint();
         let t6752 = self.r_lojban_word(s, q6750);
         q6750 = t6752;
-        if q6750 >= 0 {
-            q6750 = self.r_pause(s, q6750);
-        }
-        if q6750 >= 0 {
-            q6750 = optional!(self, s, q6750, r_spaces);
-        }
+        step!(q6750 = self.r_pause(s, q6750));
+        step!(q6750 = optional!(self, s, q6750, r_spaces));
         if q6750 < 0 {
             self.ast_restore(sv6751);
         }
@@ -11151,12 +9772,8 @@ impl LojbanParser {
             }
             q6759 = if k6767 >= 1 { r6766 } else { -1 };
         }
-        if q6759 >= 0 {
-            q6759 = self.r_pause(s, q6759);
-        }
-        if q6759 >= 0 {
-            q6759 = optional!(self, s, q6759, r_spaces);
-        }
+        step!(q6759 = self.r_pause(s, q6759));
+        step!(q6759 = optional!(self, s, q6759, r_spaces));
         if q6759 < 0 {
             self.ast_restore(sv6760);
         }
@@ -11179,12 +9796,8 @@ impl LojbanParser {
         let sv6785 = self.ast_checkpoint();
         let t6786 = self.r_lojban_word(s, q6784);
         q6784 = t6786;
-        if q6784 >= 0 {
-            q6784 = self.r_pause(s, q6784);
-        }
-        if q6784 >= 0 {
-            q6784 = optional!(self, s, q6784, r_spaces);
-        }
+        step!(q6784 = self.r_pause(s, q6784));
+        step!(q6784 = optional!(self, s, q6784, r_spaces));
         if q6784 < 0 {
             self.ast_restore(sv6785);
         }
@@ -11371,9 +9984,7 @@ impl LojbanParser {
         let mut q7712: i32 = pos;
         let sv7713 = self.ast_checkpoint();
         q7712 = self.r_Y_clause(s, q7712);
-        if q7712 >= 0 {
-            q7712 = self.r_BU_clause(s, q7712);
-        }
+        step!(q7712 = self.r_BU_clause(s, q7712));
         if q7712 < 0 {
             self.ast_restore(sv7713);
         }
