@@ -1,0 +1,31 @@
+name: External parser benchmark (pilot)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/external_bench/**'
+      - '.github/workflows/external-benchmark.yml'
+permissions:
+  contents: read
+jobs:
+  native-ast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Test comparison harness
+        run: python3 scripts/external_bench/test_run.py
+      - name: Install pinned toolchain
+        run: rustup toolchain install 1.100.0 --profile minimal
+      - name: Build and measure three pinned parsers
+        run: python3 scripts/external_bench/run.py --output "$RUNNER_TEMP/external-bench"
+      - name: Upload raw results and generated report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: external-parser-benchmark
+          path: ${{ runner.temp }}/external-bench/
+          if-no-files-found: warn
