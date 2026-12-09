@@ -19,6 +19,7 @@
 保守的なので「示せない」は反例を意味しない。示せない呼び出し箇所があれば一覧を出して失敗する。
 """
 import argparse
+import pathlib
 import re
 import sys
 
@@ -83,7 +84,11 @@ def call_args(text, i):
         else:
             cur += c
         i += 1
+    if depth != 0:
+        raise ValueError(f"unterminated or multiline rule call: {text!r}")
     args.append(cur.strip())
+    if any(not arg for arg in args):
+        raise ValueError(f"missing or unsupported rule argument: {text!r}")
     return args
 
 
@@ -193,8 +198,6 @@ class Analyzer:
 
     def check_calls_in(self, expr, facts, ctx):
         """式中の呼び出しを、&& / || の短絡評価を考慮して検査する。"""
-        if facts is None:
-            return
         ands = split_top(expr, "&&")
         if len(ands) > 1:
             f = facts
@@ -226,10 +229,15 @@ class Analyzer:
             found.append((m.group(2), [m.group(1)]))
         for callee, args in found:
             if callee not in self.functions:
-                continue
+                raise ValueError(f"{path}:{lineno}: unknown rule {callee}")
             params = self.params.get(callee, [])
+            if len(args) != len(params) or not any(params):
+                raise ValueError(
+                    f"{path}:{lineno}: unsupported arity or missing position for "
+                    f"{callee}: {args!r}, expected {params!r}"
+                )
             for k, name in enumerate(params):
-                if name is None or k >= len(args):
+                if name is None:
                     continue
                 self.calls.append(
                     (caller, (callee, name), args[k].strip(), self.nonneg(args[k], facts), path, lineno)
@@ -247,9 +255,10 @@ class Analyzer:
         return frozenset(out)
 
     def stmt(self, line, facts, ctx, loops):
-        if facts is None:
-            return None
         s = strip_comment(line).strip()
+        if facts is None:
+            self.record_calls(s, facts, ctx)
+            return None
         if not s:
             return facts
         m = re.fullmatch(r"seq_start!\(self, (\w+) = (\w+), \w+\);", s)
@@ -401,7 +410,7 @@ class Analyzer:
 def load_functions(overrides=None):
     funcs = {}
     for path in SOURCES:
-        text = (overrides or {}).get(path) or open(path, encoding="utf-8").read()
+        text = source_text(path, overrides)
         src = text.split("\n")
         i = 0
         depth_before = 0
@@ -441,8 +450,116 @@ def load_functions(overrides=None):
     return funcs
 
 
+# The transfer functions below model only these exact macro/helper definitions.
+# Changes require explicit re-analysis, not automatic acceptance of new semantics.
+PINNED_MACROS = ["step","seq_start","optional","restore_if_failed","memo_lookup","memo_lookup_pure"]
+PINNED_HELPERS = ["repeat","lookahead","and_ahead","not_ahead"]
+PINNED_DEFINITIONS = {
+    "step": "macro_rules! step { ($q:ident = $e:expr) => { if $q >= 0 { $q = $e; } }; }",
+    "seq_start": "macro_rules! seq_start { ($self:ident, $q:ident = $pos:expr, $mark:ident) => { let mut $q: i32 = $pos; let $mark = $self.ast_checkpoint(); }; }",
+    "optional": "macro_rules! optional { ($self:ident, $s:ident, $pos:expr, $rule:ident) => {{ let start = $pos; let mark = $self.ast_checkpoint(); let next = $self.$rule($s, start); if next < 0 { $self.ast_restore(mark); } if next >= 0 { next } else { start } }}; }",
+    "restore_if_failed": "macro_rules! restore_if_failed { ($self:ident, $pos:expr, $mark:expr) => { if $pos < 0 { $self.ast_restore($mark); } }; }",
+    "memo_lookup": "macro_rules! memo_lookup { ($self:ident, $pos:expr, $rule:expr) => {{ let idx = Self::memo_idx($pos, $rule); let key = $self.memo_key($pos, $rule); if let Some(v) = $self.memo_get(idx, key) { return v; } (idx, key) }}; }",
+    "memo_lookup_pure": "macro_rules! memo_lookup_pure { ($self:ident, $pos:expr, $rule:expr) => {{ let idx = Self::memo_idx($pos, $rule); let key = $self.memo_key($pos, $rule); if let Some(v) = $self.memo_get_pure(idx, key) { return v; } (idx, key) }}; }",
+    "repeat": "pub(crate) fn repeat( &mut self, s: &[u8], mut pos: i32, e: impl Fn(&mut Self, &[u8], i32) -> i32, ) -> (i32, i32) { let mut count = 0; loop { let mark = self.ast_checkpoint(); let next = e(self, s, pos); if next < 0 || next == pos { self.ast_restore(mark); return (pos, count); } pos = next; count += 1; } }",
+    "lookahead": "fn lookahead(&mut self, s: &[u8], pos: i32, e: impl Fn(&mut Self, &[u8], i32) -> i32) -> i32 { let mark = self.ast_checkpoint(); let mode = self.ast_mode; self.ast_mode = false; let end = e(self, s, pos); self.ast_mode = mode; self.ast_restore(mark); end }",
+    "and_ahead": "pub(crate) fn and_ahead( &mut self, s: &[u8], pos: i32, e: impl Fn(&mut Self, &[u8], i32) -> i32, ) -> i32 { if self.lookahead(s, pos, e) >= 0 { pos } else { -1 } }",
+    "not_ahead": "pub(crate) fn not_ahead( &mut self, s: &[u8], pos: i32, e: impl Fn(&mut Self, &[u8], i32) -> i32, ) -> i32 { if self.lookahead(s, pos, e) < 0 { pos } else { -1 } }"
+}
+
+TEST_ONLY = {
+    "src/tests.rs", "src/prop_tests.rs", "src/invariant_tests.rs",
+    "src/rule_contract_tests.rs", "src/kani_proofs.rs",
+}
+
+
+def source_text(path, overrides):
+    if overrides is not None and path in overrides:
+        return overrides[path]
+    return pathlib.Path(path).read_text(encoding="utf-8")
+
+
+def definition(text, pattern):
+    lines = text.splitlines()
+    starts = [i for i, line in enumerate(lines) if re.match(pattern, line)]
+    if len(starts) != 1:
+        raise ValueError(f"modeled definition missing or duplicated: {pattern}")
+    depth = 0
+    started = False
+    body = []
+    for line in lines[starts[0]:]:
+        line = strip_comment(line)
+        body.append(line)
+        depth += line.count("{") - line.count("}")
+        started |= "{" in line
+        if started and depth == 0:
+            return " ".join(" ".join(body).split())
+    raise ValueError(f"unterminated modeled definition: {pattern}")
+
+
+def independent_inventory(overrides, funcs):
+    """Lexical cross-check of the strict generated-code subset.
+
+    Any rule reference outside a recognized one-line direct call, callback,
+    optional macro or function definition is unsupported, not a proof success.
+    This is not a general Rust parser or a proof of parser semantics.
+    """
+    paths = sorted(
+        p.as_posix() for p in pathlib.Path("src").rglob("*.rs")
+        if p.as_posix() not in TEST_ONLY
+    )
+    sources = {path: source_text(path, overrides) for path in paths}
+    for name in PINNED_MACROS:
+        pattern = rf"^\s*macro_rules!\s+{name}\s*\{{"
+        occurrences = [path for path, text in sources.items()
+                       for line in text.splitlines() if re.match(pattern, line)]
+        if occurrences != ["src/grammar.rs"] or definition(sources["src/grammar.rs"], pattern) != PINNED_DEFINITIONS[name]:
+            raise ValueError(f"unverified modeled macro: {name}")
+    for name in PINNED_HELPERS:
+        pattern = rf"^\s*(?:pub\(crate\)\s+)?fn\s+{name}\s*\("
+        occurrences = [path for path, text in sources.items()
+                       for line in text.splitlines() if re.match(pattern, line)]
+        if occurrences != ["src/lib.rs"] or definition(sources["src/lib.rs"], pattern) != PINNED_DEFINITIONS[name]:
+            raise ValueError(f"unverified modeled helper: {name}")
+
+    refs = set()
+    for path, text in sources.items():
+        for lineno, raw in enumerate(text.splitlines(), 1):
+            if raw.lstrip().startswith("//"):
+                continue
+            line = strip_comment(raw)
+            if "//" in raw and re.search(r"\br_\w+\b", raw[len(line):]) and re.search(r"""["']""", line):
+                raise ValueError(f"{path}:{lineno}: ambiguous comment/string in rule reference")
+            for m in re.finditer(r"\br_\w+\b", line):
+                name = m.group()
+                before, after = line[:m.start()], line[m.end():]
+                if name not in funcs or path not in SOURCES:
+                    raise ValueError(f"{path}:{lineno}: rule outside analyzed sources: {name}")
+                if re.search(r"\bfn\s+$", before):
+                    parsed = FN_RE.match(line)
+                    if not parsed or parsed.group(1) != name:
+                        raise ValueError(f"{path}:{lineno}: unsupported rule definition: {name}")
+                    continue
+                direct = re.search(r"(?:self\.|Self::)$", before) and after.startswith("(")
+                callback = re.search(r"self\.(?:repeat|not_ahead|and_ahead)\(s, \w+, Self::$", before) and after.startswith(")")
+                optional = re.search(r"optional!\(self, s, \w+, $", before) and after.startswith(")")
+                if not (direct or callback or optional):
+                    raise ValueError(f"{path}:{lineno}: unrecognized rule reference: {name}")
+                if direct:
+                    call_args(line, m.end() + 1)  # disallow incomplete/multiline invocation
+                macros = re.findall(r"\b(\w+)!\s*[(\[{]", line)
+                if any(macro not in ("step", "optional") for macro in macros):
+                    raise ValueError(f"{path}:{lineno}: unrecognized macro enclosing {name}")
+                key = (path, lineno, name)
+                if key in refs:
+                    raise ValueError(f"{path}:{lineno}: multiple references to {name} on one line")
+                refs.add(key)
+    return refs
+
+
 def analyse(overrides=None):
     funcs = load_functions(overrides)
+    refs = independent_inventory(overrides, funcs)
     names = set(funcs)
     params = {n: funcs[n][0][3] for n in names}
     nonneg = {(n, v): True for n in names for v in params[n] if v}
@@ -458,6 +575,9 @@ def analyse(overrides=None):
                 changed = True
         if not changed:
             break
+    observed = {(path, line, callee[0]) for _, callee, _, _, path, line in an.calls}
+    if refs != observed:
+        raise ValueError(f"call-site inventory mismatch: missing={sorted(refs - observed)}, extra={sorted(observed - refs)}")
     return funcs, names, nonneg, an
 
 
@@ -472,6 +592,17 @@ MUTANTS = [
      "let p1 = pos + 1;", "let p1 = self.r_consonant(s, pos);"),
     ("pass the alternative result instead of the sequence position", "src/grammar.rs",
      "let a4371 = self.r_gismu(s, pos);", "let a4371 = self.r_gismu(s, self.r_lujvo(s, pos));"),
+    ("reject multiline unchecked call", "src/grammar.rs",
+     "step!(q{n} = self.r_falling_diphthong(s, q{n}));",
+     "q{n} = self.r_falling_diphthong(\n s,\n -1,\n );"),
+    ("reject missing position", "src/grammar.rs",
+     "step!(q{n} = self.r_falling_diphthong(s, q{n}));",
+     "q{n} = self.r_falling_diphthong(s);"),
+    ("reject unrecognized indirect reference", "src/grammar.rs",
+     "step!(q{n} = self.r_falling_diphthong(s, q{n}));",
+     "let f = Self::r_falling_diphthong; q{n} = f(self, s, -1);"),
+    ("reject changed step macro definition", "src/grammar.rs",
+     "        if $q >= 0 {\n            $q = $e;\n        }", "        $q = $e;"),
 ]
 
 
@@ -489,8 +620,12 @@ def self_test(partial):
         if text.count(before) < 1:
             print(f"self-test anchor missing: {desc}")
             return False
-        _, _, nonneg, _ = analyse({path: text.replace(before, after, 1)})
-        caught = any(not nonneg.get((p, "pos"), False) for p in partial)
+        try:
+            _, _, nonneg, _ = analyse({path: text.replace(before, after, 1)})
+            caught = any(not nonneg.get((p, "pos"), False) for p in partial)
+        except ValueError as exc:
+            print(f"  rejected unsupported mutation: {exc}")
+            caught = True
         print(f"  mutant {'caught' if caught else 'SURVIVED'}: {desc}")
         ok &= caught
     return ok
@@ -503,9 +638,15 @@ def main():
     ap.add_argument("--self-test", action="store_true", help="ガードを外す変異をすべて検出することを確認する")
     args = ap.parse_args()
 
-    funcs, names, nonneg, an = analyse()
-
     partial = [p for p in args.partial.split(",") if p]
+    if not partial or len(set(partial)) != len(partial):
+        print("provide a nonempty unique partial rule inventory", file=sys.stderr)
+        return 2
+    try:
+        funcs, names, nonneg, an = analyse()
+    except ValueError as exc:
+        print(f"UNSUPPORTED: {exc}", file=sys.stderr)
+        return 2
     missing = [p for p in partial if p not in names]
     if missing:
         print("unknown functions:", missing)
@@ -514,6 +655,7 @@ def main():
     unproven = [c for c in calls_to_partial if not c[3]]
     unproven_callees = sorted({p for p in partial if not nonneg.get((p, "pos"), False)})
     print(f"functions analysed: {len(names)}; position arguments checked: {len(an.calls)}")
+    print(f"independently reconciled call sites: {len({(c[4], c[5], c[1][0]) for c in an.calls})}")
     print(f"call sites of the {len(partial)} partial functions: {len(calls_to_partial)}; unproven: {len(unproven)}")
     proven = sum(1 for k, v in nonneg.items() if v)
     print(f"i32 position parameters proven never negative: {proven} of {len(nonneg)}")

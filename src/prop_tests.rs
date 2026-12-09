@@ -238,13 +238,17 @@ fn forall<P: FnMut(&[u8]) -> Result<(), Failure>>(
                                     final_err.detail
                                 ));
                             }
-                            _ => report.push_str("\nreduction discarded: final replay did not match"),
+                            _ => {
+                                report.push_str("\nreduction discarded: final replay did not match")
+                            }
                         }
                     } else {
                         report.push_str("\nno reduction: replay budget exhausted");
                     }
                 }
-                Replay::NoBudget => report.push_str("no reduction: original not rechecked (budget)"),
+                Replay::NoBudget => {
+                    report.push_str("no reduction: original not rechecked (budget)")
+                }
                 _ => report.push_str("no reduction: original failure did not reproduce"),
             }
             panic!(
@@ -1174,7 +1178,11 @@ fn prop_recursion_limit_is_all_or_nothing() {
                 limited.set_recursion_limit(limit as usize);
                 for ast in [false, true] {
                     let got = run(&mut limited, s, StartRule::LojbanText, ast);
-                    ensure_key!(limited.recursion_depth == 0, format!("{ast}"), "depth not restored");
+                    ensure_key!(
+                        limited.recursion_depth == 0,
+                        format!("{ast}"),
+                        "depth not restored"
+                    );
                     let want = run(&mut unlimited, s, StartRule::LojbanText, ast);
                     match got.limit {
                         // 上限到達は解析全体を -1 とし、AST を公開しない

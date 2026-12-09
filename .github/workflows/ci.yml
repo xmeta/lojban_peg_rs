@@ -144,3 +144,27 @@ jobs:
       - name: Verify sources restored
         if: always()
         run: git diff --exit-code
+  debug-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Ordinary debug test entry point
+        run: cargo +stable test --locked
+  kani:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Install pinned Kani verifier
+        run: cargo +stable install kani-verifier --version 0.68.0 --locked
+      - name: Set up Kani
+        run: env -u RUSTUP_TOOLCHAIN cargo kani setup
+      - name: Verify all Kani harnesses
+        run: env -u RUSTUP_TOOLCHAIN cargo kani

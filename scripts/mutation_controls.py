@@ -115,7 +115,7 @@ def run(args):
 
 
 def build():
-    result = run(["cargo", "test", "--release", "--lib", "--no-run", "--message-format=json"])
+    result = run(["cargo", "test", "--release", "--locked", "--lib", "--no-run", "--message-format=json"])
     if result.returncode != 0:
         raise RuntimeError(f"BUILD-ERROR: {result.stdout}\n{result.stderr}")
     executables = set()
