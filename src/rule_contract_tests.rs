@@ -684,3 +684,48 @@ fn contract_checker_detects_a_broken_rule() {
     let _ = std::panic::take_hook();
     assert!(f.iter().any(|m| m.starts_with("panic: panics(")));
 }
+
+/// INV-15〜17 の有界全数検証：30 記号（小文字 26・`'`・`.`・`,`・空白）からなる長さ
+/// `LOJBAN_EXHAUSTIVE_LEN`（既定 3）以下の全入力 × 全規則 × 全位置 × 通常/AST。
+/// 時間がかかるので通常は実行しない（`cargo test --release -- --ignored exhaustive`）。
+#[test]
+#[ignore]
+fn exhaustive_contract_on_all_short_inputs() {
+    let max_len: usize = std::env::var("LOJBAN_EXHAUSTIVE_LEN")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(3);
+    const ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz'., ";
+    std::panic::set_hook(Box::new(|_| {}));
+    let (count, failures) = on_big_stack(move || {
+        let mut failures = Vec::new();
+        let mut count = 0usize;
+        let mut text = Vec::new();
+        for len in 0..=max_len {
+            let total = ALPHABET.len().pow(len as u32);
+            for mut n in 0..total {
+                text.clear();
+                for _ in 0..len {
+                    text.push(ALPHABET[n % ALPHABET.len()]);
+                    n /= ALPHABET.len();
+                }
+                count += 1;
+                let f = run_contract(RULES, &[&text]);
+                if !f.is_empty() {
+                    failures.extend(f);
+                    if failures.len() > 20 {
+                        return (count, failures);
+                    }
+                }
+            }
+        }
+        (count, failures)
+    });
+    let _ = std::panic::take_hook();
+    eprintln!("checked {count} inputs");
+    assert!(
+        failures.is_empty(),
+        "{:#?}",
+        &failures[..failures.len().min(10)]
+    );
+}
