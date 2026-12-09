@@ -4,7 +4,7 @@
 
 #![allow(non_snake_case, unused_variables, unused_mut, unused_assignments)]
 
-use crate::tables::{first::*, has_2_vowels_in_word, mask128_has, selmao::*};
+use crate::tables::{at, first::*, has_2_vowels_in_word, mask128_has, selmao::*};
 use crate::LojbanParser;
 
 /// PEG の連接の 1 要素：直前までが成功していれば次の要素を評価する。
@@ -5495,7 +5495,7 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 219);
         let mut res: i32 = -1;
         seq_start!(self, q4768 = pos, sv4769);
-        let t4770: i32 = if (q4768 as usize) < s.len() && (s[q4768 as usize] | 32) == 114 {
+        let t4770: i32 = if (q4768 as usize) < s.len() && (at(s, q4768 as usize) | 32) == 114 {
             q4768 + 1
         } else {
             -1
@@ -5505,7 +5505,7 @@ impl LojbanParser {
             let sv4773 = self.ast_checkpoint();
             let sm4774 = self.ast_mode;
             self.ast_mode = false;
-            let l4772: i32 = if (q4768 as usize) < s.len() && (s[q4768 as usize] | 32) == 114 {
+            let l4772: i32 = if (q4768 as usize) < s.len() && (at(s, q4768 as usize) | 32) == 114 {
                 q4768 + 1
             } else {
                 -1
@@ -5519,7 +5519,7 @@ impl LojbanParser {
         res = q4768;
         if res < 0 {
             seq_start!(self, q4781 = pos, sv4782);
-            let t4783: i32 = if (q4781 as usize) < s.len() && (s[q4781 as usize] | 32) == 110 {
+            let t4783: i32 = if (q4781 as usize) < s.len() && (at(s, q4781 as usize) | 32) == 110 {
                 q4781 + 1
             } else {
                 -1
@@ -5529,11 +5529,12 @@ impl LojbanParser {
                 let sv4786 = self.ast_checkpoint();
                 let sm4787 = self.ast_mode;
                 self.ast_mode = false;
-                let l4785: i32 = if (q4781 as usize) < s.len() && (s[q4781 as usize] | 32) == 114 {
-                    q4781 + 1
-                } else {
-                    -1
-                };
+                let l4785: i32 =
+                    if (q4781 as usize) < s.len() && (at(s, q4781 as usize) | 32) == 114 {
+                        q4781 + 1
+                    } else {
+                        -1
+                    };
                 self.ast_mode = sm4787;
                 self.ast_restore(sv4786);
                 q4781 = if l4785 >= 0 { q4781 } else { -1 };
@@ -6843,7 +6844,7 @@ impl LojbanParser {
         restore_if_failed!(self, q6750, sv6751);
         let res = q6750;
         let delim = if res >= 0 {
-            &s[pos as usize..t6752 as usize]
+            s.get(pos as usize..t6752 as usize).unwrap_or_default()
         } else {
             &[]
         };
@@ -6925,7 +6926,10 @@ impl LojbanParser {
         let res = q6784;
         if res >= 0
             && !delim.is_empty()
-            && Self::zoi_delimiters_equal(delim, &s[pos as usize..t6786 as usize])
+            && Self::zoi_delimiters_equal(
+                delim,
+                s.get(pos as usize..t6786 as usize).unwrap_or_default(),
+            )
         {
             return res;
         }

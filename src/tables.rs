@@ -11,6 +11,31 @@ pub(crate) const F_STRESSED: u8 = 0x80;
 
 include!("phonology_generated.rs");
 
+/// 入力の `i` バイト目。範囲外は 0（どの字句クラスにも属さないバイト）。
+/// 範囲内では `s[i]` と同じ値を返し、範囲外でもパニックしない。
+#[inline(always)]
+pub(crate) fn at(s: &[u8], i: usize) -> u8 {
+    match s.get(i) {
+        Some(&b) => b,
+        None => 0,
+    }
+}
+
+/// 子音対の表（32 行）の `b & 31` 行。添字は常に範囲内。
+#[inline(always)]
+pub(crate) fn pair_mask(table: &[u32; 32], b: u8) -> u32 {
+    table.get(usize::from(b & 31)).copied().unwrap_or(0)
+}
+
+/// バイト `b` の字句フラグ。`CHAR_FLAGS` は 256 要素なので常に範囲内。
+#[inline(always)]
+pub(crate) fn cf(b: u8) -> u8 {
+    match CHAR_FLAGS.get(b as usize) {
+        Some(&f) => f,
+        None => 0,
+    }
+}
+
 /// 全 121 selma'o（597語）の最小フラット Trie ノード（16バイト境界）。
 #[derive(Clone, Copy)]
 #[repr(C)]
@@ -47,10 +72,10 @@ pub(crate) const fn is_fd_pair(c0: u8, c1: u8) -> bool {
 
 /// 全二重母音判定。
 #[inline(always)]
-pub(crate) const fn is_d_pair(c0: u8, c1: u8) -> bool {
+pub(crate) fn is_d_pair(c0: u8, c1: u8) -> bool {
     let a = c0 | 32;
     let b = c1 | 32;
-    let b_is_v = (CHAR_FLAGS[b as usize] & F_VOWEL) != 0;
+    let b_is_v = (cf(b) & F_VOWEL) != 0;
     ((a == b'i' || a == b'u') && b_is_v)
         || (b == b'i' && (a == b'a' || a == b'e' || a == b'o'))
         || (a == b'a' && b == b'u')
@@ -73,7 +98,7 @@ pub(crate) fn eval_vy_run(
 ) -> (bool, bool, bool, bool, i32, bool) {
     let len = s.len();
     let mut end = pos;
-    while end < len && (CHAR_FLAGS[s[end] as usize] & F_VY) != 0 {
+    while end < len && (cf(at(s, end)) & F_VY) != 0 {
         audit.count(1);
         end += 1;
     }
@@ -92,10 +117,10 @@ pub(crate) fn eval_vy_run(
     while q > pos {
         audit.count(1);
         q -= 1;
-        let b0 = s[q];
+        let b0 = at(s, q);
         let c0 = b0 | 32;
         let has_next = q + 1 < end;
-        let b1 = if has_next { s[q + 1] } else { 0 };
+        let b1 = if has_next { at(s, q + 1) } else { 0 };
         cur_y = c0 == b'y' && (y1 || !n1);
         cur_v = c0 != b'y' && !n1;
         cur_fd = has_next && is_fd_pair(b0, b1) && !n2 && !g2;
@@ -128,16 +153,16 @@ pub(crate) fn could_start_indicator(s: &[u8], pos: i32) -> bool {
     if p >= len {
         return false;
     }
-    let b0 = s[p];
-    let f0 = CHAR_FLAGS[b0 as usize];
+    let b0 = at(s, p);
+    let f0 = cf(b0);
     if (f0 & F_VOWEL) != 0 {
         return true;
     }
     if (f0 & F_CONS) == 0 || p + 1 >= len {
         return false;
     }
-    let b1 = s[p + 1];
-    if (CHAR_FLAGS[b1 as usize] & F_VOWEL) == 0 {
+    let b1 = at(s, p + 1);
+    if (cf(b1) & F_VOWEL) == 0 {
         return false;
     }
     let c0 = b0 | 32;
@@ -148,8 +173,8 @@ pub(crate) fn could_start_indicator(s: &[u8], pos: i32) -> bool {
     if p + 2 >= len {
         return false;
     }
-    let b2 = s[p + 2];
-    if b2 == b',' || (CHAR_FLAGS[b2 as usize] & F_H) != 0 {
+    let b2 = at(s, p + 2);
+    if b2 == b',' || (cf(b2) & F_H) != 0 {
         return true;
     }
     let c2 = b2 | 32;
@@ -170,7 +195,7 @@ pub(crate) fn has_2_vowels_in_word(s: &[u8], pos: i32) -> bool {
     let len = s.len();
     let mut v = 0u32;
     while p < len {
-        let f = CHAR_FLAGS[s[p] as usize];
+        let f = cf(at(s, p));
         if (f & F_SPACE) != 0 {
             break;
         }

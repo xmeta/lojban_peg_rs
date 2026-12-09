@@ -3,8 +3,8 @@
 #![allow(non_snake_case)]
 
 use crate::tables::{
-    could_start_indicator, has_2_vowels_in_word, is_d_pair, is_fd_pair, is_sibilant_byte,
-    selmao::*, CHAR_FLAGS, FORBIDDEN_PAIR_MASK, F_CONS, F_H, F_SPACE, F_STRESSED, F_SYLLABIC,
+    at, cf, could_start_indicator, has_2_vowels_in_word, is_d_pair, is_fd_pair, is_sibilant_byte,
+    pair_mask, selmao::*, FORBIDDEN_PAIR_MASK, F_CONS, F_H, F_SPACE, F_STRESSED, F_SYLLABIC,
     F_VOWEL, F_VY, INITIAL_PAIR_MASK, TRIE_NODES, TRIE_ROOT, TRIE_SYM,
 };
 use crate::LojbanParser;
@@ -15,8 +15,15 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn classify_selmao(&mut self, s: &[u8], pos: i32) -> (u8, i32) {
         let t = pos as usize & (crate::TOK_SLOTS - 1);
-        if self.tok_gen[t] == self.gen && self.tok_pos[t] == pos {
-            return (self.tok_selmao[t], self.tok_end[t]);
+        if let (Some(&g), Some(&tp), Some(&sid), Some(&end)) = (
+            self.tok_gen.get(t),
+            self.tok_pos.get(t),
+            self.tok_selmao.get(t),
+            self.tok_end.get(t),
+        ) {
+            if g == self.gen && tp == pos {
+                return (sid, end);
+            }
         }
         self.classify_selmao_slow(s, pos)
     }
@@ -26,15 +33,13 @@ impl LojbanParser {
         let p = pos as usize;
         let len = s.len();
         if p >= len {
-            let t = p & (crate::TOK_SLOTS - 1);
-            self.tok_gen[t] = self.gen;
-            self.tok_pos[t] = pos;
-            self.tok_selmao[t] = 0;
-            self.tok_end[t] = -1;
+            self.tok_store(pos, 0, -1);
             return (0, -1);
         }
-        let b0 = s[p];
-        let mut node = TRIE_ROOT[b0 as usize] as usize;
+        let b0 = at(s, p);
+        let mut node = TRIE_ROOT
+            .get(usize::from(b0))
+            .map_or(0, |&n| usize::from(n));
         let mut res_sid: u8 = 0;
         let mut res_end: i32 = -1;
 
@@ -48,11 +53,12 @@ impl LojbanParser {
                 // 同一開始位置の候補を短い順に積み、最長候補から順に post_word + cmavo を検証する
                 let mut cands = [(0u8, 0i32); 8];
                 let mut ncand = 0usize;
-                loop {
-                    let tn = TRIE_NODES[node];
+                while let Some(&tn) = TRIE_NODES.get(node) {
                     if tn.selmao != 0 {
-                        cands[ncand] = (tn.selmao, cur);
-                        ncand += 1;
+                        if let Some(slot) = cands.get_mut(ncand) {
+                            *slot = (tn.selmao, cur);
+                            ncand += 1;
+                        }
                     }
                     if tn.has_child == 0 {
                         break;
@@ -61,11 +67,13 @@ impl LojbanParser {
                     if cp >= len {
                         break;
                     }
-                    let sym = TRIE_SYM[s[cp] as usize] as usize;
+                    let sym = TRIE_SYM
+                        .get(usize::from(at(s, cp)))
+                        .map_or(7, |&x| usize::from(x));
                     if sym >= 7 {
                         break;
                     }
-                    let nxt = tn.next[sym] as usize;
+                    let nxt = tn.next.get(sym).map_or(0, |&x| usize::from(x));
                     if nxt == 0 {
                         break;
                     }
@@ -92,20 +100,24 @@ impl LojbanParser {
                     let mut k = ncand;
                     while k > 0 {
                         k -= 1;
-                        let (sid, end) = cands[k];
+                        let Some(&(sid, end)) = cands.get(k) else {
+                            continue;
+                        };
                         // PEG: &cmavo (long / short) &post_word commits to
                         // the first matching spelling, even if the boundary
                         // subsequently fails. The generator verifies that
                         // same-class strict prefixes occur longest first.
                         // Other classes remain independent candidates.
-                        if cands[k + 1..ncand]
+                        if cands
+                            .get(k + 1..ncand)
+                            .unwrap_or_default()
                             .iter()
                             .any(|&(long_sid, _)| long_sid == sid)
                         {
                             continue;
                         }
                         let eu = end as usize;
-                        if eu == len || (CHAR_FLAGS[s[eu] as usize] & F_SPACE) != 0 {
+                        if eu == len || (cf(at(s, eu)) & F_SPACE) != 0 {
                             res_sid = sid;
                             res_end = end;
                             break;
@@ -131,10 +143,10 @@ impl LojbanParser {
         if res_sid == 0
             && (b0 | 32) == b'b'
             && p + 4 < len
-            && (s[p + 1] | 32) == b'r'
-            && (s[p + 2] | 32) == b'o'
-            && (s[p + 3] | 32) == b'd'
-            && (CHAR_FLAGS[s[p + 4] as usize] & F_VOWEL) != 0
+            && (at(s, p + 1) | 32) == b'r'
+            && (at(s, p + 2) | 32) == b'o'
+            && (at(s, p + 3) | 32) == b'd'
+            && (cf(at(s, p + 4)) & F_VOWEL) != 0
         {
             let end = pos + 5;
             let saved_ast = self.ast_mode;
@@ -147,12 +159,25 @@ impl LojbanParser {
             }
         }
 
-        let t = p & (crate::TOK_SLOTS - 1);
-        self.tok_gen[t] = self.gen;
-        self.tok_pos[t] = pos;
-        self.tok_selmao[t] = res_sid;
-        self.tok_end[t] = res_end;
+        self.tok_store(pos, res_sid, res_end);
         (res_sid, res_end)
+    }
+
+    /// トークン分類キャッシュの `pos` のスロットに結果を書く。
+    #[inline(always)]
+    fn tok_store(&mut self, pos: i32, sid: u8, end: i32) {
+        let t = pos as usize & (crate::TOK_SLOTS - 1);
+        if let (Some(g), Some(tp), Some(ts), Some(te)) = (
+            self.tok_gen.get_mut(t),
+            self.tok_pos.get_mut(t),
+            self.tok_selmao.get_mut(t),
+            self.tok_end.get_mut(t),
+        ) {
+            *g = self.gen;
+            *tp = pos;
+            *ts = sid;
+            *te = end;
+        }
     }
 
     #[inline(always)]
@@ -269,7 +294,7 @@ impl LojbanParser {
             let cur = if n > pos { n } else { pos };
             if cur > self.last_pre && cur > self.last_zei && cur > self.last_bu {
                 let p = cur as usize;
-                if p >= s.len() || ((s[p] | 32) != b'y' && !could_start_indicator(s, cur)) {
+                if p >= s.len() || ((at(s, p) | 32) != b'y' && !could_start_indicator(s, cur)) {
                     if cur > self.max_pos {
                         self.max_pos = cur;
                     }
@@ -293,16 +318,16 @@ impl LojbanParser {
             return -1;
         }
         let mut scan = start;
-        while scan < len && (CHAR_FLAGS[s[scan] as usize] & F_SPACE) == 0 {
+        while scan < len && (cf(at(s, scan)) & F_SPACE) == 0 {
             scan += 1;
         }
         let mut last = scan;
         if scan < len {
-            while last > start && s[last - 1] == b',' {
+            while last > start && at(s, last - 1) == b',' {
                 last -= 1;
             }
         }
-        if last == start || (CHAR_FLAGS[s[last - 1] as usize] & F_CONS) == 0 {
+        if last == start || (cf(at(s, last - 1)) & F_CONS) == 0 {
             return -1;
         }
         if self.r_h(s, pos) >= 0 {
@@ -359,16 +384,16 @@ impl LojbanParser {
         if p + 1 >= len {
             return -1;
         }
-        let c0 = s[p] | 32;
-        if c0 == b'l' && (s[p + 1] | 32) == b'a' {
-            let end = if p + 2 < len && (s[p + 2] | 32) == b'i' {
+        let c0 = at(s, p) | 32;
+        if c0 == b'l' && (at(s, p + 1) | 32) == b'a' {
+            let end = if p + 2 < len && (at(s, p + 2) | 32) == b'i' {
                 pos + 3
             } else {
                 pos + 2
             };
             return if self.r_nucleus(s, end) < 0 { end } else { -1 };
         }
-        if c0 == b'd' && p + 2 < len && (s[p + 1] | 32) == b'o' && (s[p + 2] | 32) == b'i' {
+        if c0 == b'd' && p + 2 < len && (at(s, p + 1) | 32) == b'o' && (at(s, p + 2) | 32) == b'i' {
             return if self.r_nucleus(s, pos + 3) < 0 {
                 pos + 3
             } else {
@@ -392,19 +417,19 @@ impl LojbanParser {
         let p = pos as usize;
         let len = s.len();
         if p + 5 <= len {
-            let b0 = s[p];
-            let f0 = CHAR_FLAGS[b0 as usize];
+            let b0 = at(s, p);
+            let f0 = cf(b0);
             if (f0 & F_CONS) != 0 {
                 // 5文字小文字 + 空白/EOF の高速パス（全実在gismuの99%以上を一撃認識）
-                if p + 5 == len || (CHAR_FLAGS[s[p + 5] as usize] & F_SPACE) != 0 {
-                    let b1 = s[p + 1];
-                    let b2 = s[p + 2];
-                    let b3 = s[p + 3];
-                    let b4 = s[p + 4];
-                    let f1 = CHAR_FLAGS[b1 as usize];
-                    let f2 = CHAR_FLAGS[b2 as usize];
-                    let f3 = CHAR_FLAGS[b3 as usize];
-                    let f4 = CHAR_FLAGS[b4 as usize];
+                if p + 5 == len || (cf(at(s, p + 5)) & F_SPACE) != 0 {
+                    let b1 = at(s, p + 1);
+                    let b2 = at(s, p + 2);
+                    let b3 = at(s, p + 3);
+                    let b4 = at(s, p + 4);
+                    let f1 = cf(b1);
+                    let f2 = cf(b2);
+                    let f3 = cf(b3);
+                    let f4 = cf(b4);
                     // 大文字・カンマが無い純粋5文字小文字の場合に完全厳密判定
                     if ((f0 | f1 | f2 | f3 | f4) & F_STRESSED) == 0
                         && b1 != b','
@@ -416,8 +441,7 @@ impl LojbanParser {
                             // CCVCV
                             if (f1 & F_CONS) != 0
                                 && (f2 & F_VOWEL) != 0
-                                && (INITIAL_PAIR_MASK[(b0 & 31) as usize] & (1u32 << (b1 & 31)))
-                                    != 0
+                                && (pair_mask(&INITIAL_PAIR_MASK, b0) & (1u32 << (b1 & 31))) != 0
                             {
                                 let end = pos + 5;
                                 if end > self.max_pos {
@@ -428,8 +452,7 @@ impl LojbanParser {
                             // CVCCV
                             if (f1 & F_VOWEL) != 0
                                 && (f2 & F_CONS) != 0
-                                && (FORBIDDEN_PAIR_MASK[(b2 & 31) as usize] & (1u32 << (b3 & 31)))
-                                    == 0
+                                && (pair_mask(&FORBIDDEN_PAIR_MASK, b2) & (1u32 << (b3 & 31))) == 0
                             {
                                 let end = pos + 5;
                                 if end > self.max_pos {
@@ -489,7 +512,7 @@ impl LojbanParser {
             return r;
         }
         let p = pos as usize;
-        if p < s.len() && s[p] == b',' {
+        if p < s.len() && at(s, p) == b',' {
             pos + 1
         } else {
             -1
@@ -511,7 +534,7 @@ impl LojbanParser {
             return -1;
         }
         let eu = end as usize;
-        if (eu == s.len() || (CHAR_FLAGS[s[eu] as usize] & F_SPACE) != 0) && (end - pos) < 7 {
+        if (eu == s.len() || (cf(at(s, eu)) & F_SPACE) != 0) && (end - pos) < 7 {
             if end > self.max_pos {
                 self.max_pos = end;
             }
@@ -564,9 +587,7 @@ impl LojbanParser {
                     continue;
                 }
                 // !stressed nucleus / nucleus !cluster
-                if (CHAR_FLAGS[s[cur as usize] as usize] & F_STRESSED) == 0
-                    || self.r_cluster(s, n) < 0
-                {
+                if (cf(at(s, cur as usize)) & F_STRESSED) == 0 || self.r_cluster(s, n) < 0 {
                     return n;
                 }
                 break;
@@ -596,15 +617,15 @@ impl LojbanParser {
         if p >= len {
             return -1;
         }
-        if s[p] == b',' {
+        if at(s, p) == b',' {
             p += 1;
             if p >= len {
                 return -1;
             }
         }
         let pi = p as i32;
-        let b = s[p];
-        if b == b',' || (CHAR_FLAGS[b as usize] & F_H) != 0 {
+        let b = at(s, p);
+        if b == b',' || (cf(b) & F_H) != 0 {
             let r = self.r_h(s, pi);
             if r >= 0 {
                 return r;
@@ -625,8 +646,8 @@ impl LojbanParser {
         if p >= s.len() {
             return -1;
         }
-        let b = s[p];
-        if b != b',' && (CHAR_FLAGS[b as usize] & F_CONS) == 0 {
+        let b = at(s, p);
+        if b != b',' && (cf(b) & F_CONS) == 0 {
             return -1;
         }
         let mut r = self.r_initial_triple(s, pos);
@@ -648,7 +669,7 @@ impl LojbanParser {
             return -1;
         }
         let p = pos as usize;
-        if p + 2 >= s.len() || !is_sibilant_byte(s[p]) {
+        if p + 2 >= s.len() || !is_sibilant_byte(at(s, p)) {
             return -1;
         }
         if self.r_consonant(s, pos) < 0 {
@@ -673,12 +694,12 @@ impl LojbanParser {
         if p + 1 >= s.len() {
             return -1;
         }
-        let b0 = s[p];
-        let b1 = s[p + 1];
-        if (CHAR_FLAGS[b0 as usize] & F_CONS) == 0 || (CHAR_FLAGS[b1 as usize] & F_CONS) == 0 {
+        let b0 = at(s, p);
+        let b1 = at(s, p + 1);
+        if (cf(b0) & F_CONS) == 0 || (cf(b1) & F_CONS) == 0 {
             return -1;
         }
-        if (INITIAL_PAIR_MASK[(b0 & 31) as usize] & (1u32 << (b1 & 31))) == 0 {
+        if (pair_mask(&INITIAL_PAIR_MASK, b0) & (1u32 << (b1 & 31))) == 0 {
             return -1;
         }
         if self.r_consonant(s, pos + 2) < 0 {
@@ -691,14 +712,14 @@ impl LojbanParser {
     pub(crate) fn r_nucleus(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
         let len = s.len();
-        if p >= len || (CHAR_FLAGS[s[p] as usize] & F_VY) == 0 {
+        if p >= len || (cf(at(s, p)) & F_VY) == 0 {
             return -1;
         }
-        if p + 1 >= len || (CHAR_FLAGS[s[p + 1] as usize] & F_VY) == 0 {
+        if p + 1 >= len || (cf(at(s, p + 1)) & F_VY) == 0 {
             return pos + 1;
         }
-        if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
-            return if is_d_pair(s[p], s[p + 1]) {
+        if p + 2 >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
+            return if is_d_pair(at(s, p), at(s, p + 1)) {
                 pos + 2
             } else {
                 -1
@@ -721,14 +742,14 @@ impl LojbanParser {
         if p + 1 >= len {
             return -1;
         }
-        let c0 = s[p] | 32;
+        let c0 = at(s, p) | 32;
         if c0 != b'i' && c0 != b'u' {
             return -1;
         }
-        if (CHAR_FLAGS[s[p + 1] as usize] & F_VY) == 0 {
+        if (cf(at(s, p + 1)) & F_VY) == 0 {
             return -1;
         }
-        if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
+        if p + 2 >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
             return pos + 1;
         }
         if self.vy_cache.eval(s, p).5 {
@@ -744,10 +765,10 @@ impl LojbanParser {
         }
         let p = pos as usize;
         let len = s.len();
-        if p + 1 >= len || !is_fd_pair(s[p], s[p + 1]) {
+        if p + 1 >= len || !is_fd_pair(at(s, p), at(s, p + 1)) {
             return -1;
         }
-        if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
+        if p + 2 >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
             return pos + 2;
         }
         if self.vy_cache.eval(s, p).2 {
@@ -760,13 +781,13 @@ impl LojbanParser {
     pub(crate) fn r_vowel(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
         let len = s.len();
-        if p >= len || (CHAR_FLAGS[s[p] as usize] & F_VOWEL) == 0 {
+        if p >= len || (cf(at(s, p)) & F_VOWEL) == 0 {
             return -1;
         }
-        if p + 1 >= len || (CHAR_FLAGS[s[p + 1] as usize] & F_VY) == 0 {
+        if p + 1 >= len || (cf(at(s, p + 1)) & F_VY) == 0 {
             return pos + 1;
         }
-        if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
+        if p + 2 >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
             return -1;
         }
         if self.vy_cache.eval(s, p).0 {
@@ -780,18 +801,18 @@ impl LojbanParser {
         self.vy_cache.count(1);
         let p = pos as usize;
         let len = s.len();
-        if p >= len || (s[p] | 32) != b'y' {
+        if p >= len || (at(s, p) | 32) != b'y' {
             return -1;
         }
-        if p + 1 >= len || (CHAR_FLAGS[s[p + 1] as usize] & F_VY) == 0 {
+        if p + 1 >= len || (cf(at(s, p + 1)) & F_VY) == 0 {
             return pos + 1;
         }
         // A following y always satisfies !(!y nucleus): if that y
         // fails, its nucleus must fail too. No suffix DP is needed.
-        if (s[p + 1] | 32) == b'y' {
+        if (at(s, p + 1) | 32) == b'y' {
             return pos + 1;
         }
-        if p + 2 >= len || (CHAR_FLAGS[s[p + 2] as usize] & F_VY) == 0 {
+        if p + 2 >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
             return -1;
         }
         if self.vy_cache.eval(s, p).1 {
@@ -825,25 +846,25 @@ impl LojbanParser {
         if p >= len {
             return -1;
         }
-        if s[p] == b',' {
+        if at(s, p) == b',' {
             p += 1;
             if p >= len {
                 return -1;
             }
         }
-        let b0 = s[p];
-        if (CHAR_FLAGS[b0 as usize] & F_CONS) == 0 {
+        let b0 = at(s, p);
+        if (cf(b0) & F_CONS) == 0 {
             return -1;
         }
         if p + 1 < len {
-            let b1 = s[p + 1];
-            if (CHAR_FLAGS[b1 as usize] & F_CONS) != 0 {
-                if (FORBIDDEN_PAIR_MASK[(b0 & 31) as usize] & (1u32 << (b1 & 31))) != 0 {
+            let b1 = at(s, p + 1);
+            if (cf(b1) & F_CONS) != 0 {
+                if (pair_mask(&FORBIDDEN_PAIR_MASK, b0) & (1u32 << (b1 & 31))) != 0 {
                     return -1;
                 }
                 if (b0 | 32) == b'n' && p + 2 < len {
                     let c1 = b1 | 32;
-                    let c2 = s[p + 2] | 32;
+                    let c2 = at(s, p + 2) | 32;
                     if (c1 == b'd' && (c2 == b'j' || c2 == b'z'))
                         || (c1 == b't' && (c2 == b'c' || c2 == b's'))
                     {
@@ -857,7 +878,7 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn r_syllabic(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
-        if p < s.len() && (CHAR_FLAGS[s[p] as usize] & F_SYLLABIC) != 0 {
+        if p < s.len() && (cf(at(s, p)) & F_SYLLABIC) != 0 {
             pos + 1
         } else {
             -1
@@ -870,13 +891,13 @@ impl LojbanParser {
         if p >= len {
             return -1;
         }
-        if s[p] == b',' {
+        if at(s, p) == b',' {
             p += 1;
             if p >= len {
                 return -1;
             }
         }
-        if (CHAR_FLAGS[s[p] as usize] & F_H) == 0 {
+        if (cf(at(s, p)) & F_H) == 0 {
             return -1;
         }
         let next = (p + 1) as i32;
@@ -889,7 +910,7 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn r_stressed(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
-        if p < s.len() && (CHAR_FLAGS[s[p] as usize] & F_STRESSED) != 0 {
+        if p < s.len() && (cf(at(s, p)) & F_STRESSED) != 0 {
             pos + 1
         } else {
             -1
@@ -901,7 +922,7 @@ impl LojbanParser {
         if p >= s.len() {
             return pos;
         }
-        if (CHAR_FLAGS[s[p] as usize] & F_SPACE) != 0 {
+        if (cf(at(s, p)) & F_SPACE) != 0 {
             return self.r_pause(s, pos);
         }
         self.r_post_word_slow(s, pos)
@@ -914,17 +935,17 @@ impl LojbanParser {
             // r_post_word と同じ結果（負の位置は巨大な usize になり -1 を返す）。
             return pos;
         }
-        let b0 = s[p];
-        let f0 = CHAR_FLAGS[b0 as usize];
+        let b0 = at(s, p);
+        let f0 = cf(b0);
         if (f0 & F_CONS) != 0 && p + 1 < len {
-            let b1 = s[p + 1];
-            if (CHAR_FLAGS[b1 as usize] & F_CONS) != 0
-                && (FORBIDDEN_PAIR_MASK[(b0 & 31) as usize] & (1u32 << (b1 & 31))) == 0
+            let b1 = at(s, p + 1);
+            if (cf(b1) & F_CONS) != 0
+                && (pair_mask(&FORBIDDEN_PAIR_MASK, b0) & (1u32 << (b1 & 31))) == 0
             {
                 let mut scan = p + 2;
                 let mut v = 0u32;
                 while scan < len {
-                    let fs = CHAR_FLAGS[s[scan] as usize];
+                    let fs = cf(at(s, scan));
                     if (fs & F_SPACE) != 0 {
                         break;
                     }
@@ -936,11 +957,11 @@ impl LojbanParser {
                 if v < 2 {
                     let mut last = scan;
                     if scan < len {
-                        while last > p && s[last - 1] == b',' {
+                        while last > p && at(s, last - 1) == b',' {
                             last -= 1;
                         }
                     }
-                    if last == p || (CHAR_FLAGS[s[last - 1] as usize] & F_CONS) == 0 {
+                    if last == p || (cf(at(s, last - 1)) & F_CONS) == 0 {
                         return -1;
                     }
                 }
@@ -972,12 +993,12 @@ impl LojbanParser {
         if p >= len {
             return pos;
         }
-        while p < len && s[p] == b',' {
+        while p < len && at(s, p) == b',' {
             p += 1;
         }
-        if p < len && (CHAR_FLAGS[s[p] as usize] & F_SPACE) != 0 {
+        if p < len && (cf(at(s, p)) & F_SPACE) != 0 {
             p += 1;
-            while p < len && (CHAR_FLAGS[s[p] as usize] & F_SPACE) != 0 {
+            while p < len && (cf(at(s, p)) & F_SPACE) != 0 {
                 p += 1;
             }
             return p as i32;
@@ -990,10 +1011,10 @@ impl LojbanParser {
         let mut p = pos as usize;
         let mut last_ok = -1i32;
         loop {
-            while p < len && s[p] == b',' {
+            while p < len && at(s, p) == b',' {
                 p += 1;
             }
-            if p < len && (CHAR_FLAGS[s[p] as usize] & F_SPACE) != 0 {
+            if p < len && (cf(at(s, p)) & F_SPACE) != 0 {
                 p += 1;
                 last_ok = p as i32;
             } else {
@@ -1007,12 +1028,12 @@ impl LojbanParser {
         let n = self.r_initial_spaces(s, pos);
         if n > pos {
             let p = n as usize;
-            if p >= s.len() || (s[p] | 32) != b'y' {
+            if p >= s.len() || (at(s, p) | 32) != b'y' {
                 return n;
             }
         } else {
             let p = pos as usize;
-            if p >= s.len() || (s[p] | 32) != b'y' {
+            if p >= s.len() || (at(s, p) | 32) != b'y' {
                 return -1;
             }
         }
@@ -1021,7 +1042,7 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn r_space_char(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
-        if p < s.len() && (CHAR_FLAGS[s[p] as usize] & F_SPACE) != 0 {
+        if p < s.len() && (cf(at(s, p)) & F_SPACE) != 0 {
             pos + 1
         } else {
             -1
@@ -1063,7 +1084,7 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn r_Y_clause(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
-        if p >= s.len() || (s[p] | 32) != b'y' {
+        if p >= s.len() || (at(s, p) | 32) != b'y' {
             return -1;
         }
         self.r_Y_clause_slow(s, pos)

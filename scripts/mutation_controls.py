@@ -16,19 +16,23 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MUTANTS = [
-  ("negative position reaches a leaf (r_glide)", "src/phonology.rs",
+  ("negative position succeeds in a leaf (r_glide)", "src/phonology.rs",
    "    pub(crate) fn r_glide(&mut self, s: &[u8], pos: i32) -> i32 {\n        if pos < 0 {\n            return -1;\n        }\n",
-   "    pub(crate) fn r_glide(&mut self, s: &[u8], pos: i32) -> i32 {\n",
+   "    pub(crate) fn r_glide(&mut self, s: &[u8], pos: i32) -> i32 {\n        if pos < 0 {\n            return 0;\n        }\n",
    ["prop_rules_are_total_at_negative_positions"]),
   ("#18 vowel/h follower prefilter", "src/lib.rs",
    "(b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) =>",
    "(b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) && !suffix.first().is_some_and(|c| b\"aeiouhAEIOUH'\".contains(c)) =>",
    ["prop_erasure_scan_is_conservative", "prop_pruning_never_changes_the_parse"]),
   ("#17 trie retries shorter same-class spelling", "src/phonology.rs",
-   """                        if cands[k + 1..ncand]
+   """                        if cands
+                            .get(k + 1..ncand)
+                            .unwrap_or_default()
                             .iter()
                             .any(|&(long_sid, _)| long_sid == sid)""",
-   """                        if false && cands[k + 1..ncand]
+   """                        if false && cands
+                            .get(k + 1..ncand)
+                            .unwrap_or_default()
                             .iter()
                             .any(|&(long_sid, _)| long_sid == sid)""",
    ["prop_trie_classification_matches_peg_ordered_choice"]),
@@ -58,7 +62,7 @@ MUTANTS = [
    "        res",
    ["prop_ast_is_transactional_well_formed_and_atomic"]),
   ("#3 vowel runs bypass the linear cache", "src/vy_cache.rs",
-   "        if pos >= s.len() || CHAR_FLAGS[s[pos] as usize] & F_VY == 0 {\n            return eval_vy_run(s, pos, self);",
+   "        if pos >= s.len() || cf(at(s, pos)) & F_VY == 0 {\n            return eval_vy_run(s, pos, self);",
    "        if true {\n            return eval_vy_run(s, pos, self);",
    ["prop_public_vowel_run_work_is_linear", "prop_vowel_run_cache_matches_dp"]),
   ("v1.0.2 lujvo leaf records its internals", "src/grammar.rs",

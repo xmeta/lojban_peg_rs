@@ -4,6 +4,20 @@
 //! `no_std` WebAssembly 対応で、固定 32 KiB メモ化キャッシュと 128 KiB AST バッファを使用します。
 
 #![cfg_attr(target_arch = "wasm32", no_std)]
+// パニックしうる構文（範囲外の添字・スライス、unwrap/expect、panic!/unreachable! など）を
+// ライブラリ本体で禁止する（INV-21）。範囲外アクセスは `tables::at` 等の `get` で失敗値に倒す。
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::indexing_slicing,
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented
+    )
+)]
 
 mod ast_names;
 mod grammar;
@@ -24,7 +38,7 @@ mod vy_cache;
 mod wasm;
 
 pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
-use crate::tables::{CHAR_FLAGS, F_H, F_SPACE, F_VOWEL};
+use crate::tables::{at, cf, F_H, F_SPACE, F_VOWEL};
 
 #[derive(Clone, Copy)]
 #[repr(C, align(16))]
@@ -385,7 +399,10 @@ impl LojbanParser {
     /// 直前の成功した AST 解析イベント列を返す。失敗時・容量超過時は空スライス。
     #[inline]
     pub fn ast_slice(&self) -> &[u32] {
-        &self.ast_buf[..self.ast_len]
+        match self.ast_buf.get(..self.ast_len) {
+            Some(events) => events,
+            None => &[],
+        }
     }
 
     /// 直前の成功した AST 解析イベント列を [`AstEvent`] として列挙する。
@@ -418,9 +435,8 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len + 2 <= AST_CAP {
-            self.ast_buf[self.ast_len] = rule_id << 1;
-            self.ast_buf[self.ast_len + 1] = pos as u32;
+        if let Some([d0, d1]) = self.ast_buf.get_mut(self.ast_len..self.ast_len + 2) {
+            (*d0, *d1) = (rule_id << 1, pos as u32);
             self.ast_len += 2;
         } else {
             self.ast_truncated = true;
@@ -432,9 +448,8 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len + 2 <= AST_CAP {
-            self.ast_buf[self.ast_len] = (rule_id << 1) | 1;
-            self.ast_buf[self.ast_len + 1] = end_pos as u32;
+        if let Some([d0, d1]) = self.ast_buf.get_mut(self.ast_len..self.ast_len + 2) {
+            (*d0, *d1) = ((rule_id << 1) | 1, end_pos as u32);
             self.ast_len += 2;
         } else {
             self.ast_truncated = true;
@@ -468,11 +483,8 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len + 4 <= AST_CAP {
-            self.ast_buf[self.ast_len] = rule_id << 1;
-            self.ast_buf[self.ast_len + 1] = pos as u32;
-            self.ast_buf[self.ast_len + 2] = (rule_id << 1) | 1;
-            self.ast_buf[self.ast_len + 3] = end_pos as u32;
+        if let Some([d0, d1, d2, d3]) = self.ast_buf.get_mut(self.ast_len..self.ast_len + 4) {
+            (*d0, *d1, *d2, *d3) = (rule_id << 1, pos as u32, (rule_id << 1) | 1, end_pos as u32);
             self.ast_len += 4;
         } else {
             self.ast_truncated = true;
@@ -525,20 +537,15 @@ impl LojbanParser {
     // Longer vowel runs (e.g. the 'iy' in 'saiy') need the full probe.
     fn isolated_vowel(suffix: &[u8]) -> bool {
         match suffix {
-            [vowel] => CHAR_FLAGS[*vowel as usize] & F_VOWEL != 0,
-            [vowel, next, ..] => {
-                CHAR_FLAGS[*vowel as usize] & F_VOWEL != 0
-                    && CHAR_FLAGS[*next as usize] & F_SPACE != 0
-            }
+            [vowel] => cf(*vowel) & F_VOWEL != 0,
+            [vowel, next, ..] => cf(*vowel) & F_VOWEL != 0 && cf(*next) & F_SPACE != 0,
             [] => false,
         }
     }
 
     fn matches_h_vowel(suffix: &[u8], vowel: u8) -> bool {
         match suffix {
-            [b',', h, v, ..] | [h, v, ..] => {
-                CHAR_FLAGS[*h as usize] & F_H != 0 && (*v | 32) == vowel
-            }
+            [b',', h, v, ..] | [h, v, ..] => cf(*h) & F_H != 0 && (*v | 32) == vowel,
             _ => false,
         }
     }
@@ -558,13 +565,13 @@ impl LojbanParser {
     fn scan_erasures(&mut self, s: &[u8]) {
         self.ast_mode = false;
         for i in (0..s.len().saturating_sub(1)).rev() {
-            let first = s[i] | 32;
+            let first = at(s, i) | 32;
             if !matches!(first, b's' | b'b' | b'z') {
                 continue;
             }
-            let suffix = &s[i + 2..];
+            let suffix = s.get(i + 2..).unwrap_or_default();
             let pos = i as i32;
-            match (first, s[i + 1] | 32) {
+            match (first, at(s, i + 1) | 32) {
                 (b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) => {
                     let end = self.r_SA(s, pos);
                     if self.keep_gate_probe(end) {
