@@ -9,6 +9,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     fail_wasm = False
+    # Playground start-up faults, injected into the served Worker only.
+    delay_init = False
+    fail_init = False
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
@@ -24,6 +27,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # Batch requests carry `lines`; init/info carry no input at all.
             source = source.replace(marker, marker + "\n  const probe = bytes ?? data.lines?.[0];"
                                     "\n  if (probe && probe[0] === 33) { self.postMessage({id: -1, auditBusy: true}); while (true) {} }")
+            if type(self).delay_init:
+                source = source.replace(marker, marker + '\n  if (data.op === "init") await new Promise((r) => setTimeout(r, 2000));')
+            if type(self).fail_init:
+                source = source.replace(marker, marker + '\n  if (data.op === "init" || data.op === "info") { self.postMessage({ id, kind: "error", message: "injected init failure" }); return; }')
             data = source.encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/javascript")
@@ -103,7 +110,16 @@ def check_playground(browser, url):
     expect(page.locator("#panelBrackets")).to_be_hidden()
     inp.fill("mi klama le zarci")
     expect(page.locator("#astTreeContainer")).to_contain_text("KOhA")
-    inp.fill("mi dlama")
+    # A new input invalidates the previous result before the Worker answers.
+    state = page.evaluate("""() => {
+        const el = document.getElementById("inputText");
+        el.value = "mi dlama";
+        el.dispatchEvent(new Event("input"));
+        return [document.getElementById("metricVerdict").textContent,
+                document.getElementById("jsonView").textContent,
+                document.getElementById("astTreeContainer").textContent.includes("KOhA")];
+    }""")
+    assert state == ["解析中...", "// 有効な構文木がありません", False], state
     expect(verdict).to_have_text("INVALID (構文エラー)")
     expect(page.locator("#errorHint")).to_contain_text("dlama")
     inp.fill("lu " * 200 + "mi klama" + " li'u" * 200)
@@ -171,6 +187,30 @@ def check_playground_isolation(browser, url):
     assert page.evaluate("audit.terminated") > terminated
     expect(page.locator("#astTreeContainer")).to_contain_text("KOhA")
 
+    # While a newer input is still being parsed, the previous verdict, AST and exports are gone.
+    downloads = []
+    page.on("download", lambda d: downloads.append(d))
+    busy = page.evaluate("audit.busy")
+    inp.fill("!stale")
+    wait_busy(busy)
+    expect(verdict).to_have_text("解析中...")
+    expect(page.locator("#astTreeContainer")).not_to_contain_text("KOhA")
+    page.locator("#chkCompactAst").click()
+    expect(page.locator("#astTreeContainer")).not_to_contain_text("KOhA")
+    page.click("#tabJson")
+    expect(page.locator("#jsonView")).to_have_text("// 有効な構文木がありません")
+    page.click("#btnDownloadJson")
+    page.click("#btnCopyJson")
+    expect(page.locator("#toast")).to_have_text("コピーできる解析結果がありません")
+    page.click("#tabBrackets")
+    expect(page.locator("#bracketsView .brk-word")).to_have_count(0)
+    page.click("#btnCopyBrackets")
+    expect(page.locator("#toast")).to_have_text("コピーできる解析結果がありません")
+    page.wait_for_timeout(300)
+    assert not downloads, "stale AST JSON was downloadable"
+    page.click("#tabAst")
+    page.locator("#chkCompactAst").click()
+
     # The watchdog stops a stuck parse; this is not reported as a grammar error.
     busy = page.evaluate("audit.busy")
     inp.fill("!timeout")
@@ -211,6 +251,48 @@ def check_playground_isolation(browser, url):
     assert not errors, errors
     page.close()
     print("Playground Worker isolation passed: responsiveness, cancel, watchdog, batch lane, respawn")
+
+
+def check_playground_startup(browser, url):
+    """Input before the parser is ready must not throw; the latest input is analysed once ready."""
+    errors = []
+    Handler.delay_init = True
+    try:
+        page = browser.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        expect(page.locator("#wasmStatus")).not_to_have_text("Rust Wasm 稼働中")
+        page.locator("#inputText").fill("mi klama")
+        page.locator("#presetGrid button").first.click()
+        page.select_option("#startRule", "0")
+        page.click("#btnBench")
+        page.click("#tabBatch")
+        page.click("#btnRunBatch")
+        page.locator("#inputText").fill("mi dlama")
+        expect(page.locator("#wasmStatus")).to_have_text("Rust Wasm 稼働中", timeout=15000)
+        expect(page.locator("#metricVerdict")).to_have_text("INVALID (構文エラー)")
+        page.close()
+    finally:
+        Handler.delay_init = False
+    Handler.fail_init = True
+    try:
+        page = browser.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        expect(page.locator("#wasmStatus")).to_have_text("Wasm 初期化失敗", timeout=15000)
+        expect(page.locator("#spanView")).to_contain_text("injected init failure")
+        page.locator("#inputText").fill("mi klama")
+        page.locator("#presetGrid button").first.click()
+        page.click("#btnBench")
+        page.click("#tabBatch")
+        page.click("#btnRunBatch")
+        page.wait_for_timeout(500)
+        expect(page.locator("#spanView")).to_contain_text("injected init failure")
+        page.close()
+    finally:
+        Handler.fail_init = False
+    assert not errors, errors
+    print("Playground start-up passed: delayed and failed parser initialisation")
 
 
 def main():
@@ -284,6 +366,7 @@ def main():
                 assert page.evaluate("audit.posts === audit.detached && audit.posts > 0")
                 check_playground(browser, f"http://127.0.0.1:{server.server_port}/web/playground.html")
                 check_playground_isolation(browser, f"http://127.0.0.1:{server.server_port}/web/playground.html")
+                check_playground_startup(browser, f"http://127.0.0.1:{server.server_port}/web/playground.html")
                 standalone = ROOT / "target/playground/lojban_peg_playground.html"
                 if standalone.exists():
                     check_playground(browser, standalone.as_uri())

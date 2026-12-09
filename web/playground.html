@@ -299,6 +299,7 @@ mi dlama</textarea>
       let currentAstNote = "";
       let currentBracketsPlain = "";
       let currentJsonText = "";
+      let currentPending = false; // 新しい入力の解析待ち（前回の結果は無効化済み）
 
       const elStatus = document.getElementById("wasmStatus");
       const elDot = document.getElementById("wasmDot");
@@ -605,6 +606,10 @@ mi dlama</textarea>
         if (currentText.length === 0) {
           elSpanView.innerHTML = '<span class="text-slate-500">(空テキスト — ロジバンでは空文も妥当です)</span>';
           elInspectorNote.textContent = "0 bytes";
+          elErrorHint.classList.add("hidden");
+        } else if (currentPending) {
+          elSpanView.innerHTML = `<span class="text-slate-300">${escapeHtml(currentText)}</span>`;
+          elInspectorNote.textContent = "解析中...";
           elErrorHint.classList.add("hidden");
         } else if (currentLimit) {
           elSpanView.innerHTML = `<span class="text-amber-200/80">${escapeHtml(currentText)}</span>`;
@@ -943,6 +948,7 @@ mi dlama</textarea>
       }
 
       function resetResult() {
+        currentPending = false;
         currentAst = null;
         currentBracketAst = null;
         currentAstTruncated = false;
@@ -965,11 +971,28 @@ mi dlama</textarea>
         renderAll(null);
       }
 
+      // 新しい要求を出す時点で前回の判定・AST・エクスポート用テキスト・ホバー固定を無効化する。
+      // 応答が来るまで、古い結果を表示・コピー・保存・再描画できない。
+      function showPending(byteLen) {
+        resetResult();
+        currentPending = true;
+        currentValid = false;
+        currentLimit = "";
+        currentMaxPos = 0;
+        currentMaxCharPos = 0;
+        showVerdict("解析中...", "text-slate-300");
+        elBytes.textContent = `— / ${byteLen} bytes`;
+        elTime.textContent = "—";
+        elThroughput.textContent = "—";
+        elAstNodes.textContent = "0 nodes";
+        renderAll(null);
+        setBracketStatus(null, false);
+      }
+
       let uiRevision = 0;
-      let busyTimer = null;
 
       async function updateUI() {
-        if (!editorClient) return;
+        if (!editorClient || !parserInfo) return; // 初期化完了前は何もしない（完了時に最新入力を解析する）
         const revision = ++uiRevision;
         const text = elInput.value;
         currentText = text;
@@ -978,7 +1001,6 @@ mi dlama</textarea>
         const byteLen = bytes.length;
         const cap = parserInfo.cap;
         currentByteLen = byteLen;
-        clearTimeout(busyTimer);
         if (byteLen > cap) {
           // 前回の結果を残さず、入力上限超過として表示する（Worker へ送らない）
           editorClient.cancel();
@@ -994,17 +1016,13 @@ mi dlama</textarea>
           renderAll(null);
           return;
         }
-        // 速い解析ではちらつかないよう、少し待ってから「解析中」を出す
-        busyTimer = setTimeout(() => {
-          if (revision === uiRevision) showVerdict("解析中...", "text-slate-300");
-        }, 150);
+        showPending(byteLen);
 
         let r;
         try {
           r = await editorClient.request("analyze", { bytes, rule: ruleId }, [bytes.buffer], TIMEOUTS.analyze);
         } catch (error) {
           if (revision !== uiRevision || error.cancelled) return;
-          clearTimeout(busyTimer);
           if (error.timeout) {
             showUnfinished("TIMEOUT (時間上限)", `解析時間上限 ${(TIMEOUTS.analyze / 1000).toFixed(0)} 秒超過・次の入力で再開`, byteLen);
           } else {
@@ -1013,7 +1031,6 @@ mi dlama</textarea>
           return;
         }
         if (revision !== uiRevision) return; // 古い応答
-        clearTimeout(busyTimer);
         resetResult();
 
         const b2c = buildByteToCharMap(text, byteLen);
@@ -1241,8 +1258,15 @@ mi dlama</textarea>
           setBracketStatus(grp, true);
         }
       });
-      document.getElementById("btnCopyBrackets").addEventListener("click", () => copyText(currentBracketsPlain, "カッコ構造をコピーしました"));
-      document.getElementById("btnCopyJson").addEventListener("click", () => copyText(currentJsonText, "AST JSON をコピーしました"));
+      function copyResult(val, label) {
+        if (!val) {
+          showToast("コピーできる解析結果がありません");
+          return;
+        }
+        copyText(val, label);
+      }
+      document.getElementById("btnCopyBrackets").addEventListener("click", () => copyResult(currentBracketsPlain, "カッコ構造をコピーしました"));
+      document.getElementById("btnCopyJson").addEventListener("click", () => copyResult(currentJsonText, "AST JSON をコピーしました"));
       document.getElementById("btnDownloadJson").addEventListener("click", () => {
         if (!currentJsonText) return;
         const blob = new Blob([currentJsonText], { type: "application/json" });
@@ -1355,6 +1379,7 @@ mi dlama</textarea>
       });
 
       (async () => {
+        let editor = null;
         try {
           wasmRawBytes = await loadWasmBytes();
           wasmModule = await WebAssembly.compile(wasmRawBytes);
@@ -1363,10 +1388,13 @@ mi dlama</textarea>
           if (missing.length) {
             throw new Error(`この .wasm は古い ABI です（不足: ${missing.join(", ")}）。lojban_peg_rs を再ビルドしてください。`);
           }
-          editorClient = new ParserClient(wasmModule);
+          // info 応答まではクライアントを公開しない（入力・ボタンは何もしない）。失敗時も未公開のまま。
+          editor = new ParserClient(wasmModule);
+          const info = await editor.request("info", {}, [], TIMEOUTS.analyze);
+          AST_RULE_NAMES = info.names;
+          parserInfo = info;
+          editorClient = editor;
           batchClient = new ParserClient(wasmModule);
-          parserInfo = await editorClient.request("info", {}, [], TIMEOUTS.analyze);
-          AST_RULE_NAMES = parserInfo.names;
           const sizeText = `${(wasmRawBytes.length / 1024).toFixed(1)} KiB`;
           document.getElementById("wasmSize").textContent = sizeText;
           document.getElementById("wasmSizeSmall").textContent = `Rust no_std ・ ${sizeText}`;
@@ -1380,6 +1408,7 @@ mi dlama</textarea>
           }
           updateUI();
         } catch (err) {
+          if (editor && editor !== editorClient) editor.kill();
           elDot.className = "w-2 h-2 rounded-full bg-rose-500";
           elStatus.textContent = "Wasm 初期化失敗";
           elSpanView.textContent = String(err);
