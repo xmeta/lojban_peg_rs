@@ -3,6 +3,7 @@ import functools
 import http.server
 import pathlib
 import threading
+import time
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -10,12 +11,27 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 class Handler(http.server.SimpleHTTPRequestHandler):
     fail_wasm = False
     # Playground start-up faults, injected into the served Worker only.
-    delay_init = False
+    # Explicit barrier: the Worker's `info` reply waits until the test sets init_released.
+    init_barrier = False
+    init_released = False
+    barrier_polls = 0
     fail_init = False
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
+    def log_message(self, format, *args):
+        if not self.path.startswith("/__init_barrier"):
+            super().log_message(format, *args)
     def do_GET(self):
+        if self.path.startswith("/__init_barrier"):
+            type(self).barrier_polls += 1
+            data = b'{"released": true}' if type(self).init_released else b'{"released": false}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if self.path.endswith(".wasm") and type(self).fail_wasm:
             self.send_error(503, "injected Wasm load failure")
             return
@@ -27,8 +43,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # Batch requests carry `lines`; init/info carry no input at all.
             source = source.replace(marker, marker + "\n  const probe = bytes ?? data.lines?.[0];"
                                     "\n  if (probe && probe[0] === 33) { self.postMessage({id: -1, auditBusy: true}); while (true) {} }")
-            if type(self).delay_init:
-                source = source.replace(marker, marker + '\n  if (data.op === "init") await new Promise((r) => setTimeout(r, 2000));')
+            if type(self).init_barrier:
+                source = source.replace(marker, marker + (
+                    '\n  if (data.op === "info") while (!(await (await fetch("/__init_barrier?" + Date.now())).json()).released)'
+                    '\n    await new Promise((r) => setTimeout(r, 25));'))
             if type(self).fail_init:
                 source = source.replace(marker, marker + '\n  if (data.op === "init" || data.op === "info") { self.postMessage({ id, kind: "error", message: "injected init failure" }); return; }')
             data = source.encode()
@@ -256,24 +274,37 @@ def check_playground_isolation(browser, url):
 def check_playground_startup(browser, url):
     """Input before the parser is ready must not throw; the latest input is analysed once ready."""
     errors = []
-    Handler.delay_init = True
+    Handler.init_barrier, Handler.init_released, Handler.barrier_polls = True, False, 0
     try:
         page = browser.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url)
-        expect(page.locator("#wasmStatus")).not_to_have_text("Rust Wasm 稼働中")
+        # The Worker is now holding the info reply at the barrier.
+        deadline = time.monotonic() + 15
+        while Handler.barrier_polls == 0:
+            assert time.monotonic() < deadline, "info never reached the barrier"
+            page.wait_for_timeout(25)
         page.locator("#inputText").fill("mi klama")
         page.locator("#presetGrid button").first.click()
+        page.select_option("#startRule", "1")
         page.select_option("#startRule", "0")
         page.click("#btnBench")
         page.click("#tabBatch")
         page.click("#btnRunBatch")
         page.locator("#inputText").fill("mi dlama")
+        page.wait_for_timeout(200)  # let any (buggy) async handler run and reject
+        # Every action above happened before the parser was ready: the barrier is still closed.
+        polls = Handler.barrier_polls
+        page.wait_for_timeout(100)
+        assert Handler.barrier_polls > polls, "info is no longer waiting at the barrier"
+        expect(page.locator("#wasmStatus")).not_to_have_text("Rust Wasm 稼働中")
+        assert page.locator("#metricVerdict").text_content() == "—"
+        Handler.init_released = True
         expect(page.locator("#wasmStatus")).to_have_text("Rust Wasm 稼働中", timeout=15000)
         expect(page.locator("#metricVerdict")).to_have_text("INVALID (構文エラー)")
         page.close()
     finally:
-        Handler.delay_init = False
+        Handler.init_barrier = Handler.init_released = False
     Handler.fail_init = True
     try:
         page = browser.new_page()
