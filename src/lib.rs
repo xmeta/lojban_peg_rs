@@ -124,9 +124,14 @@ impl AstEvent {
     }
 }
 
+/// 解析できる入力の最大バイト数。位置は `i32` で表し、字句規則は位置に小さな定数（最大 +5）を
+/// 足してから範囲を確かめるため、`i32::MAX` から余裕を取って加算が溢れないようにする。
+pub const MAX_INPUT_LEN: usize = i32::MAX as usize - 64;
+
 /// 文法拒否ではなくリソース上限による解析中断の種別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParseLimit {
+    /// 入力が [`MAX_INPUT_LEN`] バイトを超える。
     InputTooLong,
     RecursionLimit,
 }
@@ -644,7 +649,7 @@ impl LojbanParser {
         self.last_zohu = -1;
         self.recursion_depth = 0;
         self.limit_error = None;
-        if s.len() > i32::MAX as usize {
+        if s.len() > MAX_INPUT_LEN {
             self.limit_error = Some(ParseLimit::InputTooLong);
             return -1;
         }
@@ -722,6 +727,7 @@ const _: () = assert!(LojbanParser::CACHE_MASK == LojbanParser::CACHE_SLOTS - 1)
 const _: () = assert!(core::mem::size_of::<Slot>() == 16);
 // AST は (tag, pos) の対で積むため容量は偶数。規則 ID は tag の 31 ビットに収まる。
 const _: () = assert!(AST_CAP.is_multiple_of(2));
+const _: () = assert!(MAX_INPUT_LEN + 64 <= i32::MAX as usize);
 const _: () = assert!(AST_RULE_COUNT < (1 << 31));
 
 impl Default for LojbanParser {

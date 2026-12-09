@@ -199,3 +199,20 @@ fn zoi_delimiter_equality_is_an_equivalence() {
         assert!(eq(a, c));
     }
 }
+
+/// INV-K11: 入力長が `MAX_INPUT_LEN` 以下なら、0..=len + 59 の位置に字句規則が足す定数（最大 +5）を
+/// 足しても i32 は溢れず、`as usize` との相互変換で値が変わらない。
+#[kani::proof]
+fn position_offsets_never_overflow() {
+    let len: usize = kani::any();
+    kani::assume(len <= crate::MAX_INPUT_LEN);
+    let pos: i32 = kani::any();
+    kani::assume(pos >= 0 && (pos as usize) <= len + 59);
+    let k: i32 = kani::any();
+    kani::assume((0..=5).contains(&k));
+    let q = pos.checked_add(k);
+    assert!(q.is_some());
+    let q = q.unwrap();
+    assert!(q >= 0 && (q as usize) as i32 == q);
+    assert!((len as i32) >= 0);
+}

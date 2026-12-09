@@ -139,7 +139,7 @@ class Analyzer:
             return True
         m = re.fullmatch(r"(\w+) \+ (\d+)", e)
         if m and m.group(1) in facts:
-            # 非負 + 非負リテラル（最大 +5）。溢れないことは入力長 <= i32::MAX - 5 を前提とする（docs/INVARIANTS.md）
+            # 非負 + 非負リテラル（最大 +5）。溢れないことは MAX_INPUT_LEN による（Kani K11）
             return True
         m = re.fullmatch(r"if (.+?) \{ (.+?) \} else \{ (.+?) \}", e)
         if m:
