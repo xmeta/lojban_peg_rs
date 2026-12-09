@@ -53,7 +53,7 @@ fn env_u64(name: &str, default: u64) -> u64 {
         .unwrap_or(default)
 }
 
-fn scaled(cases: usize) -> usize {
+pub(crate) fn scaled(cases: usize) -> usize {
     cases * env_u64("LOJBAN_PROP_SCALE", 1) as usize
 }
 
@@ -637,7 +637,11 @@ fn prop_erasure_scan_is_conservative() {
 
 /// PEG の `X <- &cmavo ( w1 / w2 / … ) &post_word [/ &gismu ( … ) &post_word]` を
 /// 綴りの定義順に直接評価する参照実装。Trie と最長一致の最適化を使わない。
-fn reference_selmao(p: &mut LojbanParser, rules: &[(u8, &SelmaoRule)], s: &[u8]) -> Vec<(u8, i32)> {
+pub(crate) fn reference_selmao_for_tests(
+    p: &mut LojbanParser,
+    rules: &[(u8, &SelmaoRule)],
+    s: &[u8],
+) -> Vec<(u8, i32)> {
     fn literal(p: &mut LojbanParser, s: &[u8], word: &str) -> i32 {
         let mut cur = 0i32;
         for c in word.bytes() {
@@ -713,7 +717,7 @@ fn prop_trie_classification_matches_peg_ordered_choice() {
             let got = trie.classify_selmao(s, 0);
             let trie_limited = trie.limit_error().is_some();
             reset_for_probe(&mut peg);
-            let hits = reference_selmao(&mut peg, &with_ids, s);
+            let hits = reference_selmao_for_tests(&mut peg, &with_ids, s);
             if trie_limited || peg.limit_error().is_some() {
                 return Ok(());
             }

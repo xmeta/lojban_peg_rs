@@ -7,6 +7,8 @@
 
 mod ast_names;
 mod grammar;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod invariant_tests;
 mod phonology;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod prop_tests;
@@ -580,6 +582,18 @@ impl LojbanParser {
         end >= 0 && end as usize == input.len()
     }
 }
+
+// コンパイル時に証明する不変条件（docs/INVARIANTS.md）。
+// INV-1: 世代ビットは規則 ID の 10 ビットと重ならず、キーの下位 32 ビットに収まる。
+const _: () = assert!((LojbanParser::GEN_MAX as u64) << 10 <= u32::MAX as u64);
+const _: () = assert!(LojbanParser::GEN_MAX.leading_zeros() >= 10);
+// メモ表の添字はマスクで常に範囲内（get_unchecked の安全性の根拠）。
+const _: () = assert!(LojbanParser::CACHE_SLOTS.is_power_of_two());
+const _: () = assert!(LojbanParser::CACHE_MASK == LojbanParser::CACHE_SLOTS - 1);
+const _: () = assert!(core::mem::size_of::<Slot>() == 16);
+// AST は (tag, pos) の対で積むため容量は偶数。規則 ID は tag の 31 ビットに収まる。
+const _: () = assert!(AST_CAP.is_multiple_of(2));
+const _: () = assert!(AST_RULE_COUNT < (1 << 31));
 
 impl Default for LojbanParser {
     fn default() -> Self {
