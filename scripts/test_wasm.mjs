@@ -16,7 +16,7 @@ function valid(text, rule = 0, ast = false) {
   assert.equal(result, length);
   assert.equal(e.parse_error(), 0);
 }
-assert.equal(e.memo_bytes(), 32768);
+assert.equal(e.memo_bytes(), Number(process.argv[3] ?? 32768));
 valid('mi klama', 0, true);
 assert.ok(e.ast_len() > 0);
 const events = new Uint32Array(e.memory.buffer, e.ast_ptr(), e.ast_len());
