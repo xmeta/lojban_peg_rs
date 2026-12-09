@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
-from peg_oracle import Grammar, Unsupported, lexical_rules, lexical_words
+from peg_oracle import (AstParser, Grammar, Unsupported, ast_atomic_rules, ast_events,
+                        lexical_rules, lexical_words)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -88,6 +89,48 @@ class PegSemantics(unittest.TestCase):
             run("bad", "a")
         with self.assertRaises(Unsupported):
             g.parser(b"ab x ab").rule("s")
+
+    def test_ast_nodes(self):
+        g = Grammar(
+            "s <- a (b / c) &d e? !.\n"
+            "a <- w [ ]\nw <- [x]+\n"
+            "b <- w [!]\nc <- w [?]\n"
+            "d <- w\ne <- w\n"
+            "t <- a a\n")
+        record = {"s", "a", "w", "b", "c", "d", "e", "t"}
+        def nodes(rule, text, atomic=frozenset({"w"})):
+            parser = AstParser(g, text.encode(), record, atomic)
+            return parser.rule_state(rule, 0, ())
+        # b fails after w matched: its nodes are discarded; the lookahead
+        # &d records nothing; w is atomic, so a leaf without children.
+        end, stack, tree = nodes("s", "xx x?xxx")
+        self.assertEqual((end, stack), (8, ()))
+        self.assertEqual(tree, (("s", 0, 8, (
+            ("a", 0, 3, (("w", 0, 2, ()),)),
+            ("c", 3, 5, (("w", 3, 4, ()),)),
+            ("e", 5, 8, (("w", 5, 8, ()),)))),))
+        # Rules outside the record set are transparent; children of a
+        # non-atomic rule are kept.
+        end, _, tree = nodes("a", "x ", atomic=frozenset())
+        self.assertEqual(tree, (("a", 0, 2, (("w", 0, 1, ()),)),))
+        # Memo hits return the same nodes as the first evaluation.
+        parser = AstParser(g, b"x x ", record, {"w"})
+        first = parser.rule_state("a", 0, ())
+        self.assertEqual(parser.rule_state("a", 0, ()), first)
+        self.assertEqual(parser.rule_state("t", 0, ())[2][0][3][0], first[2][0])
+        self.assertEqual(nodes("s", "xx x")[0], -1)
+        self.assertEqual(nodes("s", "xx x")[2], ())
+        ids = {"a": 0, "s": 1, "w": 2}
+        self.assertEqual(ast_events((("s", 0, 2, (("a", 0, 2, (("w", 0, 1, ()),)),)),), ids),
+                         [2, 0, 0, 0, 4, 0, 5, 1, 1, 2, 3, 2])
+
+    def test_ast_atomic_rules_comment(self):
+        source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
+        self.assertEqual(ast_atomic_rules(source), {
+            "any_word", "CMEVLA", "gismu", "lujvo", "fuhivla",
+            "zoi_open", "zoi_word", "zoi_close"})
+        with self.assertRaises(ValueError):
+            ast_atomic_rules("s <- [a]\n")
 
     def test_generator_rejects_reversed_prefix_order(self):
         from generate_selmao import vocabulary
