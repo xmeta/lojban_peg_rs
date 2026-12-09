@@ -295,3 +295,24 @@ Native・Wasmで通常解析とAST記録を比較した結果、および比較�
 - `src/kani_proofs.rs`: メモキー・世代・AST テープ・再帰ガード・ZOI 区切り語の Kani による証明（`cargo kani`）。
 - `scripts/mutation_controls.py`: 13個の変異の負の対照（負の位置のガードを外す変異を含む）。無変異 baseline の全指定テスト成功と、変異後の正確な property failure を区別する判定器に変更した。統合 HEAD での全変異実行結果は CI で確認する。
 - `src/grammar.rs` の繰り返し部分はマクロと補助関数にまとめた。開発者は旧 HEAD で callgrind 命令数と Wasm サイズを報告した。統合 HEAD の同一条件の比較は未検証。
+
+### 修正済みバグと回帰テストの対応
+
+`git log` の修正コミット（`fix:`）と、このブランチで見つけて修正した欠陥の全件。
+変異は `scripts/mutation_controls.py` で、修正を戻すと対応するテストが失敗することを確認している。
+
+| 修正 | 内容 | 回帰の検出 |
+|---|---|---|
+| 8388f40 (#3) | y 列で接尾辞 DP を繰り返す | `prop_vowel_run_cache_matches_dp`, `prop_public_vowel_run_work_is_linear`（変異あり） |
+| 43e3e44 (#4) | 世代の折り返しでトークン・メモが残る | `prop_generation_wrap_never_revives_stale_results`, `prop_token_classification_…`（変異 2 個） |
+| #7 | 上限エラー時の解析結果・AST モードのメモ再利用 | `prop_recursion_limit_is_all_or_nothing`, `prop_memoization_never_changes_the_parse`（変異 2 個） |
+| a2c1abf (#17) | Trie が PEG の順序付き選択を守らない | `prop_trie_classification_matches_peg_ordered_choice`（変異あり） |
+| 29315a3 (#6 #18) | ゲートの不健全な前段判定・PEG 文字クラスの記号 | #18: `prop_erasure_scan_is_conservative`, `prop_pruning_never_changes_the_parse`（変異あり）。#6 は生成器の修正で `test_peg_oracle.py` と生成物の `--check`（CI） |
+| 2c5d468 | 文脈付き y を文字規則として生成し失敗する | 生成器の修正。`generate_phonology.py --check` と `test_generate_phonology.py`（CI） |
+| v1.0.2 | lujvo 葉の内部記録・ZO が y を読み飛ばす | `prop_ast_is_transactional_…`, `prop_zo_quotes_exactly_the_next_word`（変異 2 個） |
+| ZOI | 区切り語の 256 バイト切り詰め・h の正規化 | `prop_long_zoi_delimiters_…`, `prop_zoi_delimiter_equality_…`, `prop_zoi_word_does_not_leak_…`（変異 2 個） |
+| AST 容量 | 成功時に溢れた AST を消さない | `prop_ast_is_transactional_well_formed_and_atomic`（変異あり） |
+| 本ブランチ | 位置 −1 で葉 8 関数がパニック | `prop_rules_are_total_at_negative_positions`、全規則の契約テスト（変異あり） |
+| 本ブランチ | 2 GiB 近い入力で位置が溢れる | Kani K11（全域の証明。約 2 GiB の入力が要るため実行テストは置かない） |
+| aad9d8e (#8), ab2f190, fcd5ec4 | Playground（Worker の取り消し・LIMIT 表示・VAU/VEhO 推定） | ブラウザーで動かす `test_browser.py`（Rust の性質ではない） |
+| 6594aa1, 87a571a | リリース手順・clippy 対応 | 実行時の挙動を変えない |
