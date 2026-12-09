@@ -18,11 +18,19 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Test comparison harness
-        run: python3 scripts/external_bench/test_run.py
+        run: |
+          python3 scripts/external_bench/test_run.py
+          python3 scripts/external_bench/test_verify_artifact.py
       - name: Install pinned toolchain
         run: rustup toolchain install 1.100.0 --profile minimal
       - name: Build and measure three pinned parsers
         run: python3 scripts/external_bench/run.py --output "$RUNNER_TEMP/external-bench"
+      - name: Verify complete measurement artifact
+        run: |
+          python3 scripts/external_bench/verify_artifact.py \
+            --raw "$RUNNER_TEMP/external-bench/raw.json" \
+            --report "$RUNNER_TEMP/external-bench/external-parsers.md" \
+            --revision "$(git rev-parse HEAD)" --run-id "$GITHUB_RUN_ID"
       - name: Upload raw results and generated report
         uses: actions/upload-artifact@v4
         if: always()

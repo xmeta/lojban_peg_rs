@@ -30,8 +30,14 @@ access for the two pinned upstream sources and Cargo dependencies:
 
     rustup toolchain install 1.100.0 --profile minimal
     python3 scripts/external_bench/test_run.py
+    python3 scripts/external_bench/test_verify_artifact.py
     python3 scripts/external_bench/run.py --output /tmp/external-bench
     python3 scripts/external_bench/run.py --render /tmp/external-bench/raw.json --output /tmp/rendered
+
+For CI measurements, verify the complete artifact against the actual measured
+commit and GitHub run ID (not the current branch tip):
+
+    python3 scripts/external_bench/verify_artifact.py --raw /tmp/external-bench/raw.json --report /tmp/external-bench/external-parsers.md --revision MEASURED_SHA --run-id RUN_ID
 
 The comparison workflow is manual or triggered by a PR changing the harness.
 It uses a read-only token with no persisted checkout credentials; do not run
