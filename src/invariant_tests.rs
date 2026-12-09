@@ -378,6 +378,16 @@ fn inv10_max_pos_does_not_depend_on_memoization() {
 /// 成立する弱い性質「両モードとも上限に達しなければ戻り値が一致する」を検査する。
 #[test]
 fn inv11_refuted_ast_mode_can_hit_the_limit_alone() {
+    // デバッグビルドでは深い再帰に既定のテストスレッドのスタックが足りないため、大きなスタックで実行する。
+    std::thread::Builder::new()
+        .stack_size(256 << 20)
+        .spawn(inv11_body)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn inv11_body() {
     let mut q = Box::new(LojbanParser::new());
     q.set_recursion_limit(15);
     assert_eq!(q.parse("lo valsi cu cadzu", StartRule::LojbanText), 17);
@@ -421,4 +431,49 @@ fn inv11_refuted_ast_mode_can_hit_the_limit_alone() {
             );
         }
     }
+}
+
+/// INV-19: メモ表の `get_unchecked` に渡る添字は、すべて `memo_idx`（Kani K1 で範囲内と証明）由来。
+/// 全ソースの `memo_get`/`memo_get_pure`/`memo_set`/`memo_finish` 呼び出しと添字変数の束縛を全数検査する。
+#[test]
+fn inv19_every_unchecked_memo_index_comes_from_memo_idx() {
+    let mut uses = 0;
+    let mut binds = 0;
+    for file in [
+        "grammar.rs",
+        "lib.rs",
+        "phonology.rs",
+        "vy_cache.rs",
+        "tables.rs",
+    ] {
+        let path = format!("{}/src/{file}", env!("CARGO_MANIFEST_DIR"));
+        let src = std::fs::read_to_string(path).unwrap();
+        for line in src.lines() {
+            for f in ["memo_get(", "memo_get_pure(", "memo_set(", "memo_finish("] {
+                let mut rest = line;
+                while let Some(i) = rest.find(f) {
+                    let arg = rest[i + f.len()..].split([',', ')']).next().unwrap().trim();
+                    let is_def = rest[..i].trim_end().ends_with("fn");
+                    if !is_def {
+                        assert!(
+                            arg == "idx" || arg == "memo_idx",
+                            "{file}: unexpected memo index `{arg}` in `{line}`"
+                        );
+                        uses += 1;
+                    }
+                    rest = &rest[i + f.len()..];
+                }
+            }
+            let t = line.trim();
+            if t.starts_with("let ") && (t.contains(" idx =") || t.contains("memo_idx")) {
+                assert!(
+                    t.contains("Self::memo_idx(") || t.contains("memo_lookup"),
+                    "{file}: memo index bound from something else: `{t}`"
+                );
+                binds += 1;
+            }
+        }
+    }
+    // memo_finish/memo_set の定義内の `idx` は引数で、呼び出し元はすべて上の束縛を渡す。
+    assert!(uses >= 140 && binds >= 4, "uses={uses} binds={binds}");
 }

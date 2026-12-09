@@ -68,6 +68,8 @@ jobs:
         run: |
           python3 scripts/audit_text_peg.py
           python3 scripts/audit_text_peg.py --self-test
+      - name: Prove partial rule functions never receive a negative position
+        run: python3 scripts/check_position_guards.py --self-test --partial "$(paste -sd, grammar/partial_rules.txt)"
       - name: Compare gate optimization across eight recursion limits
         run: python3 scripts/differential_audit.py --mode gate-limits
       - name: Differential audit (legacy)

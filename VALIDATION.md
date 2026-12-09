@@ -210,5 +210,7 @@ Native・Wasmで通常解析とAST記録を比較した結果、および比較�
 
 - `src/prop_tests.rs`: 修正済みバグ（#3, #4, #7, #17, #18、ZOI/ZO、AST容量など）をそれぞれ性質として書き、依存なしの生成器と縮小器で検査する。`LOJBAN_PROP_SEED` と `LOJBAN_PROP_SCALE` で再現・増量できる。
 - `src/invariant_tests.rs` と `docs/INVARIANTS.md`: 暗黙の不変条件の一覧。全数検査や構成上の検査で示したもの、反例を見つけたもの（INV-9, INV-11）を記録する。
+- `src/rule_contract_tests.rs`: 全 459 規則関数を直接呼び、位置・AST の事後条件を検査する。位置 −1 でパニックする 28 関数（`grammar/partial_rules.txt`）が負の位置で呼ばれないことは、`scripts/check_position_guards.py` が静的に証明する（CI で実行）。
+- `src/kani_proofs.rs`: メモキー・世代・AST テープ・再帰ガード・ZOI 区切り語の Kani による証明（`cargo kani`）。
 - `scripts/mutation_controls.py`: 12個の変異を入れ、すべてテストで検出されることを確認する負の対照。
 - `src/grammar.rs` の繰り返し部分はマクロと補助関数にまとめた。callgrind の命令数とWasmサイズで、生成コードが劣化しないことを確認した。
