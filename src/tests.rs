@@ -424,6 +424,17 @@ fn assert_root_span(events: &[u32], len: usize) {
 
 #[test]
 fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
+    // Debug builds retain larger recursive frames than release builds. Give this
+    // deliberately deep recursion test its own stack without changing parser limits.
+    std::thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(recursion_limits_preserve_parser_reusability_and_ast_integrity_inner)
+        .expect("spawn recursion test")
+        .join()
+        .expect("recursion test failed");
+}
+
+fn recursion_limits_preserve_parser_reusability_and_ast_integrity_inner() {
     let mut p = Box::new(LojbanParser::new());
     let shallow = b"lu mi klama li'u";
     let deep = format!("{}mi klama{}", "lu ".repeat(64), " li'u".repeat(64));
