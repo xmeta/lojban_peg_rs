@@ -119,12 +119,8 @@ impl VyRunCache {
                 self.fill_chunk::<false>(s, pos);
             }
         }
-        decode(
-            self.values
-                .get(pos - self.chunk_start)
-                .copied()
-                .unwrap_or(0),
-        )
+        let v = self.values.get(pos - self.chunk_start);
+        decode(v.copied().unwrap_or(0))
     }
 
     #[cold]
@@ -155,8 +151,8 @@ impl VyRunCache {
         // For very large native inputs use wider blocks; within a block
         // only a 256-position chunk is materialized. The Wasm cap fits
         // entirely in the fixed 256-position block layout.
-        self.stride = BLOCK_NZ
-            .max(NonZeroUsize::new((end - start).div_ceil(CHECKPOINTS)).unwrap_or(BLOCK_NZ));
+        let want = NonZeroUsize::new((end - start).div_ceil(CHECKPOINTS));
+        self.stride = BLOCK_NZ.max(want.unwrap_or(BLOCK_NZ));
         self.chunk_start = 0;
         self.chunk_end = 0;
         let blocks = (end - start).div_ceil(self.stride.get());

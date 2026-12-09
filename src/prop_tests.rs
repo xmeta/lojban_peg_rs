@@ -1743,7 +1743,7 @@ fn exhaustive_parse_invariants_on_short_inputs() {
                         "{ctx:?} memo generation"
                     );
                     assert!(
-                        p.tok_gen.iter().all(|&g| g <= p.gen),
+                        p.tok.iter().all(|&(g, ..)| g <= p.gen),
                         "{ctx:?} token generation"
                     );
                     // INV-11

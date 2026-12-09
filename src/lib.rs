@@ -4,8 +4,7 @@
 //! `no_std` WebAssembly 対応で、固定 32 KiB メモ化キャッシュと 128 KiB AST バッファを使用します。
 
 #![cfg_attr(target_arch = "wasm32", no_std)]
-// パニックしうる構文（範囲外の添字・スライス、unwrap/expect、panic!/unreachable! など）を
-// ライブラリ本体で禁止する（INV-21）。範囲外アクセスは `tables::at` 等の `get` で失敗値に倒す。
+// INV-21：パニックしうる構文をライブラリ本体で禁止する（範囲外アクセスは `get` で失敗値に倒す）。
 #![cfg_attr(
     not(test),
     deny(
@@ -39,6 +38,10 @@ mod wasm;
 
 pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
 use crate::tables::{at, cf, F_H, F_SPACE, F_VOWEL};
+
+/// 字句分類キャッシュの 1 スロット：(世代, 位置, selma'o, 終了位置)。
+pub(crate) type TokSlot = (u32, i32, u8, i32);
+const TOK_EMPTY: TokSlot = (0, -1, 0, -1);
 
 #[derive(Clone, Copy)]
 #[repr(C, align(16))]
@@ -167,10 +170,7 @@ pub struct LojbanParser {
     pub(crate) last_zohu: i32,
     /// selma'o 分類の小さな直接マップキャッシュ（位置の下位ビットで索引）。
     /// 同じ位置の再分類の多くは 2〜4 回後の分類呼び出しで起きる。
-    pub(crate) tok_gen: [u32; TOK_SLOTS],
-    pub(crate) tok_pos: [i32; TOK_SLOTS],
-    pub(crate) tok_end: [i32; TOK_SLOTS],
-    pub(crate) tok_selmao: [u8; TOK_SLOTS],
+    pub(crate) tok: [TokSlot; TOK_SLOTS],
     pub(crate) max_pos: i32,
     pub(crate) ast_mode: bool,
     pub(crate) ast_truncated: bool,
@@ -207,10 +207,7 @@ impl LojbanParser {
             last_bu: -1,
             last_guard: -1,
             last_zohu: -1,
-            tok_gen: [0; TOK_SLOTS],
-            tok_pos: [-1; TOK_SLOTS],
-            tok_end: [-1; TOK_SLOTS],
-            tok_selmao: [0; TOK_SLOTS],
+            tok: [TOK_EMPTY; TOK_SLOTS],
             max_pos: 0,
             ast_mode: false,
             ast_truncated: false,
@@ -399,10 +396,7 @@ impl LojbanParser {
     /// 直前の成功した AST 解析イベント列を返す。失敗時・容量超過時は空スライス。
     #[inline]
     pub fn ast_slice(&self) -> &[u32] {
-        match self.ast_buf.get(..self.ast_len) {
-            Some(events) => events,
-            None => &[],
-        }
+        self.ast_buf.get(..self.ast_len).unwrap_or_default()
     }
 
     /// 直前の成功した AST 解析イベント列を [`AstEvent`] として列挙する。
@@ -430,8 +424,7 @@ impl LojbanParser {
         self.ast_truncated = mark.1;
     }
 
-    /// AST テープの `ast_len + offset` に書く。呼び出し元が容量を確認済みなので常に範囲内だが、
-    /// 範囲外でもパニックせず何もしない（INV-21）。
+    /// AST テープの `ast_len + offset` に書く（呼び出し元が容量を確認済み。範囲外なら何もしない）。
     #[inline(always)]
     fn ast_put(&mut self, offset: usize, value: u32) {
         if let Some(slot) = self.ast_buf.get_mut(self.ast_len + offset) {
@@ -538,10 +531,7 @@ impl LojbanParser {
             for slot in self.cache.iter_mut() {
                 slot.key = 0;
             }
-            self.tok_gen = [0; TOK_SLOTS];
-            self.tok_pos = [-1; TOK_SLOTS];
-            self.tok_end = [-1; TOK_SLOTS];
-            self.tok_selmao = [0; TOK_SLOTS];
+            self.tok = [TOK_EMPTY; TOK_SLOTS];
         }
         self.gen_base = self.gen << 10;
     }

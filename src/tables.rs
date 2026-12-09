@@ -15,10 +15,7 @@ include!("phonology_generated.rs");
 /// 範囲内では `s[i]` と同じ値を返し、範囲外でもパニックしない。
 #[inline(always)]
 pub(crate) fn at(s: &[u8], i: usize) -> u8 {
-    match s.get(i) {
-        Some(&b) => b,
-        None => 0,
-    }
+    s.get(i).copied().unwrap_or(0)
 }
 
 /// 子音対の表（32 行）の `b & 31` 行。添字は常に範囲内。
@@ -30,10 +27,7 @@ pub(crate) fn pair_mask(table: &[u32; 32], b: u8) -> u32 {
 /// バイト `b` の字句フラグ。`CHAR_FLAGS` は 256 要素なので常に範囲内。
 #[inline(always)]
 pub(crate) fn cf(b: u8) -> u8 {
-    match CHAR_FLAGS.get(b as usize) {
-        Some(&f) => f,
-        None => 0,
-    }
+    CHAR_FLAGS.get(usize::from(b)).copied().unwrap_or(0)
 }
 
 /// 全 121 selma'o（597語）の最小フラット Trie ノード（16バイト境界）。

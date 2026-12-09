@@ -16,28 +16,20 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MUTANTS = [
-  ("negative position succeeds in a leaf (r_glide)", "src/phonology.rs",
-   "    pub(crate) fn r_glide(&mut self, s: &[u8], pos: i32) -> i32 {\n        if pos < 0 {\n            return -1;\n        }\n",
-   "    pub(crate) fn r_glide(&mut self, s: &[u8], pos: i32) -> i32 {\n        if pos < 0 {\n            return 0;\n        }\n",
+  ("out-of-range byte reads as a vowel", "src/tables.rs",
+   "    s.get(i).copied().unwrap_or(0)\n",
+   "    s.get(i).copied().unwrap_or(b'i')\n",
    ["prop_rules_are_total_at_negative_positions"]),
   ("#18 vowel/h follower prefilter", "src/lib.rs",
    "(b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) =>",
    "(b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) && !suffix.first().is_some_and(|c| b\"aeiouhAEIOUH'\".contains(c)) =>",
    ["prop_erasure_scan_is_conservative", "prop_pruning_never_changes_the_parse"]),
   ("#17 trie retries shorter same-class spelling", "src/phonology.rs",
-   """                        if cands
-                            .get(k + 1..ncand)
-                            .unwrap_or_default()
-                            .iter()
-                            .any(|&(long_sid, _)| long_sid == sid)""",
-   """                        if false && cands
-                            .get(k + 1..ncand)
-                            .unwrap_or_default()
-                            .iter()
-                            .any(|&(long_sid, _)| long_sid == sid)""",
+   "                        if longer.iter().any(|&(long_sid, _)| long_sid == sid) {\n",
+   "                        if false && longer.iter().any(|&(long_sid, _)| long_sid == sid) {\n",
    ["prop_trie_classification_matches_peg_ordered_choice"]),
   ("#4 token cache survives generation wrap", "src/lib.rs",
-   "            self.tok_gen = [0; TOK_SLOTS];\n            self.tok_pos = [-1; TOK_SLOTS];\n            self.tok_end = [-1; TOK_SLOTS];\n            self.tok_selmao = [0; TOK_SLOTS];\n", "",
+   "            self.tok = [TOK_EMPTY; TOK_SLOTS];\n", "",
    ["prop_token_classification_survives_no_generation_wrap", "prop_generation_wrap_never_revives_stale_results"]),
   ("#4 memo survives generation wrap", "src/lib.rs",
    "                slot.key = 0;\n", "",

@@ -284,7 +284,7 @@ fn inv7_cache_entries_never_carry_a_future_generation() {
             );
         }
         assert!(
-            p.tok_gen.iter().all(|&g| g <= p.gen),
+            p.tok.iter().all(|&(g, ..)| g <= p.gen),
             "step {step}: token gen"
         );
         assert_eq!(p.recursion_depth, 0, "step {step}: depth");

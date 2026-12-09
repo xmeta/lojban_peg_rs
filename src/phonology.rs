@@ -15,13 +15,8 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn classify_selmao(&mut self, s: &[u8], pos: i32) -> (u8, i32) {
         let t = pos as usize & (crate::TOK_SLOTS - 1);
-        if let (Some(&g), Some(&tp), Some(&sid), Some(&end)) = (
-            self.tok_gen.get(t),
-            self.tok_pos.get(t),
-            self.tok_selmao.get(t),
-            self.tok_end.get(t),
-        ) {
-            if g == self.gen && tp == pos {
+        if let Some(&(g, p, sid, end)) = self.tok.get(t) {
+            if g == self.gen && p == pos {
                 return (sid, end);
             }
         }
@@ -37,9 +32,7 @@ impl LojbanParser {
             return (0, -1);
         }
         let b0 = at(s, p);
-        let mut node = TRIE_ROOT
-            .get(usize::from(b0))
-            .map_or(0, |&n| usize::from(n));
+        let mut node = TRIE_ROOT.get(usize::from(b0)).map_or(0, |&n| n.into());
         let mut res_sid: u8 = 0;
         let mut res_end: i32 = -1;
 
@@ -67,9 +60,9 @@ impl LojbanParser {
                     if cp >= len {
                         break;
                     }
-                    let sym = TRIE_SYM
+                    let sym: usize = TRIE_SYM
                         .get(usize::from(at(s, cp)))
-                        .map_or(7, |&x| usize::from(x));
+                        .map_or(7, |&x| x.into());
                     if sym >= 7 {
                         break;
                     }
@@ -108,12 +101,8 @@ impl LojbanParser {
                         // subsequently fails. The generator verifies that
                         // same-class strict prefixes occur longest first.
                         // Other classes remain independent candidates.
-                        if cands
-                            .get(k + 1..ncand)
-                            .unwrap_or_default()
-                            .iter()
-                            .any(|&(long_sid, _)| long_sid == sid)
-                        {
+                        let longer = cands.get(k + 1..ncand).unwrap_or_default();
+                        if longer.iter().any(|&(long_sid, _)| long_sid == sid) {
                             continue;
                         }
                         let eu = end as usize;
@@ -167,16 +156,8 @@ impl LojbanParser {
     #[inline(always)]
     fn tok_store(&mut self, pos: i32, sid: u8, end: i32) {
         let t = pos as usize & (crate::TOK_SLOTS - 1);
-        if let (Some(g), Some(tp), Some(ts), Some(te)) = (
-            self.tok_gen.get_mut(t),
-            self.tok_pos.get_mut(t),
-            self.tok_selmao.get_mut(t),
-            self.tok_end.get_mut(t),
-        ) {
-            *g = self.gen;
-            *tp = pos;
-            *ts = sid;
-            *te = end;
+        if let Some(slot) = self.tok.get_mut(t) {
+            *slot = (self.gen, pos, sid, end);
         }
     }
 
@@ -356,9 +337,6 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_cmevla_char(&mut self, s: &[u8], pos: i32) -> i32 {
-        if pos < 0 {
-            return -1;
-        }
         let n = self.r_nucleus(s, pos);
         let a = if n >= 0 { n } else { self.r_h(s, pos) };
         if a >= 0 && self.r_cmevla_forbidden(s, a) < 0 {
@@ -376,9 +354,6 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_cmevla_forbidden(&mut self, s: &[u8], pos: i32) -> i32 {
-        if pos < 0 {
-            return -1;
-        }
         let p = pos as usize;
         let len = s.len();
         if p + 1 >= len {
@@ -411,9 +386,6 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_gismu_impl_recognize(&mut self, s: &[u8], pos: i32) -> i32 {
-        if pos < 0 {
-            return -1;
-        }
         let p = pos as usize;
         let len = s.len();
         if p + 5 <= len {
@@ -665,9 +637,6 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_initial_triple(&mut self, s: &[u8], pos: i32) -> i32 {
-        if pos < 0 {
-            return -1;
-        }
         let p = pos as usize;
         if p + 2 >= s.len() || !is_sibilant_byte(at(s, p)) {
             return -1;
@@ -687,9 +656,6 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_initial_pair(&mut self, s: &[u8], pos: i32) -> i32 {
-        if pos < 0 {
-            return -1;
-        }
         let p = pos as usize;
         if p + 1 >= s.len() {
             return -1;
@@ -734,9 +700,6 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_glide(&mut self, s: &[u8], pos: i32) -> i32 {
-        if pos < 0 {
-            return -1;
-        }
         let p = pos as usize;
         let len = s.len();
         if p + 1 >= len {
@@ -760,9 +723,6 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_falling_diphthong(&mut self, s: &[u8], pos: i32) -> i32 {
-        if pos < 0 {
-            return -1;
-        }
         let p = pos as usize;
         let len = s.len();
         if p + 1 >= len || !is_fd_pair(at(s, p), at(s, p + 1)) {

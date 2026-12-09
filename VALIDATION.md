@@ -293,7 +293,7 @@ Native・Wasmで通常解析とAST記録を比較した結果、および比較�
 - `src/invariant_tests.rs` と `docs/INVARIANTS.md`: 暗黙の不変条件の一覧。全数検査や構成上の検査で示したもの、反例を見つけたもの（INV-9, INV-11）を記録する。
 - 有界全数検証: `exhaustive_parse_invariants_on_short_inputs`（INV-7〜12、30 記号・長さ 5 以下の全 25,137,931 入力）、`exhaustive_zoi_delimiter_equality_on_short_words`（INV-13、7,845,601 対）、`exhaustive_vowel_run_work_bound_on_short_inputs`（INV-14、長さ 10 以下の全 12,207,031 入力で処理量 ≤ 128n + 256）、`exhaustive_contract_on_all_short_inputs`（INV-15〜17、長さ 4 以下の全 837,931 入力、手動）。CI では長さを小さくして実行する。
 - パニック排除（INV-21）: ライブラリ本体は `clippy::indexing_slicing`・`unwrap_used`・`expect_used`・`panic`・`unreachable` などを deny し、範囲外アクセスを `get` 系で失敗値に倒す。範囲内の挙動は変わらない（全テスト・変異 13/13 が通過）。命令数は +1.5%。
-- `src/rule_contract_tests.rs`: 全 459 規則関数を直接呼び、位置・AST の事後条件を検査する（負の位置を含む全位置で違反・パニック 0）。かつて位置 −1 でパニックした 28 関数は、原因の葉関数 8 個が負の位置を拒否するよう修正したため、呼び出し側の静的検査は不要になった。
+- `src/rule_contract_tests.rs`: 全 459 規則関数を直接呼び、位置・AST の事後条件を検査する（負の位置を含む全位置で違反・パニック 0）。かつて位置 −1 でパニックした 28 関数は、入力読み出しを範囲外で 0 を返す `tables::at` に統一したため（INV-21）、呼び出し側の静的検査は不要になった。
 - `src/kani_proofs.rs`: メモキー・世代・AST テープ・再帰ガード・ZOI 区切り語の Kani による証明（`cargo kani`）。
 - `scripts/mutation_controls.py`: 13個の変異の負の対照（負の位置のガードを外す変異を含む）。無変異 baseline の全指定テスト成功と、変異後の正確な property failure を区別する判定器に変更した。統合 HEAD での全変異実行結果は CI で確認する。
 - `src/grammar.rs` の繰り返し部分はマクロと補助関数にまとめた。開発者は旧 HEAD で callgrind 命令数と Wasm サイズを報告した。統合 HEAD の同一条件の比較は未検証。
