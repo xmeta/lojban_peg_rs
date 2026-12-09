@@ -366,7 +366,8 @@ fn shrink(input: &[u8], budget: usize, fails: &mut dyn FnMut(&[u8]) -> bool) -> 
 }
 
 /// How a failing case was (or was not) reduced. Every variant that carries a
-/// shrunk input has been re-checked for the same [`Key`] in the stated mode.
+/// shrunk input has been re-checked for the same [`Key`] in the stated mode;
+/// the other variants say why nothing was shrunk.
 #[derive(Debug, PartialEq, Eq)]
 enum Reduction {
     /// Fails with the same key from a clean state; `shrunk` does too.
@@ -377,6 +378,10 @@ enum Reduction {
     History { shrunk: Vec<u8>, exhausted: bool },
     /// Neither a clean state nor a full history replay gave the same key.
     NotReproduced,
+    /// The input did not fail on a clean state, and the replay budget did not
+    /// cover even one history replay, so nothing was re-checked. Only the
+    /// original detection in the main loop stands.
+    Unverified,
 }
 
 /// A system under test: a state that persists across cases and a check of one case.
@@ -432,12 +437,7 @@ fn reduce<S: Subject>(
     match replay_fails(input, &mut spent) {
         Some(true) => {}
         Some(false) => return Reduction::NotReproduced,
-        None => {
-            return Reduction::History {
-                shrunk: input.to_vec(),
-                exhausted: true,
-            }
-        }
+        None => return Reduction::Unverified,
     }
     // Keep one replay in reserve for the final confirmation.
     let reserve = cost;
@@ -455,6 +455,34 @@ fn reduce<S: Subject>(
         };
     }
     Reduction::History { shrunk, exhausted }
+}
+
+/// The report line for a reduction of a failure with `key` found at `case`.
+/// Only variants that were re-checked say "re-checked".
+fn describe_reduction<K: std::fmt::Debug>(key: K, case: u64, reduction: &Reduction) -> String {
+    match reduction {
+        Reduction::Fresh { shrunk } => format!(
+            "shrunk (same {key:?} on a fresh parser, re-checked): {}",
+            describe(shrunk)
+        ),
+        Reduction::History { shrunk, exhausted } => format!(
+            "shrunk (same {key:?} only after replaying cases 0..{case}, re-checked{}): {}",
+            if *exhausted {
+                "; replay budget exhausted, may not be minimal"
+            } else {
+                ""
+            },
+            describe(shrunk)
+        ),
+        Reduction::NotReproduced => format!(
+            "NOT shrunk: {key:?} did not reproduce on a fresh parser or after replaying cases 0..{case}"
+        ),
+        Reduction::Unverified => format!(
+            "NOT shrunk, NOT re-checked: {key:?} did not reproduce on a fresh parser, and \
+             LOJBAN_ROBUSTNESS_REPLAY_BUDGET is smaller than one replay of cases 0..={case}; \
+             only the original detection above stands"
+        ),
+    }
 }
 
 /// Lowercase hex: exact and reversible, unlike a lossy UTF-8 rendering.
@@ -564,24 +592,7 @@ fn arbitrary_input_keeps_parser_invariants() {
             key,
             replay_budget,
         );
-        let shrunk = match &reduction {
-            Reduction::Fresh { shrunk } => format!(
-                "shrunk (same {key:?} on a fresh parser, re-checked): {}",
-                describe(shrunk)
-            ),
-            Reduction::History { shrunk, exhausted } => format!(
-                "shrunk (same {key:?} only after replaying cases 0..{case}, re-checked{}): {}",
-                if *exhausted {
-                    "; replay budget exhausted, may not be minimal"
-                } else {
-                    ""
-                },
-                describe(shrunk)
-            ),
-            Reduction::NotReproduced => format!(
-                "NOT shrunk: {key:?} did not reproduce on a fresh parser or after replaying cases 0..{case}"
-            ),
-        };
+        let shrunk = describe_reduction(key, case, &reduction);
         panic!(
             "LOJBAN_ROBUSTNESS_SEED={seed} LOJBAN_ROBUSTNESS_CASES={} (case {case}): {message}\ninput: {}\n{shrunk}",
             case + 1,
@@ -712,14 +723,32 @@ fn shrink_replays_history_for_state_dependent_failures() {
             exhausted: false
         }
     );
-    // Without enough budget for a single replay, nothing is claimed.
+    // Without enough budget for a single replay, nothing was re-checked, and
+    // the report must not say it was.
+    let unverified = synthetic_reduce(&history, input, SynthKind::Zoi, 3);
+    assert_eq!(unverified, Reduction::Unverified);
+    let line = describe_reduction(SynthKind::Zoi, 3, &unverified);
+    assert!(line.contains("NOT re-checked"), "{line}");
+    assert!(
+        !line.contains("re-checked)") && !line.contains("re-checked;"),
+        "{line}"
+    );
+    // Exactly one replay's budget re-checks the original but leaves none for
+    // shrinking: a verified result that is reported as possibly not minimal.
+    let verified = synthetic_reduce(&history, input, SynthKind::Zoi, 4);
     assert_eq!(
-        synthetic_reduce(&history, input, SynthKind::Zoi, 3),
+        verified,
         Reduction::History {
             shrunk: input.to_vec(),
             exhausted: true
         }
     );
+    let line = describe_reduction(SynthKind::Zoi, 3, &verified);
+    assert!(
+        line.contains("re-checked; replay budget exhausted"),
+        "{line}"
+    );
+    assert!(line.contains(&to_hex(input)), "{line}");
     // A partial budget stops early, keeps a re-checked failing input, and says so.
     match synthetic_reduce(&history, input, SynthKind::Zoi, 40) {
         Reduction::History {
