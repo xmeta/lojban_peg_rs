@@ -17,6 +17,9 @@ path = "src/main.rs"
 [features]
 # Development-only deterministic suffix-DP work accounting; no release overhead by default.
 audit-work = []
+# Experimental: same 2048 memo entries with separate aligned key/value arrays.
+# Keep the default 32 KiB layout until differential tests and benchmarks justify adoption.
+compact-memo = []
 
 [dependencies]
 # Zero external dependencies (works completely offline, no allocator overhead on wasm32)
