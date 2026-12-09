@@ -205,3 +205,10 @@ Native・Wasmで通常解析とAST記録を比較した結果、および比較�
     - `AstParser` の連接の失敗時に途中のスタックを返すように変えると、状態付きテストの AstParser 版が失敗する。
     - PUSH/POP-EQ の本体の節を残すように変えると、注釈のテストが失敗する。
 - 標本検査であり、全入力での等価性の証明ではない。再帰上限付近の挙動、AST容量超過（`ast_truncated`）、`lojban_text` 以外の開始規則のASTは対象外。
+
+## プロパティベーステストと不変条件
+
+- `src/prop_tests.rs`: 修正済みバグ（#3, #4, #7, #17, #18、ZOI/ZO、AST容量など）をそれぞれ性質として書き、依存なしの生成器と縮小器で検査する。`LOJBAN_PROP_SEED` と `LOJBAN_PROP_SCALE` で再現・増量できる。
+- `src/invariant_tests.rs` と `docs/INVARIANTS.md`: 暗黙の不変条件の一覧。全数検査や構成上の検査で示したもの、反例を見つけたもの（INV-9, INV-11）を記録する。
+- `scripts/mutation_controls.py`: 12個の変異を入れ、すべてテストで検出されることを確認する負の対照。
+- `src/grammar.rs` の繰り返し部分はマクロと補助関数にまとめた。callgrind の命令数とWasmサイズで、生成コードが劣化しないことを確認した。
