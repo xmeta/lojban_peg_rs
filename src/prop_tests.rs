@@ -1640,3 +1640,17 @@ fn prop_every_rule_satisfies_the_contract_on_random_inputs() {
         );
     });
 }
+
+/// R-4（反証）：「規則関数を位置 0..=len で呼ぶと −1 か pos..=len を返す」は、
+/// 解析器の状態（メモ・世代）が別の入力のものだと成り立たない。メモが前の入力の終了位置を返す。
+/// 公開 API は解析ごとに新しい世代を始めるので、この状況は内部で規則を直接呼んだときだけ起きる。
+/// INV-16 の前提は「状態がその入力の解析で作られた（同じ世代）」こと。
+#[test]
+fn r4_rule_results_depend_on_the_parse_that_built_the_state() {
+    let mut p = Box::new(LojbanParser::new());
+    p.parse_bytes(b"mi klama le zarci", StartRule::LojbanText);
+    let short = b"mi";
+    assert_eq!(p.r_lojban_text(short, 0), 17);
+    p.parse_bytes(short, StartRule::LojbanText);
+    assert_eq!(p.r_lojban_text(short, 0), 2);
+}
