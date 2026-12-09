@@ -69,6 +69,13 @@ FIXED_CASES = (
     ("mi cusku zoi gy hello world gy", True), ("la'o djan. Jon. djan.", True),
     ("zoi gy gy", True), ("zoi gy hello gy si", True),
     ("zoi gy hello xy", False), ("zoi klama a b klama ku", False), ("zoi", False),
+    # Delimiter normalization: comma, h for ', case; mismatches stay rejected.
+    ("zoi ba'e x ba,'e", True), ("zoi ba,'e x ba'e", True), ("zoi ba'e x bahe", True),
+    ("zoi bahe x ba'e", True), ("zoi ba'e x BA'E", True), ("zoi ba'e x ba'u", False),
+    ("zoi ba'e x b,a'e", False), ("la'o djan. x DJAN.", True), ("la'o djan. x djin.", False),
+    # The first word equal to the delimiter closes the quotation.
+    ("zoi gy x gy gy", True), ("zoi mi x mi zoi do y do", True),
+    ("zoi gy x gy si zoi by y by", True),
     ("li vei pa ve'o", True), ("ve'o", False), ("kei", False), ("ku", False),
     ("mi ku'o", False), ("mi klama vau vau", False),
 )
@@ -92,7 +99,10 @@ def corpus(grammar, count, seed):
         if roll < 0.2:
             delim = rng.choice(pools["any"] + ["gy", "by", "dy"])
             close = rng.choice((delim, delim, delim.upper(), delim.replace("'", "h"),
+                                delim.replace("'", ",'"), delim[:1] + "," + delim[1:],
                                 rng.choice(pools["any"])))
+            if rng.random() < 0.2:
+                delim, close = close, delim
             content = [rng.choice(ZOI_CONTENT + (rng.choice(pools["any"]), delim.upper(),
                                                  delim + "s"))
                        for _ in range(rng.randint(0, 3))]
@@ -126,6 +136,12 @@ def run_rust(cases):
     if len(lines) != len(cases):
         raise RuntimeError("unexpected runner output count")
     return [line.split("\t") for line in lines]
+
+
+def quote_kind(case):
+    text = case.lower().replace(b",", b"").replace(b"h", b"'")
+    words = set(text.split())
+    return ("la'o" if b"la'o" in words else "zoi" if b"zoi" in words else "other")
 
 
 def compare(grammar, cases, outputs):
@@ -190,6 +206,10 @@ def main():
         print(f"{case!r}\n  rust (plain, limit, ast, limit, truncated): {actual}\n  peg: {expected}")
     print(f"lojban_text: {len(cases)} cases; {accepted} accepted by PEG; "
           f"{len(differences)} differences")
+    for kind in ("zoi", "la'o"):
+        subset = [case for case in cases if quote_kind(case) == kind]
+        print(f"  containing {kind.upper()}: {len(subset)} cases; "
+              f"{sum(verdicts[case] for case in subset)} accepted")
     wrong = [(text, expected) for text, expected in FIXED_CASES
              if verdicts[text.encode()] != expected]
     for text, expected in wrong:

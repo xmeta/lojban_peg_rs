@@ -169,9 +169,11 @@ class Parser:
         key = (name, pos, stack)
         if key in self.memo:
             return self.memo[key]
-        if key in self.active:
+        # Re-entering a rule at the same position is left recursion whatever
+        # the stack: a zero-width PUSH could otherwise grow it without bound.
+        if (name, pos) in self.active:
             raise Unsupported(f"left recursion: {name}@{pos}")
-        self.active.add(key)
+        self.active.add((name, pos))
         try:
             node = self.grammar.rules[name]
             if annotation in ("PUSH", "POP-EQ"):
@@ -181,7 +183,7 @@ class Parser:
             self.memo[key] = result
             return result
         finally:
-            self.active.remove(key)
+            self.active.remove((name, pos))
 
     def annotated(self, annotation, name, node, pos, stack):
         if node[0] != "seq":
