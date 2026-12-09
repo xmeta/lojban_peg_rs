@@ -49,7 +49,7 @@
 | INV-18 | （廃止）INV-15 の 28 関数は負の位置で呼ばれない | 不要 | INV-15 を構成で成り立たせたため、呼び出し側の静的検査（旧 `check_position_guards.py`）と `partial_rules.txt` を削除した。`r_post_word_slow` も `pos >= len` を自前で処理する |
 | INV-20 | Wasm の `static mut` への参照は同時に 2 つ存在しない | 証明（構成＋機械検査） | 各エクスポート関数は参照を 1 つだけ作り、その間に他のエクスポートを呼ばない。モジュールの import は 0 個でホストへ戻れず再入できない、メモリは共有されない、を `test_wasm.mjs` が release・wasm-size の両ビルドで検査 |
 | INV-19 | `get_unchecked` に渡るメモ添字はすべて `memo_idx` 由来 | 証明（全数） | 全ソースの呼び出し 140 か所以上と添字の束縛を検査（`inv19_…`）。`memo_idx` の値域は K1 |
-| INV-21 | ライブラリは任意の入力・任意の位置でパニックしない（release／Wasm ビルド） | 証明（構成＋コンパイラ検査） | 範囲外になりうる添字・スライス・`unwrap`・`expect`・`panic!`・`unreachable!` を `clippy::indexing_slicing` などの deny でライブラリ本体から禁止した（`lib.rs` 先頭、CI の clippy でネイティブ・Wasm とも検査）。入力の読み出しは `tables::at`（範囲外は 0）、表は `get`、AST・トークン・y 列キャッシュの書き込みは `get_mut` で、範囲内では従来と同じ値になる。除数 `stride` は `NonZeroUsize` 型で 0 を排除。例外は `ast_rule_name` の 1 か所で、直前の条件で添字が配列長未満。前提：release／Wasm は整数溢れ検査なし（Rust の既定。位置の演算が溢れないことは K11）。`copy_from_slice`・`split_at` などの lint 対象外の標準関数は使っていない（字句検索で確認、機械的な禁止ではない）。スタック枯渇とメモリ確保失敗はパニックではなく中断で、範囲外 |
+| INV-21 | ライブラリは任意の入力・任意の位置でパニックしない（release／Wasm ビルド） | 証明（構成＋コンパイラ検査） | 範囲外になりうる添字・スライス・`unwrap`・`expect`・`panic!`・`unreachable!` を `clippy::indexing_slicing` などの deny でライブラリ本体から禁止した（`lib.rs` 先頭、CI の clippy でネイティブ・Wasm とも検査）。入力の読み出しは `tables::at`（範囲外は 0）、表は `get`、AST・トークン・y 列キャッシュの書き込みは `get_mut` で（AST の書き込み範囲は K7 でも証明）、範囲内では従来と同じ値になる。除数 `stride` は `NonZeroUsize` 型で 0 を排除。例外は `ast_rule_name` の 1 か所で、直前の条件で添字が配列長未満。前提：release／Wasm は整数溢れ検査なし（Rust の既定。位置の演算が溢れないことは K11）。`copy_from_slice`・`split_at` などの lint 対象外の標準関数は使っていない（字句検索で確認、機械的な禁止ではない）。スタック枯渇とメモリ確保失敗はパニックではなく中断で、範囲外 |
 
 ## 反証の意味
 
@@ -81,7 +81,7 @@ R-1 と R-2 は実装の欠陥というより、仕様の明確化を要する�
 
 ## Kani による形式証明（`src/kani_proofs.rs`）
 
-`cargo kani` で実行する（Kani 0.68.0、通常のビルド・テストには含まれない）。11件すべて VERIFICATION SUCCESSFUL と開発者は報告している。最新 main との統合 HEAD に対応する実行ログは未取得であり、独立に検証済みとは扱わない。
+`cargo kani` で実行する（Kani 0.68.0、通常のビルド・テストには含まれない）。INV-21 の変更後のコミットで、11件すべて VERIFICATION SUCCESSFUL をローカルで確認した（CI の Kani ジョブでも実行される）。
 
 | ID | 性質 | 範囲 |
 |---|---|---|

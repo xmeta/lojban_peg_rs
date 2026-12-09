@@ -430,13 +430,23 @@ impl LojbanParser {
         self.ast_truncated = mark.1;
     }
 
+    /// AST テープの `ast_len + offset` に書く。呼び出し元が容量を確認済みなので常に範囲内だが、
+    /// 範囲外でもパニックせず何もしない（INV-21）。
+    #[inline(always)]
+    fn ast_put(&mut self, offset: usize, value: u32) {
+        if let Some(slot) = self.ast_buf.get_mut(self.ast_len + offset) {
+            *slot = value;
+        }
+    }
+
     #[inline(always)]
     pub(crate) fn ast_push_enter(&mut self, rule_id: u32, pos: i32) {
         if self.ast_truncated {
             return;
         }
-        if let Some([d0, d1]) = self.ast_buf.get_mut(self.ast_len..self.ast_len + 2) {
-            (*d0, *d1) = (rule_id << 1, pos as u32);
+        if self.ast_len + 2 <= AST_CAP {
+            self.ast_put(0, rule_id << 1);
+            self.ast_put(1, pos as u32);
             self.ast_len += 2;
         } else {
             self.ast_truncated = true;
@@ -448,8 +458,9 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if let Some([d0, d1]) = self.ast_buf.get_mut(self.ast_len..self.ast_len + 2) {
-            (*d0, *d1) = ((rule_id << 1) | 1, end_pos as u32);
+        if self.ast_len + 2 <= AST_CAP {
+            self.ast_put(0, (rule_id << 1) | 1);
+            self.ast_put(1, end_pos as u32);
             self.ast_len += 2;
         } else {
             self.ast_truncated = true;
@@ -483,8 +494,11 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if let Some([d0, d1, d2, d3]) = self.ast_buf.get_mut(self.ast_len..self.ast_len + 4) {
-            (*d0, *d1, *d2, *d3) = (rule_id << 1, pos as u32, (rule_id << 1) | 1, end_pos as u32);
+        if self.ast_len + 4 <= AST_CAP {
+            self.ast_put(0, rule_id << 1);
+            self.ast_put(1, pos as u32);
+            self.ast_put(2, (rule_id << 1) | 1);
+            self.ast_put(3, end_pos as u32);
             self.ast_len += 4;
         } else {
             self.ast_truncated = true;
