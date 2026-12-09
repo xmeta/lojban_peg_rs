@@ -30,6 +30,38 @@ class PegSemantics(unittest.TestCase):
             with self.assertRaises(Unsupported):
                 Grammar(source).parser(b"a").rule("s")
 
+    def test_stateful_delimiter_annotations(self):
+        g = Grammar(
+            "word <- [abhAB',]+\nsp <- [ ]\n"
+            "o <- word sp #: PUSH\n"
+            "w <- !c [x]+ sp #: PEEK-DIFF\n"
+            "c <- word sp? #: POP-EQ\n"
+            "s <- o w* c !.\n"
+            "v <- (o [z])? c\n"
+            "p <- &o c\n"
+            "t <- o [z] / o c\n"
+            "bad <- [a] #: PUSH\n")
+        def run(rule, text):
+            return g.parser(text.encode(), stateful=True).rule(rule)
+        self.assertEqual(run("s", "ab x ab"), 7)
+        self.assertEqual(run("s", "ab ab"), 5)
+        self.assertEqual(run("s", "ab x ba"), -1)
+        # Commas removed, case folded, h equals the apostrophe.
+        self.assertEqual(run("s", "ah x A'"), 7)
+        self.assertEqual(run("s", "a,b x AB"), 8)
+        # Content words that equal the delimiter end the quotation early.
+        self.assertEqual(run("s", "ab ab x ab"), -1)
+        # POP-EQ needs a pushed delimiter; failed alternatives and
+        # predicates leave the stack as it was before them.
+        self.assertEqual(run("c", "ab"), -1)
+        self.assertEqual(run("v", "ab"), -1)
+        self.assertEqual(run("p", "ab "), -1)
+        self.assertEqual(run("t", "ab ab"), 5)
+        with self.assertRaises(Unsupported):
+            run("bad", "a")
+        with self.assertRaises(Unsupported):
+            g.parser(b"ab x ab").rule("s")
+
     def test_generator_rejects_reversed_prefix_order(self):
         from generate_selmao import vocabulary
         source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")

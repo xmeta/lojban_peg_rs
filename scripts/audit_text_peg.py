@@ -3,9 +3,9 @@
 
 The Rust parser (public `lojban_text` start rule, plain and AST modes) and
 `peg_oracle.py` evaluate `lojban_text <- text EOF` on the same seeded corpus:
-random word sequences plus construct templates. ZOI-family words are left out
-because the interpreter rejects stateful annotations; any `Unsupported` result
-is a failure. This is a sampled check, not a proof of equivalence on all inputs.
+random word sequences, construct templates and ZOI/LA'O quotations. The
+interpreter evaluates the ZOI delimiter annotations in its opt-in stateful
+mode; any `Unsupported` result is a failure. This is a sampled check, not a proof of equivalence on all inputs.
 
   python3 scripts/audit_text_peg.py
   python3 scripts/audit_text_peg.py --self-test   # negative control
@@ -20,7 +20,6 @@ from differential_audit import compile_runner
 from peg_oracle import Grammar, Unsupported, lexical_words
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-STATEFUL_SELMAO = {"ZOI"}
 BRIVLA = ("klama", "gerku", "blanu", "zarci", "prenu", "viska", "cadzu", "tavla",
           "valsi", "broda", "brode", "blanygerku", "nuntavla", "xagzmadu",
           "cidjrspageti")
@@ -44,6 +43,10 @@ TEMPLATES = (
     "mi {brivla} lo {brivla} poi {brivla} ku'o {cmavo}",
     "{cmavo} {cmavo} {brivla} {cmavo} {cmavo}",
 )
+ZOI_PREFIXES = ("", "mi cusku ", "lo'u ", "mi ", "lu ")
+ZOI_CONTENT = ("hello", "world", "\u65e5\u672c\u8a9e", "x", "42", "a.b", "zoi")
+ZOI_SUFFIXES = ("", " cu valsi", " .i mi klama", " si", " le'u cu valsi",
+                " li'u cu valsi", " zoi gy x gy")
 # Fixed examples with known PEG verdicts, independent of seed and templates.
 # (text, accepted): a fixed set of accepted and rejected examples. It is not
 # exhaustive per construct; SU, for instance, has no rejected form here.
@@ -62,14 +65,17 @@ FIXED_CASES = (
     ("mi ba'e klama", True), ("ba'e", False),
     ("ro da zo'u da klama", True), ("zo'u da klama", False),
     ("mi klama vau ui", True), ("mi klama lo nu do cadzu kei ui", True),
+    ("zoi gy hello gy", True), ("zoi gy hello GY", True),
+    ("mi cusku zoi gy hello world gy", True), ("la'o djan. Jon. djan.", True),
+    ("zoi gy gy", True), ("zoi gy hello gy si", True),
+    ("zoi gy hello xy", False), ("zoi klama a b klama ku", False), ("zoi", False),
     ("li vei pa ve'o", True), ("ve'o", False), ("kei", False), ("ku", False),
     ("mi ku'o", False), ("mi klama vau vau", False),
 )
 
 
 def vocabulary(grammar):
-    words = sorted({word.decode() for word, selmao in lexical_words(grammar)
-                    if selmao not in STATEFUL_SELMAO})
+    words = sorted({word.decode() for word, _ in lexical_words(grammar)})
     if len(words) < 500:
         raise RuntimeError(f"unexpected cmavo count {len(words)}")
     return words
@@ -82,7 +88,17 @@ def corpus(grammar, count, seed):
     rng = random.Random(seed)
     cases = set()
     while len(cases) < count:
-        if rng.random() < 0.5:
+        roll = rng.random()
+        if roll < 0.2:
+            delim = rng.choice(pools["any"] + ["gy", "by", "dy"])
+            close = rng.choice((delim, delim, delim.upper(), delim.replace("'", "h"),
+                                rng.choice(pools["any"])))
+            content = [rng.choice(ZOI_CONTENT + (rng.choice(pools["any"]), delim.upper(),
+                                                 delim + "s"))
+                       for _ in range(rng.randint(0, 3))]
+            text = (rng.choice(ZOI_PREFIXES) + rng.choice(("zoi", "la'o", "ZOI", "la,'o"))
+                    + " " + " ".join([delim] + content + [close]) + rng.choice(ZOI_SUFFIXES))
+        elif roll < 0.6:
             words = [rng.choice(pools["any"]) for _ in range(rng.randint(1, 9))]
             if rng.random() < 0.5:
                 words.insert(0, "mi")
@@ -116,7 +132,7 @@ def compare(grammar, cases, outputs):
     differences, accepted, verdicts = [], 0, {}
     for case, (plain, plain_limit, ast, ast_limit, truncated, _events) in zip(cases, outputs):
         try:
-            peg = grammar.parser(case).rule("lojban_text")
+            peg = grammar.parser(case, stateful=True).rule("lojban_text")
         except Unsupported as error:
             raise RuntimeError(f"PEG interpreter cannot evaluate {case!r}: {error}") from error
         expected = str(peg if peg >= 0 else -1)
@@ -140,25 +156,40 @@ def main():
     ap.add_argument("--cases", type=positive_int, default=6000)
     ap.add_argument("--seed", type=int, default=20261208)
     ap.add_argument("--self-test", action="store_true",
-                    help="mutate the PEG (CU_clause never matches) and require differences")
+                    help="mutate the PEG (CU_clause, ZOI POP-EQ) and require differences")
     args = ap.parse_args()
     sys.setrecursionlimit(100000)
     grammar = Grammar((ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"))
     cases = corpus(grammar, args.cases, args.seed)
     outputs = run_rust(cases)
     if args.self_test:
-        grammar.rules["CU_clause"] = ("class", frozenset())
+        # Each mutation must be detected: a syntax rule, and the ZOI delimiter
+        # check (POP-EQ dropped, so any closing word ends the quotation).
+        failed = False
+        for label, mutate in (
+                ("CU_clause never matches",
+                 lambda g: g.rules.__setitem__("CU_clause", ("class", frozenset()))),
+                ("zoi_close without POP-EQ",
+                 lambda g: g.annotations.pop("zoi_close"))):
+            mutated = Grammar((ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"))
+            mutate(mutated)
+            differences, accepted, _ = compare(mutated, cases, outputs)
+            for case, actual, expected in differences[:3]:
+                print(f"{case!r}\n  rust: {actual}\n  peg: {expected}")
+            print(f"{label}: {len(cases)} cases; {accepted} accepted by PEG; "
+                  f"{len(differences)} differences")
+            if not differences:
+                print(f"negative control failed: {label} produced no differences")
+                failed = True
+        if failed:
+            return 1
+        print("negative controls detected every mutated PEG")
+        return 0
     differences, accepted, verdicts = compare(grammar, cases, outputs)
     for case, actual, expected in differences[:30]:
         print(f"{case!r}\n  rust (plain, limit, ast, limit, truncated): {actual}\n  peg: {expected}")
     print(f"lojban_text: {len(cases)} cases; {accepted} accepted by PEG; "
           f"{len(differences)} differences")
-    if args.self_test:
-        if not differences:
-            print("negative control failed: mutated PEG produced no differences")
-            return 1
-        print("negative control detected the mutated PEG")
-        return 0
     wrong = [(text, expected) for text, expected in FIXED_CASES
              if verdicts[text.encode()] != expected]
     for text, expected in wrong:

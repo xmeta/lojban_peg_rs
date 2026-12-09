@@ -135,69 +135,112 @@ class Grammar:
         if missing:
             raise ValueError(f"undefined rules: {sorted(missing)}")
 
-    def parser(self, value):
-        return Parser(self, value)
+    def parser(self, value, stateful=False):
+        return Parser(self, value, stateful)
+
+def zoi_normalize(word):
+    """Delimiter comparison key: commas removed, ASCII case folded, h as '."""
+    return bytes(b"'"[0] if c in b"hH" else c | 0x20 if 65 <= c <= 90 else c
+                 for c in word if c != b","[0])
 
 class Parser:
-    def __init__(self, grammar, value):
+    """PEG evaluation. With stateful=True the ZOI annotations are evaluated:
+    PUSH stores the span consumed by the first element of the rule body's
+    sequence, POP-EQ succeeds only if that span equals the top of the stack
+    after normalization (and pops it), and PEEK-DIFF adds nothing to its body.
+    The stack is threaded through evaluation as an immutable tuple, so ordered
+    choice and predicates restore it, and it is part of every memo key.
+    """
+    def __init__(self, grammar, value, stateful=False):
         self.grammar = grammar
         self.value = value
+        self.stateful = stateful
         self.memo = {}
         self.active = set()
 
     def rule(self, name, pos=0):
-        if name in self.grammar.annotations:
+        end, _ = self.rule_state(name, pos, ())
+        return end
+
+    def rule_state(self, name, pos, stack):
+        annotation = self.grammar.annotations.get(name)
+        if annotation and not self.stateful:
             raise Unsupported(f"stateful PEG annotation: {name}")
-        key = (name, pos)
+        key = (name, pos, stack)
         if key in self.memo:
             return self.memo[key]
         if key in self.active:
             raise Unsupported(f"left recursion: {name}@{pos}")
         self.active.add(key)
         try:
-            result = self.eval(self.grammar.rules[name], pos)
+            node = self.grammar.rules[name]
+            if annotation in ("PUSH", "POP-EQ"):
+                result = self.annotated(annotation, name, node, pos, stack)
+            else:
+                result = self.eval(node, pos, stack)
             self.memo[key] = result
             return result
         finally:
             self.active.remove(key)
 
-    def eval(self, node, pos):
+    def annotated(self, annotation, name, node, pos, stack):
+        if node[0] != "seq":
+            raise Unsupported(f"{annotation} needs a sequence body: {name}")
+        first, rest = node[1][0], ("seq", node[1][1:])
+        word_end, state = self.eval(first, pos, stack)
+        if word_end == FAIL:
+            return FAIL, stack
+        if state != stack:
+            raise Unsupported(f"nested stateful annotation in {name}")
+        end, state = self.eval(rest, word_end, stack) if len(node[1]) > 1 else (word_end, stack)
+        if end == FAIL:
+            return FAIL, stack
+        word = zoi_normalize(self.value[pos:word_end])
+        if annotation == "PUSH":
+            return end, state + (word,)
+        if state and state[-1] == word:
+            return end, state[:-1]
+        return FAIL, stack
+
+    def eval(self, node, pos, stack):
         kind, data = node
         if kind == "ref":
-            return self.rule(data, pos)
+            return self.rule_state(data, pos, stack)
         if kind == "class":
-            return pos+1 if pos < len(self.value) and self.value[pos] in data else FAIL
+            return (pos+1 if pos < len(self.value) and self.value[pos] in data else FAIL), stack
         if kind == "any":
-            return pos+1 if pos < len(self.value) else FAIL
+            return (pos+1 if pos < len(self.value) else FAIL), stack
         if kind == "seq":
+            state = stack
             for child in data:
-                pos = self.eval(child, pos)
+                pos, state = self.eval(child, pos, state)
                 if pos == FAIL:
-                    return FAIL
-            return pos
+                    return FAIL, stack
+            return pos, state
         if kind == "choice":
             for child in data:
-                end = self.eval(child, pos)
+                end, state = self.eval(child, pos, stack)
                 if end != FAIL:
-                    return end
-            return FAIL
+                    return end, state
+            return FAIL, stack
         if kind == "&":
-            return pos if self.eval(data, pos) != FAIL else FAIL
+            return (pos if self.eval(data, pos, stack)[0] != FAIL else FAIL), stack
         if kind == "!":
-            return pos if self.eval(data, pos) == FAIL else FAIL
+            return (pos if self.eval(data, pos, stack)[0] == FAIL else FAIL), stack
         if kind == "?":
-            end = self.eval(data, pos)
-            return pos if end == FAIL else end
+            end, state = self.eval(data, pos, stack)
+            return (pos, stack) if end == FAIL else (end, state)
         if kind in ("*", "+"):
             count = 0
+            state = stack
             while True:
-                end = self.eval(data, pos)
+                end, next_state = self.eval(data, pos, state)
                 if end == FAIL:
-                    return pos if count or kind == "*" else FAIL
+                    return (pos, state) if count or kind == "*" else (FAIL, stack)
                 if end <= pos:
                     raise Unsupported("non-progressing PEG repetition")
                 count += 1
-                pos = end
+                pos, state = end, next_state
         raise AssertionError(kind)
 
 def lexical_rules(grammar):
