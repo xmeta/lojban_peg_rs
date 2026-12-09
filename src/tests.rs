@@ -921,7 +921,13 @@ fn ast_rule_names_match_generated_code() {
                 let end = rest.find(['(', '<']).unwrap();
                 current_fn = &rest[..end];
             }
-            for push in ["ast_push_enter(", "ast_push_exit(", "ast_push_leaf("] {
+            for push in [
+                "ast_push_enter(",
+                "ast_push_exit(",
+                "ast_push_leaf(",
+                "ast_begin(",
+                "ast_finish(",
+            ] {
                 let Some(i) = line.find(push) else { continue };
                 let Some(id) = digits(&line[i + push.len()..]) else {
                     continue;

@@ -426,6 +426,28 @@ impl LojbanParser {
         }
     }
 
+    /// AST を記録する規則の開始：開始イベントを積み、失敗時の巻き戻し点を返す。
+    #[inline(always)]
+    pub(crate) fn ast_begin(&mut self, rule_id: u32, pos: i32) -> (usize, bool) {
+        let mark = self.ast_checkpoint();
+        if self.ast_mode {
+            self.ast_push_enter(rule_id, pos);
+        }
+        mark
+    }
+
+    /// AST を記録する規則の終了：成功なら終了イベントを積み、失敗なら規則全体を巻き戻す。
+    #[inline(always)]
+    pub(crate) fn ast_finish(&mut self, rule_id: u32, res: i32, mark: (usize, bool)) {
+        if self.ast_mode {
+            if res >= 0 {
+                self.ast_push_exit(rule_id, res);
+            } else {
+                self.ast_restore(mark);
+            }
+        }
+    }
+
     #[inline(always)]
     pub(crate) fn ast_push_leaf(&mut self, rule_id: u32, pos: i32, end_pos: i32) {
         if self.ast_truncated {
