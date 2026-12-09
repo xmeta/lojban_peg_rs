@@ -1,7 +1,8 @@
 //! AOT コンパイル済みロジバン PEG パーサー（固定容量トランザクション AST 記録付き）。
 //!
 //! 475 規則の文法は `grammar/lojban.peg` に収録されています。外部クレートゼロ依存・
-//! `no_std` WebAssembly 対応で、固定 32 KiB メモ化キャッシュと 128 KiB AST バッファを使用します。
+//! `no_std` WebAssembly 対応で、標準32 KiB（実験機能 compact-memo では24 KiB）の
+//! 固定メモ化キャッシュと 128 KiB AST バッファを使用します。
 
 #![cfg_attr(target_arch = "wasm32", no_std)]
 
@@ -18,6 +19,7 @@ mod wasm;
 pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
 use crate::tables::{CHAR_FLAGS, F_H, F_SPACE, F_VOWEL};
 
+#[cfg(not(feature = "compact-memo"))]
 #[derive(Clone, Copy)]
 #[repr(C, align(16))]
 struct Slot {
@@ -27,6 +29,7 @@ struct Slot {
     _pad: u32,
 }
 
+#[cfg(not(feature = "compact-memo"))]
 impl Slot {
     const ZERO: Self = Self {
         key: 0,
@@ -145,7 +148,12 @@ pub struct LojbanParser {
     pub(crate) ast_len: usize,
     pub(crate) recursion_depth: usize,
     pub(crate) recursion_limit: usize,
+    #[cfg(not(feature = "compact-memo"))]
     cache: [Slot; 2048],
+    #[cfg(feature = "compact-memo")]
+    cache_keys: [u64; 2048],
+    #[cfg(feature = "compact-memo")]
+    cache_values: [i32; 2048],
     pub(crate) vy_cache: vy_cache::VyRunCache,
     pub(crate) ast_buf: [u32; AST_CAP],
 }
@@ -179,7 +187,12 @@ impl LojbanParser {
             ast_len: 0,
             recursion_depth: 0,
             recursion_limit: DEFAULT_RECURSION_LIMIT,
+            #[cfg(not(feature = "compact-memo"))]
             cache: [Slot::ZERO; 2048],
+            #[cfg(feature = "compact-memo")]
+            cache_keys: [0; 2048],
+            #[cfg(feature = "compact-memo")]
+            cache_values: [-1; 2048],
             vy_cache: vy_cache::VyRunCache::new(),
             ast_buf: [0u32; AST_CAP],
         }
@@ -198,36 +211,71 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn memo_get(&self, idx: usize, key: u64) -> Option<i32> {
-        // SAFETY: idx は CACHE_MASK (2047) でマスク済み
-        let slot = unsafe { *self.cache.get_unchecked(idx) };
-        if slot.key == key && (!self.ast_mode || slot.val < 0) {
-            Some(slot.val)
-        } else {
-            None
+        #[cfg(feature = "compact-memo")]
+        {
+            self.memo_get_pure(idx, key)
+                .filter(|&val| !self.ast_mode || val < 0)
+        }
+        #[cfg(not(feature = "compact-memo"))]
+        {
+            // SAFETY: idx は CACHE_MASK (2047) でマスク済み
+            let slot = unsafe { *self.cache.get_unchecked(idx) };
+            if slot.key == key && (!self.ast_mode || slot.val < 0) {
+                Some(slot.val)
+            } else {
+                None
+            }
         }
     }
 
     #[inline(always)]
     pub(crate) fn memo_get_pure(&self, idx: usize, key: u64) -> Option<i32> {
         // AST 副作用を持たない規則は AST モードでも成功・失敗ともに再利用できる
-        let slot = unsafe { *self.cache.get_unchecked(idx) };
-        if slot.key == key {
-            Some(slot.val)
-        } else {
-            None
+        #[cfg(feature = "compact-memo")]
+        {
+            // SAFETY: idx is produced by memo_idx, bounded by CACHE_MASK.
+            // A miss never loads the value array; keys retain their full width.
+            if unsafe { *self.cache_keys.get_unchecked(idx) } == key {
+                Some(unsafe { *self.cache_values.get_unchecked(idx) })
+            } else {
+                None
+            }
+        }
+        #[cfg(not(feature = "compact-memo"))]
+        {
+            let slot = unsafe { *self.cache.get_unchecked(idx) };
+            if slot.key == key {
+                Some(slot.val)
+            } else {
+                None
+            }
         }
     }
 
     #[inline(always)]
     pub(crate) fn memo_set(&mut self, idx: usize, key: u64, val: i32) {
+        // SAFETY: idx is produced by memo_idx, bounded by CACHE_MASK.
+        #[cfg(feature = "compact-memo")]
+        unsafe {
+            *self.cache_values.get_unchecked_mut(idx) = val;
+            *self.cache_keys.get_unchecked_mut(idx) = key;
+        }
+        #[cfg(not(feature = "compact-memo"))]
         unsafe {
             *self.cache.get_unchecked_mut(idx) = Slot { key, val, _pad: 0 };
         }
     }
 
-    /// 固定メモ化キャッシュのバイト容量を返す（32,768 バイト）。
+    /// 固定メモ化キャッシュのバイト容量を返す（標準32 KiB、compact-memo 24 KiB）。
     pub const fn memo_bytes(&self) -> usize {
-        2048 * core::mem::size_of::<Slot>()
+        #[cfg(feature = "compact-memo")]
+        {
+            core::mem::size_of::<[u64; 2048]>() + core::mem::size_of::<[i32; 2048]>()
+        }
+        #[cfg(not(feature = "compact-memo"))]
+        {
+            2048 * core::mem::size_of::<Slot>()
+        }
     }
 
     /// リソース上限による中断があった場合にその種別を返す（文法拒否とは区別する）。
@@ -352,9 +400,12 @@ impl LojbanParser {
     fn begin_generation(&mut self) {
         self.gen = self.gen.wrapping_add(1);
         if self.gen > Self::GEN_MAX || self.gen == 0 {
+            #[cfg(not(feature = "compact-memo"))]
             for slot in self.cache.iter_mut() {
                 slot.key = 0;
             }
+            #[cfg(feature = "compact-memo")]
+            self.cache_keys.fill(0);
             self.tok_gen = 0;
             self.tok_pos = -1;
             self.tok_end = -1;
