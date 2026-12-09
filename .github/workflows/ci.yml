@@ -16,6 +16,8 @@ jobs:
           persist-credentials: false
       - name: Release policy negative controls (no publishing)
         run: python3 scripts/test_release_policy.py
+      - name: Pareto admission decision tests
+        run: python3 scripts/test_pareto_admission.py
       - name: Check generated selma'o tables
         run: python3 scripts/generate_selmao.py --check
       - name: Check generated phonology tables and independent PEG membership
@@ -142,6 +144,12 @@ jobs:
         run: |
           cargo +stable test --release --locked --features ${{ matrix.layout }}
           cargo +stable clippy --release --all-targets --locked --features ${{ matrix.layout }} -- -D warnings
+      - name: Combined feature configuration
+        if: matrix.layout == 'compact-memo'
+        run: |
+          cargo +stable test --release --locked --all-features
+          cargo +stable build --release --lib --locked --target wasm32-unknown-unknown --all-features
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 24576
       - name: Compact Wasm tests (both profiles)
         run: |
           cargo +stable clippy --release --lib --locked --target wasm32-unknown-unknown --features ${{ matrix.layout }} -- -D warnings

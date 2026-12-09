@@ -100,7 +100,7 @@ def main():
                     row["runs"][version] = {}
                     for target, cmd in runners[version].items():
                         result, timing = measure(cmd, mode, data)
-                        memory = {k: result.pop(k) for k in ("memo_bytes", "memory_bytes") if k in result}
+                        memory = {k: result.pop(k) for k in ("memo_bytes", "memory_bytes", "parser_bytes") if k in result}
                         row["runs"][version][target] = {**timing, **memory}
                         if target == "native":
                             semantics[version] = result

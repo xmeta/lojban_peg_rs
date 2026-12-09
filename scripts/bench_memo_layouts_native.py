@@ -49,6 +49,7 @@ def main():
                     r = json.loads(subprocess.check_output([str(paths[variant]), mode, str(batch), "10"], input=data))
                     samples = [x / batch for x in r.pop("elapsed_ns")]
                     memo = r.pop("memo_bytes")
+                    r.pop("parser_bytes", None)
                     if memo != (32768 if variant == "baseline" else 24576):
                         raise RuntimeError(f"Unexpected capacity: {variant}: {memo}")
                     if expected is None:

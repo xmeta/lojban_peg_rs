@@ -8,15 +8,16 @@ fn main() {
     let ast = args.next().unwrap() == "ast";
     let batch: u32 = args.next().unwrap().parse().unwrap();
     let samples: usize = args.next().unwrap().parse().unwrap();
+    let rule = StartRule::from_id(args.next().map_or(0, |s| s.parse().unwrap())).unwrap();
     let mut input = Vec::new();
     io::stdin().read_to_end(&mut input).unwrap();
     let mut parser = LojbanParser::new();
     let mut parse = || {
         let bytes = black_box(input.as_slice());
         if ast {
-            parser.parse_bytes_ast(bytes, StartRule::LojbanText)
+            parser.parse_bytes_ast(bytes, rule)
         } else {
-            parser.parse_bytes(bytes, StartRule::LojbanText)
+            parser.parse_bytes(bytes, rule)
         }
     };
     let expected = parse();
@@ -36,10 +37,11 @@ fn main() {
         Some(ParseLimit::RecursionLimit) => 2,
     };
     println!(
-        r#"{{"elapsed_ns":{times:?},"end":{expected},"error":{error},"max_pos":{},"truncated":{},"ast":{:?},"memo_bytes":{}}}"#,
+        r#"{{"elapsed_ns":{times:?},"end":{expected},"error":{error},"max_pos":{},"truncated":{},"ast":{:?},"memo_bytes":{},"parser_bytes":{}}}"#,
         parser.max_pos(),
         parser.ast_truncated(),
         parser.ast_slice(),
-        parser.memo_bytes()
+        parser.memo_bytes(),
+        core::mem::size_of::<LojbanParser>()
     );
 }
