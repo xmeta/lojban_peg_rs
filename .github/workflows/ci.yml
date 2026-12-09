@@ -17,7 +17,9 @@ jobs:
       - name: Release policy negative controls (no publishing)
         run: python3 scripts/test_release_policy.py
       - name: Pareto admission decision tests
-        run: python3 scripts/test_pareto_admission.py
+        run: |
+          python3 scripts/test_pareto_admission.py
+          python3 scripts/test_summarize_memo_frontier.py
       - name: Check generated selma'o tables
         run: python3 scripts/generate_selmao.py --check
       - name: Check generated phonology tables and independent PEG membership
