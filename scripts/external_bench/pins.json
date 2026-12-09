@@ -1,0 +1,15 @@
+{
+  "jbotci": {
+    "url": "https://github.com/int19h/jbotci.git",
+    "revision": "efbca8e3f5aa57f8fa1732f00e9b0f837f9104ce",
+    "package": "jbotci-syntax",
+    "license": "LICENSE.md"
+  },
+  "gencmu": {
+    "url": "https://github.com/int19h/gencmu.git",
+    "revision": "0a09450db0c80802a76354b8f6457813d7e0105a",
+    "package": "gencmu",
+    "license": "LICENSE"
+  },
+  "toolchain": "1.100.0"
+}

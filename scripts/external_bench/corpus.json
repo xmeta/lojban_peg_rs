@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "source": "Project-authored synthetic pilot; expected is a working annotation, not an independent grammar oracle. null means unadjudicated.",
+  "cases": [
+    {
+      "id": "simple",
+      "group": "ordinary",
+      "text": "mi klama le zarci",
+      "expected": "accept"
+    },
+    {
+      "id": "relative",
+      "group": "ordinary",
+      "text": "mi viska lo gerku poi barda",
+      "expected": "accept"
+    },
+    {
+      "id": "abstract",
+      "group": "ordinary",
+      "text": "mi djuno lo nu do klama kei",
+      "expected": "accept"
+    },
+    {
+      "id": "elision",
+      "group": "ordinary",
+      "text": "do citka lo plise",
+      "expected": "accept"
+    },
+    {
+      "id": "connective",
+      "group": "ordinary",
+      "text": "ge mi gi do cu klama",
+      "expected": "accept"
+    },
+    {
+      "id": "zo",
+      "group": "quote",
+      "text": "zo klama cu valsi",
+      "expected": "accept"
+    },
+    {
+      "id": "zoi",
+      "group": "quote",
+      "text": "mi cusku zoi gy. Hello world! .gy.",
+      "expected": "accept"
+    },
+    {
+      "id": "lu",
+      "group": "quote",
+      "text": "lu mi klama li'u",
+      "expected": "accept"
+    },
+    {
+      "id": "si",
+      "group": "erasure",
+      "text": "mi klama si cadzu",
+      "expected": "accept"
+    },
+    {
+      "id": "su",
+      "group": "erasure",
+      "text": "mi klama su do cadzu",
+      "expected": null
+    },
+    {
+      "id": "sa",
+      "group": "erasure",
+      "text": "mi klama le zarci sa lo zdani",
+      "expected": null
+    },
+    {
+      "id": "bad-cluster",
+      "group": "negative",
+      "text": "mi kxxama",
+      "expected": "reject"
+    },
+    {
+      "id": "bad-cu",
+      "group": "negative",
+      "text": "mi cu cu klama",
+      "expected": "reject"
+    },
+    {
+      "id": "unclosed-zoi",
+      "group": "negative",
+      "text": "zoi gy. hello world",
+      "expected": "reject"
+    },
+    {
+      "id": "symbols",
+      "group": "negative",
+      "text": "mi klama @@@",
+      "expected": null
+    },
+    {
+      "id": "nul",
+      "group": "edge",
+      "text": "mi\u0000 klama",
+      "expected": null
+    },
+    {
+      "id": "nested",
+      "group": "stress",
+      "text": "mi djuno lo nu mi djuno lo nu mi djuno lo nu mi djuno lo nu mi djuno lo nu mi djuno lo nu mi djuno lo nu mi djuno lo nu mi djuno lo nu mi djuno lo nu mi djuno lo nu mi djuno lo nu do klama kei kei kei kei kei kei kei kei kei kei kei kei",
+      "expected": null
+    },
+    {
+      "id": "text-8",
+      "group": "scaling",
+      "text": "mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci",
+      "expected": "accept"
+    },
+    {
+      "id": "text-32",
+      "group": "scaling",
+      "text": "mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci",
+      "expected": "accept"
+    },
+    {
+      "id": "text-128",
+      "group": "scaling",
+      "text": "mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci .i mi klama le zarci",
+      "expected": "accept"
+    },
+    {
+      "id": "y-1024",
+      "group": "stress",
+      "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+      "expected": null
+    },
+    {
+      "id": "vowels-1024",
+      "group": "stress",
+      "text": "aiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiaiai",
+      "expected": null
+    }
+  ]
+}

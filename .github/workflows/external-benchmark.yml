@@ -1,0 +1,48 @@
+name: External parser benchmark (pilot)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/external_bench/**'
+      - 'benchmarks/external-results/**'
+      - '.github/workflows/external-benchmark.yml'
+permissions:
+  contents: read
+jobs:
+  native-ast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Test comparison harness
+        run: |
+          python3 scripts/external_bench/test_run.py
+          python3 scripts/external_bench/test_verify_artifact.py
+      - name: Verify archived published measurements
+        run: |
+          for archive in benchmarks/external-results/*/; do
+            [ -d "$archive" ] || continue
+            (cd "$archive" && sha256sum -c SHA256SUMS)
+            python3 scripts/external_bench/archive_summary.py "$archive" --check
+          done
+      - name: Install pinned toolchain
+        run: rustup toolchain install 1.100.0 --profile minimal
+      - name: Build and measure three pinned parsers
+        run: python3 scripts/external_bench/run.py --output "$RUNNER_TEMP/external-bench"
+      - name: Verify complete measurement artifact
+        run: |
+          python3 scripts/external_bench/verify_artifact.py \
+            --raw "$RUNNER_TEMP/external-bench/raw.json" \
+            --report "$RUNNER_TEMP/external-bench/external-parsers.md" \
+            --revision "$(git rev-parse HEAD)" --run-id "$GITHUB_RUN_ID"
+      - name: Upload raw results and generated report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: external-parser-benchmark
+          path: ${{ runner.temp }}/external-bench/
+          if-no-files-found: warn
