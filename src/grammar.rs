@@ -176,7 +176,6 @@ impl LojbanParser {
     pub(crate) fn r_text_1_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 285);
         let mut res: i32 = -1;
-        let sv74 = self.ast_checkpoint();
         let mut q75: i32 = pos;
         let sv76 = self.ast_checkpoint();
         q75 = self.r_I_clause(s, q75);
@@ -224,13 +223,8 @@ impl LojbanParser {
         if q75 < 0 {
             self.ast_restore(sv76);
         }
-        let a73 = q75;
-        if a73 < 0 {
-            self.ast_restore(sv74);
-        }
-        res = a73;
+        res = q75;
         if res < 0 {
-            let sv112 = self.ast_checkpoint();
             let mut q113: i32 = pos;
             let sv114 = self.ast_checkpoint();
             let sa120 = self.ast_checkpoint();
@@ -245,11 +239,7 @@ impl LojbanParser {
             if q113 < 0 {
                 self.ast_restore(sv114);
             }
-            let a111 = q113;
-            if a111 < 0 {
-                self.ast_restore(sv112);
-            }
-            res = a111;
+            res = q113;
         }
         if res < 0 {
             let sv135 = self.ast_checkpoint();
@@ -448,7 +438,6 @@ impl LojbanParser {
         }
         res = a208;
         if res < 0 {
-            let sv211 = self.ast_checkpoint();
             let mut q212: i32 = pos;
             let sv213 = self.ast_checkpoint();
             q212 = self.r_prenex(s, q212);
@@ -456,11 +445,7 @@ impl LojbanParser {
             if q212 < 0 {
                 self.ast_restore(sv213);
             }
-            let a210 = q212;
-            if a210 < 0 {
-                self.ast_restore(sv211);
-            }
-            res = a210;
+            res = q212;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -580,7 +565,6 @@ impl LojbanParser {
         }
         res = a267;
         if res < 0 {
-            let sv270 = self.ast_checkpoint();
             let mut q271: i32 = pos;
             let sv272 = self.ast_checkpoint();
             q271 = optional!(self, s, q271, r_tag);
@@ -592,11 +576,7 @@ impl LojbanParser {
             if q271 < 0 {
                 self.ast_restore(sv272);
             }
-            let a269 = q271;
-            if a269 < 0 {
-                self.ast_restore(sv270);
-            }
-            res = a269;
+            res = q271;
         }
         self.note_max_pos(res);
         res
@@ -619,7 +599,6 @@ impl LojbanParser {
             self.ast_push_enter(130, pos);
         }
         let mut res: i32 = -1;
-        let sv298 = self.ast_checkpoint();
         let mut q299: i32 = pos;
         let sv300 = self.ast_checkpoint();
         q299 = self.r_ek(s, q299);
@@ -627,13 +606,8 @@ impl LojbanParser {
         if q299 < 0 {
             self.ast_restore(sv300);
         }
-        let a297 = q299;
-        if a297 < 0 {
-            self.ast_restore(sv298);
-        }
-        res = a297;
+        res = q299;
         if res < 0 {
-            let sv309 = self.ast_checkpoint();
             let mut q310: i32 = pos;
             let sv311 = self.ast_checkpoint();
             q310 = self.r_gihek(s, q310);
@@ -641,11 +615,7 @@ impl LojbanParser {
             if q310 < 0 {
                 self.ast_restore(sv311);
             }
-            let a308 = q310;
-            if a308 < 0 {
-                self.ast_restore(sv309);
-            }
-            res = a308;
+            res = q310;
         }
         if res < 0 {
             let sv320 = self.ast_checkpoint();
@@ -656,7 +626,6 @@ impl LojbanParser {
             res = a319;
         }
         if res < 0 {
-            let sv322 = self.ast_checkpoint();
             let mut q323: i32 = pos;
             let sv324 = self.ast_checkpoint();
             q323 = self.r_NA_clause(s, q323);
@@ -665,14 +634,9 @@ impl LojbanParser {
             if q323 < 0 {
                 self.ast_restore(sv324);
             }
-            let a321 = q323;
-            if a321 < 0 {
-                self.ast_restore(sv322);
-            }
-            res = a321;
+            res = q323;
         }
         if res < 0 {
-            let sv337 = self.ast_checkpoint();
             let mut q338: i32 = pos;
             let sv339 = self.ast_checkpoint();
             q338 = self.r_terms(s, q338);
@@ -681,11 +645,7 @@ impl LojbanParser {
             if q338 < 0 {
                 self.ast_restore(sv339);
             }
-            let a336 = q338;
-            if a336 < 0 {
-                self.ast_restore(sv337);
-            }
-            res = a336;
+            res = q338;
         }
         if res < 0 {
             let sv353 = self.ast_checkpoint();
@@ -826,7 +786,6 @@ impl LojbanParser {
         }
         res = a392;
         if res < 0 {
-            let sv395 = self.ast_checkpoint();
             let mut q396: i32 = pos;
             let sv397 = self.ast_checkpoint();
             q396 = self.r_prenex(s, q396);
@@ -834,11 +793,7 @@ impl LojbanParser {
             if q396 < 0 {
                 self.ast_restore(sv397);
             }
-            let a394 = q396;
-            if a394 < 0 {
-                self.ast_restore(sv395);
-            }
-            res = a394;
+            res = q396;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -1027,7 +982,6 @@ impl LojbanParser {
     #[inline]
     pub(crate) fn r_bridi_tail_3(&mut self, s: &[u8], pos: i32) -> i32 {
         let mut res: i32 = -1;
-        let sv506 = self.ast_checkpoint();
         let mut q507: i32 = pos;
         let sv508 = self.ast_checkpoint();
         q507 = self.r_selbri(s, q507);
@@ -1035,11 +989,7 @@ impl LojbanParser {
         if q507 < 0 {
             self.ast_restore(sv508);
         }
-        let a505 = q507;
-        if a505 < 0 {
-            self.ast_restore(sv506);
-        }
-        res = a505;
+        res = q507;
         if res < 0 {
             let sv512 = self.ast_checkpoint();
             let a511 = self.r_gek_sentence(s, pos);
@@ -1073,7 +1023,6 @@ impl LojbanParser {
             self.ast_push_enter(134, pos);
         }
         let mut res: i32 = -1;
-        let sv514 = self.ast_checkpoint();
         let mut q515: i32 = pos;
         let sv516 = self.ast_checkpoint();
         q515 = self.r_gek(s, q515);
@@ -1084,13 +1033,8 @@ impl LojbanParser {
         if q515 < 0 {
             self.ast_restore(sv516);
         }
-        let a513 = q515;
-        if a513 < 0 {
-            self.ast_restore(sv514);
-        }
-        res = a513;
+        res = q515;
         if res < 0 {
-            let sv523 = self.ast_checkpoint();
             let mut q524: i32 = pos;
             let sv525 = self.ast_checkpoint();
             q524 = optional!(self, s, q524, r_tag);
@@ -1102,14 +1046,9 @@ impl LojbanParser {
             if q524 < 0 {
                 self.ast_restore(sv525);
             }
-            let a522 = q524;
-            if a522 < 0 {
-                self.ast_restore(sv523);
-            }
-            res = a522;
+            res = q524;
         }
         if res < 0 {
-            let sv551 = self.ast_checkpoint();
             let mut q552: i32 = pos;
             let sv553 = self.ast_checkpoint();
             q552 = self.r_NA_clause(s, q552);
@@ -1118,11 +1057,7 @@ impl LojbanParser {
             if q552 < 0 {
                 self.ast_restore(sv553);
             }
-            let a550 = q552;
-            if a550 < 0 {
-                self.ast_restore(sv551);
-            }
-            res = a550;
+            res = q552;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -1304,7 +1239,6 @@ impl LojbanParser {
         }
         res = a624;
         if res < 0 {
-            let sv627 = self.ast_checkpoint();
             let mut q628: i32 = pos;
             let sv629 = self.ast_checkpoint();
             q628 = self.not_ahead(s, q628, Self::r_gek);
@@ -1317,7 +1251,6 @@ impl LojbanParser {
                 }
                 t634 = a635;
                 if t634 < 0 {
-                    let sv638 = self.ast_checkpoint();
                     let mut q639: i32 = q628;
                     let sv640 = self.ast_checkpoint();
                     q639 = self.r_FA_clause(s, q639);
@@ -1325,11 +1258,7 @@ impl LojbanParser {
                     if q639 < 0 {
                         self.ast_restore(sv640);
                     }
-                    let a637 = q639;
-                    if a637 < 0 {
-                        self.ast_restore(sv638);
-                    }
-                    t634 = a637;
+                    t634 = q639;
                 }
                 q628 = t634;
             }
@@ -1342,7 +1271,6 @@ impl LojbanParser {
                 }
                 t648 = a649;
                 if t648 < 0 {
-                    let sv652 = self.ast_checkpoint();
                     let mut q653: i32 = q628;
                     let sv654 = self.ast_checkpoint();
                     q653 = optional!(self, s, q653, r_KU_elidable);
@@ -1350,22 +1278,14 @@ impl LojbanParser {
                     if q653 < 0 {
                         self.ast_restore(sv654);
                     }
-                    let a651 = q653;
-                    if a651 < 0 {
-                        self.ast_restore(sv652);
-                    }
-                    t648 = a651;
+                    t648 = q653;
                 }
                 q628 = t648;
             }
             if q628 < 0 {
                 self.ast_restore(sv629);
             }
-            let a626 = q628;
-            if a626 < 0 {
-                self.ast_restore(sv627);
-            }
-            res = a626;
+            res = q628;
         }
         if res < 0 {
             let sv667 = self.ast_checkpoint();
@@ -1376,7 +1296,6 @@ impl LojbanParser {
             res = a666;
         }
         if res < 0 {
-            let sv669 = self.ast_checkpoint();
             let mut q670: i32 = pos;
             let sv671 = self.ast_checkpoint();
             q670 = self.r_NA_clause(s, q670);
@@ -1385,11 +1304,7 @@ impl LojbanParser {
             if q670 < 0 {
                 self.ast_restore(sv671);
             }
-            let a668 = q670;
-            if a668 < 0 {
-                self.ast_restore(sv669);
-            }
-            res = a668;
+            res = q670;
         }
         self.note_max_pos(res);
         res
@@ -1409,7 +1324,6 @@ impl LojbanParser {
             self.ast_push_enter(179, pos);
         }
         let mut res: i32 = -1;
-        let sv681 = self.ast_checkpoint();
         let mut q682: i32 = pos;
         let sv683 = self.ast_checkpoint();
         q682 = self.r_NUhI_clause(s, q682);
@@ -1425,13 +1339,8 @@ impl LojbanParser {
         if q682 < 0 {
             self.ast_restore(sv683);
         }
-        let a680 = q682;
-        if a680 < 0 {
-            self.ast_restore(sv681);
-        }
-        res = a680;
+        res = q682;
         if res < 0 {
-            let sv718 = self.ast_checkpoint();
             let mut q719: i32 = pos;
             let sv720 = self.ast_checkpoint();
             q719 = self.r_NUhI_clause(s, q719);
@@ -1442,11 +1351,7 @@ impl LojbanParser {
             if q719 < 0 {
                 self.ast_restore(sv720);
             }
-            let a717 = q719;
-            if a717 < 0 {
-                self.ast_restore(sv718);
-            }
-            res = a717;
+            res = q719;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -1650,7 +1555,6 @@ impl LojbanParser {
         }
         res = a830;
         if res < 0 {
-            let sv833 = self.ast_checkpoint();
             let mut q834: i32 = pos;
             let sv835 = self.ast_checkpoint();
             q834 = self.r_gek(s, q834);
@@ -1660,11 +1564,7 @@ impl LojbanParser {
             if q834 < 0 {
                 self.ast_restore(sv835);
             }
-            let a832 = q834;
-            if a832 < 0 {
-                self.ast_restore(sv833);
-            }
-            res = a832;
+            res = q834;
         }
         self.note_max_pos(res);
         res
@@ -1672,7 +1572,6 @@ impl LojbanParser {
     #[inline]
     pub(crate) fn r_sumti_5(&mut self, s: &[u8], pos: i32) -> i32 {
         let mut res: i32 = -1;
-        let sv841 = self.ast_checkpoint();
         let mut q842: i32 = pos;
         let sv843 = self.ast_checkpoint();
         q842 = optional!(self, s, q842, r_quantifier);
@@ -1681,13 +1580,8 @@ impl LojbanParser {
         if q842 < 0 {
             self.ast_restore(sv843);
         }
-        let a840 = q842;
-        if a840 < 0 {
-            self.ast_restore(sv841);
-        }
-        res = a840;
+        res = q842;
         if res < 0 {
-            let sv856 = self.ast_checkpoint();
             let mut q857: i32 = pos;
             let sv858 = self.ast_checkpoint();
             q857 = self.r_quantifier(s, q857);
@@ -1698,11 +1592,7 @@ impl LojbanParser {
             if q857 < 0 {
                 self.ast_restore(sv858);
             }
-            let a855 = q857;
-            if a855 < 0 {
-                self.ast_restore(sv856);
-            }
-            res = a855;
+            res = q857;
         }
         self.note_max_pos(res);
         res
@@ -1729,7 +1619,6 @@ impl LojbanParser {
             self.ast_push_enter(170, pos);
         }
         let mut res: i32 = -1;
-        let sv878 = self.ast_checkpoint();
         let mut q879: i32 = pos;
         let sv880 = self.ast_checkpoint();
         q879 = self.r_ZO_clause(s, q879);
@@ -1737,13 +1626,8 @@ impl LojbanParser {
         if q879 < 0 {
             self.ast_restore(sv880);
         }
-        let a877 = q879;
-        if a877 < 0 {
-            self.ast_restore(sv878);
-        }
-        res = a877;
+        res = q879;
         if res < 0 {
-            let sv889 = self.ast_checkpoint();
             let mut q890: i32 = pos;
             let sv891 = self.ast_checkpoint();
             q890 = self.r_ZOI_clause(s, q890);
@@ -1751,14 +1635,9 @@ impl LojbanParser {
             if q890 < 0 {
                 self.ast_restore(sv891);
             }
-            let a888 = q890;
-            if a888 < 0 {
-                self.ast_restore(sv889);
-            }
-            res = a888;
+            res = q890;
         }
         if res < 0 {
-            let sv900 = self.ast_checkpoint();
             let mut q901: i32 = pos;
             let sv902 = self.ast_checkpoint();
             q901 = self.r_LOhU_clause(s, q901);
@@ -1766,14 +1645,9 @@ impl LojbanParser {
             if q901 < 0 {
                 self.ast_restore(sv902);
             }
-            let a899 = q901;
-            if a899 < 0 {
-                self.ast_restore(sv900);
-            }
-            res = a899;
+            res = q901;
         }
         if res < 0 {
-            let sv911 = self.ast_checkpoint();
             let mut q912: i32 = pos;
             let sv913 = self.ast_checkpoint();
             q912 = self.r_lerfu_string(s, q912);
@@ -1783,14 +1657,9 @@ impl LojbanParser {
             if q912 < 0 {
                 self.ast_restore(sv913);
             }
-            let a910 = q912;
-            if a910 < 0 {
-                self.ast_restore(sv911);
-            }
-            res = a910;
+            res = q912;
         }
         if res < 0 {
-            let sv931 = self.ast_checkpoint();
             let mut q932: i32 = pos;
             let sv933 = self.ast_checkpoint();
             q932 = self.r_LU_clause(s, q932);
@@ -1800,18 +1669,12 @@ impl LojbanParser {
             if q932 < 0 {
                 self.ast_restore(sv933);
             }
-            let a930 = q932;
-            if a930 < 0 {
-                self.ast_restore(sv931);
-            }
-            res = a930;
+            res = q932;
         }
         if res < 0 {
-            let sv948 = self.ast_checkpoint();
             let mut q949: i32 = pos;
             let sv950 = self.ast_checkpoint();
             let mut t951: i32 = -1;
-            let sv953 = self.ast_checkpoint();
             let mut q954: i32 = q949;
             let sv955 = self.ast_checkpoint();
             q954 = self.r_LAhE_clause(s, q954);
@@ -1819,13 +1682,8 @@ impl LojbanParser {
             if q954 < 0 {
                 self.ast_restore(sv955);
             }
-            let a952 = q954;
-            if a952 < 0 {
-                self.ast_restore(sv953);
-            }
-            t951 = a952;
+            t951 = q954;
             if t951 < 0 {
-                let sv964 = self.ast_checkpoint();
                 let mut q965: i32 = q949;
                 let sv966 = self.ast_checkpoint();
                 q965 = self.r_NAhE_clause(s, q965);
@@ -1834,11 +1692,7 @@ impl LojbanParser {
                 if q965 < 0 {
                     self.ast_restore(sv966);
                 }
-                let a963 = q965;
-                if a963 < 0 {
-                    self.ast_restore(sv964);
-                }
-                t951 = a963;
+                t951 = q965;
             }
             q949 = t951;
             step!(q949 = optional!(self, s, q949, r_relative_clauses));
@@ -1848,14 +1702,9 @@ impl LojbanParser {
             if q949 < 0 {
                 self.ast_restore(sv950);
             }
-            let a947 = q949;
-            if a947 < 0 {
-                self.ast_restore(sv948);
-            }
-            res = a947;
+            res = q949;
         }
         if res < 0 {
-            let sv993 = self.ast_checkpoint();
             let mut q994: i32 = pos;
             let sv995 = self.ast_checkpoint();
             q994 = self.r_KOhA_clause(s, q994);
@@ -1863,14 +1712,9 @@ impl LojbanParser {
             if q994 < 0 {
                 self.ast_restore(sv995);
             }
-            let a992 = q994;
-            if a992 < 0 {
-                self.ast_restore(sv993);
-            }
-            res = a992;
+            res = q994;
         }
         if res < 0 {
-            let sv1004 = self.ast_checkpoint();
             let mut q1005: i32 = pos;
             let sv1006 = self.ast_checkpoint();
             q1005 = self.r_LA_clause(s, q1005);
@@ -1888,14 +1732,9 @@ impl LojbanParser {
             if q1005 < 0 {
                 self.ast_restore(sv1006);
             }
-            let a1003 = q1005;
-            if a1003 < 0 {
-                self.ast_restore(sv1004);
-            }
-            res = a1003;
+            res = q1005;
         }
         if res < 0 {
-            let sv1032 = self.ast_checkpoint();
             let mut q1033: i32 = pos;
             let sv1034 = self.ast_checkpoint();
             let mut t1035: i32 = -1;
@@ -1921,14 +1760,9 @@ impl LojbanParser {
             if q1033 < 0 {
                 self.ast_restore(sv1034);
             }
-            let a1031 = q1033;
-            if a1031 < 0 {
-                self.ast_restore(sv1032);
-            }
-            res = a1031;
+            res = q1033;
         }
         if res < 0 {
-            let sv1059 = self.ast_checkpoint();
             let mut q1060: i32 = pos;
             let sv1061 = self.ast_checkpoint();
             q1060 = self.r_LI_clause(s, q1060);
@@ -1939,11 +1773,7 @@ impl LojbanParser {
             if q1060 < 0 {
                 self.ast_restore(sv1061);
             }
-            let a1058 = q1060;
-            if a1058 < 0 {
-                self.ast_restore(sv1059);
-            }
-            res = a1058;
+            res = q1060;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -1961,7 +1791,6 @@ impl LojbanParser {
             self.ast_push_enter(171, pos);
         }
         let mut res: i32 = -1;
-        let sv1082 = self.ast_checkpoint();
         let mut q1083: i32 = pos;
         let sv1084 = self.ast_checkpoint();
         let mut r1086: i32 = q1083;
@@ -1982,13 +1811,8 @@ impl LojbanParser {
         if q1083 < 0 {
             self.ast_restore(sv1084);
         }
-        let a1081 = q1083;
-        if a1081 < 0 {
-            self.ast_restore(sv1082);
-        }
-        res = a1081;
+        res = q1083;
         if res < 0 {
-            let sv1100 = self.ast_checkpoint();
             let mut q1101: i32 = pos;
             let sv1102 = self.ast_checkpoint();
             q1101 = self.r_relative_clauses(s, q1101);
@@ -1996,11 +1820,7 @@ impl LojbanParser {
             if q1101 < 0 {
                 self.ast_restore(sv1102);
             }
-            let a1099 = q1101;
-            if a1099 < 0 {
-                self.ast_restore(sv1100);
-            }
-            res = a1099;
+            res = q1101;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -2014,7 +1834,6 @@ impl LojbanParser {
     #[inline]
     pub(crate) fn r_sumti_tail_1(&mut self, s: &[u8], pos: i32) -> i32 {
         let mut res: i32 = -1;
-        let sv1106 = self.ast_checkpoint();
         let mut q1107: i32 = pos;
         let sv1108 = self.ast_checkpoint();
         q1107 = self.r_selbri(s, q1107);
@@ -2022,13 +1841,8 @@ impl LojbanParser {
         if q1107 < 0 {
             self.ast_restore(sv1108);
         }
-        let a1105 = q1107;
-        if a1105 < 0 {
-            self.ast_restore(sv1106);
-        }
-        res = a1105;
+        res = q1107;
         if res < 0 {
-            let sv1116 = self.ast_checkpoint();
             let mut q1117: i32 = pos;
             let sv1118 = self.ast_checkpoint();
             q1117 = self.r_quantifier(s, q1117);
@@ -2037,14 +1851,9 @@ impl LojbanParser {
             if q1117 < 0 {
                 self.ast_restore(sv1118);
             }
-            let a1115 = q1117;
-            if a1115 < 0 {
-                self.ast_restore(sv1116);
-            }
-            res = a1115;
+            res = q1117;
         }
         if res < 0 {
-            let sv1127 = self.ast_checkpoint();
             let mut q1128: i32 = pos;
             let sv1129 = self.ast_checkpoint();
             q1128 = self.r_quantifier(s, q1128);
@@ -2052,11 +1861,7 @@ impl LojbanParser {
             if q1128 < 0 {
                 self.ast_restore(sv1129);
             }
-            let a1126 = q1128;
-            if a1126 < 0 {
-                self.ast_restore(sv1127);
-            }
-            res = a1126;
+            res = q1128;
         }
         self.note_max_pos(res);
         res
@@ -2136,7 +1941,6 @@ impl LojbanParser {
             self.ast_push_enter(157, pos);
         }
         let mut res: i32 = -1;
-        let sv1152 = self.ast_checkpoint();
         let mut q1153: i32 = pos;
         let sv1154 = self.ast_checkpoint();
         q1153 = self.r_GOI_clause(s, q1153);
@@ -2147,13 +1951,8 @@ impl LojbanParser {
         if q1153 < 0 {
             self.ast_restore(sv1154);
         }
-        let a1151 = q1153;
-        if a1151 < 0 {
-            self.ast_restore(sv1152);
-        }
-        res = a1151;
+        res = q1153;
         if res < 0 {
-            let sv1175 = self.ast_checkpoint();
             let mut q1176: i32 = pos;
             let sv1177 = self.ast_checkpoint();
             q1176 = self.r_NOI_clause(s, q1176);
@@ -2164,11 +1963,7 @@ impl LojbanParser {
             if q1176 < 0 {
                 self.ast_restore(sv1177);
             }
-            let a1174 = q1176;
-            if a1174 < 0 {
-                self.ast_restore(sv1175);
-            }
-            res = a1174;
+            res = q1176;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -2227,7 +2022,6 @@ impl LojbanParser {
         }
         res = a1205;
         if res < 0 {
-            let sv1208 = self.ast_checkpoint();
             let mut q1209: i32 = pos;
             let sv1210 = self.ast_checkpoint();
             q1209 = self.r_NA_clause(s, q1209);
@@ -2236,11 +2030,7 @@ impl LojbanParser {
             if q1209 < 0 {
                 self.ast_restore(sv1210);
             }
-            let a1207 = q1209;
-            if a1207 < 0 {
-                self.ast_restore(sv1208);
-            }
-            res = a1207;
+            res = q1209;
         }
         self.note_max_pos(res);
         res
@@ -2327,7 +2117,6 @@ impl LojbanParser {
             loop {
                 let sv1249 = self.ast_checkpoint();
                 let mut n1248: i32 = -1;
-                let sv1252 = self.ast_checkpoint();
                 let mut q1253: i32 = r1246;
                 let sv1254 = self.ast_checkpoint();
                 q1253 = self.r_joik_jek(s, q1253);
@@ -2335,13 +2124,8 @@ impl LojbanParser {
                 if q1253 < 0 {
                     self.ast_restore(sv1254);
                 }
-                let a1251 = q1253;
-                if a1251 < 0 {
-                    self.ast_restore(sv1252);
-                }
-                n1248 = a1251;
+                n1248 = q1253;
                 if n1248 < 0 {
-                    let sv1258 = self.ast_checkpoint();
                     let mut q1259: i32 = r1246;
                     let sv1260 = self.ast_checkpoint();
                     q1259 = self.r_joik(s, q1259);
@@ -2354,11 +2138,7 @@ impl LojbanParser {
                     if q1259 < 0 {
                         self.ast_restore(sv1260);
                     }
-                    let a1257 = q1259;
-                    if a1257 < 0 {
-                        self.ast_restore(sv1258);
-                    }
-                    n1248 = a1257;
+                    n1248 = q1259;
                 }
                 if n1248 < 0 || n1248 == r1246 {
                     self.ast_restore(sv1249);
@@ -2455,7 +2235,6 @@ impl LojbanParser {
     #[inline]
     pub(crate) fn r_selbri_6_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let mut res: i32 = -1;
-        let sv1315 = self.ast_checkpoint();
         let mut q1316: i32 = pos;
         let sv1317 = self.ast_checkpoint();
         q1316 = self.r_tanru_unit(s, q1316);
@@ -2479,13 +2258,8 @@ impl LojbanParser {
         if q1316 < 0 {
             self.ast_restore(sv1317);
         }
-        let a1314 = q1316;
-        if a1314 < 0 {
-            self.ast_restore(sv1315);
-        }
-        res = a1314;
+        res = q1316;
         if res < 0 {
-            let sv1335 = self.ast_checkpoint();
             let mut q1336: i32 = pos;
             let sv1337 = self.ast_checkpoint();
             q1336 = optional!(self, s, q1336, r_NAhE_clause);
@@ -2497,11 +2271,7 @@ impl LojbanParser {
             if q1336 < 0 {
                 self.ast_restore(sv1337);
             }
-            let a1334 = q1336;
-            if a1334 < 0 {
-                self.ast_restore(sv1335);
-            }
-            res = a1334;
+            res = q1336;
         }
         self.note_max_pos(res);
         res
@@ -2588,7 +2358,6 @@ impl LojbanParser {
             self.ast_push_enter(175, pos);
         }
         let mut res: i32 = -1;
-        let sv1381 = self.ast_checkpoint();
         let mut q1382: i32 = pos;
         let sv1383 = self.ast_checkpoint();
         q1382 = self.r_GOhA_clause(s, q1382);
@@ -2597,13 +2366,8 @@ impl LojbanParser {
         if q1382 < 0 {
             self.ast_restore(sv1383);
         }
-        let a1380 = q1382;
-        if a1380 < 0 {
-            self.ast_restore(sv1381);
-        }
-        res = a1380;
+        res = q1382;
         if res < 0 {
-            let sv1397 = self.ast_checkpoint();
             let mut q1398: i32 = pos;
             let sv1399 = self.ast_checkpoint();
             q1398 = self.r_BRIVLA_clause(s, q1398);
@@ -2611,14 +2375,9 @@ impl LojbanParser {
             if q1398 < 0 {
                 self.ast_restore(sv1399);
             }
-            let a1396 = q1398;
-            if a1396 < 0 {
-                self.ast_restore(sv1397);
-            }
-            res = a1396;
+            res = q1398;
         }
         if res < 0 {
-            let sv1408 = self.ast_checkpoint();
             let mut q1409: i32 = pos;
             let sv1410 = self.ast_checkpoint();
             q1409 = self.r_KE_clause(s, q1409);
@@ -2629,14 +2388,9 @@ impl LojbanParser {
             if q1409 < 0 {
                 self.ast_restore(sv1410);
             }
-            let a1407 = q1409;
-            if a1407 < 0 {
-                self.ast_restore(sv1408);
-            }
-            res = a1407;
+            res = q1409;
         }
         if res < 0 {
-            let sv1431 = self.ast_checkpoint();
             let mut q1432: i32 = pos;
             let sv1433 = self.ast_checkpoint();
             q1432 = self.r_ME_clause(s, q1432);
@@ -2666,14 +2420,9 @@ impl LojbanParser {
             if q1432 < 0 {
                 self.ast_restore(sv1433);
             }
-            let a1430 = q1432;
-            if a1430 < 0 {
-                self.ast_restore(sv1431);
-            }
-            res = a1430;
+            res = q1432;
         }
         if res < 0 {
-            let sv1469 = self.ast_checkpoint();
             let mut q1470: i32 = pos;
             let sv1471 = self.ast_checkpoint();
             let mut t1472: i32 = -1;
@@ -2697,14 +2446,9 @@ impl LojbanParser {
             if q1470 < 0 {
                 self.ast_restore(sv1471);
             }
-            let a1468 = q1470;
-            if a1468 < 0 {
-                self.ast_restore(sv1469);
-            }
-            res = a1468;
+            res = q1470;
         }
         if res < 0 {
-            let sv1485 = self.ast_checkpoint();
             let mut q1486: i32 = pos;
             let sv1487 = self.ast_checkpoint();
             q1486 = self.r_NUhA_clause(s, q1486);
@@ -2713,14 +2457,9 @@ impl LojbanParser {
             if q1486 < 0 {
                 self.ast_restore(sv1487);
             }
-            let a1484 = q1486;
-            if a1484 < 0 {
-                self.ast_restore(sv1485);
-            }
-            res = a1484;
+            res = q1486;
         }
         if res < 0 {
-            let sv1497 = self.ast_checkpoint();
             let mut q1498: i32 = pos;
             let sv1499 = self.ast_checkpoint();
             q1498 = self.r_SE_clause(s, q1498);
@@ -2729,14 +2468,9 @@ impl LojbanParser {
             if q1498 < 0 {
                 self.ast_restore(sv1499);
             }
-            let a1496 = q1498;
-            if a1496 < 0 {
-                self.ast_restore(sv1497);
-            }
-            res = a1496;
+            res = q1498;
         }
         if res < 0 {
-            let sv1509 = self.ast_checkpoint();
             let mut q1510: i32 = pos;
             let sv1511 = self.ast_checkpoint();
             q1510 = self.r_JAI_clause(s, q1510);
@@ -2746,14 +2480,9 @@ impl LojbanParser {
             if q1510 < 0 {
                 self.ast_restore(sv1511);
             }
-            let a1508 = q1510;
-            if a1508 < 0 {
-                self.ast_restore(sv1509);
-            }
-            res = a1508;
+            res = q1510;
         }
         if res < 0 {
-            let sv1526 = self.ast_checkpoint();
             let mut q1527: i32 = pos;
             let sv1528 = self.ast_checkpoint();
             q1527 = self.r_NAhE_clause(s, q1527);
@@ -2762,14 +2491,9 @@ impl LojbanParser {
             if q1527 < 0 {
                 self.ast_restore(sv1528);
             }
-            let a1525 = q1527;
-            if a1525 < 0 {
-                self.ast_restore(sv1526);
-            }
-            res = a1525;
+            res = q1527;
         }
         if res < 0 {
-            let sv1538 = self.ast_checkpoint();
             let mut q1539: i32 = pos;
             let sv1540 = self.ast_checkpoint();
             q1539 = self.r_NU_clause(s, q1539);
@@ -2806,11 +2530,7 @@ impl LojbanParser {
             if q1539 < 0 {
                 self.ast_restore(sv1540);
             }
-            let a1537 = q1539;
-            if a1537 < 0 {
-                self.ast_restore(sv1538);
-            }
-            res = a1537;
+            res = q1539;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -2911,7 +2631,6 @@ impl LojbanParser {
             self.ast_push_enter(156, pos);
         }
         let mut res: i32 = -1;
-        let sv1628 = self.ast_checkpoint();
         let mut q1629: i32 = pos;
         let sv1630 = self.ast_checkpoint();
         q1629 = self.r_number(s, q1629);
@@ -2921,13 +2640,8 @@ impl LojbanParser {
         if q1629 < 0 {
             self.ast_restore(sv1630);
         }
-        let a1627 = q1629;
-        if a1627 < 0 {
-            self.ast_restore(sv1628);
-        }
-        res = a1627;
+        res = q1629;
         if res < 0 {
-            let sv1648 = self.ast_checkpoint();
             let mut q1649: i32 = pos;
             let sv1650 = self.ast_checkpoint();
             q1649 = self.r_VEI_clause(s, q1649);
@@ -2938,11 +2652,7 @@ impl LojbanParser {
             if q1649 < 0 {
                 self.ast_restore(sv1650);
             }
-            let a1647 = q1649;
-            if a1647 < 0 {
-                self.ast_restore(sv1648);
-            }
-            res = a1647;
+            res = q1649;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -2971,7 +2681,6 @@ impl LojbanParser {
             self.ast_push_enter(148, pos);
         }
         let mut res: i32 = -1;
-        let sv1671 = self.ast_checkpoint();
         let mut q1672: i32 = pos;
         let sv1673 = self.ast_checkpoint();
         q1672 = self.r_mex_1(s, q1672);
@@ -3001,11 +2710,7 @@ impl LojbanParser {
         if q1672 < 0 {
             self.ast_restore(sv1673);
         }
-        let a1670 = q1672;
-        if a1670 < 0 {
-            self.ast_restore(sv1671);
-        }
-        res = a1670;
+        res = q1672;
         if res < 0 {
             let sv1686 = self.ast_checkpoint();
             let a1685 = self.r_rp_clause(s, pos);
@@ -3092,7 +2797,6 @@ impl LojbanParser {
         }
         res = a1706;
         if res < 0 {
-            let sv1709 = self.ast_checkpoint();
             let mut q1710: i32 = pos;
             let sv1711 = self.ast_checkpoint();
             q1710 = optional!(self, s, q1710, r_PEhO_clause);
@@ -3111,11 +2815,7 @@ impl LojbanParser {
             if q1710 < 0 {
                 self.ast_restore(sv1711);
             }
-            let a1708 = q1710;
-            if a1708 < 0 {
-                self.ast_restore(sv1709);
-            }
-            res = a1708;
+            res = q1710;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -3231,7 +2931,6 @@ impl LojbanParser {
             loop {
                 let sv1771 = self.ast_checkpoint();
                 let mut n1770: i32 = -1;
-                let sv1774 = self.ast_checkpoint();
                 let mut q1775: i32 = r1768;
                 let sv1776 = self.ast_checkpoint();
                 q1775 = self.r_joik_jek(s, q1775);
@@ -3239,13 +2938,8 @@ impl LojbanParser {
                 if q1775 < 0 {
                     self.ast_restore(sv1776);
                 }
-                let a1773 = q1775;
-                if a1773 < 0 {
-                    self.ast_restore(sv1774);
-                }
-                n1770 = a1773;
+                n1770 = q1775;
                 if n1770 < 0 {
-                    let sv1780 = self.ast_checkpoint();
                     let mut q1781: i32 = r1768;
                     let sv1782 = self.ast_checkpoint();
                     q1781 = self.r_joik(s, q1781);
@@ -3258,11 +2952,7 @@ impl LojbanParser {
                     if q1781 < 0 {
                         self.ast_restore(sv1782);
                     }
-                    let a1779 = q1781;
-                    if a1779 < 0 {
-                        self.ast_restore(sv1780);
-                    }
-                    n1770 = a1779;
+                    n1770 = q1781;
                 }
                 if n1770 < 0 || n1770 == r1768 {
                     self.ast_restore(sv1771);
@@ -3311,7 +3001,6 @@ impl LojbanParser {
         }
         res = a1808;
         if res < 0 {
-            let sv1811 = self.ast_checkpoint();
             let mut q1812: i32 = pos;
             let sv1813 = self.ast_checkpoint();
             q1812 = self.r_guhek(s, q1812);
@@ -3321,14 +3010,9 @@ impl LojbanParser {
             if q1812 < 0 {
                 self.ast_restore(sv1813);
             }
-            let a1810 = q1812;
-            if a1810 < 0 {
-                self.ast_restore(sv1811);
-            }
-            res = a1810;
+            res = q1812;
         }
         if res < 0 {
-            let sv1819 = self.ast_checkpoint();
             let mut q1820: i32 = pos;
             let sv1821 = self.ast_checkpoint();
             q1820 = self.r_operator_2(s, q1820);
@@ -3357,11 +3041,7 @@ impl LojbanParser {
             if q1820 < 0 {
                 self.ast_restore(sv1821);
             }
-            let a1818 = q1820;
-            if a1818 < 0 {
-                self.ast_restore(sv1819);
-            }
-            res = a1818;
+            res = q1820;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -3386,7 +3066,6 @@ impl LojbanParser {
         }
         res = a1841;
         if res < 0 {
-            let sv1844 = self.ast_checkpoint();
             let mut q1845: i32 = pos;
             let sv1846 = self.ast_checkpoint();
             q1845 = self.r_KE_clause(s, q1845);
@@ -3397,11 +3076,7 @@ impl LojbanParser {
             if q1845 < 0 {
                 self.ast_restore(sv1846);
             }
-            let a1843 = q1845;
-            if a1843 < 0 {
-                self.ast_restore(sv1844);
-            }
-            res = a1843;
+            res = q1845;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -3427,7 +3102,6 @@ impl LojbanParser {
             self.ast_push_enter(149, pos);
         }
         let mut res: i32 = -1;
-        let sv1867 = self.ast_checkpoint();
         let mut q1868: i32 = pos;
         let sv1869 = self.ast_checkpoint();
         q1868 = self.r_SE_clause(s, q1868);
@@ -3436,13 +3110,8 @@ impl LojbanParser {
         if q1868 < 0 {
             self.ast_restore(sv1869);
         }
-        let a1866 = q1868;
-        if a1866 < 0 {
-            self.ast_restore(sv1867);
-        }
-        res = a1866;
+        res = q1868;
         if res < 0 {
-            let sv1879 = self.ast_checkpoint();
             let mut q1880: i32 = pos;
             let sv1881 = self.ast_checkpoint();
             q1880 = self.r_NAhE_clause(s, q1880);
@@ -3451,14 +3120,9 @@ impl LojbanParser {
             if q1880 < 0 {
                 self.ast_restore(sv1881);
             }
-            let a1878 = q1880;
-            if a1878 < 0 {
-                self.ast_restore(sv1879);
-            }
-            res = a1878;
+            res = q1880;
         }
         if res < 0 {
-            let sv1891 = self.ast_checkpoint();
             let mut q1892: i32 = pos;
             let sv1893 = self.ast_checkpoint();
             q1892 = self.r_MAhO_clause(s, q1892);
@@ -3469,14 +3133,9 @@ impl LojbanParser {
             if q1892 < 0 {
                 self.ast_restore(sv1893);
             }
-            let a1890 = q1892;
-            if a1890 < 0 {
-                self.ast_restore(sv1891);
-            }
-            res = a1890;
+            res = q1892;
         }
         if res < 0 {
-            let sv1914 = self.ast_checkpoint();
             let mut q1915: i32 = pos;
             let sv1916 = self.ast_checkpoint();
             q1915 = self.r_NAhU_clause(s, q1915);
@@ -3487,14 +3146,9 @@ impl LojbanParser {
             if q1915 < 0 {
                 self.ast_restore(sv1916);
             }
-            let a1913 = q1915;
-            if a1913 < 0 {
-                self.ast_restore(sv1914);
-            }
-            res = a1913;
+            res = q1915;
         }
         if res < 0 {
-            let sv1937 = self.ast_checkpoint();
             let mut q1938: i32 = pos;
             let sv1939 = self.ast_checkpoint();
             q1938 = self.r_VUhU_clause(s, q1938);
@@ -3502,11 +3156,7 @@ impl LojbanParser {
             if q1938 < 0 {
                 self.ast_restore(sv1939);
             }
-            let a1936 = q1938;
-            if a1936 < 0 {
-                self.ast_restore(sv1937);
-            }
-            res = a1936;
+            res = q1938;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -3690,7 +3340,6 @@ impl LojbanParser {
         }
         res = a2019;
         if res < 0 {
-            let sv2022 = self.ast_checkpoint();
             let mut q2023: i32 = pos;
             let sv2024 = self.ast_checkpoint();
             q2023 = self.r_lerfu_string(s, q2023);
@@ -3700,14 +3349,9 @@ impl LojbanParser {
             if q2023 < 0 {
                 self.ast_restore(sv2024);
             }
-            let a2021 = q2023;
-            if a2021 < 0 {
-                self.ast_restore(sv2022);
-            }
-            res = a2021;
+            res = q2023;
         }
         if res < 0 {
-            let sv2042 = self.ast_checkpoint();
             let mut q2043: i32 = pos;
             let sv2044 = self.ast_checkpoint();
             q2043 = self.r_NIhE_clause(s, q2043);
@@ -3718,14 +3362,9 @@ impl LojbanParser {
             if q2043 < 0 {
                 self.ast_restore(sv2044);
             }
-            let a2041 = q2043;
-            if a2041 < 0 {
-                self.ast_restore(sv2042);
-            }
-            res = a2041;
+            res = q2043;
         }
         if res < 0 {
-            let sv2065 = self.ast_checkpoint();
             let mut q2066: i32 = pos;
             let sv2067 = self.ast_checkpoint();
             q2066 = self.r_MOhE_clause(s, q2066);
@@ -3736,14 +3375,9 @@ impl LojbanParser {
             if q2066 < 0 {
                 self.ast_restore(sv2067);
             }
-            let a2064 = q2066;
-            if a2064 < 0 {
-                self.ast_restore(sv2065);
-            }
-            res = a2064;
+            res = q2066;
         }
         if res < 0 {
-            let sv2088 = self.ast_checkpoint();
             let mut q2089: i32 = pos;
             let sv2090 = self.ast_checkpoint();
             q2089 = self.r_JOhI_clause(s, q2089);
@@ -3761,14 +3395,9 @@ impl LojbanParser {
             if q2089 < 0 {
                 self.ast_restore(sv2090);
             }
-            let a2087 = q2089;
-            if a2087 < 0 {
-                self.ast_restore(sv2088);
-            }
-            res = a2087;
+            res = q2089;
         }
         if res < 0 {
-            let sv2116 = self.ast_checkpoint();
             let mut q2117: i32 = pos;
             let sv2118 = self.ast_checkpoint();
             q2117 = self.r_gek(s, q2117);
@@ -3778,18 +3407,12 @@ impl LojbanParser {
             if q2117 < 0 {
                 self.ast_restore(sv2118);
             }
-            let a2115 = q2117;
-            if a2115 < 0 {
-                self.ast_restore(sv2116);
-            }
-            res = a2115;
+            res = q2117;
         }
         if res < 0 {
-            let sv2124 = self.ast_checkpoint();
             let mut q2125: i32 = pos;
             let sv2126 = self.ast_checkpoint();
             let mut t2127: i32 = -1;
-            let sv2129 = self.ast_checkpoint();
             let mut q2130: i32 = q2125;
             let sv2131 = self.ast_checkpoint();
             q2130 = self.r_LAhE_clause(s, q2130);
@@ -3797,13 +3420,8 @@ impl LojbanParser {
             if q2130 < 0 {
                 self.ast_restore(sv2131);
             }
-            let a2128 = q2130;
-            if a2128 < 0 {
-                self.ast_restore(sv2129);
-            }
-            t2127 = a2128;
+            t2127 = q2130;
             if t2127 < 0 {
-                let sv2140 = self.ast_checkpoint();
                 let mut q2141: i32 = q2125;
                 let sv2142 = self.ast_checkpoint();
                 q2141 = self.r_NAhE_clause(s, q2141);
@@ -3812,11 +3430,7 @@ impl LojbanParser {
                 if q2141 < 0 {
                     self.ast_restore(sv2142);
                 }
-                let a2139 = q2141;
-                if a2139 < 0 {
-                    self.ast_restore(sv2140);
-                }
-                t2127 = a2139;
+                t2127 = q2141;
             }
             q2125 = t2127;
             step!(q2125 = self.r_operand(s, q2125));
@@ -3825,11 +3439,7 @@ impl LojbanParser {
             if q2125 < 0 {
                 self.ast_restore(sv2126);
             }
-            let a2123 = q2125;
-            if a2123 < 0 {
-                self.ast_restore(sv2124);
-            }
-            res = a2123;
+            res = q2125;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -3985,7 +3595,6 @@ impl LojbanParser {
         }
         res = a2189;
         if res < 0 {
-            let sv2192 = self.ast_checkpoint();
             let mut q2193: i32 = pos;
             let sv2194 = self.ast_checkpoint();
             q2193 = self.r_LAU_clause(s, q2193);
@@ -3993,14 +3602,9 @@ impl LojbanParser {
             if q2193 < 0 {
                 self.ast_restore(sv2194);
             }
-            let a2191 = q2193;
-            if a2191 < 0 {
-                self.ast_restore(sv2192);
-            }
-            res = a2191;
+            res = q2193;
         }
         if res < 0 {
-            let sv2198 = self.ast_checkpoint();
             let mut q2199: i32 = pos;
             let sv2200 = self.ast_checkpoint();
             q2199 = self.r_TEI_clause(s, q2199);
@@ -4009,11 +3613,7 @@ impl LojbanParser {
             if q2199 < 0 {
                 self.ast_restore(sv2200);
             }
-            let a2197 = q2199;
-            if a2197 < 0 {
-                self.ast_restore(sv2198);
-            }
-            res = a2197;
+            res = q2199;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -4150,7 +3750,6 @@ impl LojbanParser {
             self.ast_push_enter(142, pos);
         }
         let mut res: i32 = -1;
-        let sv2259 = self.ast_checkpoint();
         let mut q2260: i32 = pos;
         let sv2261 = self.ast_checkpoint();
         q2260 = optional!(self, s, q2260, r_SE_clause);
@@ -4159,11 +3758,7 @@ impl LojbanParser {
         if q2260 < 0 {
             self.ast_restore(sv2261);
         }
-        let a2258 = q2260;
-        if a2258 < 0 {
-            self.ast_restore(sv2259);
-        }
-        res = a2258;
+        res = q2260;
         if res < 0 {
             let sv2274 = self.ast_checkpoint();
             let a2273 = self.r_interval(s, pos);
@@ -4173,7 +3768,6 @@ impl LojbanParser {
             res = a2273;
         }
         if res < 0 {
-            let sv2276 = self.ast_checkpoint();
             let mut q2277: i32 = pos;
             let sv2278 = self.ast_checkpoint();
             q2277 = self.r_GAhO_clause(s, q2277);
@@ -4182,11 +3776,7 @@ impl LojbanParser {
             if q2277 < 0 {
                 self.ast_restore(sv2278);
             }
-            let a2275 = q2277;
-            if a2275 < 0 {
-                self.ast_restore(sv2276);
-            }
-            res = a2275;
+            res = q2277;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -4235,7 +3825,6 @@ impl LojbanParser {
     pub(crate) fn r_joik_ek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 187);
         let mut res: i32 = -1;
-        let sv2296 = self.ast_checkpoint();
         let mut q2297: i32 = pos;
         let sv2298 = self.ast_checkpoint();
         q2297 = self.r_joik(s, q2297);
@@ -4243,13 +3832,8 @@ impl LojbanParser {
         if q2297 < 0 {
             self.ast_restore(sv2298);
         }
-        let a2295 = q2297;
-        if a2295 < 0 {
-            self.ast_restore(sv2296);
-        }
-        res = a2295;
+        res = q2297;
         if res < 0 {
-            let sv2307 = self.ast_checkpoint();
             let mut q2308: i32 = pos;
             let sv2309 = self.ast_checkpoint();
             q2308 = self.r_ek(s, q2308);
@@ -4257,11 +3841,7 @@ impl LojbanParser {
             if q2308 < 0 {
                 self.ast_restore(sv2309);
             }
-            let a2306 = q2308;
-            if a2306 < 0 {
-                self.ast_restore(sv2307);
-            }
-            res = a2306;
+            res = q2308;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -4279,7 +3859,6 @@ impl LojbanParser {
     pub(crate) fn r_joik_jek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 188);
         let mut res: i32 = -1;
-        let sv2318 = self.ast_checkpoint();
         let mut q2319: i32 = pos;
         let sv2320 = self.ast_checkpoint();
         q2319 = self.r_joik(s, q2319);
@@ -4287,13 +3866,8 @@ impl LojbanParser {
         if q2319 < 0 {
             self.ast_restore(sv2320);
         }
-        let a2317 = q2319;
-        if a2317 < 0 {
-            self.ast_restore(sv2318);
-        }
-        res = a2317;
+        res = q2319;
         if res < 0 {
-            let sv2329 = self.ast_checkpoint();
             let mut q2330: i32 = pos;
             let sv2331 = self.ast_checkpoint();
             q2330 = self.r_jek(s, q2330);
@@ -4301,11 +3875,7 @@ impl LojbanParser {
             if q2330 < 0 {
                 self.ast_restore(sv2331);
             }
-            let a2328 = q2330;
-            if a2328 < 0 {
-                self.ast_restore(sv2329);
-            }
-            res = a2328;
+            res = q2330;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -4327,7 +3897,6 @@ impl LojbanParser {
             self.ast_push_enter(133, pos);
         }
         let mut res: i32 = -1;
-        let sv2340 = self.ast_checkpoint();
         let mut q2341: i32 = pos;
         let sv2342 = self.ast_checkpoint();
         q2341 = optional!(self, s, q2341, r_SE_clause);
@@ -4337,13 +3906,8 @@ impl LojbanParser {
         if q2341 < 0 {
             self.ast_restore(sv2342);
         }
-        let a2339 = q2341;
-        if a2339 < 0 {
-            self.ast_restore(sv2340);
-        }
-        res = a2339;
+        res = q2341;
         if res < 0 {
-            let sv2361 = self.ast_checkpoint();
             let mut q2362: i32 = pos;
             let sv2363 = self.ast_checkpoint();
             q2362 = self.r_joik(s, q2362);
@@ -4352,14 +3916,9 @@ impl LojbanParser {
             if q2362 < 0 {
                 self.ast_restore(sv2363);
             }
-            let a2360 = q2362;
-            if a2360 < 0 {
-                self.ast_restore(sv2361);
-            }
-            res = a2360;
+            res = q2362;
         }
         if res < 0 {
-            let sv2373 = self.ast_checkpoint();
             let mut q2374: i32 = pos;
             let sv2375 = self.ast_checkpoint();
             q2374 = self.r_stag(s, q2374);
@@ -4367,11 +3926,7 @@ impl LojbanParser {
             if q2374 < 0 {
                 self.ast_restore(sv2375);
             }
-            let a2372 = q2374;
-            if a2372 < 0 {
-                self.ast_restore(sv2373);
-            }
-            res = a2372;
+            res = q2374;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -4524,7 +4079,6 @@ impl LojbanParser {
             self.ast_push_enter(165, pos);
         }
         let mut res: i32 = -1;
-        let sv2425 = self.ast_checkpoint();
         let mut q2426: i32 = pos;
         let sv2427 = self.ast_checkpoint();
         q2426 = self.r_simple_tense_modal(s, q2426);
@@ -4569,13 +4123,8 @@ impl LojbanParser {
         if q2426 < 0 {
             self.ast_restore(sv2427);
         }
-        let a2424 = q2426;
-        if a2424 < 0 {
-            self.ast_restore(sv2425);
-        }
-        res = a2424;
+        res = q2426;
         if res < 0 {
-            let sv2444 = self.ast_checkpoint();
             let mut q2445: i32 = pos;
             let sv2446 = self.ast_checkpoint();
             q2445 = self.r_tense_modal(s, q2445);
@@ -4605,11 +4154,7 @@ impl LojbanParser {
             if q2445 < 0 {
                 self.ast_restore(sv2446);
             }
-            let a2443 = q2445;
-            if a2443 < 0 {
-                self.ast_restore(sv2444);
-            }
-            res = a2443;
+            res = q2445;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -4638,7 +4183,6 @@ impl LojbanParser {
             self.ast_push_enter(176, pos);
         }
         let mut res: i32 = -1;
-        let sv2459 = self.ast_checkpoint();
         let mut q2460: i32 = pos;
         let sv2461 = self.ast_checkpoint();
         q2460 = self.r_simple_tense_modal(s, q2460);
@@ -4646,13 +4190,8 @@ impl LojbanParser {
         if q2460 < 0 {
             self.ast_restore(sv2461);
         }
-        let a2458 = q2460;
-        if a2458 < 0 {
-            self.ast_restore(sv2459);
-        }
-        res = a2458;
+        res = q2460;
         if res < 0 {
-            let sv2470 = self.ast_checkpoint();
             let mut q2471: i32 = pos;
             let sv2472 = self.ast_checkpoint();
             q2471 = self.r_FIhO_clause(s, q2471);
@@ -4663,11 +4202,7 @@ impl LojbanParser {
             if q2471 < 0 {
                 self.ast_restore(sv2472);
             }
-            let a2469 = q2471;
-            if a2469 < 0 {
-                self.ast_restore(sv2470);
-            }
-            res = a2469;
+            res = q2471;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -4692,7 +4227,6 @@ impl LojbanParser {
     pub(crate) fn r_simple_tense_modal_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 237);
         let mut res: i32 = -1;
-        let sv2493 = self.ast_checkpoint();
         let mut q2494: i32 = pos;
         let sv2495 = self.ast_checkpoint();
         q2494 = optional!(self, s, q2494, r_NAhE_clause);
@@ -4703,19 +4237,13 @@ impl LojbanParser {
         if q2494 < 0 {
             self.ast_restore(sv2495);
         }
-        let a2492 = q2494;
-        if a2492 < 0 {
-            self.ast_restore(sv2493);
-        }
-        res = a2492;
+        res = q2494;
         if res < 0 {
-            let sv2518 = self.ast_checkpoint();
             let mut q2519: i32 = pos;
             let sv2520 = self.ast_checkpoint();
             q2519 = optional!(self, s, q2519, r_NAhE_clause);
             if q2519 >= 0 {
                 let mut t2526: i32 = -1;
-                let sv2528 = self.ast_checkpoint();
                 let mut q2529: i32 = q2519;
                 let sv2530 = self.ast_checkpoint();
                 q2529 = self.r_time(s, q2529);
@@ -4723,13 +4251,8 @@ impl LojbanParser {
                 if q2529 < 0 {
                     self.ast_restore(sv2530);
                 }
-                let a2527 = q2529;
-                if a2527 < 0 {
-                    self.ast_restore(sv2528);
-                }
-                t2526 = a2527;
+                t2526 = q2529;
                 if t2526 < 0 {
-                    let sv2538 = self.ast_checkpoint();
                     let mut q2539: i32 = q2519;
                     let sv2540 = self.ast_checkpoint();
                     q2539 = self.r_space(s, q2539);
@@ -4737,11 +4260,7 @@ impl LojbanParser {
                     if q2539 < 0 {
                         self.ast_restore(sv2540);
                     }
-                    let a2537 = q2539;
-                    if a2537 < 0 {
-                        self.ast_restore(sv2538);
-                    }
-                    t2526 = a2537;
+                    t2526 = q2539;
                 }
                 q2519 = t2526;
             }
@@ -4749,14 +4268,9 @@ impl LojbanParser {
             if q2519 < 0 {
                 self.ast_restore(sv2520);
             }
-            let a2517 = q2519;
-            if a2517 < 0 {
-                self.ast_restore(sv2518);
-            }
-            res = a2517;
+            res = q2519;
         }
         if res < 0 {
-            let sv2553 = self.ast_checkpoint();
             let mut q2554: i32 = pos;
             let sv2555 = self.ast_checkpoint();
             q2554 = optional!(self, s, q2554, r_NAhE_clause);
@@ -4764,7 +4278,6 @@ impl LojbanParser {
                 let mut r2562: i32 = q2554;
                 let sv2565 = self.ast_checkpoint();
                 let mut n2564: i32 = -1;
-                let sv2567 = self.ast_checkpoint();
                 let mut q2568: i32 = r2562;
                 let sv2569 = self.ast_checkpoint();
                 q2568 = self.r_time(s, q2568);
@@ -4772,13 +4285,8 @@ impl LojbanParser {
                 if q2568 < 0 {
                     self.ast_restore(sv2569);
                 }
-                let a2566 = q2568;
-                if a2566 < 0 {
-                    self.ast_restore(sv2567);
-                }
-                n2564 = a2566;
+                n2564 = q2568;
                 if n2564 < 0 {
-                    let sv2577 = self.ast_checkpoint();
                     let mut q2578: i32 = r2562;
                     let sv2579 = self.ast_checkpoint();
                     q2578 = self.r_space(s, q2578);
@@ -4786,11 +4294,7 @@ impl LojbanParser {
                     if q2578 < 0 {
                         self.ast_restore(sv2579);
                     }
-                    let a2576 = q2578;
-                    if a2576 < 0 {
-                        self.ast_restore(sv2577);
-                    }
-                    n2564 = a2576;
+                    n2564 = q2578;
                 }
                 if n2564 < 0 {
                     self.ast_restore(sv2565);
@@ -4801,11 +4305,7 @@ impl LojbanParser {
             if q2554 < 0 {
                 self.ast_restore(sv2555);
             }
-            let a2552 = q2554;
-            if a2552 < 0 {
-                self.ast_restore(sv2553);
-            }
-            res = a2552;
+            res = q2554;
         }
         if res < 0 {
             let sv2588 = self.ast_checkpoint();
@@ -4843,7 +4343,6 @@ impl LojbanParser {
             self.ast_push_enter(181, pos);
         }
         let mut res: i32 = -1;
-        let sv2592 = self.ast_checkpoint();
         let mut q2593: i32 = pos;
         let sv2594 = self.ast_checkpoint();
         q2593 = self.r_ZI_clause(s, q2593);
@@ -4883,13 +4382,8 @@ impl LojbanParser {
         if q2593 < 0 {
             self.ast_restore(sv2594);
         }
-        let a2591 = q2593;
-        if a2591 < 0 {
-            self.ast_restore(sv2592);
-        }
-        res = a2591;
+        res = q2593;
         if res < 0 {
-            let sv2630 = self.ast_checkpoint();
             let mut q2631: i32 = pos;
             let sv2632 = self.ast_checkpoint();
             q2631 = optional!(self, s, q2631, r_ZI_clause);
@@ -4936,14 +4430,9 @@ impl LojbanParser {
             if q2631 < 0 {
                 self.ast_restore(sv2632);
             }
-            let a2629 = q2631;
-            if a2629 < 0 {
-                self.ast_restore(sv2630);
-            }
-            res = a2629;
+            res = q2631;
         }
         if res < 0 {
-            let sv2672 = self.ast_checkpoint();
             let mut q2673: i32 = pos;
             let sv2674 = self.ast_checkpoint();
             q2673 = optional!(self, s, q2673, r_ZI_clause);
@@ -4969,14 +4458,9 @@ impl LojbanParser {
             if q2673 < 0 {
                 self.ast_restore(sv2674);
             }
-            let a2671 = q2673;
-            if a2671 < 0 {
-                self.ast_restore(sv2672);
-            }
-            res = a2671;
+            res = q2673;
         }
         if res < 0 {
-            let sv2707 = self.ast_checkpoint();
             let mut q2708: i32 = pos;
             let sv2709 = self.ast_checkpoint();
             q2708 = optional!(self, s, q2708, r_ZI_clause);
@@ -5023,11 +4507,7 @@ impl LojbanParser {
             if q2708 < 0 {
                 self.ast_restore(sv2709);
             }
-            let a2706 = q2708;
-            if a2706 < 0 {
-                self.ast_restore(sv2707);
-            }
-            res = a2706;
+            res = q2708;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -5077,7 +4557,6 @@ impl LojbanParser {
             self.ast_push_enter(164, pos);
         }
         let mut res: i32 = -1;
-        let sv2762 = self.ast_checkpoint();
         let mut q2763: i32 = pos;
         let sv2764 = self.ast_checkpoint();
         q2763 = self.r_VA_clause(s, q2763);
@@ -5102,13 +4581,8 @@ impl LojbanParser {
         if q2763 < 0 {
             self.ast_restore(sv2764);
         }
-        let a2761 = q2763;
-        if a2761 < 0 {
-            self.ast_restore(sv2762);
-        }
-        res = a2761;
+        res = q2763;
         if res < 0 {
-            let sv2787 = self.ast_checkpoint();
             let mut q2788: i32 = pos;
             let sv2789 = self.ast_checkpoint();
             q2788 = optional!(self, s, q2788, r_VA_clause);
@@ -5140,14 +4614,9 @@ impl LojbanParser {
             if q2788 < 0 {
                 self.ast_restore(sv2789);
             }
-            let a2786 = q2788;
-            if a2786 < 0 {
-                self.ast_restore(sv2787);
-            }
-            res = a2786;
+            res = q2788;
         }
         if res < 0 {
-            let sv2816 = self.ast_checkpoint();
             let mut q2817: i32 = pos;
             let sv2818 = self.ast_checkpoint();
             q2817 = optional!(self, s, q2817, r_VA_clause);
@@ -5172,14 +4641,9 @@ impl LojbanParser {
             if q2817 < 0 {
                 self.ast_restore(sv2818);
             }
-            let a2815 = q2817;
-            if a2815 < 0 {
-                self.ast_restore(sv2816);
-            }
-            res = a2815;
+            res = q2817;
         }
         if res < 0 {
-            let sv2841 = self.ast_checkpoint();
             let mut q2842: i32 = pos;
             let sv2843 = self.ast_checkpoint();
             q2842 = optional!(self, s, q2842, r_VA_clause);
@@ -5190,11 +4654,7 @@ impl LojbanParser {
             if q2842 < 0 {
                 self.ast_restore(sv2843);
             }
-            let a2840 = q2842;
-            if a2840 < 0 {
-                self.ast_restore(sv2841);
-            }
-            res = a2840;
+            res = q2842;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -5240,11 +4700,9 @@ impl LojbanParser {
     pub(crate) fn r_space_interval_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 241);
         let mut res: i32 = -1;
-        let sv2876 = self.ast_checkpoint();
         let mut q2877: i32 = pos;
         let sv2878 = self.ast_checkpoint();
         let mut t2879: i32 = -1;
-        let sv2881 = self.ast_checkpoint();
         let mut q2882: i32 = q2877;
         let sv2883 = self.ast_checkpoint();
         q2882 = self.r_VEhA_clause(s, q2882);
@@ -5252,11 +4710,7 @@ impl LojbanParser {
         if q2882 < 0 {
             self.ast_restore(sv2883);
         }
-        let a2880 = q2882;
-        if a2880 < 0 {
-            self.ast_restore(sv2881);
-        }
-        t2879 = a2880;
+        t2879 = q2882;
         if t2879 < 0 {
             let sv2891 = self.ast_checkpoint();
             let a2890 = self.r_VIhA_clause(s, q2877);
@@ -5286,11 +4740,7 @@ impl LojbanParser {
         if q2877 < 0 {
             self.ast_restore(sv2878);
         }
-        let a2875 = q2877;
-        if a2875 < 0 {
-            self.ast_restore(sv2876);
-        }
-        res = a2875;
+        res = q2877;
         if res < 0 {
             let sv2911 = self.ast_checkpoint();
             let a2910 = self.r_space_int_props(s, pos);
@@ -5351,7 +4801,6 @@ impl LojbanParser {
     pub(crate) fn r_interval_property_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 183);
         let mut res: i32 = -1;
-        let sv2922 = self.ast_checkpoint();
         let mut q2923: i32 = pos;
         let sv2924 = self.ast_checkpoint();
         q2923 = self.r_number(s, q2923);
@@ -5360,13 +4809,8 @@ impl LojbanParser {
         if q2923 < 0 {
             self.ast_restore(sv2924);
         }
-        let a2921 = q2923;
-        if a2921 < 0 {
-            self.ast_restore(sv2922);
-        }
-        res = a2921;
+        res = q2923;
         if res < 0 {
-            let sv2933 = self.ast_checkpoint();
             let mut q2934: i32 = pos;
             let sv2935 = self.ast_checkpoint();
             q2934 = self.r_TAhE_clause(s, q2934);
@@ -5374,14 +4818,9 @@ impl LojbanParser {
             if q2934 < 0 {
                 self.ast_restore(sv2935);
             }
-            let a2932 = q2934;
-            if a2932 < 0 {
-                self.ast_restore(sv2933);
-            }
-            res = a2932;
+            res = q2934;
         }
         if res < 0 {
-            let sv2943 = self.ast_checkpoint();
             let mut q2944: i32 = pos;
             let sv2945 = self.ast_checkpoint();
             q2944 = self.r_ZAhO_clause(s, q2944);
@@ -5389,11 +4828,7 @@ impl LojbanParser {
             if q2944 < 0 {
                 self.ast_restore(sv2945);
             }
-            let a2942 = q2944;
-            if a2942 < 0 {
-                self.ast_restore(sv2943);
-            }
-            res = a2942;
+            res = q2944;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -5419,7 +4854,6 @@ impl LojbanParser {
             self.ast_push_enter(131, pos);
         }
         let mut res: i32 = -1;
-        let sv2953 = self.ast_checkpoint();
         let mut q2954: i32 = pos;
         let sv2955 = self.ast_checkpoint();
         q2954 = self.r_SEI_clause(s, q2954);
@@ -5446,13 +4880,8 @@ impl LojbanParser {
         if q2954 < 0 {
             self.ast_restore(sv2955);
         }
-        let a2952 = q2954;
-        if a2952 < 0 {
-            self.ast_restore(sv2953);
-        }
-        res = a2952;
+        res = q2954;
         if res < 0 {
-            let sv2989 = self.ast_checkpoint();
             let mut q2990: i32 = pos;
             let sv2991 = self.ast_checkpoint();
             q2990 = self.r_SOI_clause(s, q2990);
@@ -5463,14 +4892,9 @@ impl LojbanParser {
             if q2990 < 0 {
                 self.ast_restore(sv2991);
             }
-            let a2988 = q2990;
-            if a2988 < 0 {
-                self.ast_restore(sv2989);
-            }
-            res = a2988;
+            res = q2990;
         }
         if res < 0 {
-            let sv3011 = self.ast_checkpoint();
             let mut q3012: i32 = pos;
             let sv3013 = self.ast_checkpoint();
             q3012 = self.r_vocative(s, q3012);
@@ -5481,14 +4905,9 @@ impl LojbanParser {
             if q3012 < 0 {
                 self.ast_restore(sv3013);
             }
-            let a3010 = q3012;
-            if a3010 < 0 {
-                self.ast_restore(sv3011);
-            }
-            res = a3010;
+            res = q3012;
         }
         if res < 0 {
-            let sv3032 = self.ast_checkpoint();
             let mut q3033: i32 = pos;
             let sv3034 = self.ast_checkpoint();
             q3033 = self.r_vocative(s, q3033);
@@ -5507,14 +4926,9 @@ impl LojbanParser {
             if q3033 < 0 {
                 self.ast_restore(sv3034);
             }
-            let a3031 = q3033;
-            if a3031 < 0 {
-                self.ast_restore(sv3032);
-            }
-            res = a3031;
+            res = q3033;
         }
         if res < 0 {
-            let sv3064 = self.ast_checkpoint();
             let mut q3065: i32 = pos;
             let sv3066 = self.ast_checkpoint();
             q3065 = self.r_vocative(s, q3065);
@@ -5523,14 +4937,9 @@ impl LojbanParser {
             if q3065 < 0 {
                 self.ast_restore(sv3066);
             }
-            let a3063 = q3065;
-            if a3063 < 0 {
-                self.ast_restore(sv3064);
-            }
-            res = a3063;
+            res = q3065;
         }
         if res < 0 {
-            let sv3079 = self.ast_checkpoint();
             let mut q3080: i32 = pos;
             let sv3081 = self.ast_checkpoint();
             let mut t3082: i32 = -1;
@@ -5553,14 +4962,9 @@ impl LojbanParser {
             if q3080 < 0 {
                 self.ast_restore(sv3081);
             }
-            let a3078 = q3080;
-            if a3078 < 0 {
-                self.ast_restore(sv3079);
-            }
-            res = a3078;
+            res = q3080;
         }
         if res < 0 {
-            let sv3089 = self.ast_checkpoint();
             let mut q3090: i32 = pos;
             let sv3091 = self.ast_checkpoint();
             q3090 = self.r_TO_clause(s, q3090);
@@ -5569,14 +4973,9 @@ impl LojbanParser {
             if q3090 < 0 {
                 self.ast_restore(sv3091);
             }
-            let a3088 = q3090;
-            if a3088 < 0 {
-                self.ast_restore(sv3089);
-            }
-            res = a3088;
+            res = q3090;
         }
         if res < 0 {
-            let sv3100 = self.ast_checkpoint();
             let mut q3101: i32 = pos;
             let sv3102 = self.ast_checkpoint();
             q3101 = self.r_XI_clause(s, q3101);
@@ -5603,14 +5002,9 @@ impl LojbanParser {
             if q3101 < 0 {
                 self.ast_restore(sv3102);
             }
-            let a3099 = q3101;
-            if a3099 < 0 {
-                self.ast_restore(sv3100);
-            }
-            res = a3099;
+            res = q3101;
         }
         if res < 0 {
-            let sv3121 = self.ast_checkpoint();
             let mut q3122: i32 = pos;
             let sv3123 = self.ast_checkpoint();
             q3122 = self.r_XI_clause(s, q3122);
@@ -5622,11 +5016,7 @@ impl LojbanParser {
             if q3122 < 0 {
                 self.ast_restore(sv3123);
             }
-            let a3120 = q3122;
-            if a3120 < 0 {
-                self.ast_restore(sv3121);
-            }
-            res = a3120;
+            res = q3122;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -5655,7 +5045,6 @@ impl LojbanParser {
             self.ast_push_enter(182, pos);
         }
         let mut res: i32 = -1;
-        let sv3145 = self.ast_checkpoint();
         let mut q3146: i32 = pos;
         let sv3147 = self.ast_checkpoint();
         let mut r3149: i32 = q3146;
@@ -5686,13 +5075,8 @@ impl LojbanParser {
         if q3146 < 0 {
             self.ast_restore(sv3147);
         }
-        let a3144 = q3146;
-        if a3144 < 0 {
-            self.ast_restore(sv3145);
-        }
-        res = a3144;
+        res = q3146;
         if res < 0 {
-            let sv3168 = self.ast_checkpoint();
             let mut q3169: i32 = pos;
             let sv3170 = self.ast_checkpoint();
             let mut r3172: i32 = q3169;
@@ -5720,11 +5104,7 @@ impl LojbanParser {
             if q3169 < 0 {
                 self.ast_restore(sv3170);
             }
-            let a3167 = q3169;
-            if a3167 < 0 {
-                self.ast_restore(sv3168);
-            }
-            res = a3167;
+            res = q3169;
         }
         if self.ast_mode {
             if res >= 0 {
@@ -5784,7 +5164,6 @@ impl LojbanParser {
             self.ast_push_enter(139, pos);
         }
         let mut res: i32 = -1;
-        let sv3200 = self.ast_checkpoint();
         let mut q3201: i32 = pos;
         let sv3202 = self.ast_checkpoint();
         let mut t3203: i32 = -1;
@@ -5807,11 +5186,7 @@ impl LojbanParser {
         if q3201 < 0 {
             self.ast_restore(sv3202);
         }
-        let a3199 = q3201;
-        if a3199 < 0 {
-            self.ast_restore(sv3200);
-        }
-        res = a3199;
+        res = q3201;
         if res < 0 {
             let sv3214 = self.ast_checkpoint();
             let a3213 = self.r_DAhO_clause(s, pos);
@@ -5889,7 +5264,6 @@ impl LojbanParser {
             }
             n3261 = a3264;
             if n3261 < 0 {
-                let sv3267 = self.ast_checkpoint();
                 let mut q3268: i32 = r3259;
                 let sv3269 = self.ast_checkpoint();
                 q3268 = self.not_ahead(s, q3268, Self::r_SU_clause);
@@ -5897,11 +5271,7 @@ impl LojbanParser {
                 if q3268 < 0 {
                     self.ast_restore(sv3269);
                 }
-                let a3266 = q3268;
-                if a3266 < 0 {
-                    self.ast_restore(sv3267);
-                }
-                n3261 = a3266;
+                n3261 = q3268;
             }
             if n3261 < 0 || n3261 == r3259 {
                 self.ast_restore(sv3262);
@@ -5953,7 +5323,6 @@ impl LojbanParser {
         loop {
             let sv3290 = self.ast_checkpoint();
             let mut n3289: i32 = -1;
-            let sv3293 = self.ast_checkpoint();
             let mut q3294: i32 = r3287;
             let sv3295 = self.ast_checkpoint();
             q3294 = self.and_ahead(s, q3294, Self::r_BRIVLA);
@@ -5971,13 +5340,8 @@ impl LojbanParser {
             if q3294 < 0 {
                 self.ast_restore(sv3295);
             }
-            let a3292 = q3294;
-            if a3292 < 0 {
-                self.ast_restore(sv3293);
-            }
-            n3289 = a3292;
+            n3289 = q3294;
             if n3289 < 0 {
-                let sv3317 = self.ast_checkpoint();
                 let mut q3318: i32 = r3287;
                 let sv3319 = self.ast_checkpoint();
                 q3318 = self.and_ahead(s, q3318, Self::r_CMEVLA);
@@ -5995,14 +5359,9 @@ impl LojbanParser {
                 if q3318 < 0 {
                     self.ast_restore(sv3319);
                 }
-                let a3316 = q3318;
-                if a3316 < 0 {
-                    self.ast_restore(sv3317);
-                }
-                n3289 = a3316;
+                n3289 = q3318;
             }
             if n3289 < 0 {
-                let sv3341 = self.ast_checkpoint();
                 let mut q3342: i32 = r3287;
                 let sv3343 = self.ast_checkpoint();
                 q3342 = self.and_ahead(s, q3342, Self::r_LE);
@@ -6020,14 +5379,9 @@ impl LojbanParser {
                 if q3342 < 0 {
                     self.ast_restore(sv3343);
                 }
-                let a3340 = q3342;
-                if a3340 < 0 {
-                    self.ast_restore(sv3341);
-                }
-                n3289 = a3340;
+                n3289 = q3342;
             }
             if n3289 < 0 {
-                let sv3365 = self.ast_checkpoint();
                 let mut q3366: i32 = r3287;
                 let sv3367 = self.ast_checkpoint();
                 q3366 = self.and_ahead(s, q3366, Self::r_LA);
@@ -6045,14 +5399,9 @@ impl LojbanParser {
                 if q3366 < 0 {
                     self.ast_restore(sv3367);
                 }
-                let a3364 = q3366;
-                if a3364 < 0 {
-                    self.ast_restore(sv3365);
-                }
-                n3289 = a3364;
+                n3289 = q3366;
             }
             if n3289 < 0 {
-                let sv3389 = self.ast_checkpoint();
                 let mut q3390: i32 = r3287;
                 let sv3391 = self.ast_checkpoint();
                 q3390 = self.and_ahead(s, q3390, Self::r_KOhA);
@@ -6070,14 +5419,9 @@ impl LojbanParser {
                 if q3390 < 0 {
                     self.ast_restore(sv3391);
                 }
-                let a3388 = q3390;
-                if a3388 < 0 {
-                    self.ast_restore(sv3389);
-                }
-                n3289 = a3388;
+                n3289 = q3390;
             }
             if n3289 < 0 {
-                let sv3413 = self.ast_checkpoint();
                 let mut q3414: i32 = r3287;
                 let sv3415 = self.ast_checkpoint();
                 q3414 = self.and_ahead(s, q3414, Self::r_I);
@@ -6095,14 +5439,9 @@ impl LojbanParser {
                 if q3414 < 0 {
                     self.ast_restore(sv3415);
                 }
-                let a3412 = q3414;
-                if a3412 < 0 {
-                    self.ast_restore(sv3413);
-                }
-                n3289 = a3412;
+                n3289 = q3414;
             }
             if n3289 < 0 {
-                let sv3437 = self.ast_checkpoint();
                 let mut q3438: i32 = r3287;
                 let sv3439 = self.ast_checkpoint();
                 q3438 = self.and_ahead(s, q3438, Self::r_NIhO);
@@ -6120,14 +5459,9 @@ impl LojbanParser {
                 if q3438 < 0 {
                     self.ast_restore(sv3439);
                 }
-                let a3436 = q3438;
-                if a3436 < 0 {
-                    self.ast_restore(sv3437);
-                }
-                n3289 = a3436;
+                n3289 = q3438;
             }
             if n3289 < 0 {
-                let sv3461 = self.ast_checkpoint();
                 let mut q3462: i32 = r3287;
                 let sv3463 = self.ast_checkpoint();
                 q3462 = self.and_ahead(s, q3462, Self::r_NU);
@@ -6145,14 +5479,9 @@ impl LojbanParser {
                 if q3462 < 0 {
                     self.ast_restore(sv3463);
                 }
-                let a3460 = q3462;
-                if a3460 < 0 {
-                    self.ast_restore(sv3461);
-                }
-                n3289 = a3460;
+                n3289 = q3462;
             }
             if n3289 < 0 {
-                let sv3485 = self.ast_checkpoint();
                 let mut q3486: i32 = r3287;
                 let sv3487 = self.ast_checkpoint();
                 q3486 = self.and_ahead(s, q3486, Self::r_NOI);
@@ -6170,14 +5499,9 @@ impl LojbanParser {
                 if q3486 < 0 {
                     self.ast_restore(sv3487);
                 }
-                let a3484 = q3486;
-                if a3484 < 0 {
-                    self.ast_restore(sv3485);
-                }
-                n3289 = a3484;
+                n3289 = q3486;
             }
             if n3289 < 0 {
-                let sv3509 = self.ast_checkpoint();
                 let mut q3510: i32 = r3287;
                 let sv3511 = self.ast_checkpoint();
                 q3510 = self.and_ahead(s, q3510, Self::r_GOI);
@@ -6195,14 +5519,9 @@ impl LojbanParser {
                 if q3510 < 0 {
                     self.ast_restore(sv3511);
                 }
-                let a3508 = q3510;
-                if a3508 < 0 {
-                    self.ast_restore(sv3509);
-                }
-                n3289 = a3508;
+                n3289 = q3510;
             }
             if n3289 < 0 {
-                let sv3533 = self.ast_checkpoint();
                 let mut q3534: i32 = r3287;
                 let sv3535 = self.ast_checkpoint();
                 q3534 = self.and_ahead(s, q3534, Self::r_FA);
@@ -6220,14 +5539,9 @@ impl LojbanParser {
                 if q3534 < 0 {
                     self.ast_restore(sv3535);
                 }
-                let a3532 = q3534;
-                if a3532 < 0 {
-                    self.ast_restore(sv3533);
-                }
-                n3289 = a3532;
+                n3289 = q3534;
             }
             if n3289 < 0 {
-                let sv3557 = self.ast_checkpoint();
                 let mut q3558: i32 = r3287;
                 let sv3559 = self.ast_checkpoint();
                 q3558 = self.and_ahead(s, q3558, Self::r_PU);
@@ -6245,14 +5559,9 @@ impl LojbanParser {
                 if q3558 < 0 {
                     self.ast_restore(sv3559);
                 }
-                let a3556 = q3558;
-                if a3556 < 0 {
-                    self.ast_restore(sv3557);
-                }
-                n3289 = a3556;
+                n3289 = q3558;
             }
             if n3289 < 0 {
-                let sv3581 = self.ast_checkpoint();
                 let mut q3582: i32 = r3287;
                 let sv3583 = self.ast_checkpoint();
                 q3582 = self.and_ahead(s, q3582, Self::r_BAI);
@@ -6270,14 +5579,9 @@ impl LojbanParser {
                 if q3582 < 0 {
                     self.ast_restore(sv3583);
                 }
-                let a3580 = q3582;
-                if a3580 < 0 {
-                    self.ast_restore(sv3581);
-                }
-                n3289 = a3580;
+                n3289 = q3582;
             }
             if n3289 < 0 {
-                let sv3605 = self.ast_checkpoint();
                 let mut q3606: i32 = r3287;
                 let sv3607 = self.ast_checkpoint();
                 q3606 = self.and_ahead(s, q3606, Self::r_A);
@@ -6295,14 +5599,9 @@ impl LojbanParser {
                 if q3606 < 0 {
                     self.ast_restore(sv3607);
                 }
-                let a3604 = q3606;
-                if a3604 < 0 {
-                    self.ast_restore(sv3605);
-                }
-                n3289 = a3604;
+                n3289 = q3606;
             }
             if n3289 < 0 {
-                let sv3629 = self.ast_checkpoint();
                 let mut q3630: i32 = r3287;
                 let sv3631 = self.ast_checkpoint();
                 q3630 = self.and_ahead(s, q3630, Self::r_JA);
@@ -6320,14 +5619,9 @@ impl LojbanParser {
                 if q3630 < 0 {
                     self.ast_restore(sv3631);
                 }
-                let a3628 = q3630;
-                if a3628 < 0 {
-                    self.ast_restore(sv3629);
-                }
-                n3289 = a3628;
+                n3289 = q3630;
             }
             if n3289 < 0 {
-                let sv3653 = self.ast_checkpoint();
                 let mut q3654: i32 = r3287;
                 let sv3655 = self.ast_checkpoint();
                 q3654 = self.and_ahead(s, q3654, Self::r_GIhA);
@@ -6345,14 +5639,9 @@ impl LojbanParser {
                 if q3654 < 0 {
                     self.ast_restore(sv3655);
                 }
-                let a3652 = q3654;
-                if a3652 < 0 {
-                    self.ast_restore(sv3653);
-                }
-                n3289 = a3652;
+                n3289 = q3654;
             }
             if n3289 < 0 {
-                let sv3677 = self.ast_checkpoint();
                 let mut q3678: i32 = r3287;
                 let sv3679 = self.ast_checkpoint();
                 q3678 = self.and_ahead(s, q3678, Self::r_JOI);
@@ -6370,14 +5659,9 @@ impl LojbanParser {
                 if q3678 < 0 {
                     self.ast_restore(sv3679);
                 }
-                let a3676 = q3678;
-                if a3676 < 0 {
-                    self.ast_restore(sv3677);
-                }
-                n3289 = a3676;
+                n3289 = q3678;
             }
             if n3289 < 0 {
-                let sv3701 = self.ast_checkpoint();
                 let mut q3702: i32 = r3287;
                 let sv3703 = self.ast_checkpoint();
                 q3702 = self.and_ahead(s, q3702, Self::r_GA);
@@ -6395,14 +5679,9 @@ impl LojbanParser {
                 if q3702 < 0 {
                     self.ast_restore(sv3703);
                 }
-                let a3700 = q3702;
-                if a3700 < 0 {
-                    self.ast_restore(sv3701);
-                }
-                n3289 = a3700;
+                n3289 = q3702;
             }
             if n3289 < 0 {
-                let sv3725 = self.ast_checkpoint();
                 let mut q3726: i32 = r3287;
                 let sv3727 = self.ast_checkpoint();
                 q3726 = self.and_ahead(s, q3726, Self::r_KE);
@@ -6420,14 +5699,9 @@ impl LojbanParser {
                 if q3726 < 0 {
                     self.ast_restore(sv3727);
                 }
-                let a3724 = q3726;
-                if a3724 < 0 {
-                    self.ast_restore(sv3725);
-                }
-                n3289 = a3724;
+                n3289 = q3726;
             }
             if n3289 < 0 {
-                let sv3749 = self.ast_checkpoint();
                 let mut q3750: i32 = r3287;
                 let sv3751 = self.ast_checkpoint();
                 q3750 = self.and_ahead(s, q3750, Self::r_TO);
@@ -6445,14 +5719,9 @@ impl LojbanParser {
                 if q3750 < 0 {
                     self.ast_restore(sv3751);
                 }
-                let a3748 = q3750;
-                if a3748 < 0 {
-                    self.ast_restore(sv3749);
-                }
-                n3289 = a3748;
+                n3289 = q3750;
             }
             if n3289 < 0 {
-                let sv3773 = self.ast_checkpoint();
                 let mut q3774: i32 = r3287;
                 let sv3775 = self.ast_checkpoint();
                 q3774 = self.and_ahead(s, q3774, Self::r_SEI);
@@ -6470,14 +5739,9 @@ impl LojbanParser {
                 if q3774 < 0 {
                     self.ast_restore(sv3775);
                 }
-                let a3772 = q3774;
-                if a3772 < 0 {
-                    self.ast_restore(sv3773);
-                }
-                n3289 = a3772;
+                n3289 = q3774;
             }
             if n3289 < 0 {
-                let sv3797 = self.ast_checkpoint();
                 let mut q3798: i32 = r3287;
                 let sv3799 = self.ast_checkpoint();
                 q3798 = self.and_ahead(s, q3798, Self::r_LU);
@@ -6495,14 +5759,9 @@ impl LojbanParser {
                 if q3798 < 0 {
                     self.ast_restore(sv3799);
                 }
-                let a3796 = q3798;
-                if a3796 < 0 {
-                    self.ast_restore(sv3797);
-                }
-                n3289 = a3796;
+                n3289 = q3798;
             }
             if n3289 < 0 {
-                let sv3821 = self.ast_checkpoint();
                 let mut q3822: i32 = r3287;
                 let sv3823 = self.ast_checkpoint();
                 q3822 = self.and_ahead(s, q3822, Self::r_ZO);
@@ -6520,14 +5779,9 @@ impl LojbanParser {
                 if q3822 < 0 {
                     self.ast_restore(sv3823);
                 }
-                let a3820 = q3822;
-                if a3820 < 0 {
-                    self.ast_restore(sv3821);
-                }
-                n3289 = a3820;
+                n3289 = q3822;
             }
             if n3289 < 0 {
-                let sv3845 = self.ast_checkpoint();
                 let mut q3846: i32 = r3287;
                 let sv3847 = self.ast_checkpoint();
                 q3846 = self.and_ahead(s, q3846, Self::r_ZOI);
@@ -6545,14 +5799,9 @@ impl LojbanParser {
                 if q3846 < 0 {
                     self.ast_restore(sv3847);
                 }
-                let a3844 = q3846;
-                if a3844 < 0 {
-                    self.ast_restore(sv3845);
-                }
-                n3289 = a3844;
+                n3289 = q3846;
             }
             if n3289 < 0 {
-                let sv3869 = self.ast_checkpoint();
                 let mut q3870: i32 = r3287;
                 let sv3871 = self.ast_checkpoint();
                 q3870 = self.and_ahead(s, q3870, Self::r_LOhU);
@@ -6570,14 +5819,9 @@ impl LojbanParser {
                 if q3870 < 0 {
                     self.ast_restore(sv3871);
                 }
-                let a3868 = q3870;
-                if a3868 < 0 {
-                    self.ast_restore(sv3869);
-                }
-                n3289 = a3868;
+                n3289 = q3870;
             }
             if n3289 < 0 {
-                let sv3893 = self.ast_checkpoint();
                 let mut q3894: i32 = r3287;
                 let sv3895 = self.ast_checkpoint();
                 q3894 = self.and_ahead(s, q3894, Self::r_COI);
@@ -6595,14 +5839,9 @@ impl LojbanParser {
                 if q3894 < 0 {
                     self.ast_restore(sv3895);
                 }
-                let a3892 = q3894;
-                if a3892 < 0 {
-                    self.ast_restore(sv3893);
-                }
-                n3289 = a3892;
+                n3289 = q3894;
             }
             if n3289 < 0 {
-                let sv3917 = self.ast_checkpoint();
                 let mut q3918: i32 = r3287;
                 let sv3919 = self.ast_checkpoint();
                 q3918 = self.and_ahead(s, q3918, Self::r_PA);
@@ -6620,14 +5859,9 @@ impl LojbanParser {
                 if q3918 < 0 {
                     self.ast_restore(sv3919);
                 }
-                let a3916 = q3918;
-                if a3916 < 0 {
-                    self.ast_restore(sv3917);
-                }
-                n3289 = a3916;
+                n3289 = q3918;
             }
             if n3289 < 0 {
-                let sv3941 = self.ast_checkpoint();
                 let mut q3942: i32 = r3287;
                 let sv3943 = self.ast_checkpoint();
                 q3942 = self.and_ahead(s, q3942, Self::r_LI);
@@ -6645,14 +5879,9 @@ impl LojbanParser {
                 if q3942 < 0 {
                     self.ast_restore(sv3943);
                 }
-                let a3940 = q3942;
-                if a3940 < 0 {
-                    self.ast_restore(sv3941);
-                }
-                n3289 = a3940;
+                n3289 = q3942;
             }
             if n3289 < 0 {
-                let sv3965 = self.ast_checkpoint();
                 let mut q3966: i32 = r3287;
                 let sv3967 = self.ast_checkpoint();
                 q3966 = self.and_ahead(s, q3966, Self::r_PEhO);
@@ -6670,14 +5899,9 @@ impl LojbanParser {
                 if q3966 < 0 {
                     self.ast_restore(sv3967);
                 }
-                let a3964 = q3966;
-                if a3964 < 0 {
-                    self.ast_restore(sv3965);
-                }
-                n3289 = a3964;
+                n3289 = q3966;
             }
             if n3289 < 0 {
-                let sv3989 = self.ast_checkpoint();
                 let mut q3990: i32 = r3287;
                 let sv3991 = self.ast_checkpoint();
                 q3990 = self.and_ahead(s, q3990, Self::r_VEI);
@@ -6695,14 +5919,9 @@ impl LojbanParser {
                 if q3990 < 0 {
                     self.ast_restore(sv3991);
                 }
-                let a3988 = q3990;
-                if a3988 < 0 {
-                    self.ast_restore(sv3989);
-                }
-                n3289 = a3988;
+                n3289 = q3990;
             }
             if n3289 < 0 {
-                let sv4013 = self.ast_checkpoint();
                 let mut q4014: i32 = r3287;
                 let sv4015 = self.ast_checkpoint();
                 q4014 = self.and_ahead(s, q4014, Self::r_NUhI);
@@ -6720,14 +5939,9 @@ impl LojbanParser {
                 if q4014 < 0 {
                     self.ast_restore(sv4015);
                 }
-                let a4012 = q4014;
-                if a4012 < 0 {
-                    self.ast_restore(sv4013);
-                }
-                n3289 = a4012;
+                n3289 = q4014;
             }
             if n3289 < 0 {
-                let sv4037 = self.ast_checkpoint();
                 let mut q4038: i32 = r3287;
                 let sv4039 = self.ast_checkpoint();
                 q4038 = self.and_ahead(s, q4038, Self::r_FIhO);
@@ -6745,14 +5959,9 @@ impl LojbanParser {
                 if q4038 < 0 {
                     self.ast_restore(sv4039);
                 }
-                let a4036 = q4038;
-                if a4036 < 0 {
-                    self.ast_restore(sv4037);
-                }
-                n3289 = a4036;
+                n3289 = q4038;
             }
             if n3289 < 0 {
-                let sv4061 = self.ast_checkpoint();
                 let mut q4062: i32 = r3287;
                 let sv4063 = self.ast_checkpoint();
                 q4062 = self.and_ahead(s, q4062, Self::r_TUhE);
@@ -6770,11 +5979,7 @@ impl LojbanParser {
                 if q4062 < 0 {
                     self.ast_restore(sv4063);
                 }
-                let a4060 = q4062;
-                if a4060 < 0 {
-                    self.ast_restore(sv4061);
-                }
-                n3289 = a4060;
+                n3289 = q4062;
             }
             if n3289 < 0 || n3289 == r3287 {
                 self.ast_restore(sv3290);
@@ -6857,7 +6062,6 @@ impl LojbanParser {
         step!(q4103 = self.not_ahead(s, q4103, Self::r_SU));
         if q4103 >= 0 {
             let mut t4113: i32 = -1;
-            let sv4115 = self.ast_checkpoint();
             let mut q4116: i32 = q4103;
             let sv4117 = self.ast_checkpoint();
             q4116 = self.r_ZO(s, q4116);
@@ -6866,13 +6070,8 @@ impl LojbanParser {
             if q4116 < 0 {
                 self.ast_restore(sv4117);
             }
-            let a4114 = q4116;
-            if a4114 < 0 {
-                self.ast_restore(sv4115);
-            }
-            t4113 = a4114;
+            t4113 = q4116;
             if t4113 < 0 {
-                let sv4126 = self.ast_checkpoint();
                 let mut q4127: i32 = q4103;
                 let sv4128 = self.ast_checkpoint();
                 q4127 = self.r_ZOI(s, q4127);
@@ -6903,14 +6102,9 @@ impl LojbanParser {
                 if q4127 < 0 {
                     self.ast_restore(sv4128);
                 }
-                let a4125 = q4127;
-                if a4125 < 0 {
-                    self.ast_restore(sv4126);
-                }
-                t4113 = a4125;
+                t4113 = q4127;
             }
             if t4113 < 0 {
-                let sv4144 = self.ast_checkpoint();
                 let mut q4145: i32 = q4103;
                 let sv4146 = self.ast_checkpoint();
                 q4145 = self.r_LOhU(s, q4145);
@@ -6943,11 +6137,7 @@ impl LojbanParser {
                 if q4145 < 0 {
                     self.ast_restore(sv4146);
                 }
-                let a4143 = q4145;
-                if a4143 < 0 {
-                    self.ast_restore(sv4144);
-                }
-                t4113 = a4143;
+                t4113 = q4145;
             }
             if t4113 < 0 {
                 let sv4173 = self.ast_checkpoint();
@@ -6966,7 +6156,6 @@ impl LojbanParser {
                 t4113 = a4174;
             }
             if t4113 < 0 {
-                let sv4177 = self.ast_checkpoint();
                 let mut q4178: i32 = q4103;
                 let sv4179 = self.ast_checkpoint();
                 q4178 = self.not_ahead(s, q4178, Self::r_ZO);
@@ -6976,11 +6165,7 @@ impl LojbanParser {
                 if q4178 < 0 {
                     self.ast_restore(sv4179);
                 }
-                let a4176 = q4178;
-                if a4176 < 0 {
-                    self.ast_restore(sv4177);
-                }
-                t4113 = a4176;
+                t4113 = q4178;
             }
             q4103 = t4113;
         }
@@ -7323,7 +6508,6 @@ impl LojbanParser {
         let mut q4377: i32 = pos;
         let sv4378 = self.ast_checkpoint();
         let mut t4379: i32 = -1;
-        let sv4381 = self.ast_checkpoint();
         let mut q4382: i32 = q4377;
         let sv4383 = self.ast_checkpoint();
         q4382 = self.r_initial_pair(s, q4382);
@@ -7331,13 +6515,8 @@ impl LojbanParser {
         if q4382 < 0 {
             self.ast_restore(sv4383);
         }
-        let a4380 = q4382;
-        if a4380 < 0 {
-            self.ast_restore(sv4381);
-        }
-        t4379 = a4380;
+        t4379 = q4382;
         if t4379 < 0 {
-            let sv4387 = self.ast_checkpoint();
             let mut q4388: i32 = q4377;
             let sv4389 = self.ast_checkpoint();
             q4388 = self.r_consonant(s, q4388);
@@ -7346,11 +6525,7 @@ impl LojbanParser {
             if q4388 < 0 {
                 self.ast_restore(sv4389);
             }
-            let a4386 = q4388;
-            if a4386 < 0 {
-                self.ast_restore(sv4387);
-            }
-            t4379 = a4386;
+            t4379 = q4388;
         }
         q4377 = t4379;
         step!(q4377 = self.and_ahead(s, q4377, Self::r_final_syllable));
@@ -7402,7 +6577,6 @@ impl LojbanParser {
             }
             t4423 = a4424;
             if t4423 < 0 {
-                let sv4427 = self.ast_checkpoint();
                 let mut q4428: i32 = q4403;
                 let sv4429 = self.ast_checkpoint();
                 q4428 = self.r_stressed_brivla_rafsi(s, q4428);
@@ -7427,11 +6601,7 @@ impl LojbanParser {
                 if q4428 < 0 {
                     self.ast_restore(sv4429);
                 }
-                let a4426 = q4428;
-                if a4426 < 0 {
-                    self.ast_restore(sv4427);
-                }
-                t4423 = a4426;
+                t4423 = q4428;
             }
             q4403 = t4423;
         }
@@ -7533,7 +6703,6 @@ impl LojbanParser {
             res = a4555;
         }
         if res < 0 {
-            let sv4558 = self.ast_checkpoint();
             let mut q4559: i32 = pos;
             let sv4560 = self.ast_checkpoint();
             q4559 = self.r_stressed_brivla_rafsi(s, q4559);
@@ -7541,11 +6710,7 @@ impl LojbanParser {
             if q4559 < 0 {
                 self.ast_restore(sv4560);
             }
-            let a4557 = q4559;
-            if a4557 < 0 {
-                self.ast_restore(sv4558);
-            }
-            res = a4557;
+            res = q4559;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -7620,7 +6785,6 @@ impl LojbanParser {
                 t4583 = a4586;
             }
             if t4583 < 0 {
-                let sv4589 = self.ast_checkpoint();
                 let mut q4590: i32 = q4571;
                 let sv4591 = self.ast_checkpoint();
                 q4590 = self.r_stressed_brivla_rafsi(s, q4590);
@@ -7653,11 +6817,7 @@ impl LojbanParser {
                 if q4590 < 0 {
                     self.ast_restore(sv4591);
                 }
-                let a4588 = q4590;
-                if a4588 < 0 {
-                    self.ast_restore(sv4589);
-                }
-                t4583 = a4588;
+                t4583 = q4590;
             }
             if t4583 < 0 {
                 let sv4601 = self.ast_checkpoint();
@@ -7725,7 +6885,6 @@ impl LojbanParser {
     pub(crate) fn r_stressed_y_less_rafsi(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 258);
         let mut res: i32 = -1;
-        let sv4619 = self.ast_checkpoint();
         let mut q4620: i32 = pos;
         let sv4621 = self.ast_checkpoint();
         q4620 = self.r_stressed_CVC_rafsi(s, q4620);
@@ -7733,11 +6892,7 @@ impl LojbanParser {
         if q4620 < 0 {
             self.ast_restore(sv4621);
         }
-        let a4618 = q4620;
-        if a4618 < 0 {
-            self.ast_restore(sv4619);
-        }
-        res = a4618;
+        res = q4620;
         if res < 0 {
             let sv4628 = self.ast_checkpoint();
             let a4627 = self.r_stressed_CCV_rafsi(s, pos);
@@ -7759,7 +6914,6 @@ impl LojbanParser {
     pub(crate) fn r_stressed_long_rafsi(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 255);
         let mut res: i32 = -1;
-        let sv4632 = self.ast_checkpoint();
         let mut q4633: i32 = pos;
         let sv4634 = self.ast_checkpoint();
         q4633 = self.r_initial_pair(s, q4633);
@@ -7768,13 +6922,8 @@ impl LojbanParser {
         if q4633 < 0 {
             self.ast_restore(sv4634);
         }
-        let a4631 = q4633;
-        if a4631 < 0 {
-            self.ast_restore(sv4632);
-        }
-        res = a4631;
+        res = q4633;
         if res < 0 {
-            let sv4639 = self.ast_checkpoint();
             let mut q4640: i32 = pos;
             let sv4641 = self.ast_checkpoint();
             q4640 = self.r_consonant(s, q4640);
@@ -7784,11 +6933,7 @@ impl LojbanParser {
             if q4640 < 0 {
                 self.ast_restore(sv4641);
             }
-            let a4638 = q4640;
-            if a4638 < 0 {
-                self.ast_restore(sv4639);
-            }
-            res = a4638;
+            res = q4640;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -7824,7 +6969,6 @@ impl LojbanParser {
         q4655 = self.r_consonant(s, q4655);
         if q4655 >= 0 {
             let mut t4658: i32 = -1;
-            let sv4660 = self.ast_checkpoint();
             let mut q4661: i32 = q4655;
             let sv4662 = self.ast_checkpoint();
             q4661 = self.r_unstressed_vowel(s, q4661);
@@ -7833,11 +6977,7 @@ impl LojbanParser {
             if q4661 < 0 {
                 self.ast_restore(sv4662);
             }
-            let a4659 = q4661;
-            if a4659 < 0 {
-                self.ast_restore(sv4660);
-            }
-            t4658 = a4659;
+            t4658 = q4661;
             if t4658 < 0 {
                 let sv4667 = self.ast_checkpoint();
                 let a4666 = self.r_stressed_diphthong(s, q4655);
@@ -7925,7 +7065,6 @@ impl LojbanParser {
     pub(crate) fn r_long_rafsi(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 195);
         let mut res: i32 = -1;
-        let sv4708 = self.ast_checkpoint();
         let mut q4709: i32 = pos;
         let sv4710 = self.ast_checkpoint();
         q4709 = self.r_initial_pair(s, q4709);
@@ -7934,13 +7073,8 @@ impl LojbanParser {
         if q4709 < 0 {
             self.ast_restore(sv4710);
         }
-        let a4707 = q4709;
-        if a4707 < 0 {
-            self.ast_restore(sv4708);
-        }
-        res = a4707;
+        res = q4709;
         if res < 0 {
-            let sv4715 = self.ast_checkpoint();
             let mut q4716: i32 = pos;
             let sv4717 = self.ast_checkpoint();
             q4716 = self.r_consonant(s, q4716);
@@ -7950,11 +7084,7 @@ impl LojbanParser {
             if q4716 < 0 {
                 self.ast_restore(sv4717);
             }
-            let a4714 = q4716;
-            if a4714 < 0 {
-                self.ast_restore(sv4715);
-            }
-            res = a4714;
+            res = q4716;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -7990,7 +7120,6 @@ impl LojbanParser {
         q4731 = self.r_consonant(s, q4731);
         if q4731 >= 0 {
             let mut t4734: i32 = -1;
-            let sv4736 = self.ast_checkpoint();
             let mut q4737: i32 = q4731;
             let sv4738 = self.ast_checkpoint();
             q4737 = self.r_unstressed_vowel(s, q4737);
@@ -7999,11 +7128,7 @@ impl LojbanParser {
             if q4737 < 0 {
                 self.ast_restore(sv4738);
             }
-            let a4735 = q4737;
-            if a4735 < 0 {
-                self.ast_restore(sv4736);
-            }
-            t4734 = a4735;
+            t4734 = q4737;
             if t4734 < 0 {
                 let sv4743 = self.ast_checkpoint();
                 let a4742 = self.r_unstressed_diphthong(s, q4731);
@@ -8028,7 +7153,6 @@ impl LojbanParser {
         q4749 = self.r_consonant(s, q4749);
         if q4749 >= 0 {
             let mut t4752: i32 = -1;
-            let sv4754 = self.ast_checkpoint();
             let mut q4755: i32 = q4749;
             let sv4756 = self.ast_checkpoint();
             q4755 = self.r_stressed_vowel(s, q4755);
@@ -8037,11 +7161,7 @@ impl LojbanParser {
             if q4755 < 0 {
                 self.ast_restore(sv4756);
             }
-            let a4753 = q4755;
-            if a4753 < 0 {
-                self.ast_restore(sv4754);
-            }
-            t4752 = a4753;
+            t4752 = q4755;
             if t4752 < 0 {
                 let sv4761 = self.ast_checkpoint();
                 let a4760 = self.r_stressed_diphthong(s, q4749);
@@ -8062,7 +7182,6 @@ impl LojbanParser {
     pub(crate) fn r_r_hyphen(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 219);
         let mut res: i32 = -1;
-        let sv4767 = self.ast_checkpoint();
         let mut q4768: i32 = pos;
         let sv4769 = self.ast_checkpoint();
         let t4770: i32 = if (q4768 as usize) < s.len() && (s[q4768 as usize] | 32) == 114 {
@@ -8088,13 +7207,8 @@ impl LojbanParser {
         if q4768 < 0 {
             self.ast_restore(sv4769);
         }
-        let a4766 = q4768;
-        if a4766 < 0 {
-            self.ast_restore(sv4767);
-        }
-        res = a4766;
+        res = q4768;
         if res < 0 {
-            let sv4780 = self.ast_checkpoint();
             let mut q4781: i32 = pos;
             let sv4782 = self.ast_checkpoint();
             let t4783: i32 = if (q4781 as usize) < s.len() && (s[q4781 as usize] | 32) == 110 {
@@ -8119,11 +7233,7 @@ impl LojbanParser {
             if q4781 < 0 {
                 self.ast_restore(sv4782);
             }
-            let a4779 = q4781;
-            if a4779 < 0 {
-                self.ast_restore(sv4780);
-            }
-            res = a4779;
+            res = q4781;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -8154,7 +7264,6 @@ impl LojbanParser {
         }
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 29);
         let mut res: i32 = -1;
-        let sv4857 = self.ast_checkpoint();
         let mut q4858: i32 = pos;
         let sv4859 = self.ast_checkpoint();
         q4858 = self.r_CVC_rafsi(s, q4858);
@@ -8165,13 +7274,8 @@ impl LojbanParser {
         if q4858 < 0 {
             self.ast_restore(sv4859);
         }
-        let a4856 = q4858;
-        if a4856 < 0 {
-            self.ast_restore(sv4857);
-        }
-        res = a4856;
+        res = q4858;
         if res < 0 {
-            let sv4875 = self.ast_checkpoint();
             let mut q4876: i32 = pos;
             let sv4877 = self.ast_checkpoint();
             q4876 = self.r_stressed_CVC_rafsi(s, q4876);
@@ -8180,11 +7284,7 @@ impl LojbanParser {
             if q4876 < 0 {
                 self.ast_restore(sv4877);
             }
-            let a4874 = q4876;
-            if a4874 < 0 {
-                self.ast_restore(sv4875);
-            }
-            res = a4874;
+            res = q4876;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -8198,7 +7298,6 @@ impl LojbanParser {
         }
         res = a4881;
         if res < 0 {
-            let sv4884 = self.ast_checkpoint();
             let mut q4885: i32 = pos;
             let sv4886 = self.ast_checkpoint();
             q4885 = self.not_ahead(s, q4885, Self::r_any_fuhivla_head);
@@ -8206,11 +7305,7 @@ impl LojbanParser {
             if q4885 < 0 {
                 self.ast_restore(sv4886);
             }
-            let a4883 = q4885;
-            if a4883 < 0 {
-                self.ast_restore(sv4884);
-            }
-            res = a4883;
+            res = q4885;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -8235,7 +7330,6 @@ impl LojbanParser {
         q4892 = self.and_ahead(s, q4892, Self::r_final_syllable);
         if q4892 >= 0 {
             let mut t4898: i32 = -1;
-            let sv4900 = self.ast_checkpoint();
             let mut q4901: i32 = q4892;
             let sv4902 = self.ast_checkpoint();
             q4901 = self.r_consonant(s, q4901);
@@ -8243,13 +7337,8 @@ impl LojbanParser {
             if q4901 < 0 {
                 self.ast_restore(sv4902);
             }
-            let a4899 = q4901;
-            if a4899 < 0 {
-                self.ast_restore(sv4900);
-            }
-            t4898 = a4899;
+            t4898 = q4901;
             if t4898 < 0 {
-                let sv4906 = self.ast_checkpoint();
                 let mut q4907: i32 = q4892;
                 let sv4908 = self.ast_checkpoint();
                 q4907 = self.r_initial_pair(s, q4907);
@@ -8257,11 +7346,7 @@ impl LojbanParser {
                 if q4907 < 0 {
                     self.ast_restore(sv4908);
                 }
-                let a4905 = q4907;
-                if a4905 < 0 {
-                    self.ast_restore(sv4906);
-                }
-                t4898 = a4905;
+                t4898 = q4907;
             }
             q4892 = t4898;
         }
@@ -8291,7 +7376,6 @@ impl LojbanParser {
     pub(crate) fn r_stressed_syllable(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 256);
         let mut res: i32 = -1;
-        let sv4936 = self.ast_checkpoint();
         let mut q4937: i32 = pos;
         let sv4938 = self.ast_checkpoint();
         q4937 = self.and_ahead(s, q4937, Self::r_stressed);
@@ -8299,13 +7383,8 @@ impl LojbanParser {
         if q4937 < 0 {
             self.ast_restore(sv4938);
         }
-        let a4935 = q4937;
-        if a4935 < 0 {
-            self.ast_restore(sv4936);
-        }
-        res = a4935;
+        res = q4937;
         if res < 0 {
-            let sv4945 = self.ast_checkpoint();
             let mut q4946: i32 = pos;
             let sv4947 = self.ast_checkpoint();
             q4946 = self.r_syllable(s, q4946);
@@ -8313,18 +7392,13 @@ impl LojbanParser {
             if q4946 < 0 {
                 self.ast_restore(sv4947);
             }
-            let a4944 = q4946;
-            if a4944 < 0 {
-                self.ast_restore(sv4945);
-            }
-            res = a4944;
+            res = q4946;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
     pub(crate) fn r_stressed_diphthong(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 254);
         let mut res: i32 = -1;
-        let sv4954 = self.ast_checkpoint();
         let mut q4955: i32 = pos;
         let sv4956 = self.ast_checkpoint();
         q4955 = self.and_ahead(s, q4955, Self::r_stressed);
@@ -8332,13 +7406,8 @@ impl LojbanParser {
         if q4955 < 0 {
             self.ast_restore(sv4956);
         }
-        let a4953 = q4955;
-        if a4953 < 0 {
-            self.ast_restore(sv4954);
-        }
-        res = a4953;
+        res = q4955;
         if res < 0 {
-            let sv4963 = self.ast_checkpoint();
             let mut q4964: i32 = pos;
             let sv4965 = self.ast_checkpoint();
             q4964 = self.r_falling_diphthong(s, q4964);
@@ -8346,18 +7415,13 @@ impl LojbanParser {
             if q4964 < 0 {
                 self.ast_restore(sv4965);
             }
-            let a4962 = q4964;
-            if a4962 < 0 {
-                self.ast_restore(sv4963);
-            }
-            res = a4962;
+            res = q4964;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
     pub(crate) fn r_stressed_vowel(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 257);
         let mut res: i32 = -1;
-        let sv4972 = self.ast_checkpoint();
         let mut q4973: i32 = pos;
         let sv4974 = self.ast_checkpoint();
         q4973 = self.and_ahead(s, q4973, Self::r_stressed);
@@ -8365,13 +7429,8 @@ impl LojbanParser {
         if q4973 < 0 {
             self.ast_restore(sv4974);
         }
-        let a4971 = q4973;
-        if a4971 < 0 {
-            self.ast_restore(sv4972);
-        }
-        res = a4971;
+        res = q4973;
         if res < 0 {
-            let sv4981 = self.ast_checkpoint();
             let mut q4982: i32 = pos;
             let sv4983 = self.ast_checkpoint();
             q4982 = self.r_vowel(s, q4982);
@@ -8379,18 +7438,13 @@ impl LojbanParser {
             if q4982 < 0 {
                 self.ast_restore(sv4983);
             }
-            let a4980 = q4982;
-            if a4980 < 0 {
-                self.ast_restore(sv4981);
-            }
-            res = a4980;
+            res = q4982;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
     pub(crate) fn r_unstressed_syllable(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 290);
         let mut res: i32 = -1;
-        let sv4990 = self.ast_checkpoint();
         let mut q4991: i32 = pos;
         let sv4992 = self.ast_checkpoint();
         q4991 = self.r_onset(s, q4991);
@@ -8402,11 +7456,7 @@ impl LojbanParser {
         if q4991 < 0 {
             self.ast_restore(sv4992);
         }
-        let a4989 = q4991;
-        if a4989 < 0 {
-            self.ast_restore(sv4990);
-        }
-        res = a4989;
+        res = q4991;
         if res < 0 {
             let sv5013 = self.ast_checkpoint();
             let a5012 = self.r_consonantal_syllable(s, pos);
@@ -8506,7 +7556,6 @@ impl LojbanParser {
     pub(crate) fn r_any_syllable_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 134);
         let mut res: i32 = -1;
-        let sv5063 = self.ast_checkpoint();
         let mut q5064: i32 = pos;
         let sv5065 = self.ast_checkpoint();
         q5064 = optional!(self, s, q5064, r_onset);
@@ -8515,11 +7564,7 @@ impl LojbanParser {
         if q5064 < 0 {
             self.ast_restore(sv5065);
         }
-        let a5062 = q5064;
-        if a5062 < 0 {
-            self.ast_restore(sv5063);
-        }
-        res = a5062;
+        res = q5064;
         if res < 0 {
             let sv5078 = self.ast_checkpoint();
             let a5077 = self.r_consonantal_syllable(s, pos);
@@ -8560,7 +7605,6 @@ impl LojbanParser {
     pub(crate) fn r_coda(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 151);
         let mut res: i32 = -1;
-        let sv5101 = self.ast_checkpoint();
         let mut q5102: i32 = pos;
         let sv5103 = self.ast_checkpoint();
         q5102 = self.not_ahead(s, q5102, Self::r_any_syllable);
@@ -8569,13 +7613,8 @@ impl LojbanParser {
         if q5102 < 0 {
             self.ast_restore(sv5103);
         }
-        let a5100 = q5102;
-        if a5100 < 0 {
-            self.ast_restore(sv5101);
-        }
-        res = a5100;
+        res = q5102;
         if res < 0 {
-            let sv5114 = self.ast_checkpoint();
             let mut q5115: i32 = pos;
             let sv5116 = self.ast_checkpoint();
             q5115 = optional!(self, s, q5115, r_syllabic);
@@ -8584,11 +7623,7 @@ impl LojbanParser {
             if q5115 < 0 {
                 self.ast_restore(sv5116);
             }
-            let a5113 = q5115;
-            if a5113 < 0 {
-                self.ast_restore(sv5114);
-            }
-            res = a5113;
+            res = q5115;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
