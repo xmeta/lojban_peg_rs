@@ -7,9 +7,7 @@ env:
   PLAYWRIGHT_SKIP_BROWSER_GC: '1'
 jobs:
   tests:
-    # This repository's dedicated Ubuntu 24.04 WSL2 runner. Never run fork PRs.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, lojban-peg-ci]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -89,7 +87,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/lojban-browser-venv"
           "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m pip install playwright==1.51.0
-          "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m playwright install chromium
+          "$RUNNER_TEMP/lojban-browser-venv/bin/python" -m playwright install --with-deps chromium
       - name: Build standalone playground
         run: python3 scripts/build_playground.py
       - name: Chromium Worker integration

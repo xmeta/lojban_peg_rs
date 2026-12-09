@@ -25,24 +25,17 @@
 - `ZO_clause` と `erasable_clause` の `ZO` 直後は `initial_spaces?` とし、ためらい音 `y` を引用対象の前から読み飛ばしません。`any_word` に休止で終わる `y+` の明示的な代替を追加しました。
 - ASTのイベント形式・規則ID・Wasm ABIは変更しません。ただし、上記8規則の子ノードはなくなります。`any_word` および `zoi_*` の範囲は既存規則の消費範囲（後続の休止・空白等を含むことがあります）であり、語そのものの厳密な形態素分解ではありません。
 
-## ローカル CI（WSL2 self-hosted runner）
+## CI（GitHub-hosted runner）
 
-GitHub Actions の Parser tests / Publish playground は、この非公開リポジトリ専用の
-`[self-hosted, Linux, X64, lojban-peg-ci]` ランナーで実行する。
-GitHub-hosted runner の計算時間枠を消費しない。GitHub の Actions 上でログと結果を確認できる。
-レポート／公開用アーティファクトは引き続き GitHub に送られる。
+リポジトリの公開に伴い、GitHub Actions の Parser tests と Publish playground は
+GitHub-hosted の `ubuntu-latest` で実行する。公開リポジトリでは計算時間枠を消費しない。
+特定の PC や WSL の稼働状態に依存しない。
 
-- Ubuntu 24.04 (WSL2)、Git、Python 3 と venv、Node.js 22、Rustup、C/C++ ビルド環境を用意する。
-- Settings → Actions → Runners でリポジトリ専用 Linux x64 ランナーを登録し、
-  カスタムラベル `lojban-peg-ci` を追加する。既存の別リポジトリ用ランナーと共用しない。
-- Chromium の OS 依存関係は管理者が初回のみ Playwright 1.51.0 の
-  `python -m playwright install-deps chromium` で導入する。CI はブラウザ本体のみインストールし、
-  sudo を要求しない。
-- ランナーのサービス環境の PATH には Rustup と Linux 版 Node.js を含める。
-  Rust の直接呼び出しも stable に揃える。差分監査用に Git 履歴全体が必要。
-- サービスを起動して Runners 画面で Idle を確認する。PC/WSL が停止すると CI は待機する。
-  フォーク由来の PR は実行しない。セルフホストは OS ユーザーの権限で任意コードを実行するため、
-  信頼済みの書き込み権限者・ワークフローのみを許可し、非公開リポジトリとして運用する。
+- Chromium は Playwright 1.51.0 の `playwright install --with-deps chromium` で、OS 依存関係と一緒に導入する。
+- フォーク由来の PR も、読み取り専用トークンと隔離された hosted runner でテストする。シークレットは渡らない。
+- 差分監査には Git 履歴全体が必要なので、checkout で `fetch-depth: 0` を指定する。
+- 旧 `lojban-peg-ci` セルフホストランナーは使わない。公開リポジトリでは任意コード実行の経路になるため、
+  Settings → Actions → Runners から登録を解除してよい。
 
 このリポジトリの Parser tests は Actions から手動実行もできる。
 Publish playground の公開は従来通り main への push または main の手動実行に限り、
