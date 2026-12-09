@@ -15,6 +15,7 @@ import tempfile
 from bench_parser import ROOT, command, summarize
 from bench_memo_frontier import LAYOUTS
 from summarize_memo_frontier import summarize as validate_timing
+from memo_measurement_provenance import capture, require_same, timestamp
 
 
 def sha(data):
@@ -36,11 +37,16 @@ def main():
     harness = ROOT / "scripts/parser_bench/native_instructions.rs"
     driver = ROOT / "scripts/bench_memo_instructions.py"
     harness_rev = command("git", "rev-parse", "HEAD")
+    if rev != harness_rev:
+        raise ValueError("checkout exact timing revision including both drivers")
+    provenance = capture(rev, args.cpu, timing["provenance"]["nonce"])
+    require_same(timing["provenance"], provenance)
     for path in (harness, driver):
         subprocess.run(["git", "diff", "--quiet", harness_rev, "--", path], cwd=ROOT, check=True)
         subprocess.run(["git", "ls-files", "--error-unmatch", path], cwd=ROOT, check=True,
                        stdout=subprocess.DEVNULL)
-    report = {"production_revision": rev, "harness_revision": harness_rev,
+    report = {"schema": 2, "provenance": provenance, "started_at": timestamp(),
+              "production_revision": rev, "harness_revision": harness_rev,
               "harness_sha256": sha(harness.read_bytes()), "driver_sha256": sha(driver.read_bytes()),
               "timing_raw_sha256": sha(raw), "corpus_sha256": timing["corpus_sha256"],
               "cpu_affinity": [args.cpu], "rust": command("rustc", "+stable", "-vV"),
@@ -59,7 +65,7 @@ def main():
             subprocess.run(["git", "archive", "-o", archive, rev], cwd=ROOT, check=True)
             subprocess.run(["tar", "-xf", archive], cwd=folder, check=True)
             shutil.copyfile(harness, folder / "examples/memo_instructions.rs")
-            cargo = ["cargo", "+stable", "build", "--release", "--locked", "--example", "memo_instructions"]
+            cargo = ["cargo", "+stable", "build", "--release", "--locked", "--target-dir", "target", "--example", "memo_instructions"]
             if feat:
                 cargo += ["--features", feat]
             subprocess.run(cargo, cwd=folder, check=True)
@@ -84,9 +90,10 @@ def main():
                     counts = r.pop("counts")
                     if len(counts) != 10 or any(len(x) != 3 or x[0] <= 0 or x[1] <= 0 or x[1] != x[2] for x in counts):
                         raise ValueError("invalid or multiplexed counters")
-                    if summarize(r, len(data)) != row["semantic"]:
+                    semantic = summarize(r, len(data))
+                    if semantic != row["semantic"]:
                         raise ValueError(f"semantic mismatch: {name} {rule} {mode} {n}")
-                    runs[n] = {"counts_enabled_running": counts,
+                    runs[n] = {"counts_enabled_running": counts, "semantic": semantic,
                                "median_instructions": statistics.median(x[0] / batch for x in counts)}
                 item["rounds"].append({"order": order, "runs": runs})
             item["paired_median_ratios"] = {n: statistics.median(
@@ -95,6 +102,8 @@ def main():
             report["cases"].append(item)
             args.report.write_text(json.dumps(report, indent=2) + "\n")
             print(name, rule, mode, item["paired_median_ratios"], flush=True)
+    require_same(provenance, capture(rev, args.cpu, provenance["nonce"]))
+    report["finished_at"] = timestamp()
     report["complete"] = True
     args.report.write_text(json.dumps(report, indent=2) + "\n")
     print("SHA256", sha(args.report.read_bytes()))

@@ -16,11 +16,14 @@ import subprocess
 import tempfile
 
 from bench_parser import ROOT, build, command, corpus, summarize
+from memo_measurement_provenance import capture, require_same, timestamp
 
 LAYOUTS = {"default": "", "soa": "compact-memo", "packed": "compact-memo-packed"}
 
 
-def cases():
+def cases(version=2):
+    if version not in (1, 2):
+        raise ValueError("unknown corpus version")
     for name, data in corpus():
         yield name, 0, data
     for name, data in (
@@ -32,7 +35,7 @@ def cases():
     ):
         yield name, 0, data
     for rule, word in enumerate((b"bavlamdei", b"cidjrspageti", b"klama",
-                                  b"blanygerku", b"djan.", b"mi"), 1):
+                                  b"blanygerku", b"djan." if version == 1 else b"djan", b"mi"), 1):
         yield "word-valid", rule, word
         yield "word-invalid", rule, b"\xff" + word
 
@@ -75,8 +78,10 @@ def main():
             raise SystemExit("dirty measurement driver: " + path)
     if args.cpu not in os.sched_getaffinity(0):
         raise ValueError("CPU is not available")
+    provenance = capture(rev, args.cpu)
     inputs = list(cases())
     report = {
+        "schema": 2, "provenance": provenance, "started_at": timestamp(),
         "revision": rev, "layouts": LAYOUTS, "platform": platform.platform(),
         "rust": command("rustc", "+stable", "-vV"), "node": command("node", "--version"),
         "cpu_affinity": [args.cpu],
@@ -112,6 +117,10 @@ def main():
                         expected = pilot
                     if pilot != expected:
                         raise ValueError(f"pilot mismatch: {name} {rule} {mode} {target}")
+                    pilot_semantic = summarize(pilot, len(data))
+                    if ((name == "word-valid" and not pilot_semantic["accepted"])
+                            or (name == "word-invalid" and pilot_semantic["accepted"])):
+                        raise ValueError(f"invalid registered word expectation: {name} {rule} {mode}")
                     rounds = []
                     for j in range(6):
                         order = orders[(j + i) % 6]
@@ -124,10 +133,10 @@ def main():
                                 raise ValueError("unexpected memo capacity")
                             if (native and "parser_bytes" not in m) or (not native and "memory_bytes" not in m):
                                 raise ValueError("missing memory measurement")
-                            runs[layout] = m
+                            runs[layout] = {**m, "semantic": summarize(actual, len(data))}
                         rounds.append({"order": order, "runs": runs})
                     row["targets"][target] = {
-                        "batch": batch, "rounds": rounds,
+                        "batch": batch, "rounds": rounds, "pilot_semantic": pilot_semantic,
                         "paired_median_ratios": {
                             k: statistics.median([r["runs"][k]["median_ns"] / r["runs"]["default"]["median_ns"]
                                                  for r in rounds])
@@ -138,6 +147,8 @@ def main():
                 report["cases"].append(row)
                 args.report.write_text(json.dumps(report, indent=2) + "\n")
                 print(name, rule, mode, flush=True)
+    require_same(provenance, capture(rev, args.cpu, provenance["nonce"]))
+    report["finished_at"] = timestamp()
     report["complete"] = True
     args.report.write_text(json.dumps(report, indent=2) + "\n")
     print("SHA256", digest(args.report.read_bytes()))

@@ -134,11 +134,11 @@ def corpus(grammar, count, seed):
     return sorted(cases)
 
 
-def run_rust_rules(requests):
+def run_rust_rules(requests, feature=None):
     """Run (StartRule id, bytes) requests through one long-lived Rust parser."""
     payload = "".join(f"{rule}\t{case.hex()}\n" for rule, case in requests)
     with tempfile.TemporaryDirectory() as tmp:
-        exe = compile_runner(ROOT / "src/lib.rs", pathlib.Path(tmp) / "current")
+        exe = compile_runner(ROOT / "src/lib.rs", pathlib.Path(tmp) / "current", feature)
         lines = subprocess.run([str(exe)], input=payload, stdout=subprocess.PIPE,
                                text=True, check=True, timeout=600).stdout.splitlines()
     if len(lines) != len(requests):

@@ -9,6 +9,10 @@ import math
 from pathlib import Path
 import statistics
 import re
+from datetime import datetime
+from memo_measurement_provenance import validate_provenance
+
+LEGACY_RAW_SHA256 = "bd830ac7824b3f29052254d8ff9beca44ffcaede8ab186213d54f3e2e34a5022"
 
 from bench_memo_frontier import cases, LAYOUTS
 from pareto_admission import METRICS, GUARDS, POLICY, evaluate
@@ -24,13 +28,56 @@ def positive(value):
     return value
 
 
-def summarize(report):
+def validate_semantic(semantic, size):
+    if (not isinstance(semantic, dict)
+            or set(semantic) != {"end", "error", "max_pos", "truncated", "accepted", "ast"}
+            or type(semantic.get("end")) is not int
+            or not -1 <= semantic["end"] <= size
+            or type(semantic.get("error")) is not int
+            or semantic["error"] not in (0, 1, 2)
+            or type(semantic.get("max_pos")) is not int
+            or not 0 <= semantic["max_pos"] <= size
+            or type(semantic.get("truncated")) is not bool
+            or type(semantic.get("accepted")) is not bool
+            or semantic["accepted"] != (semantic["end"] == size and semantic["error"] == 0)
+            or not isinstance(semantic["ast"], dict)
+            or set(semantic["ast"]) != {"words", "sha256_le"}
+            or type(semantic["ast"]["words"]) is not int
+            or semantic["ast"]["words"] < 0
+            or not isinstance(semantic["ast"]["sha256_le"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", semantic["ast"]["sha256_le"])):
+        raise ValueError("invalid semantic summary")
+
+
+def check_semantic(observed, expected, size):
+    validate_semantic(observed, size)
+    if observed != expected:
+        raise ValueError("per-run semantic mismatch")
+
+
+def summarize(report, *, legacy=False):
+    version = 1 if legacy else 2
+    if legacy:
+        if "schema" in report:
+            raise ValueError("not the legacy schema")
+    else:
+        if report.get("schema") != 2:
+            raise ValueError("v2 report required")
+        validate_provenance(report.get("provenance"))
+        p = report["provenance"]
+        if (report["platform"], report["rust"], report["node"], report["cpu_affinity"]) != (
+                p["platform"], p["rust"], p["node"], [p["cpu"]]):
+            raise ValueError("inconsistent provenance")
+        start, end = (datetime.fromisoformat(report[k]) for k in ("started_at", "finished_at"))
+        if start.tzinfo is None or end.tzinfo is None or end < start:
+            raise ValueError("invalid measurement timestamps")
+
     if report.get("complete") is not True or report["layouts"] != LAYOUTS:
         raise ValueError("incomplete or unexpected measurement")
-    expected = [{"case": name, "rule": rule, "input_hex": data.hex()} for name, rule, data in cases()]
+    expected = [{"case": name, "rule": rule, "input_hex": data.hex()} for name, rule, data in cases(version)]
     if report["corpus"] != expected or report["corpus_sha256"] != digest(expected):
         raise ValueError("corpus mismatch")
-    expected_rows = [(n, r, mode, len(data)) for n, r, data in cases() for mode in ("parse", "ast")]
+    expected_rows = [(n, r, mode, len(data)) for n, r, data in cases(version) for mode in ("parse", "ast")]
     if [(r["case"], r["rule"], r["mode"], r["bytes"]) for r in report["cases"]] != expected_rows:
         raise ValueError("missing, duplicate, or reordered rows")
     if (report["samples"], report["rounds"], report["warmup_batches"]) != (10, 6, 3):
@@ -42,24 +89,18 @@ def summarize(report):
     semantic_caveats = []
     for row in report["cases"]:
         semantic = row["semantic"]
-        if (type(semantic.get("end")) is not int
-                or type(semantic.get("error")) is not int
-                or semantic["error"] not in (0, 1, 2)
-                or type(semantic.get("max_pos")) is not int
-                or type(semantic.get("truncated")) is not bool
-                or type(semantic.get("accepted")) is not bool
-                or semantic["accepted"] != (semantic["end"] == row["bytes"] and semantic["error"] == 0)
-                or type(semantic["ast"]["words"]) is not int
-                or semantic["ast"]["words"] < 0
-                or not re.fullmatch(r"[0-9a-f]{64}", semantic["ast"]["sha256_le"])):
-            raise ValueError("invalid semantic summary")
+        validate_semantic(semantic, row["bytes"])
         if ((row["case"] == "word-valid" and not semantic["accepted"])
                 or (row["case"] == "word-invalid" and semantic["accepted"])):
+            if not legacy:
+                raise ValueError("registered word expectation violated")
             semantic_caveats.append({"case": row["case"], "rule": row["rule"],
                                      "mode": row["mode"], "accepted": semantic["accepted"]})
         for target in ("native", "wasm"):
             key = f"{target}_{row['mode']}"
             t = row["targets"][target]
+            if not legacy:
+                check_semantic(t.get("pilot_semantic"), semantic, row["bytes"])
             if type(t["batch"]) is not int or not 8 <= t["batch"] <= 4096:
                 raise ValueError("batch outside protocol")
             rounds = t["rounds"]
@@ -72,6 +113,8 @@ def summarize(report):
                 medians = {}
                 for n in LAYOUTS:
                     m = rd["runs"][n]
+                    if not legacy:
+                        check_semantic(m.get("semantic"), semantic, row["bytes"])
                     samples = m["samples_ns"]
                     if len(samples) != 10:
                         raise ValueError("wrong sample count")
@@ -98,7 +141,7 @@ def summarize(report):
     point = {}
     manifest = {"policy": POLICY, "baseline": "default", "revision": report["revision"],
                 "corpus_sha256": report["corpus_sha256"],
-                "environment_sha256": digest({k: report[k] for k in ("platform", "rust", "node", "cpu_affinity")}),
+                "environment_sha256": digest({k: report[k] for k in ("platform", "rust", "node", "cpu_affinity")} if legacy else report["provenance"]),
                 "candidates": {}}
     for n in LAYOUTS:
         m = memory[n]
@@ -138,7 +181,15 @@ def main():
     args = p.parse_args()
     raw = args.raw.read_bytes()
     decoded = gzip.decompress(raw) if args.raw.suffix == ".gz" else raw
-    result = summarize(json.loads(decoded))
+    report = json.loads(decoded)
+    # The immutable legacy artifact can be replayed, but may never be
+    # interpreted as independently verified per-run v2 evidence.
+    legacy = "schema" not in report
+    if legacy and hashlib.sha256(decoded).hexdigest() != LEGACY_RAW_SHA256:
+        raise ValueError("unrecognized legacy artifact")
+    result = summarize(report, legacy=legacy)
+    if not legacy:
+        result["per_run_semantic_summaries_verified"] = result["case_modes"] * 2 * 6 * 3
     result["raw_sha256"] = hashlib.sha256(decoded).hexdigest()
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps({k: v for k, v in result.items() if k not in ("manifest", "formal_decision")}, indent=2))

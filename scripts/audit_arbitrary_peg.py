@@ -148,6 +148,7 @@ def main():
     ap.add_argument("--cases", type=int, default=3000)
     ap.add_argument("--seed", type=int, default=20261209)
     ap.add_argument("--allow-unsupported", action="store_true")
+    ap.add_argument("--feature", choices=("compact-memo", "compact-memo-packed"))
     ap.add_argument("--self-test", action="store_true",
                     help="mutate the PEG; require differences")
     args = ap.parse_args()
@@ -155,7 +156,8 @@ def main():
     grammar = Grammar(source)
     spec = AstSpec(grammar, source)
     cases = corpus(args.cases, args.seed)
-    lines = run_rust_rules([(rule_id, case) for case in cases for rule_id, _ in RULES])
+    print("audit layout:", args.feature or "default", flush=True)
+    lines = run_rust_rules([(rule_id, case) for case in cases for rule_id, _ in RULES], args.feature)
     outputs = {(rule_id, case): line
                for (rule_id, case), line in zip(
                    [(rule_id, case) for case in cases for rule_id, _ in RULES], lines)}

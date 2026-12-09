@@ -31,3 +31,21 @@ Tests: python3 scripts/test_pareto_admission.py
 ## Three-way measurement driver
 
 Use `python3 scripts/bench_memo_frontier.py --revision HEAD --cpu 2 --report /tmp/memo-frontier.json` on the clean exact revision. The registered corpus consists of the existing 11 text cases, five quote/erasure/raw-byte/vowel/nesting cases, and valid/invalid words for each of the other six public start rules (28 inputs, 56 mode/input cases). Six balanced orders, 3 warmup batches, 10 samples, a baseline-only pilot sets identical batch sizes (approximately 5 ms, bounded 8..4096). Compare Native and Wasm semantic outputs and collect Native object size and process RSS, Wasm linear memory and raw timings. CPU affinity applies during measurement, not build. The report is exploratory and incomplete until all cases complete. This finite corpus is not the full independent oracle or proof of equivalence. Missing instruction counts, stack high-water marks and simultaneous bounds block formal admission.
+
+
+## v2 evidence protocol (independent review follow-up)
+
+The v1 archive and its summary are immutable; the replayer accepts only the recorded uncompressed SHA256 for legacy input, and CI checks the compressed hash and exact regenerated summary. Legacy per-run semantic outputs were not retained, so this is an arithmetic replay, not independent proof of equality.
+
+New runs use schema 2 and a prospective corrected corpus: CMEVLA positive `djan` (no trailing dot), and corresponding invalid input. The driver rejects mislabeled word cases rather than silently accepting them. It records each target's pilot and every layout/target/round's consumed position, error, max position, truncation, acceptance, AST word count and AST SHA256. The replayer rejects missing/mismatched/malformed summaries, changed corpus, and v2 downgrade. These are per-process output summaries, not a recording of every invocation inside a batch; the runner checks consumed position on each timed invocation.
+
+Both timing and Native instruction drivers must use the same pinned revision including the measurement sources, Cargo.toml/lockfile hashes, runner/driver hashes, CPU model/flags/affinity, OS/architecture, Rust/Cargo/Node/Python versions, explicit build recipe and UTC start/end timestamps. Build offline (`CARGO_NET_OFFLINE=true`), without external Cargo configs or supported build overrides; the archive build is restricted to /tmp. A per-experiment salted hash of local machine and boot IDs binds both runs to the same boot context; raw IDs are never saved or published. This is local evidence, not a cryptographic host attestation. Timing and counter environments are compared before and after execution; timing and counter binaries remain distinct and have their own hashes. The v1 timing archive cannot be used for the v2 counter run.
+
+Reproduce on a clean committed revision:
+```sh
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_memo_frontier.py --revision HEAD --cpu 2 --report /tmp/memo-v2.json
+python3 scripts/summarize_memo_frontier.py /tmp/memo-v2.json --output /tmp/memo-v2-summary.json
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_memo_instructions.py --timing /tmp/memo-v2.json --cpu 2 --report /tmp/memo-v2-instructions.json
+```
+
+CI additionally runs the existing independent all-start-rule oracle and mutation negative controls for each compact layout. Missing native/Wasm stack, Wasm instruction counts, corrected simultaneous uncertainty and remaining acceptance constraints still block product adoption.

@@ -20,6 +20,10 @@ jobs:
         run: |
           python3 scripts/test_pareto_admission.py
           python3 scripts/test_summarize_memo_frontier.py
+          python3 scripts/test_memo_measurement_provenance.py
+          echo "64fd226222cf168ba743b464e6baecea69e1bb63f5204c1131bd4d3b6dd64fe7  benchmarks/memo-layouts-20261209/exact-ae77d88/raw.json.gz" | sha256sum -c -
+          python3 scripts/summarize_memo_frontier.py benchmarks/memo-layouts-20261209/exact-ae77d88/raw.json.gz --output "$RUNNER_TEMP/memo-legacy-summary.json"
+          cmp "$RUNNER_TEMP/memo-legacy-summary.json" benchmarks/memo-layouts-20261209/exact-ae77d88/summary.json
       - name: Check generated selma'o tables
         run: python3 scripts/generate_selmao.py --check
       - name: Check generated phonology tables and independent PEG membership
@@ -131,7 +135,7 @@ jobs:
           if-no-files-found: ignore
   compact-memo-experiment:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -146,6 +150,11 @@ jobs:
         run: |
           cargo +stable test --release --locked --features ${{ matrix.layout }}
           cargo +stable clippy --release --all-targets --locked --features ${{ matrix.layout }} -- -D warnings
+      - name: Independent all-start-rule oracle (compact layout)
+        timeout-minutes: 10
+        run: |
+          python3 scripts/audit_arbitrary_peg.py --feature ${{ matrix.layout }}
+          python3 scripts/audit_arbitrary_peg.py --feature ${{ matrix.layout }} --self-test --cases 1000
       - name: Combined feature configuration
         if: matrix.layout == 'compact-memo'
         run: |

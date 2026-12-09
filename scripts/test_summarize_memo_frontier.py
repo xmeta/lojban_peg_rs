@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 import itertools
+import copy
 import unittest
 
 from bench_memo_frontier import cases, LAYOUTS
 from summarize_memo_frontier import digest, summarize
+from test_memo_measurement_provenance import fixture as provenance_fixture
 
 
 def fixture():
     corpus = [{"case": n, "rule": r, "input_hex": b.hex()} for n, r, b in cases()]
-    report = {"complete": True, "layouts": LAYOUTS, "revision": "a"*40,
-              "platform": "test", "rust": "test", "node": "test", "cpu_affinity": [0],
+    provenance = provenance_fixture()
+    report = {"schema": 2, "provenance": provenance,
+              "started_at": "2026-12-09T00:00:00+00:00", "finished_at": "2026-12-09T00:01:00+00:00",
+              "complete": True, "layouts": LAYOUTS, "revision": "a"*40,
+              "platform": provenance["platform"], "rust": provenance["rust"], "node": provenance["node"], "cpu_affinity": [0],
               "corpus": corpus, "corpus_sha256": digest(corpus),
               "samples": 10, "rounds": 6, "warmup_batches": 3, "cases": []}
     for n, rule, data in cases():
@@ -31,9 +36,11 @@ def fixture():
                             m.update(parser_bytes=memo+131072, peak_rss_bytes=2**20)
                         else:
                             m["memory_bytes"] = 2**20
+                        m["semantic"] = copy.deepcopy(row["semantic"])
                         runs[name] = m
                     rounds.append({"order": order, "runs": runs})
                 row["targets"][target] = {"batch": 8, "rounds": rounds,
+                                         "pilot_semantic": copy.deepcopy(row["semantic"]),
                                          "paired_median_ratios": dict(zip(LAYOUTS, (1, 1.1, .95)))}
             report["cases"].append(row)
     return report
@@ -85,14 +92,54 @@ class SummaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             summarize(d)
 
-    def test_mislabeled_positive_is_visible(self):
+    def test_mislabeled_positive_is_rejected(self):
         d = fixture()
         row = next(r for r in d["cases"] if r["case"] == "word-valid" and r["rule"] == 5)
         row["semantic"].update(end=-1, accepted=False)
-        result = summarize(d)
-        self.assertEqual(result["semantic_caveats"], [{"case": "word-valid", "rule": 5,
-                                                       "mode": "parse", "accepted": False}])
-        self.assertIsNone(result["formal_decision"]["selected_default"])
+        with self.assertRaises(ValueError):
+            summarize(d)
+
+    def test_missing_per_run_semantic(self):
+        d = fixture()
+        del d["cases"][0]["targets"]["native"]["rounds"][0]["runs"]["packed"]["semantic"]
+        with self.assertRaises(ValueError):
+            summarize(d)
+
+    def test_per_run_ast_mismatch(self):
+        d = fixture()
+        d["cases"][0]["targets"]["wasm"]["rounds"][5]["runs"]["soa"]["semantic"]["ast"]["sha256_le"] = "b"*64
+        with self.assertRaises(ValueError):
+            summarize(d)
+
+    def test_per_run_semantic_wrong_type(self):
+        d = fixture()
+        d["cases"][0]["targets"]["native"]["rounds"][0]["runs"]["default"]["semantic"]["error"] = False
+        with self.assertRaises(ValueError):
+            summarize(d)
+
+    def test_missing_pilot(self):
+        d = fixture()
+        del d["cases"][0]["targets"]["native"]["pilot_semantic"]
+        with self.assertRaises(ValueError):
+            summarize(d)
+
+    def test_schema_downgrade(self):
+        d = fixture()
+        del d["schema"]
+        with self.assertRaises(ValueError):
+            summarize(d)
+
+    def test_inconsistent_environment(self):
+        d = fixture()
+        d["provenance"]["cpu"] = 2
+        with self.assertRaises(ValueError):
+            summarize(d)
+
+    def test_bad_time_range(self):
+        d = fixture()
+        d["finished_at"] = "2025-01-01T00:00:00+00:00"
+        with self.assertRaises(ValueError):
+            summarize(d)
 
     def test_corrupt_corpus(self):
         d = fixture()
