@@ -125,3 +125,41 @@ jobs:
           name: fuzz-artifacts
           path: fuzz/artifacts
           if-no-files-found: ignore
+  compact-memo-experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
+      - name: Compact native tests and lint
+        run: |
+          cargo +stable test --release --locked --features compact-memo
+          cargo +stable clippy --release --all-targets --locked --features compact-memo -- -D warnings
+      - name: Compact Wasm tests (both profiles)
+        run: |
+          cargo +stable clippy --release --lib --locked --target wasm32-unknown-unknown --features compact-memo -- -D warnings
+          cargo +stable build --release --lib --locked --target wasm32-unknown-unknown --features compact-memo
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 24576
+          cargo +stable build --profile wasm-size --lib --locked --target wasm32-unknown-unknown --features compact-memo
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm 24576
+      - name: Same-revision default vs compact memory and timing (timings informational)
+        run: |
+          python3 scripts/bench_parser.py --baseline HEAD --candidate HEAD --candidate-features compact-memo --require-identical --report "$RUNNER_TEMP/compact-memo.json"
+          python3 - <<'PY'
+          import json, os, pathlib
+          report = json.loads((pathlib.Path(os.environ["RUNNER_TEMP"]) / "compact-memo.json").read_text())
+          assert report["cases"]
+          for case in report["cases"]:
+              for target in ("native", "wasm"):
+                  assert case["runs"]["baseline"][target]["memo_bytes"] == 32768
+                  assert case["runs"]["candidate"][target]["memo_bytes"] == 24576
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-memo-comparison
+          path: ${{ runner.temp }}/compact-memo.json
+          if-no-files-found: ignore
