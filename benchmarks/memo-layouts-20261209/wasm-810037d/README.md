@@ -30,3 +30,5 @@ For exact historical build checkout the measured revision first. Replayer is in 
 
 Compressed SHA256: `87de0f722c18ba0d654abc2267ddc36053e8f433e3749ede412461966f9b091b`.
 Uncompressed SHA256: `0ae8f65c680e38569d6fa5919febeb689882288ce4664829720a3999360b37f2`.
+
+**Scope correction:** the historical 16,096 B observation is global SP displacement only. The Red Zone limitation and same-binary effective-address experiment are documented in [wasm-stack-10eac5c](../wasm-stack-10eac5c/README.md). The original raw record is unchanged.
