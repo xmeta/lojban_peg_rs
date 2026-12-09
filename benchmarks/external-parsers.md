@@ -1,7 +1,28 @@
 # External parser comparison — pilot
 
-Status: **not measured / not independently reviewed**. No speed or accuracy
-claim is made until the three-engine results and raw data have been verified.
+Status: **measured pilot; artifact verified by the implementation side; independent
+review pending**. Not a full conformance or general performance claim.
+
+## Archived pilot: 2026-12-09
+
+- [Run 48249878983](https://github.com/xmeta/lojban_peg_rs/actions/runs/48249878983), job 148117345763, attempt 1, successful build/measurement and artifact validation.
+- Measured checkout: `bda8f906c50441c35540a1131b7ae4b1116fcf4b` (not the later documentation commit).
+- [Artifact 16259336335](https://github.com/xmeta/lojban_peg_rs/actions/runs/48249878983/artifacts/16259336335), archive SHA-256 reported by Actions: `076d799ee25c957d811e8a66e97a1a9ba5d49f328bfd9eabfa4075579bb79877`.
+- Permanent copies: [raw observations](external-results/2026-12-09-run-48249878983/raw.json), [generated report](external-results/2026-12-09-run-48249878983/external-parsers.md), [aggregate JSON](external-results/2026-12-09-run-48249878983/aggregate.json), [file checksums](external-results/2026-12-09-run-48249878983/SHA256SUMS).
+
+The 22-case pilot has 10 common-success cases with 120 timed calls per engine
+per case. Across those cases, measured jbotci/PEG median latency ratios are
+2603.51–10171.30 and gencmu/PEG ratios are 3580.67–13802.39. These are
+workload-specific ratios, not equivalent-work speedup claims. For the simple
+17-byte sentence, peak whole-process RSS is 2900 / 24128 / 54740 KiB and
+stripped harness size is 886064 / 24821880 / 10297936 bytes (PEG / jbotci / gencmu).
+
+Important exclusions: `text-32` times out in gencmu; `text-128` in jbotci and
+gencmu (all three replicates; the 15 s ceiling is for the entire process,
+not an individual parse). PEG reports a resource limit on `nested` and
+`vowels-1024`. `bad-cu` is accepted with warnings by jbotci but rejected by the
+other two. `symbols` and `nul` are unadjudicated and accepted only by gencmu.
+Neither acceptance agreement nor disagreement establishes a reference verdict.
 
 The benchmark is separate from production dependencies and internal regression
 measurements. See Issue #51 and #43. The first comparison uses Native Rust
@@ -79,5 +100,9 @@ scaling and stress cases with working expectations, not independent gold
 labels. Full 283-case regression integration, rights-reviewed real corpus,
 CLL comparison, a recognition-only mode where equivalent, cold-start and
 Wasm comparison, independent adjudication, and release publication are
-follow-up work. Results must be regenerated from raw samples and independently
-reviewed before adding a measured README table.
+follow-up work. The README pilot table is provisional, regenerated from the
+archived samples; formal acceptance requires independent review. Recheck the
+archived artifact without executing parsers:
+
+    (cd benchmarks/external-results/2026-12-09-run-48249878983 && sha256sum -c SHA256SUMS)
+    python3 scripts/external_bench/archive_summary.py benchmarks/external-results/2026-12-09-run-48249878983 --check

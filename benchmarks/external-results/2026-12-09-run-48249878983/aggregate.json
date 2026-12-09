@@ -1,0 +1,1049 @@
+{
+  "case_count": 22,
+  "cases": [
+    {
+      "bytes": 17,
+      "common_success": true,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 125495324,
+          "peak_rss_kib": 54740,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 712811,
+            "n": 120,
+            "p50_ns": 12607198.0,
+            "p95_ns": 13440916,
+            "p99_ns": 14126156
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 7140,
+          "peak_rss_kib": 24128,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 352108,
+            "n": 120,
+            "p50_ns": 8302539.0,
+            "p95_ns": 8787908,
+            "p99_ns": 9338845
+          }
+        },
+        "peg": {
+          "init_p50_ns": 74401,
+          "peak_rss_kib": 2900,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 60,
+            "n": 120,
+            "p50_ns": 1081.0,
+            "p95_ns": 1122,
+            "p99_ns": 1292
+          }
+        }
+      },
+      "expected": "accept",
+      "group": "ordinary",
+      "id": "simple",
+      "p50_ratio_to_peg": {
+        "gencmu": 11662.532839962998,
+        "jbotci": 7680.424606845513,
+        "peg": 1.0
+      },
+      "sha256": "cd81295deb02755525e7d9cf4ec61077a69725b427574cdf4bead3e4f9f065d1"
+    },
+    {
+      "bytes": 27,
+      "common_success": true,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 122269519,
+          "peak_rss_kib": 55056,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 485649,
+            "n": 120,
+            "p50_ns": 19535920.5,
+            "p95_ns": 20241360,
+            "p99_ns": 20604644
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 9905,
+          "peak_rss_kib": 24752,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 1165641,
+            "n": 120,
+            "p50_ns": 9420113.0,
+            "p95_ns": 11566652,
+            "p99_ns": 12738071
+          }
+        },
+        "peg": {
+          "init_p50_ns": 75924,
+          "peak_rss_kib": 2896,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 30,
+            "n": 120,
+            "p50_ns": 1493.0,
+            "p95_ns": 1543,
+            "p99_ns": 1703
+          }
+        }
+      },
+      "expected": "accept",
+      "group": "ordinary",
+      "id": "relative",
+      "p50_ratio_to_peg": {
+        "gencmu": 13085.010381781647,
+        "jbotci": 6309.519758874749,
+        "peg": 1.0
+      },
+      "sha256": "d8efefc967e8752c0d72cd28547b9415951fb629ef82420f56c82c74988afa54"
+    },
+    {
+      "bytes": 27,
+      "common_success": true,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 124108542,
+          "peak_rss_kib": 55052,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 938489,
+            "n": 120,
+            "p50_ns": 19490226.5,
+            "p95_ns": 28416478,
+            "p99_ns": 29259764
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 10416,
+          "peak_rss_kib": 25240,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 849457,
+            "n": 120,
+            "p50_ns": 11131478.5,
+            "p95_ns": 12339241,
+            "p99_ns": 13036529
+          }
+        },
+        "peg": {
+          "init_p50_ns": 76836,
+          "peak_rss_kib": 2896,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 151,
+            "n": 120,
+            "p50_ns": 1572.0,
+            "p95_ns": 1863,
+            "p99_ns": 3105
+          }
+        }
+      },
+      "expected": "accept",
+      "group": "ordinary",
+      "id": "abstract",
+      "p50_ratio_to_peg": {
+        "gencmu": 12398.362913486006,
+        "jbotci": 7081.093193384224,
+        "peg": 1.0
+      },
+      "sha256": "21c705aa42553dd6265c25a0ebcd2da6fdceb6744d1420a3a407ac3a8e0207e2"
+    },
+    {
+      "bytes": 17,
+      "common_success": true,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 122856863,
+          "peak_rss_kib": 55080,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 606319,
+            "n": 120,
+            "p50_ns": 12782487.5,
+            "p95_ns": 13534465,
+            "p99_ns": 14559807
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 10055,
+          "peak_rss_kib": 23952,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 1087844,
+            "n": 120,
+            "p50_ns": 8818854.5,
+            "p95_ns": 11733833,
+            "p99_ns": 12216858
+          }
+        },
+        "peg": {
+          "init_p50_ns": 73240,
+          "peak_rss_kib": 2920,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 29,
+            "n": 120,
+            "p50_ns": 982.0,
+            "p95_ns": 1042,
+            "p99_ns": 1212
+          }
+        }
+      },
+      "expected": "accept",
+      "group": "ordinary",
+      "id": "elision",
+      "p50_ratio_to_peg": {
+        "gencmu": 13016.789714867617,
+        "jbotci": 8980.503564154786,
+        "peg": 1.0
+      },
+      "sha256": "6c552415789c5d0afba207701125d0dd04dbe2d1389874fb09286d8c71c87886"
+    },
+    {
+      "bytes": 20,
+      "common_success": true,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 122295390,
+          "peak_rss_kib": 55084,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 483045,
+            "n": 120,
+            "p50_ns": 13001851.5,
+            "p95_ns": 17780674,
+            "p99_ns": 18214896
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 12319,
+          "peak_rss_kib": 23600,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 1297339,
+            "n": 120,
+            "p50_ns": 8224051.5,
+            "p95_ns": 11278739,
+            "p99_ns": 13380225
+          }
+        },
+        "peg": {
+          "init_p50_ns": 72910,
+          "peak_rss_kib": 2936,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 40,
+            "n": 120,
+            "p50_ns": 942.0,
+            "p95_ns": 1021,
+            "p99_ns": 1142
+          }
+        }
+      },
+      "expected": "accept",
+      "group": "ordinary",
+      "id": "connective",
+      "p50_ratio_to_peg": {
+        "gencmu": 13802.390127388535,
+        "jbotci": 8730.41560509554,
+        "peg": 1.0
+      },
+      "sha256": "bd5769fedd896ae5b8082266e58cd5acd893f1473ebbfef77c61fac199ad071e"
+    },
+    {
+      "bytes": 17,
+      "common_success": true,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 121811482,
+          "peak_rss_kib": 54960,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 149644,
+            "n": 120,
+            "p50_ns": 10613119.0,
+            "p95_ns": 11197898,
+            "p99_ns": 12252963
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 9534,
+          "peak_rss_kib": 23576,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 878249,
+            "n": 120,
+            "p50_ns": 7716794.5,
+            "p95_ns": 9785176,
+            "p99_ns": 11747283
+          }
+        },
+        "peg": {
+          "init_p50_ns": 76015,
+          "peak_rss_kib": 2908,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 59,
+            "n": 120,
+            "p50_ns": 2964.0,
+            "p95_ns": 3045,
+            "p99_ns": 3134
+          }
+        }
+      },
+      "expected": "accept",
+      "group": "quote",
+      "id": "zo",
+      "p50_ratio_to_peg": {
+        "gencmu": 3580.6744264507424,
+        "jbotci": 2603.5069163292846,
+        "peg": 1.0
+      },
+      "sha256": "a4bdbe55c55667ac9ec42ad2c5caa117f163c92ac9de4e4896153f539315c21f"
+    },
+    {
+      "bytes": 34,
+      "common_success": true,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 121647827,
+          "peak_rss_kib": 54728,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 180220,
+            "n": 120,
+            "p50_ns": 14510142.0,
+            "p95_ns": 15001770,
+            "p99_ns": 15294941
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 9664,
+          "peak_rss_kib": 23632,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 1252199,
+            "n": 120,
+            "p50_ns": 7899063.5,
+            "p95_ns": 9924916,
+            "p99_ns": 10363053
+          }
+        },
+        "peg": {
+          "init_p50_ns": 75714,
+          "peak_rss_kib": 2884,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 30,
+            "n": 120,
+            "p50_ns": 1442.0,
+            "p95_ns": 1492,
+            "p99_ns": 1603
+          }
+        }
+      },
+      "expected": "accept",
+      "group": "quote",
+      "id": "zoi",
+      "p50_ratio_to_peg": {
+        "gencmu": 10062.511789181692,
+        "jbotci": 5477.852635228849,
+        "peg": 1.0
+      },
+      "sha256": "85de4c83539d6dcc1a635e15e545fd5542b30123bd79ee802c9c48d34bd031bf"
+    },
+    {
+      "bytes": 16,
+      "common_success": true,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 122380676,
+          "peak_rss_kib": 54612,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 434231,
+            "n": 120,
+            "p50_ns": 12299342.0,
+            "p95_ns": 12909128,
+            "p99_ns": 13558422
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 9494,
+          "peak_rss_kib": 24896,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 2365923,
+            "n": 120,
+            "p50_ns": 11513907.5,
+            "p95_ns": 13475017,
+            "p99_ns": 15559758
+          }
+        },
+        "peg": {
+          "init_p50_ns": 74412,
+          "peak_rss_kib": 2900,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 40,
+            "n": 120,
+            "p50_ns": 1132.0,
+            "p95_ns": 1182,
+            "p99_ns": 1392
+          }
+        }
+      },
+      "expected": "accept",
+      "group": "quote",
+      "id": "lu",
+      "p50_ratio_to_peg": {
+        "gencmu": 10865.143109540637,
+        "jbotci": 10171.296378091873,
+        "peg": 1.0
+      },
+      "sha256": "5080d8c4f2e0469550c9f1501bfd807d7b0d9431cde8016d1c75d55b0026029d"
+    },
+    {
+      "bytes": 17,
+      "common_success": true,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 121417881,
+          "peak_rss_kib": 54612,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 140721,
+            "n": 120,
+            "p50_ns": 10524556.0,
+            "p95_ns": 10935534,
+            "p99_ns": 11286741
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 11367,
+          "peak_rss_kib": 23312,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 230476,
+            "n": 120,
+            "p50_ns": 7143994.5,
+            "p95_ns": 7753414,
+            "p99_ns": 8162028
+          }
+        },
+        "peg": {
+          "init_p50_ns": 75974,
+          "peak_rss_kib": 2936,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 50,
+            "n": 120,
+            "p50_ns": 2564.0,
+            "p95_ns": 2824,
+            "p99_ns": 3185
+          }
+        }
+      },
+      "expected": "accept",
+      "group": "erasure",
+      "id": "si",
+      "p50_ratio_to_peg": {
+        "gencmu": 4104.741029641185,
+        "jbotci": 2786.269305772231,
+        "peg": 1.0
+      },
+      "sha256": "2a84ebfabbad5cad557afae167e3c5f45b6a790e92f560f987f357dbc32e785a"
+    },
+    {
+      "bytes": 20,
+      "common_success": false,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 122108448,
+          "peak_rss_kib": 55036,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 148873,
+            "n": 120,
+            "p50_ns": 11781799.5,
+            "p95_ns": 12027714,
+            "p99_ns": 12163047
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 9184,
+          "peak_rss_kib": 23408,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 874042,
+            "n": 120,
+            "p50_ns": 7147785.0,
+            "p95_ns": 9816682,
+            "p99_ns": 10935001
+          }
+        },
+        "peg": {
+          "init_p50_ns": 74412,
+          "peak_rss_kib": 2920,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 30,
+            "n": 120,
+            "p50_ns": 912.0,
+            "p95_ns": 1071,
+            "p99_ns": 1232
+          }
+        }
+      },
+      "expected": null,
+      "group": "erasure",
+      "id": "su",
+      "sha256": "43ddc806044715d9a32a35767e79d62c1ba88273f367b5858f2d0712cf70b9ea"
+    },
+    {
+      "bytes": 29,
+      "common_success": false,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 125342053,
+          "peak_rss_kib": 54888,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 608384,
+            "n": 120,
+            "p50_ns": 17615631.0,
+            "p95_ns": 18379333,
+            "p99_ns": 18633735
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 11608,
+          "peak_rss_kib": 24124,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 2111461,
+            "n": 120,
+            "p50_ns": 8563336.0,
+            "p95_ns": 12080173,
+            "p99_ns": 12463438
+          }
+        },
+        "peg": {
+          "init_p50_ns": 75253,
+          "peak_rss_kib": 2948,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 80,
+            "n": 120,
+            "p50_ns": 4426.0,
+            "p95_ns": 4567,
+            "p99_ns": 4637
+          }
+        }
+      },
+      "expected": null,
+      "group": "erasure",
+      "id": "sa",
+      "sha256": "ebc749d7c45577e356ed287433902a8f3bd767dc32904cd5e637fe4c89a5fc6d"
+    },
+    {
+      "bytes": 9,
+      "common_success": false,
+      "engines": {
+        "gencmu": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        },
+        "jbotci": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        },
+        "peg": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        }
+      },
+      "expected": "reject",
+      "group": "negative",
+      "id": "bad-cluster",
+      "sha256": "b78173e3495ee3fc04aa71f6d2bda99d2c6ac51df5975844cadc391173cbda81"
+    },
+    {
+      "bytes": 14,
+      "common_success": false,
+      "engines": {
+        "gencmu": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        },
+        "jbotci": {
+          "statuses": {
+            "accept-warnings": 3
+          },
+          "timing": null
+        },
+        "peg": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        }
+      },
+      "expected": "reject",
+      "group": "negative",
+      "id": "bad-cu",
+      "sha256": "53c15b1efc63b2865ada8ef9c865328b10cbf5f121bb9938f4ca9e385b80b555"
+    },
+    {
+      "bytes": 19,
+      "common_success": false,
+      "engines": {
+        "gencmu": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        },
+        "jbotci": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        },
+        "peg": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        }
+      },
+      "expected": "reject",
+      "group": "negative",
+      "id": "unclosed-zoi",
+      "sha256": "2df5da5ff8d2be601bf2101c9bd58ba19702f4813e348afa9d2e74b1594d68e5"
+    },
+    {
+      "bytes": 12,
+      "common_success": false,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 121824211,
+          "peak_rss_kib": 54700,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 93760,
+            "n": 120,
+            "p50_ns": 7895858.5,
+            "p95_ns": 8129188,
+            "p99_ns": 8226676
+          }
+        },
+        "jbotci": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        },
+        "peg": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        }
+      },
+      "expected": null,
+      "group": "negative",
+      "id": "symbols",
+      "sha256": "bfac9f1de974bc2298c6cf9bb7f769aa184336811786201d4bf96669983b4bb2"
+    },
+    {
+      "bytes": 9,
+      "common_success": false,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 123097496,
+          "peak_rss_kib": 55140,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 324598,
+            "n": 120,
+            "p50_ns": 7188426.0,
+            "p95_ns": 7685142,
+            "p99_ns": 8491112
+          }
+        },
+        "jbotci": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        },
+        "peg": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        }
+      },
+      "expected": null,
+      "group": "edge",
+      "id": "nul",
+      "sha256": "2130e232ed78faf6eb78e195e459e8355d353407fec1d0401fd35f54bc63bada"
+    },
+    {
+      "bytes": 236,
+      "common_success": false,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 122251042,
+          "peak_rss_kib": 78928,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 5520240,
+            "n": 120,
+            "p50_ns": 178245527.0,
+            "p95_ns": 187852855,
+            "p99_ns": 190827152
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 10606,
+          "peak_rss_kib": 45752,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 1085821,
+            "n": 120,
+            "p50_ns": 56010334.5,
+            "p95_ns": 57573626,
+            "p99_ns": 58271985
+          }
+        },
+        "peg": {
+          "statuses": {
+            "limit": 3
+          },
+          "timing": null
+        }
+      },
+      "expected": null,
+      "group": "stress",
+      "id": "nested",
+      "sha256": "760d0c50076def37ef2c5115be4b9f5e97e5d3193f30823ec6c2010bf3ef43cb"
+    },
+    {
+      "bytes": 164,
+      "common_success": true,
+      "engines": {
+        "gencmu": {
+          "init_p50_ns": 123754790,
+          "peak_rss_kib": 61628,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 5368897,
+            "n": 120,
+            "p50_ns": 90635742.5,
+            "p95_ns": 95538296,
+            "p99_ns": 97574243
+          }
+        },
+        "jbotci": {
+          "init_p50_ns": 13490,
+          "peak_rss_kib": 37660,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 1636167,
+            "n": 120,
+            "p50_ns": 37335151.5,
+            "p95_ns": 38969165,
+            "p99_ns": 39523768
+          }
+        },
+        "peg": {
+          "init_p50_ns": 76616,
+          "peak_rss_kib": 2900,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 701,
+            "n": 120,
+            "p50_ns": 8142.5,
+            "p95_ns": 8313,
+            "p99_ns": 8392
+          }
+        }
+      },
+      "expected": "accept",
+      "group": "scaling",
+      "id": "text-8",
+      "p50_ratio_to_peg": {
+        "gencmu": 11131.193429536383,
+        "jbotci": 4585.2197113908505,
+        "peg": 1.0
+      },
+      "sha256": "8999da38161ca99a2e50001963a0dda73164ea4c3932a7569339477fda39fc26"
+    },
+    {
+      "bytes": 668,
+      "common_success": false,
+      "engines": {
+        "gencmu": {
+          "statuses": {
+            "timeout": 3
+          },
+          "timing": null
+        },
+        "jbotci": {
+          "init_p50_ns": 11157,
+          "peak_rss_kib": 84480,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 8763493,
+            "n": 120,
+            "p50_ns": 148426425.5,
+            "p95_ns": 157464558,
+            "p99_ns": 160590252
+          }
+        },
+        "peg": {
+          "init_p50_ns": 74192,
+          "peak_rss_kib": 2900,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 1332,
+            "n": 120,
+            "p50_ns": 32233.5,
+            "p95_ns": 34953,
+            "p99_ns": 55994
+          }
+        }
+      },
+      "expected": "accept",
+      "group": "scaling",
+      "id": "text-32",
+      "sha256": "da240f4db9fb7fb144d64e6f2c45be6ad916ecc30d21ff49dca76daab0b89a49"
+    },
+    {
+      "bytes": 2684,
+      "common_success": false,
+      "engines": {
+        "gencmu": {
+          "statuses": {
+            "timeout": 3
+          },
+          "timing": null
+        },
+        "jbotci": {
+          "statuses": {
+            "timeout": 3
+          },
+          "timing": null
+        },
+        "peg": {
+          "init_p50_ns": 76455,
+          "peak_rss_kib": 2884,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 6129,
+            "n": 120,
+            "p50_ns": 119154.0,
+            "p95_ns": 139700,
+            "p99_ns": 150957
+          }
+        }
+      },
+      "expected": "accept",
+      "group": "scaling",
+      "id": "text-128",
+      "sha256": "4312f4e062de1dd2a5c3e2e56ff36418adff0992fca9bfafa71683750353e5af"
+    },
+    {
+      "bytes": 1024,
+      "common_success": false,
+      "engines": {
+        "gencmu": {
+          "statuses": {
+            "timeout": 3
+          },
+          "timing": null
+        },
+        "jbotci": {
+          "init_p50_ns": 11247,
+          "peak_rss_kib": 22080,
+          "statuses": {
+            "accept": 3
+          },
+          "timing": {
+            "iqr_ns": 760943,
+            "n": 120,
+            "p50_ns": 6557177.5,
+            "p95_ns": 8184512,
+            "p99_ns": 8470301
+          }
+        },
+        "peg": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        }
+      },
+      "expected": null,
+      "group": "stress",
+      "id": "y-1024",
+      "sha256": "ca30eccdb3356862b733e4079c918cea6f243a07933c66f3093fc53986c81ddc"
+    },
+    {
+      "bytes": 1024,
+      "common_success": false,
+      "engines": {
+        "gencmu": {
+          "statuses": {
+            "timeout": 3
+          },
+          "timing": null
+        },
+        "jbotci": {
+          "statuses": {
+            "reject": 3
+          },
+          "timing": null
+        },
+        "peg": {
+          "statuses": {
+            "limit": 3
+          },
+          "timing": null
+        }
+      },
+      "expected": null,
+      "group": "stress",
+      "id": "vowels-1024",
+      "sha256": "c921a4b014d734715210dda975c022897375e525722773530209b1f3fa584f0c"
+    }
+  ],
+  "common_success_case_count": 10,
+  "github_run_id": "48249878983",
+  "measured_revision": "bda8f906c50441c35540a1131b7ae4b1116fcf4b",
+  "process_count": 198,
+  "raw_sha256": "0e43819620af12d7edee585e182796eaa8d46967fdabdd8feab666dd394e2c69",
+  "report_sha256": "134a41ee798a59ef79677898192e5dc0cc7aab5f0d6ee8255254dcc3cc5307fd",
+  "sample_count": 7320,
+  "schema": 1,
+  "verdict_counts": {
+    "gencmu": {
+      "accept": 45,
+      "reject": 9,
+      "timeout": 12
+    },
+    "jbotci": {
+      "accept": 45,
+      "accept-warnings": 3,
+      "reject": 15,
+      "timeout": 3
+    },
+    "peg": {
+      "accept": 42,
+      "limit": 6,
+      "reject": 18
+    }
+  }
+}
