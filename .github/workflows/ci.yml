@@ -26,6 +26,7 @@ jobs:
           cmp "$RUNNER_TEMP/memo-legacy-summary.json" benchmarks/memo-layouts-20261209/exact-ae77d88/summary.json
           python3 scripts/test_summarize_memo_instructions.py
           python3 scripts/test_pareto_median_bounds.py
+          python3 scripts/test_wasm_resource_probe.py
           echo "1c234510ced33aa7e5f2151dbb48a29612737f4ff7e4287540c0dbd5b8467287  benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz" | sha256sum -c -
           echo "a8191571dc41dd372a138badab441c525397ce60c7b5c67763020feb7add32cb  benchmarks/memo-layouts-20261209/exact-dcae4b1/instructions.json.gz" | sha256sum -c -
           python3 scripts/summarize_memo_frontier.py benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --output "$RUNNER_TEMP/memo-v2-summary.json"
