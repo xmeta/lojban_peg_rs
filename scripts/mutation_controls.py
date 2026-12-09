@@ -16,9 +16,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MUTANTS = [
-  ("out-of-range byte reads as a vowel", "src/tables.rs",
+  ("out-of-range byte reads as r", "src/tables.rs",
    "    s.get(i).copied().unwrap_or(0)\n",
-   "    s.get(i).copied().unwrap_or(b'i')\n",
+   "    s.get(i).copied().unwrap_or(b'r')\n",
    ["prop_rules_are_total_at_negative_positions"]),
   ("#18 vowel/h follower prefilter", "src/lib.rs",
    "(b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) =>",

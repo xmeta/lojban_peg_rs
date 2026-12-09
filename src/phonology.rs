@@ -356,12 +356,12 @@ impl LojbanParser {
     pub(crate) fn r_cmevla_forbidden(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
         let len = s.len();
-        if p + 1 >= len {
+        if p.saturating_add(1) >= len {
             return -1;
         }
         let c0 = at(s, p) | 32;
         if c0 == b'l' && (at(s, p + 1) | 32) == b'a' {
-            let end = if p + 2 < len && (at(s, p + 2) | 32) == b'i' {
+            let end = if p.saturating_add(2) < len && (at(s, p + 2) | 32) == b'i' {
                 pos + 3
             } else {
                 pos + 2
@@ -388,7 +388,7 @@ impl LojbanParser {
     pub(crate) fn r_gismu_impl_recognize(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
         let len = s.len();
-        if p + 5 <= len {
+        if p.saturating_add(5) <= len {
             let b0 = at(s, p);
             let f0 = cf(b0);
             if (f0 & F_CONS) != 0 {
@@ -638,7 +638,7 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn r_initial_triple(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
-        if p + 2 >= s.len() || !is_sibilant_byte(at(s, p)) {
+        if p.saturating_add(2) >= s.len() || !is_sibilant_byte(at(s, p)) {
             return -1;
         }
         if self.r_consonant(s, pos) < 0 {
@@ -657,7 +657,7 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn r_initial_pair(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
-        if p + 1 >= s.len() {
+        if p.saturating_add(1) >= s.len() {
             return -1;
         }
         let b0 = at(s, p);
@@ -681,10 +681,10 @@ impl LojbanParser {
         if p >= len || (cf(at(s, p)) & F_VY) == 0 {
             return -1;
         }
-        if p + 1 >= len || (cf(at(s, p + 1)) & F_VY) == 0 {
+        if p.saturating_add(1) >= len || (cf(at(s, p + 1)) & F_VY) == 0 {
             return pos + 1;
         }
-        if p + 2 >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
+        if p.saturating_add(2) >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
             return if is_d_pair(at(s, p), at(s, p + 1)) {
                 pos + 2
             } else {
@@ -702,7 +702,7 @@ impl LojbanParser {
     pub(crate) fn r_glide(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
         let len = s.len();
-        if p + 1 >= len {
+        if p.saturating_add(1) >= len {
             return -1;
         }
         let c0 = at(s, p) | 32;
@@ -712,7 +712,7 @@ impl LojbanParser {
         if (cf(at(s, p + 1)) & F_VY) == 0 {
             return -1;
         }
-        if p + 2 >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
+        if p.saturating_add(2) >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
             return pos + 1;
         }
         if self.vy_cache.eval(s, p).5 {
@@ -725,10 +725,10 @@ impl LojbanParser {
     pub(crate) fn r_falling_diphthong(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
         let len = s.len();
-        if p + 1 >= len || !is_fd_pair(at(s, p), at(s, p + 1)) {
+        if p.saturating_add(1) >= len || !is_fd_pair(at(s, p), at(s, p + 1)) {
             return -1;
         }
-        if p + 2 >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
+        if p.saturating_add(2) >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
             return pos + 2;
         }
         if self.vy_cache.eval(s, p).2 {
@@ -744,10 +744,10 @@ impl LojbanParser {
         if p >= len || (cf(at(s, p)) & F_VOWEL) == 0 {
             return -1;
         }
-        if p + 1 >= len || (cf(at(s, p + 1)) & F_VY) == 0 {
+        if p.saturating_add(1) >= len || (cf(at(s, p + 1)) & F_VY) == 0 {
             return pos + 1;
         }
-        if p + 2 >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
+        if p.saturating_add(2) >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
             return -1;
         }
         if self.vy_cache.eval(s, p).0 {
@@ -764,7 +764,7 @@ impl LojbanParser {
         if p >= len || (at(s, p) | 32) != b'y' {
             return -1;
         }
-        if p + 1 >= len || (cf(at(s, p + 1)) & F_VY) == 0 {
+        if p.saturating_add(1) >= len || (cf(at(s, p + 1)) & F_VY) == 0 {
             return pos + 1;
         }
         // A following y always satisfies !(!y nucleus): if that y
@@ -772,7 +772,7 @@ impl LojbanParser {
         if (at(s, p + 1) | 32) == b'y' {
             return pos + 1;
         }
-        if p + 2 >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
+        if p.saturating_add(2) >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
             return -1;
         }
         if self.vy_cache.eval(s, p).1 {
@@ -816,7 +816,7 @@ impl LojbanParser {
         if (cf(b0) & F_CONS) == 0 {
             return -1;
         }
-        if p + 1 < len {
+        if p.saturating_add(1) < len {
             let b1 = at(s, p + 1);
             if (cf(b1) & F_CONS) != 0 {
                 if (pair_mask(&FORBIDDEN_PAIR_MASK, b0) & (1u32 << (b1 & 31))) != 0 {

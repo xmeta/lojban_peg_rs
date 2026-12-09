@@ -437,7 +437,7 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len + 2 <= AST_CAP {
+        if self.ast_len <= AST_CAP - 2 {
             self.ast_put(0, rule_id << 1);
             self.ast_put(1, pos as u32);
             self.ast_len += 2;
@@ -451,7 +451,7 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len + 2 <= AST_CAP {
+        if self.ast_len <= AST_CAP - 2 {
             self.ast_put(0, (rule_id << 1) | 1);
             self.ast_put(1, end_pos as u32);
             self.ast_len += 2;
@@ -487,7 +487,7 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len + 4 <= AST_CAP {
+        if self.ast_len <= AST_CAP - 4 {
             self.ast_put(0, rule_id << 1);
             self.ast_put(1, pos as u32);
             self.ast_put(2, (rule_id << 1) | 1);
