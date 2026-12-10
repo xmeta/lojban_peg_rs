@@ -289,9 +289,18 @@ const ALL_283_CASES: &[(&str, &str, bool, &str)] = &[
 #[test]
 fn test_all_283_cases() {
     let mut parser = Box::new(LojbanParser::new());
-    #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-packed")))]
+    #[cfg(feature = "compact-memo-tag")]
+    assert_eq!(parser.memo_bytes(), 16_384);
+    #[cfg(not(any(
+        feature = "compact-memo",
+        feature = "compact-memo-packed",
+        feature = "compact-memo-tag"
+    )))]
     assert_eq!(parser.memo_bytes(), 32_768);
-    #[cfg(any(feature = "compact-memo", feature = "compact-memo-packed"))]
+    #[cfg(all(
+        any(feature = "compact-memo", feature = "compact-memo-packed"),
+        not(feature = "compact-memo-tag")
+    ))]
     assert_eq!(parser.memo_bytes(), 24_576);
     for &(label, text, expect_ok, rule_name) in ALL_283_CASES {
         let rule = StartRule::from_name(rule_name).expect("valid start rule");
@@ -326,9 +335,18 @@ fn test_108kb_400_paragraphs_constant_memory() {
     let mut parser = Box::new(LojbanParser::new());
     let res = parser.parse(&doc, StartRule::LojbanText);
     assert_eq!(res, doc.len() as i32);
-    #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-packed")))]
+    #[cfg(feature = "compact-memo-tag")]
+    assert_eq!(parser.memo_bytes(), 16_384);
+    #[cfg(not(any(
+        feature = "compact-memo",
+        feature = "compact-memo-packed",
+        feature = "compact-memo-tag"
+    )))]
     assert_eq!(parser.memo_bytes(), 32_768);
-    #[cfg(any(feature = "compact-memo", feature = "compact-memo-packed"))]
+    #[cfg(all(
+        any(feature = "compact-memo", feature = "compact-memo-packed"),
+        not(feature = "compact-memo-tag")
+    ))]
     assert_eq!(parser.memo_bytes(), 24_576);
 }
 
