@@ -22,6 +22,8 @@ audit-work = []
 compact-memo = []
 # Alternative 12-byte interleaved slot. If both features are enabled, SoA wins.
 compact-memo-packed = []
+# Experimental exact 8-byte tag/value slot. Wins over other compact features.
+compact-memo-tag = []
 
 [dependencies]
 # Zero external dependencies (works completely offline, no allocator overhead on wasm32)

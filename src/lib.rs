@@ -19,7 +19,7 @@ mod wasm;
 pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
 use crate::tables::{CHAR_FLAGS, F_H, F_SPACE, F_VOWEL};
 
-#[cfg(not(feature = "compact-memo"))]
+#[cfg(not(any(feature = "compact-memo", feature = "compact-memo-tag")))]
 #[derive(Clone, Copy)]
 #[cfg_attr(feature = "compact-memo-packed", repr(C, packed(4)))]
 #[cfg_attr(not(feature = "compact-memo-packed"), repr(C, align(16)))]
@@ -31,7 +31,7 @@ struct Slot {
     _pad: u32,
 }
 
-#[cfg(not(feature = "compact-memo"))]
+#[cfg(not(any(feature = "compact-memo", feature = "compact-memo-tag")))]
 impl Slot {
     const ZERO: Self = Self {
         key: 0,
@@ -39,6 +39,19 @@ impl Slot {
         #[cfg(not(feature = "compact-memo-packed"))]
         _pad: 0,
     };
+}
+
+#[cfg(feature = "compact-memo-tag")]
+#[derive(Clone, Copy)]
+#[repr(C)]
+struct TagSlot {
+    tag: u32,
+    val: i32,
+}
+
+#[cfg(feature = "compact-memo-tag")]
+impl TagSlot {
+    const ZERO: Self = Self { tag: 0, val: -1 };
 }
 
 /// 解析の開始規則。
@@ -131,6 +144,10 @@ pub struct LojbanParser {
     // 頻繁にアクセスするスカラーフィールドを先頭キャッシュライン付近へ集中配置する
     pub(crate) gen_base: u32,
     pub(crate) gen: u32,
+    #[cfg(feature = "compact-memo-tag")]
+    memo_tag_shift: u32,
+    #[cfg(feature = "compact-memo-tag")]
+    memo_epoch_tag: u32,
     pub(crate) last_sa: i32,
     pub(crate) last_si: i32,
     pub(crate) last_su: i32,
@@ -151,12 +168,14 @@ pub struct LojbanParser {
     pub(crate) ast_len: usize,
     pub(crate) recursion_depth: usize,
     pub(crate) recursion_limit: usize,
-    #[cfg(not(feature = "compact-memo"))]
+    #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-tag")))]
     cache: [Slot; 2048],
-    #[cfg(feature = "compact-memo")]
+    #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
     cache_keys: [u64; 2048],
-    #[cfg(feature = "compact-memo")]
+    #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
     cache_values: [i32; 2048],
+    #[cfg(feature = "compact-memo-tag")]
+    memo_tags: [TagSlot; 2048],
     pub(crate) vy_cache: vy_cache::VyRunCache,
     pub(crate) ast_buf: [u32; AST_CAP],
 }
@@ -190,12 +209,20 @@ impl LojbanParser {
             ast_len: 0,
             recursion_depth: 0,
             recursion_limit: DEFAULT_RECURSION_LIMIT,
-            #[cfg(not(feature = "compact-memo"))]
+            #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-tag")))]
             cache: [Slot::ZERO; 2048],
-            #[cfg(feature = "compact-memo")]
+            #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
             cache_keys: [0; 2048],
-            #[cfg(feature = "compact-memo")]
+            #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
             cache_values: [-1; 2048],
+            #[cfg(feature = "compact-memo-tag")]
+            memo_tags: [TagSlot::ZERO; 2048],
+            // The internal-rule test entry points do not configure input length.
+            // Initially represent all u32 positions (including negative i32).
+            #[cfg(feature = "compact-memo-tag")]
+            memo_tag_shift: 31,
+            #[cfg(feature = "compact-memo-tag")]
+            memo_epoch_tag: 0,
             vy_cache: vy_cache::VyRunCache::new(),
             ast_buf: [0u32; AST_CAP],
         }
@@ -212,14 +239,47 @@ impl LojbanParser {
         ((pos as u32 as u64) << 32) | ((self.gen_base | rule_id) as u64)
     }
 
+    // For a fixed rule the bucket determines pos mod 2048: multiplication
+    // by an odd number is bijective modulo 2^11. The tag stores the rest
+    // of the position and the full 10-bit rule. No probabilistic hash match.
+    #[cfg(feature = "compact-memo-tag")]
+    #[inline(always)]
+    fn compact_tag(&self, key: u64) -> u32 {
+        let low = ((key >> 43) as u32) << 10 | (key as u32 & 1023);
+        if self.memo_epoch_tag == 0
+            || low >= (1u32 << self.memo_tag_shift)
+            || (key as u32 & !1023) != self.gen_base
+        {
+            return 0;
+        }
+        self.memo_epoch_tag | low
+    }
+
+    #[cfg(feature = "compact-memo-tag")]
+    fn configure_tag(&mut self, input_len: usize) {
+        let high = (input_len.min(i32::MAX as usize) as u32) >> 11;
+        let shift = 10 + (u32::BITS - high.leading_zeros());
+        if shift != self.memo_tag_shift {
+            // The interpretation of every existing tag changes.
+            self.memo_tags.fill(TagSlot::ZERO);
+            self.memo_tag_shift = shift;
+            self.memo_epoch_tag = 0;
+        }
+    }
+
     #[inline(always)]
     pub(crate) fn memo_get(&self, idx: usize, key: u64) -> Option<i32> {
-        #[cfg(feature = "compact-memo")]
+        #[cfg(feature = "compact-memo-tag")]
         {
             self.memo_get_pure(idx, key)
                 .filter(|&val| !self.ast_mode || val < 0)
         }
-        #[cfg(not(feature = "compact-memo"))]
+        #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
+        {
+            self.memo_get_pure(idx, key)
+                .filter(|&val| !self.ast_mode || val < 0)
+        }
+        #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-tag")))]
         {
             // SAFETY: idx は CACHE_MASK (2047) でマスク済み
             // Copy by value: never create a reference to the potentially unaligned key field.
@@ -234,8 +294,19 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn memo_get_pure(&self, idx: usize, key: u64) -> Option<i32> {
+        #[cfg(feature = "compact-memo-tag")]
+        {
+            let tag = self.compact_tag(key);
+            // SAFETY: idx comes from memo_idx, which masks to 2047.
+            let slot = unsafe { *self.memo_tags.get_unchecked(idx) };
+            if tag != 0 && slot.tag == tag {
+                Some(slot.val)
+            } else {
+                None
+            }
+        }
         // AST 副作用を持たない規則は AST モードでも成功・失敗ともに再利用できる
-        #[cfg(feature = "compact-memo")]
+        #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
         {
             // SAFETY: idx is produced by memo_idx, bounded by CACHE_MASK.
             // A miss never loads the value array; keys retain their full width.
@@ -245,7 +316,7 @@ impl LojbanParser {
                 None
             }
         }
-        #[cfg(not(feature = "compact-memo"))]
+        #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-tag")))]
         {
             // Copy by value: never create a reference to the potentially unaligned key field.
             let slot = unsafe { *self.cache.get_unchecked(idx) };
@@ -259,13 +330,21 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn memo_set(&mut self, idx: usize, key: u64, val: i32) {
+        #[cfg(feature = "compact-memo-tag")]
+        {
+            let tag = self.compact_tag(key);
+            if tag != 0 {
+                // SAFETY: idx comes from memo_idx, which masks to 2047.
+                unsafe { *self.memo_tags.get_unchecked_mut(idx) = TagSlot { tag, val } };
+            }
+        }
         // SAFETY: idx is produced by memo_idx, bounded by CACHE_MASK.
-        #[cfg(feature = "compact-memo")]
+        #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
         unsafe {
             *self.cache_values.get_unchecked_mut(idx) = val;
             *self.cache_keys.get_unchecked_mut(idx) = key;
         }
-        #[cfg(not(feature = "compact-memo"))]
+        #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-tag")))]
         unsafe {
             *self.cache.get_unchecked_mut(idx) = Slot {
                 key,
@@ -276,13 +355,17 @@ impl LojbanParser {
         }
     }
 
-    /// 固定メモ化キャッシュのバイト容量を返す（標準32 KiB、省メモリ実験24 KiB）。
+    /// 固定メモ化キャッシュのバイト容量を返す（標準32 KiB、省メモリ実験24/16 KiB）。
     pub const fn memo_bytes(&self) -> usize {
-        #[cfg(feature = "compact-memo")]
+        #[cfg(feature = "compact-memo-tag")]
+        {
+            2048 * core::mem::size_of::<TagSlot>()
+        }
+        #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
         {
             core::mem::size_of::<[u64; 2048]>() + core::mem::size_of::<[i32; 2048]>()
         }
-        #[cfg(not(feature = "compact-memo"))]
+        #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-tag")))]
         {
             2048 * core::mem::size_of::<Slot>()
         }
@@ -410,11 +493,11 @@ impl LojbanParser {
     fn begin_generation(&mut self) {
         self.gen = self.gen.wrapping_add(1);
         if self.gen > Self::GEN_MAX || self.gen == 0 {
-            #[cfg(not(feature = "compact-memo"))]
+            #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-tag")))]
             for slot in self.cache.iter_mut() {
                 slot.key = 0;
             }
-            #[cfg(feature = "compact-memo")]
+            #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
             self.cache_keys.fill(0);
             self.tok_gen = 0;
             self.tok_pos = -1;
@@ -423,6 +506,16 @@ impl LojbanParser {
             self.gen = 1;
         }
         self.gen_base = self.gen << 10;
+        #[cfg(feature = "compact-memo-tag")]
+        {
+            // The epoch occupies all remaining high bits. At the zero
+            // epoch, clear and skip caching for that generation. A full
+            // generation rollover also clears, including forced wrap tests.
+            self.memo_epoch_tag = self.gen << self.memo_tag_shift;
+            if self.memo_epoch_tag == 0 || self.gen == 1 {
+                self.memo_tags.fill(TagSlot::ZERO);
+            }
+        }
     }
 
     // post_word <- pause / !nucleus lojban_word. A vowel immediately
@@ -537,6 +630,8 @@ impl LojbanParser {
     }
 
     fn parse_internal(&mut self, s: &[u8], rule: StartRule, record_ast: bool) -> i32 {
+        #[cfg(feature = "compact-memo-tag")]
+        self.configure_tag(s.len());
         self.begin_generation();
         self.vy_cache.clear();
         self.max_pos = 0;

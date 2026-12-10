@@ -211,3 +211,26 @@ jobs:
           name: compact-memo-comparison-${{ matrix.layout }}
           path: ${{ runner.temp }}/compact-memo.json
           if-no-files-found: ignore
+
+  compact-memo-tag-experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
+      - name: Tagged layout regression and lint
+        run: |
+          cargo +stable test --release --locked --features compact-memo-tag
+          cargo +stable clippy --release --all-targets --locked --features compact-memo-tag -- -D warnings
+          cargo +stable test --release --locked --all-features --lib
+      - name: All seven start rules against independent PEG interpreter
+        run: |
+          python3 scripts/audit_arbitrary_peg.py --feature compact-memo-tag
+          python3 scripts/audit_arbitrary_peg.py --feature compact-memo-tag --self-test --cases 1000
+      - name: Tagged layout Wasm build
+        run: |
+          cargo +stable build --release --locked --target wasm32-unknown-unknown --lib --features compact-memo-tag
+          cargo +stable build --profile wasm-size --locked --target wasm32-unknown-unknown --lib --features compact-memo-tag
