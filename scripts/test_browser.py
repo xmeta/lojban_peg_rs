@@ -11,10 +11,13 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 class Handler(http.server.SimpleHTTPRequestHandler):
     fail_wasm = False
     # Playground start-up faults, injected into the served Worker only.
-    # Explicit barrier: the Worker's `info` reply waits until the test sets init_released.
+    # Explicit barrier: the Worker's `info` reply long-polls /__init_barrier, which the server
+    # holds open until the test sets init_release. barrier_waiting counts requests held now,
+    # so "still waiting" is a state check, not a timing guess.
     init_barrier = False
-    init_released = False
-    barrier_polls = 0
+    init_release = threading.Event()
+    barrier_lock = threading.Lock()
+    barrier_waiting = 0
     fail_init = False
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
@@ -24,8 +27,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             super().log_message(format, *args)
     def do_GET(self):
         if self.path.startswith("/__init_barrier"):
-            type(self).barrier_polls += 1
-            data = b'{"released": true}' if type(self).init_released else b'{"released": false}'
+            cls = type(self)
+            with cls.barrier_lock:
+                cls.barrier_waiting += 1
+            try:
+                released = cls.init_release.wait(timeout=30)
+            finally:
+                with cls.barrier_lock:
+                    cls.barrier_waiting -= 1
+            data = b'{"released": true}' if released else b'{"released": false}'
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
@@ -45,8 +55,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                                     "\n  if (probe && probe[0] === 33) { self.postMessage({id: -1, auditBusy: true}); while (true) {} }")
             if type(self).init_barrier:
                 source = source.replace(marker, marker + (
-                    '\n  if (data.op === "info") while (!(await (await fetch("/__init_barrier?" + Date.now())).json()).released)'
-                    '\n    await new Promise((r) => setTimeout(r, 25));'))
+                    '\n  if (data.op === "info") while (!(await (await fetch("/__init_barrier?" + Date.now())).json()).released);'))
             if type(self).fail_init:
                 source = source.replace(marker, marker + '\n  if (data.op === "init" || data.op === "info") { self.postMessage({ id, kind: "error", message: "injected init failure" }); return; }')
             data = source.encode()
@@ -274,14 +283,15 @@ def check_playground_isolation(browser, url):
 def check_playground_startup(browser, url):
     """Input before the parser is ready must not throw; the latest input is analysed once ready."""
     errors = []
-    Handler.init_barrier, Handler.init_released, Handler.barrier_polls = True, False, 0
+    Handler.init_barrier = True
+    Handler.init_release.clear()
     try:
         page = browser.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url)
         # The Worker is now holding the info reply at the barrier.
         deadline = time.monotonic() + 15
-        while Handler.barrier_polls == 0:
+        while Handler.barrier_waiting == 0:
             assert time.monotonic() < deadline, "info never reached the barrier"
             page.wait_for_timeout(25)
         page.locator("#inputText").fill("mi klama")
@@ -293,18 +303,17 @@ def check_playground_startup(browser, url):
         page.click("#btnRunBatch")
         page.locator("#inputText").fill("mi dlama")
         page.wait_for_timeout(200)  # let any (buggy) async handler run and reject
-        # Every action above happened before the parser was ready: the barrier is still closed.
-        polls = Handler.barrier_polls
-        page.wait_for_timeout(100)
-        assert Handler.barrier_polls > polls, "info is no longer waiting at the barrier"
+        # Every action above happened before the parser was ready: info is still held open.
+        assert Handler.barrier_waiting > 0, "info is no longer waiting at the barrier"
         expect(page.locator("#wasmStatus")).not_to_have_text("Rust Wasm 稼働中")
         assert page.locator("#metricVerdict").text_content() == "—"
-        Handler.init_released = True
+        Handler.init_release.set()
         expect(page.locator("#wasmStatus")).to_have_text("Rust Wasm 稼働中", timeout=15000)
         expect(page.locator("#metricVerdict")).to_have_text("INVALID (構文エラー)")
         page.close()
     finally:
-        Handler.init_barrier = Handler.init_released = False
+        Handler.init_barrier = False
+        Handler.init_release.set()  # free any held request; cleared again on next use
     Handler.fail_init = True
     try:
         page = browser.new_page()

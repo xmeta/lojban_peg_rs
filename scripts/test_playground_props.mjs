@@ -19,6 +19,10 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CASES = Number(process.argv[2] ?? 12);
+if (!Number.isInteger(CASES) || CASES < 1) {
+  console.error(`invalid case count ${JSON.stringify(process.argv[2])}: expected a positive integer`);
+  process.exit(2);
+}
 const SEED = Number(process.env.LOJBAN_PROP_SEED ?? 0x5eed);
 
 // SplitMix32-style deterministic generator; the seed is printed on failure.
@@ -122,8 +126,10 @@ async function property(name, body) {
 {
   const page = await browser.newPage();
   await page.goto(base + 'index.html');
-  const status = page.locator('#status');
-  await status.filter({ hasText: 'VALID' }).waitFor({ timeout: 15000 });
+  // The page tags #status with the revision of the latest edit (data-revision) and the revision
+  // whose verdict is shown (data-shown). Waits compare those, never substrings of the text.
+  const current = () => document.getElementById('status').dataset.shown === document.getElementById('status').dataset.revision;
+  await page.waitForFunction(current, null, { timeout: 15000 });
   // Page side of the barrier: "~" parses are released at once unless one is being held.
   await page.evaluate(() => {
     const bc = new BroadcastChannel('lojban-test');
@@ -151,7 +157,7 @@ async function property(name, body) {
           window.__seen = [];
           window.__obs?.disconnect();
           const status = document.getElementById('status');
-          window.__obs = new MutationObserver(() => window.__seen.push(status.textContent));
+          window.__obs = new MutationObserver(() => window.__seen.push([status.textContent, status.dataset.shown]));
           window.__obs.observe(status, { childList: true, characterData: true, subtree: true });
           const inp = document.getElementById('inp');
           inp.value = text;
@@ -172,11 +178,12 @@ async function property(name, body) {
     const expected = ref.status === 'valid'
       ? `VALID (${ref.length}/${ref.length} B)`
       : ref.status === 'invalid' ? `INVALID (max_pos=${ref.maxPos}/${ref.length} B)` : null;
-    const settled = async () => {
-      await page.waitForFunction(() => document.getElementById('status').textContent !== '解析中...', null, { timeout: 15000 });
-      return page.locator('#status').textContent();
-    };
-    let shown = await settled();
+    // Settled = the verdict shown belongs to the revision of the last edit.
+    await page.waitForFunction(current, null, { timeout: 15000 });
+    const [shown, revision] = await page.evaluate(() => {
+      const s = document.getElementById('status');
+      return [s.textContent, s.dataset.revision];
+    });
     if (expected) assert.ok(shown.startsWith(expected), `last=${JSON.stringify(last.slice(0, 40))} shown=${shown} expected=${expected}`);
     else assert.ok(!shown.startsWith('VALID') && !shown.startsWith('INVALID'), `limit input shown as ${shown}`);
     // Let a held parse finish: a stale answer must not be shown even when it arrives late.
@@ -185,11 +192,15 @@ async function property(name, body) {
       await page.evaluate(() => window.__test.bc.postMessage({ release: window.__test.held }));
       await page.waitForFunction(() => window.__test.finished !== null, null, { timeout: 300 }).catch(() => {});
     }
+    // Only a buggy page can show anything after this point, so a short grace period cannot
+    // make the fixed page fail; it gives a late stale answer the chance to be observed.
     await page.waitForTimeout(150);
-    assert.equal(await page.locator('#status').textContent(), shown);
+    const after = await page.evaluate(() => [document.getElementById('status').textContent, document.getElementById('status').dataset.shown]);
+    assert.deepEqual(after, [shown, revision], 'the verdict changed after it settled');
     const seen = await page.evaluate(() => window.__seen);
-    for (const s of seen) {
-      assert.ok(s === '解析中...' || s === shown, `stale status ${JSON.stringify(s)} before ${JSON.stringify(shown)}`);
+    for (const [text, rev] of seen) {
+      assert.ok(text === '解析中...' || rev === revision,
+        `status ${JSON.stringify(text)} of revision ${rev} shown after edit ${revision}`);
     }
   });
   await page.close();
@@ -204,12 +215,11 @@ async function property(name, body) {
   await property('batch_matches_reference', async (r) => {
     const lines = Array.from({ length: 1 + r.below(6) }, () => (r.chance(20) ? DEEP : words(r, 5)));
     await page.locator('#batchInput').fill(lines.join('\n'));
+    // #batchResults carries the number of the run whose rows it shows (data-run).
+    const before = await page.evaluate(() => Number(document.getElementById('batchResults').dataset.run ?? 0));
     await page.click('#btnRunBatch');
-    // The summary reads "検証中..." while the Worker runs and is replaced by the counts when done.
-    await page.waitForFunction(() => {
-      const s = document.getElementById('batchSummary').textContent;
-      return s.startsWith('VALID ') && !document.getElementById('btnRunBatch').dataset.running;
-    }, null, { timeout: 15000 });
+    await page.waitForFunction((n) => Number(document.getElementById('batchResults').dataset.run) === n
+      && !document.getElementById('btnRunBatch').dataset.running, before + 1, { timeout: 15000 });
     const got = await page.locator('.batch-row').evaluateAll((rows) => rows.map((x) => x.dataset.status));
     const want = lines.map((l) => reference(l).status);
     assert.deepEqual(got, want, JSON.stringify(lines));
@@ -252,8 +262,15 @@ async function property(name, body) {
       sentences.push(s);
     }
     const text = sentences.join(' .i ');
+    // The page tags <body> with the latest requested analysis (data-ui-requested) and the one
+    // last rendered (data-ui-rendered); wait for a render of this edit, not a previous one.
+    const before = await page.evaluate(() => Number(document.body.dataset.uiRendered ?? 0));
     await page.locator('#inputText').fill(text);
-    await page.locator('#metricVerdict').filter({ hasText: 'VALID (文法適合)' }).waitFor({ timeout: 15000 });
+    await page.waitForFunction((n) => {
+      const d = document.body.dataset;
+      return Number(d.uiRendered) > n && d.uiRendered === d.uiRequested;
+    }, before, { timeout: 15000 });
+    assert.equal(await page.locator('#metricVerdict').textContent(), 'VALID (文法適合)', text);
     assert.equal(await marker('(vau)'), k - vau, `(vau) in ${text}`);
     assert.equal(await marker("(ve'o)"), vei - veho, `(ve'o) in ${text}`);
   });

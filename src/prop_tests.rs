@@ -1610,11 +1610,58 @@ fn r3_negative_positions_other_than_minus_one_are_not_normalized() {
 // 規則関数の契約（INV-16・INV-17）をランダム入力で
 // ---------------------------------------------------------------------------
 
+/// 規則表 `rules` が入力 `s` で契約を満たすか。障害キーは（違反の種類・規則・AST モード）なので、
+/// 縮小候補は同じ規則の同じ種類の違反を再現したときだけ採用される。
+fn contract_holds(
+    rules: &[(&str, crate::rule_contract_tests::RuleFn)],
+    s: &[u8],
+) -> Result<(), Failure> {
+    if let Some(v) = crate::rule_contract_tests::run_contract(rules, &[s]).first() {
+        ensure_key!(false, v.key(), "{v}");
+    }
+    Ok(())
+}
+
+/// 負例：縮小で別の規則の違反にすり替わる候補は採用されない。
+/// 規則 `x` は入力に `x` があると、規則 `any` は空でない入力なら位置の契約を破る。
+/// "ab x cd" の最初の違反は `x` のもので、"a" などへの縮小は `any` の違反にすり替わるので拒否され、
+/// 縮小結果は `x` の違反を保ったまま "x" になる。
+#[test]
+fn contract_shrinking_keeps_the_rule_and_violation_kind() {
+    fn x(_: &mut LojbanParser, s: &[u8], pos: i32) -> i32 {
+        if pos >= 0 && s.contains(&b'x') {
+            s.len() as i32 + 1
+        } else {
+            -1
+        }
+    }
+    fn any(_: &mut LojbanParser, s: &[u8], pos: i32) -> i32 {
+        if pos >= 0 && !s.is_empty() {
+            s.len() as i32 + 1
+        } else {
+            -1
+        }
+    }
+    let rules: &[(&str, crate::rule_contract_tests::RuleFn)] = &[("x", x), ("any", any)];
+    crate::rule_contract_tests::on_big_stack(move || {
+        let mut prop = |s: &[u8]| contract_holds(rules, s);
+        let original = b"ab x cd".to_vec();
+        let err = prop(&original).unwrap_err();
+        assert_eq!(err.key.2, "INV-16 x ast=false");
+        let (reduced, err) = shrink(original, err, &mut prop);
+        assert_eq!(reduced, b"x");
+        assert_eq!(err.key.2, "INV-16 x ast=false");
+        // 対照：同じ入力でも `any` だけなら別のキーになる。
+        let other = contract_holds(&[("any", any)], b"a").unwrap_err();
+        assert_eq!(other.key.2, "INV-16 any ast=false");
+    });
+}
+
 /// 全規則関数 × 全位置（−1..=len）× 通常/AST で、位置・AST の契約（INV-15〜17）がランダム入力でも成り立つ。
 /// 固定 14 入力の網羅テスト（`rule_contract_tests.rs`）を入力空間に広げたもの。
 #[test]
 fn prop_every_rule_satisfies_the_contract_on_random_inputs() {
-    use crate::rule_contract_tests::{on_big_stack, run_contract, RULES};
+    use crate::rule_contract_tests::{on_big_stack, RULES};
     on_big_stack(|| {
         let gen = TextGen::new();
         forall(
@@ -1630,15 +1677,7 @@ fn prop_every_rule_satisfies_the_contract_on_random_inputs() {
                     gen.text(rng, 5)
                 }
             },
-            || {
-                |s: &[u8]| {
-                    // 縮小候補は「同じ規則・同じ種類・同じ AST モードの違反」のときだけ採用する。
-                    if let Some(v) = run_contract(RULES, &[s]).first() {
-                        ensure_key!(false, v.key(), "{v}");
-                    }
-                    Ok(())
-                }
-            },
+            || |s: &[u8]| contract_holds(RULES, s),
         );
     });
 }

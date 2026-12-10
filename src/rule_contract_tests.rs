@@ -12,7 +12,7 @@
 
 use crate::{LojbanParser, StartRule};
 
-type RuleFn = fn(&mut LojbanParser, &[u8], i32) -> i32;
+pub(crate) type RuleFn = fn(&mut LojbanParser, &[u8], i32) -> i32;
 
 // BEGIN GENERATED RULE TABLE (scripts: regenerate by listing every `fn r_*(&mut self, s: &[u8], pos: i32) -> i32`)
 pub(crate) const RULES: &[(&str, RuleFn)] = &[

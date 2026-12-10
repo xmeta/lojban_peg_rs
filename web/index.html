@@ -71,6 +71,7 @@
         if (worker !== active || data.id !== revision || data.id !== inFlight) return;
         clearTimeout(watchdog);
         inFlight = null;
+        status.dataset.shown = data.id; // which edit (revision) the shown verdict belongs to
         if (data.kind === "error") {
           stopWorker();
           showError("Wasm 実行エラー: " + data.message);
@@ -120,6 +121,7 @@
 
     function schedule() {
       const id = ++revision;
+      status.dataset.revision = id;
       clearTimeout(debounce);
       if (inFlight !== null) stopWorker();
       status.className = "";

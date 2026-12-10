@@ -36,7 +36,52 @@ MUTANTS = [
 ]
 
 
+def classify(returncode, stdout, stderr, prop):
+    """KILLED only for exactly one structured assertion failure of the expected property."""
+    failed = [l for l in stderr.splitlines() if l.startswith("property ")]
+    expected = f"property {prop} failed [assertion]:"
+    if returncode == 0:
+        return "SURVIVED" if not failed and f"ok {prop} " in stdout else "INCONCLUSIVE"
+    if returncode != 1 or len(failed) != 1:
+        return "INCONCLUSIVE"  # abnormal exit, no failure line, or several failures
+    return "KILLED" if failed[0].startswith(expected) else "INCONCLUSIVE"
+
+
+def self_test():
+    p = "latest_input_wins"
+    cases = [
+        ((1, "", f"property {p} failed [assertion]: case=1"), "KILLED"),
+        ((1, "", f"property {p} failed [error]: case=1 TimeoutError"), "INCONCLUSIVE"),
+        ((1, "", "property batch_matches_reference failed [assertion]: case=0"), "INCONCLUSIVE"),
+        ((1, "", f"property {p} failed [assertion]: x\nproperty other failed [assertion]: y"), "INCONCLUSIVE"),
+        ((1, "", "Error: browser crashed"), "INCONCLUSIVE"),
+        ((2, "", f"property {p} failed [assertion]: x"), "INCONCLUSIVE"),
+        ((0, f"ok {p} (12 cases)\n", ""), "SURVIVED"),
+        ((0, "", ""), "INCONCLUSIVE"),
+    ]
+    for (code, out, err), want in cases:
+        got = classify(code, out, err, p)
+        assert got == want, (code, out, err, got, want)
+    print(f"classifier: {len(cases)}/{len(cases)} cases passed")
+
+
+def run_props(prop=None):
+    env = dict(os.environ)
+    if prop:
+        env["LOJBAN_PLAYGROUND_ONLY"] = prop
+    return subprocess.run(["node", "scripts/test_playground_props.mjs", "12"], cwd=ROOT,
+                          capture_output=True, text=True, timeout=900, env=env)
+
+
 def main():
+    self_test()
+    if sys.argv[1:] == ["--self-test"]:
+        return
+    # The unmodified pages must pass; otherwise a "kill" would mean nothing.
+    base = run_props()
+    if base.returncode != 0 or "Playground properties passed" not in base.stdout:
+        sys.exit(f"BASELINE-FAILED: unmodified pages do not pass\n{base.stdout}{base.stderr}")
+    print("baseline: unmodified pages pass")
     killed = 0
     for name, rel, prop, edits in MUTANTS:
         path = ROOT / rel
@@ -48,20 +93,15 @@ def main():
             mutated = mutated.replace(old, new)
         path.write_text(mutated, encoding="utf-8")
         try:
-            env = {**os.environ, "LOJBAN_PLAYGROUND_ONLY": prop}
-            r = subprocess.run(["node", "scripts/test_playground_props.mjs", "12"], cwd=ROOT,
-                               capture_output=True, text=True, timeout=900, env=env)
+            r = run_props(prop)
         finally:
             path.write_text(original, encoding="utf-8")
-        failed = [l for l in r.stderr.splitlines() if l.startswith("property ")]
-        expected = f"property {prop} failed [assertion]:"
-        if r.returncode != 0 and len(failed) == 1 and failed[0].startswith(expected):
+        verdict = classify(r.returncode, r.stdout, r.stderr, prop)
+        if verdict == "KILLED":
             killed += 1
-            print(f"KILLED: {name}: {failed[0]}")
-        elif r.returncode != 0:
-            print(f"INCONCLUSIVE: {name} (expected {expected!r})\n{r.stdout}{r.stderr}")
+            print(f"KILLED: {name}: " + next(l for l in r.stderr.splitlines() if l.startswith("property ")))
         else:
-            print(f"SURVIVED: {name}\n{r.stdout}{r.stderr}")
+            print(f"{verdict}: {name} (expected an assertion failure of {prop})\n{r.stdout}{r.stderr}")
     print(f"{killed}/{len(MUTANTS)} playground mutants killed")
     sys.exit(0 if killed == len(MUTANTS) else 1)
 
