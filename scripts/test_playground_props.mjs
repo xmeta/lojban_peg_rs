@@ -59,12 +59,24 @@ const server = createServer(async (req, res) => {
     assert.ok(path.startsWith(ROOT));
     let body = await readFile(path);
     if (path.endsWith('/web/parser-worker.js')) {
-      // Test-only delay, as in test_browser.py: inputs starting with "~" keep the real Worker
-      // busy for 400 ms before parsing, so a parse is reliably in flight at the next edit.
+      // Test-only barrier: a parse of an input starting with "~" announces itself on the
+      // "lojban-test" channel and waits until the page releases that id, then announces
+      // completion. The test thus knows a parse is in flight without relying on timing.
       const marker = '  const { id, bytes, rule } = data;';
       const source = body.toString();
       assert.equal(source.split(marker).length, 2);
-      body = source.replace(marker, marker + '\n  if (bytes && bytes[0] === 126) { const t0 = Date.now(); while (Date.now() - t0 < 400) {} }');
+      body = source.replace(marker, marker + `
+  if (bytes && bytes[0] === 126 && !data.released) {
+    const bc = new BroadcastChannel("lojban-test");
+    bc.onmessage = async ({ data: m }) => {
+      if (m.release !== id) return;
+      await self.onmessage({ data: { ...data, released: true } });
+      bc.postMessage({ finished: id });
+      bc.close();
+    };
+    bc.postMessage({ started: id });
+    return;
+  }`);
     }
     res.writeHead(200, { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(body);
@@ -77,7 +89,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/web/`;
 
 const WORDS = ['mi', 'do', 'klama', 'cadzu', 'le', 'zarci', 'ku', 'cu', 'barda', 'dlama', '.i', 'lo', 'nu', 'kei', 'ui', 'li', 'pa', 're', 'xy', "'"];
-const SLOW = '~ mi klama'; // delayed by the test server (see above)
+const SLOW = '~ mi klama'; // parsed behind the test server's barrier (see above)
 const DEEP = 'lu '.repeat(200) + 'mi' + " li'u".repeat(200);
 
 function words(r, max) {
@@ -86,14 +98,20 @@ function words(r, max) {
 
 const browser = await chromium.launch();
 let failures = 0;
+// LOJBAN_PLAYGROUND_ONLY=<name> runs a single property (used by the mutation controls).
+const ONLY = process.env.LOJBAN_PLAYGROUND_ONLY;
 async function property(name, body) {
+  if (ONLY && ONLY !== name) return;
   for (let i = 0; i < CASES; i++) {
     const seed = (SEED ^ (i * 0x9e3779b1) ^ name.length) >>> 0;
     try {
       await body(rng(seed));
     } catch (err) {
       failures++;
-      console.error(`property ${name} failed: case=${i} LOJBAN_PROP_SEED=${SEED} case_seed=${seed}\n${err.stack ?? err}`);
+      // An assertion failure is a property violation; anything else (timeouts, page errors)
+      // is reported as an error so the mutation controls do not count it as a kill.
+      const kind = err instanceof assert.AssertionError ? 'assertion' : 'error';
+      console.error(`property ${name} failed [${kind}]: case=${i} LOJBAN_PROP_SEED=${SEED} case_seed=${seed}\n${err.stack ?? err}`);
       return;
     }
   }
@@ -106,7 +124,20 @@ async function property(name, body) {
   await page.goto(base + 'index.html');
   const status = page.locator('#status');
   await status.filter({ hasText: 'VALID' }).waitFor({ timeout: 15000 });
+  // Page side of the barrier: "~" parses are released at once unless one is being held.
+  await page.evaluate(() => {
+    const bc = new BroadcastChannel('lojban-test');
+    window.__test = { bc, hold: false, held: null, finished: null };
+    bc.onmessage = ({ data: m }) => {
+      const t = window.__test;
+      if (m.started !== undefined) {
+        if (t.hold) { t.hold = false; t.held = m.started; } else bc.postMessage({ release: m.started });
+      }
+      if (m.finished !== undefined) t.finished = m.finished;
+    };
+  });
   await property('latest_input_wins', async (r) => {
+    await page.evaluate(() => Object.assign(window.__test, { hold: false, held: null, finished: null }));
     const n = 2 + r.below(6);
     // Half the cases leave a slow parse in flight right before the last edit (the #8 race).
     const race = r.chance(50);
@@ -114,17 +145,28 @@ async function property(name, body) {
     for (let k = 0; k < n; k++) {
       last = race && k === n - 2 ? SLOW : r.chance(20) ? SLOW : r.chance(10) ? DEEP : words(r, 6);
       if (k === n - 1) {
-        // Record every status shown after the last edit: none may belong to an older input.
-        await page.evaluate(() => {
+        // In one browser task: start recording every status shown, then make the last edit.
+        // No status recorded may belong to an older input.
+        await page.evaluate((text) => {
           window.__seen = [];
           window.__obs?.disconnect();
-          window.__obs = new MutationObserver(() => window.__seen.push(document.getElementById('status').textContent));
-          window.__obs.observe(document.getElementById('status'), { childList: true, characterData: true, subtree: true });
-        });
+          const status = document.getElementById('status');
+          window.__obs = new MutationObserver(() => window.__seen.push(status.textContent));
+          window.__obs.observe(status, { childList: true, characterData: true, subtree: true });
+          const inp = document.getElementById('inp');
+          inp.value = text;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }, last);
+      } else if (race && k === n - 2) {
+        // The #8 race: hold this parse in the Worker and wait until it is really in flight.
+        await page.evaluate(() => { window.__test.hold = true; });
+        await page.locator('#inp').fill(last);
+        await page.waitForFunction(() => window.__test.held !== null, null, { timeout: 15000 });
+      } else {
+        await page.locator('#inp').fill(last);
+        // Sometimes inside the 150 ms debounce, sometimes after dispatch.
+        await page.waitForTimeout(r.chance(50) ? 160 + r.below(40) : r.below(60));
       }
-      await page.locator('#inp').fill(last);
-      // Sometimes inside the 150 ms debounce, sometimes after dispatch (a parse is in flight).
-      await page.waitForTimeout((race && k === n - 2) || r.chance(50) ? 160 + r.below(40) : r.below(60));
     }
     const ref = reference(last);
     const expected = ref.status === 'valid'
@@ -137,7 +179,13 @@ async function property(name, body) {
     let shown = await settled();
     if (expected) assert.ok(shown.startsWith(expected), `last=${JSON.stringify(last.slice(0, 40))} shown=${shown} expected=${expected}`);
     else assert.ok(!shown.startsWith('VALID') && !shown.startsWith('INVALID'), `limit input shown as ${shown}`);
-    await page.waitForTimeout(150); // a stale answer must not arrive later
+    // Let a held parse finish: a stale answer must not be shown even when it arrives late.
+    // (The fixed page has terminated that Worker, so no completion is announced.)
+    if (race) {
+      await page.evaluate(() => window.__test.bc.postMessage({ release: window.__test.held }));
+      await page.waitForFunction(() => window.__test.finished !== null, null, { timeout: 300 }).catch(() => {});
+    }
+    await page.waitForTimeout(150);
     assert.equal(await page.locator('#status').textContent(), shown);
     const seen = await page.evaluate(() => window.__seen);
     for (const s of seen) {

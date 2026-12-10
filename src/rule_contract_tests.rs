@@ -545,7 +545,29 @@ fn corpus() -> Vec<&'static [u8]> {
     CORPUS.iter().map(|t| t.as_bytes()).collect()
 }
 
-pub(crate) fn run_contract(rules: &[(&str, RuleFn)], corpus: &[&[u8]]) -> Vec<String> {
+/// 契約違反 1 件。縮小時の同一性判定のため、種類・規則・AST モードを構造として持つ。
+#[derive(Debug)]
+pub(crate) struct Violation {
+    pub(crate) kind: &'static str,
+    pub(crate) rule: String,
+    pub(crate) ast: bool,
+    pub(crate) detail: String,
+}
+
+impl Violation {
+    /// 縮小で保つべき同一性：違反の種類・規則・AST モード（入力や位置は縮小で変わってよい）。
+    pub(crate) fn key(&self) -> String {
+        format!("{} {} ast={}", self.kind, self.rule, self.ast)
+    }
+}
+
+impl std::fmt::Display for Violation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.kind, self.detail)
+    }
+}
+
+pub(crate) fn run_contract(rules: &[(&str, RuleFn)], corpus: &[&[u8]]) -> Vec<Violation> {
     let mut failures = Vec::new();
     let mut p = Box::new(LojbanParser::new());
     p.set_recursion_limit(64);
@@ -566,8 +588,15 @@ pub(crate) fn run_contract(rules: &[(&str, RuleFn)], corpus: &[&[u8]]) -> Vec<St
                     let call = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         rule(&mut p, s, pos)
                     }));
+                    let violation = |kind, detail| Violation {
+                        kind,
+                        rule: name.to_string(),
+                        ast,
+                        detail,
+                    };
                     let Ok(r) = call else {
-                        failures.push(format!("panic: {name}({text:?}, pos={pos}, ast={ast})"));
+                        let detail = format!("{name}({text:?}, pos={pos}, ast={ast})");
+                        failures.push(violation("panic", detail));
                         *p = LojbanParser::new();
                         p.set_recursion_limit(64);
                         p.parse_bytes(s, StartRule::LojbanText);
@@ -578,21 +607,23 @@ pub(crate) fn run_contract(rules: &[(&str, RuleFn)], corpus: &[&[u8]]) -> Vec<St
                     let ctx = || format!("{name}({text:?}, pos={pos}, ast={ast}) = {r}");
                     if pos < 0 {
                         if r != -1 {
-                            failures.push(format!("INV-15 result: {}", ctx()));
+                            failures.push(violation("INV-15 result", ctx()));
                         }
                         if p.ast_len != 0 || p.ast_truncated || p.max_pos != max_before {
-                            failures.push(format!("INV-15 side effect: {}", ctx()));
+                            failures.push(violation("INV-15 side effect", ctx()));
                         }
                         continue;
                     }
+                    // INV-17（失敗した規則は AST を巻き戻す）は再帰上限に達した呼び出しにも課す。
+                    if ast && r < 0 && (p.ast_len != 0 || p.ast_truncated) {
+                        failures.push(violation("INV-17", ctx()));
+                    }
+                    // 位置の事後条件（INV-16）だけは、上限で打ち切られた呼び出しを除外する。
                     if limited {
                         continue;
                     }
                     if !(r == -1 || (pos <= r && r <= len)) {
-                        failures.push(format!("INV-16: {}", ctx()));
-                    }
-                    if ast && r < 0 && (p.ast_len != 0 || p.ast_truncated) {
-                        failures.push(format!("INV-17: {}", ctx()));
+                        failures.push(violation("INV-16", ctx()));
                     }
                 }
             }
@@ -616,7 +647,8 @@ fn every_rule_satisfies_the_position_and_ast_contract() {
     let all = on_big_stack(|| run_contract(RULES, &corpus()));
     let _ = std::panic::take_hook();
     if let Ok(path) = std::env::var("LOJBAN_CONTRACT_DUMP") {
-        std::fs::write(path, all.join("\n")).unwrap();
+        let lines: Vec<String> = all.iter().map(ToString::to_string).collect();
+        std::fs::write(path, lines.join("\n")).unwrap();
     }
     let failures = &all;
     assert!(
@@ -674,15 +706,25 @@ fn contract_checker_detects_a_broken_rule() {
             &corpus(),
         )
     });
-    assert!(f.iter().any(|m| m.starts_with("INV-16")));
-    assert!(f.iter().any(|m| m.starts_with("INV-15 result")));
+    assert!(f.iter().any(|m| m.kind == "INV-16"));
+    assert!(f.iter().any(|m| m.kind == "INV-15 result"));
+    // 再帰上限に達した失敗でも、AST を巻き戻さなければ INV-17 違反として検出される。
+    fn leaks_on_limit(p: &mut LojbanParser, _: &[u8], pos: i32) -> i32 {
+        if pos >= 0 {
+            p.limit_error = Some(crate::ParseLimit::RecursionLimit);
+            p.ast_push_enter(1, pos);
+        }
+        -1
+    }
+    let f = on_big_stack(|| run_contract(&[("leaks", leaks_on_limit)], &corpus()));
+    assert!(f.iter().any(|m| m.kind == "INV-17" && m.rule == "leaks"));
     fn panics(_: &mut LojbanParser, s: &[u8], pos: i32) -> i32 {
         i32::from(s[pos as usize])
     }
     std::panic::set_hook(Box::new(|_| {}));
     let f = on_big_stack(|| run_contract(&[("panics", panics)], &corpus()));
     let _ = std::panic::take_hook();
-    assert!(f.iter().any(|m| m.starts_with("panic: panics(")));
+    assert!(f.iter().any(|m| m.kind == "panic" && m.rule == "panics"));
 }
 
 /// INV-15〜17 の有界全数検証：30 記号（小文字 26・`'`・`.`・`,`・空白）からなる長さ

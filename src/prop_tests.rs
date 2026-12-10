@@ -1632,8 +1632,10 @@ fn prop_every_rule_satisfies_the_contract_on_random_inputs() {
             },
             || {
                 |s: &[u8]| {
-                    let failures = run_contract(RULES, &[s]);
-                    ensure!(failures.is_empty(), "{}", failures[0]);
+                    // 縮小候補は「同じ規則・同じ種類・同じ AST モードの違反」のときだけ採用する。
+                    if let Some(v) = run_contract(RULES, &[s]).first() {
+                        ensure_key!(false, v.key(), "{v}");
+                    }
                     Ok(())
                 }
             },
