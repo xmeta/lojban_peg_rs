@@ -188,7 +188,7 @@ jobs:
         run: |
           cargo +stable test --release --locked --all-features
           cargo +stable build --release --lib --locked --target wasm32-unknown-unknown --all-features
-          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 24576
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 16384
       - name: Compact Wasm tests (both profiles)
         run: |
           cargo +stable clippy --release --lib --locked --target wasm32-unknown-unknown --features ${{ matrix.layout }} -- -D warnings
@@ -236,4 +236,6 @@ jobs:
       - name: Tagged layout Wasm build
         run: |
           cargo +stable build --release --locked --target wasm32-unknown-unknown --lib --features compact-memo-tag
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 16384
           cargo +stable build --profile wasm-size --locked --target wasm32-unknown-unknown --lib --features compact-memo-tag
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm 16384
