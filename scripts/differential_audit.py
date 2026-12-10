@@ -53,6 +53,9 @@ def compile_runner(source, directory, feature=None):
     if feature not in (None, "compact-memo", "compact-memo-packed", "compact-memo-tag", "compact-memo-tag-precomputed"):
         raise ValueError("unsupported audit feature")
     flags = ["--cfg", f'feature="{feature}"'] if feature else []
+    # Direct rustc does not resolve Cargo feature dependencies.
+    if feature == "compact-memo-tag-precomputed":
+        flags += ["--cfg", 'feature="compact-memo-tag"']
     directory.mkdir()
     lib = directory / "liblojban_peg_rs.rlib"
     exe = directory / ("runner.exe" if __import__("os").name == "nt" else "runner")

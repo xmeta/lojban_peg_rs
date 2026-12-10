@@ -32,6 +32,9 @@ jobs:
           python3 scripts/test_bench_memo_blocks.py
           python3 scripts/test_replay_memo_blocks.py
           python3 scripts/test_replay_tag_pilot.py
+          python3 scripts/test_replay_precomputed_tag.py
+          echo "b8138a25c7905783d36443f0bc63e6e91fe0c1f73aada64243254e374a399386  benchmarks/memo-layouts-20261209/precomputed-4ac9047/raw.json.gz" | sha256sum -c -
+          python3 scripts/replay_precomputed_tag.py benchmarks/memo-layouts-20261209/precomputed-4ac9047/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz
           echo "393b0001d46962e445664e9f88382c0fb711c621bbc77af31bddc549d7f08160  benchmarks/memo-layouts-20261209/tag-96f0a2b/raw.json.gz" | sha256sum -c -
           python3 scripts/replay_tag_pilot.py benchmarks/memo-layouts-20261209/tag-96f0a2b/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz
           echo "ba47061bc485159475eecec801700461ea579332c6fd537059c9e562a4477df5  benchmarks/memo-layouts-20261209/blocks-b5d7f5b/raw.json.gz" | sha256sum -c -

@@ -263,7 +263,10 @@ impl LojbanParser {
     // For a fixed rule the bucket determines pos mod 2048: multiplication
     // by an odd number is bijective modulo 2^11. The tag stores the rest
     // of the position and the full 10-bit rule. No probabilistic hash match.
-    #[cfg(all(feature = "compact-memo-tag", not(feature = "compact-memo-tag-precomputed")))]
+    #[cfg(all(
+        feature = "compact-memo-tag",
+        not(feature = "compact-memo-tag-precomputed")
+    ))]
     #[inline(always)]
     fn compact_tag(&self, key: u64) -> u32 {
         let low = ((key >> 43) as u32) << 10 | (key as u32 & 1023);
