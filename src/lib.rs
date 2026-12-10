@@ -173,7 +173,7 @@ pub struct LojbanParser {
     pub(crate) recursion_depth: usize,
     pub(crate) recursion_limit: usize,
     #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-tag")))]
-    cache: [Slot; 2048],
+    cache: [Slot; LojbanParser::CACHE_SLOTS],
     #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
     cache_keys: [u64; 2048],
     #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
@@ -185,8 +185,15 @@ pub struct LojbanParser {
 }
 
 impl LojbanParser {
-    pub const CACHE_SLOTS: usize = 2048;
-    const CACHE_MASK: usize = 2047;
+    pub const CACHE_SLOTS: usize = if cfg!(all(
+        feature = "compact-memo-half",
+        not(any(feature = "compact-memo", feature = "compact-memo-tag"))
+    )) {
+        1024
+    } else {
+        2048
+    };
+    const CACHE_MASK: usize = Self::CACHE_SLOTS - 1;
     const GEN_MAX: u32 = 0x003F_FFFF;
 
     pub const fn new() -> Self {
@@ -214,7 +221,7 @@ impl LojbanParser {
             recursion_depth: 0,
             recursion_limit: DEFAULT_RECURSION_LIMIT,
             #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-tag")))]
-            cache: [Slot::ZERO; 2048],
+            cache: [Slot::ZERO; Self::CACHE_SLOTS],
             #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
             cache_keys: [0; 2048],
             #[cfg(all(feature = "compact-memo", not(feature = "compact-memo-tag")))]
@@ -394,7 +401,7 @@ impl LojbanParser {
         }
     }
 
-    /// 固定メモ化キャッシュのバイト容量を返す（標準32 KiB、省メモリ実験24/16 KiB）。
+    /// 固定メモ化キャッシュのバイト容量を返す（標準32 KiB、省メモリ実験24/16/12 KiB）。
     pub const fn memo_bytes(&self) -> usize {
         #[cfg(feature = "compact-memo-tag")]
         {
@@ -406,7 +413,7 @@ impl LojbanParser {
         }
         #[cfg(not(any(feature = "compact-memo", feature = "compact-memo-tag")))]
         {
-            2048 * core::mem::size_of::<Slot>()
+            Self::CACHE_SLOTS * core::mem::size_of::<Slot>()
         }
     }
 

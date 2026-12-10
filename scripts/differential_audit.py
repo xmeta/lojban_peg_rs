@@ -50,9 +50,11 @@ def run(args, **kwargs):
     return subprocess.run(args, check=True, text=True, **kwargs)
 
 def compile_runner(source, directory, feature=None):
-    if feature not in (None, "compact-memo", "compact-memo-packed", "compact-memo-tag", "compact-memo-tag-precomputed"):
+    if feature not in (None, "compact-memo", "compact-memo-packed", "compact-memo-tag", "compact-memo-tag-precomputed", "compact-memo-half", "compact-memo-half,selective-memo-rafsi"):
         raise ValueError("unsupported audit feature")
-    flags = ["--cfg", f'feature="{feature}"'] if feature else []
+    flags = [arg for feat in feature.split(",") for arg in ("--cfg", f'feature="{feat}"')] if feature else []
+    if feature and "compact-memo-half" in feature.split(","):
+        flags += ["--cfg", 'feature="compact-memo-packed"']
     # Direct rustc does not resolve Cargo feature dependencies.
     if feature == "compact-memo-tag-precomputed":
         flags += ["--cfg", 'feature="compact-memo-tag"']

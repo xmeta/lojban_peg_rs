@@ -26,6 +26,9 @@ compact-memo-packed = []
 compact-memo-tag = []
 # Experimental variant: precompute the exact tag once per rule invocation.
 compact-memo-tag-precomputed = ["compact-memo-tag"]
+# Independent experiments; full keys retained, no tag assumptions changed.
+compact-memo-half = ["compact-memo-packed"]
+selective-memo-rafsi = []
 
 [dependencies]
 # Zero external dependencies (works completely offline, no allocator overhead on wasm32)

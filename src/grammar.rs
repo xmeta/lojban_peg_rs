@@ -15023,8 +15023,11 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_stressed_CCV_rafsi(&mut self, s: &[u8], pos: i32) -> i32 {
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         let memo_idx = Self::memo_idx(pos, 250);
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         let memo_key = self.memo_key(pos, 250);
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         if let Some(v) = self.memo_get_pure(memo_idx, memo_key) {
             return v;
         }
@@ -15043,6 +15046,7 @@ impl LojbanParser {
         if res > self.max_pos {
             self.max_pos = res;
         }
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         self.memo_set(memo_idx, memo_key, res);
         res
     }
@@ -15319,8 +15323,11 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_CCV_rafsi(&mut self, s: &[u8], pos: i32) -> i32 {
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         let memo_idx = Self::memo_idx(pos, 17);
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         let memo_key = self.memo_key(pos, 17);
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         if let Some(v) = self.memo_get_pure(memo_idx, memo_key) {
             return v;
         }
@@ -15339,6 +15346,7 @@ impl LojbanParser {
         if res > self.max_pos {
             self.max_pos = res;
         }
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         self.memo_set(memo_idx, memo_key, res);
         res
     }
@@ -15469,8 +15477,11 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_r_hyphen(&mut self, s: &[u8], pos: i32) -> i32 {
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         let memo_idx = Self::memo_idx(pos, 219);
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         let memo_key = self.memo_key(pos, 219);
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         if let Some(v) = self.memo_get_pure(memo_idx, memo_key) {
             return v;
         }
@@ -15552,6 +15563,7 @@ impl LojbanParser {
         if res > self.max_pos {
             self.max_pos = res;
         }
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         self.memo_set(memo_idx, memo_key, res);
         res
     }

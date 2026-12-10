@@ -33,6 +33,8 @@ jobs:
           python3 scripts/test_replay_memo_blocks.py
           python3 scripts/test_replay_tag_pilot.py
           python3 scripts/test_replay_precomputed_tag.py
+          echo "4613535ff2e1565d7cd3d2c496beb65db05171f26d857d2dc3bc8752d8667039  benchmarks/memo-layouts-20261209/profile-1d09c4b/raw.json.gz" | sha256sum -c -
+          python3 scripts/replay_memo_rule_profile.py benchmarks/memo-layouts-20261209/profile-1d09c4b/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz
           echo "b8138a25c7905783d36443f0bc63e6e91fe0c1f73aada64243254e374a399386  benchmarks/memo-layouts-20261209/precomputed-4ac9047/raw.json.gz" | sha256sum -c -
           python3 scripts/replay_precomputed_tag.py benchmarks/memo-layouts-20261209/precomputed-4ac9047/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz
           echo "393b0001d46962e445664e9f88382c0fb711c621bbc77af31bddc549d7f08160  benchmarks/memo-layouts-20261209/tag-96f0a2b/raw.json.gz" | sha256sum -c -
@@ -246,3 +248,31 @@ jobs:
           node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 16384
           cargo +stable build --profile wasm-size --locked --target wasm32-unknown-unknown --lib --features ${{ matrix.layout }}
           node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm 16384
+
+  compact-memo-half-experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [compact-memo-half, "compact-memo-half,selective-memo-rafsi"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
+      - name: Half layout regression and lint
+        run: |
+          cargo +stable test --release --locked --features ${{ matrix.layout }}
+          cargo +stable clippy --release --all-targets --locked --features ${{ matrix.layout }} -- -D warnings
+      - name: All seven start rules against independent PEG interpreter
+        run: |
+          python3 scripts/audit_arbitrary_peg.py --feature ${{ matrix.layout }}
+          python3 scripts/audit_arbitrary_peg.py --feature ${{ matrix.layout }} --self-test --cases 1000
+      - name: Half layout Wasm ABI checks
+        run: |
+          cargo +stable build --release --locked --target wasm32-unknown-unknown --lib --features ${{ matrix.layout }}
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 12288
+          cargo +stable build --profile wasm-size --locked --target wasm32-unknown-unknown --lib --features ${{ matrix.layout }}
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm 12288

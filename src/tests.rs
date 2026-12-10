@@ -214,7 +214,17 @@ fn start_rule_names_and_memo_capacity() {
         any(feature = "compact-memo", feature = "compact-memo-packed"),
         not(feature = "compact-memo-tag")
     ))]
-    assert_eq!(p.memo_bytes(), 24 * 1024);
+    assert_eq!(
+        p.memo_bytes(),
+        if cfg!(all(
+            feature = "compact-memo-half",
+            not(feature = "compact-memo")
+        )) {
+            12 * 1024
+        } else {
+            24 * 1024
+        }
+    );
     assert!(full(&mut p, b"klama", StartRule::Gismu));
     assert!(full(&mut p, b"klama", StartRule::Brivla));
     assert!(full(&mut p, b"mi", StartRule::Cmavo));
@@ -1363,4 +1373,35 @@ fn precomputed_tag_context_rejects_stale_writes_and_reads() {
     p.memo_set(idx, invalid, 77);
     assert_eq!(p.memo_get_pure(idx, invalid), None);
     assert_eq!(p.memo_get_pure(idx, changed), Some(55));
+}
+
+#[cfg(all(
+    feature = "compact-memo-half",
+    not(any(feature = "compact-memo", feature = "compact-memo-tag"))
+))]
+#[test]
+fn half_cache_full_key_and_index_contract() {
+    assert_eq!(LojbanParser::CACHE_SLOTS, 1024);
+    let mut p = Box::new(LojbanParser::new());
+    assert_eq!(p.memo_bytes(), 12_288);
+    p.begin_generation();
+    for rule in 0..1024 {
+        let mut seen = [false; 1024];
+        for pos in 0..1024 {
+            let idx = LojbanParser::memo_idx(pos, rule);
+            assert!(!seen[idx]);
+            seen[idx] = true;
+        }
+    }
+    let a = p.memo_key(0, 17);
+    let b = p.memo_key(1024, 17);
+    let idx = LojbanParser::memo_idx(0, 17);
+    assert_eq!(idx, LojbanParser::memo_idx(1024, 17));
+    p.memo_set(idx, a, 3);
+    assert_eq!(p.memo_get_pure(idx, b), None);
+    p.memo_set(idx, b, 7);
+    assert_eq!(p.memo_get_pure(idx, a), None);
+    assert_eq!(p.memo_get_pure(idx, b), Some(7));
+    p.begin_generation();
+    assert_eq!(p.memo_get_pure(idx, p.memo_key(1024, 17)), None);
 }
