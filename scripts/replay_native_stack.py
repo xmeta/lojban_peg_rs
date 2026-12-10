@@ -43,6 +43,10 @@ def verify(report, timing_raw, *, verify_git=True):
     expected_files = {HARNESS,DRIVER,"Cargo.toml","Cargo.lock","scripts/bench_parser.py","scripts/bench_memo_frontier.py"}
     if set(report["files"]) != expected_files:
         raise ValueError("wrong source inventory")
+    # Contradictory records must fail even when comparing separate environments.
+    for path in p["files"].keys() & report["files"].keys():
+        if p["files"][path] != report["files"][path]:
+            raise ValueError("conflicting source hash: " + path)
     if verify_git:
         for path,h in {**p["files"],**report["files"]}.items():
             raw = subprocess.check_output(["git","show",report["revision"]+":"+path],cwd=ROOT)

@@ -2,6 +2,7 @@ import copy
 import hashlib
 import json
 import unittest
+from unittest.mock import patch
 
 from bench_memo_blocks import BUILD, SOURCES, LAYOUTS, summarize
 from replay_memo_blocks import replay
@@ -33,6 +34,22 @@ class Tests(unittest.TestCase):
         r["provenance"]["host_binding"]="f"*64
         with self.assertRaises(ValueError):
             replay(r,t,verify_git=False)
+
+    def test_conflicting_source_digest_both_directions(self):
+        for side in ("provenance", "report"):
+            for verify_git in (False,True):
+                with self.subTest(side=side,verify_git=verify_git):
+                    r,t=fixture()
+                    r["sources"]["Cargo.toml"]=r["provenance"]["files"]["Cargo.toml"]
+                    if side=="provenance":
+                        r["provenance"]["files"]["Cargo.toml"]="f"*64
+                        r["same_timing_environment"]=False
+                    else:
+                        r["sources"]["Cargo.toml"]="f"*64
+                    with patch("replay_memo_blocks.SOURCES",tuple(r["sources"])), patch("replay_memo_blocks.subprocess.check_output") as git:
+                        with self.assertRaisesRegex(ValueError,"conflicting source hash: Cargo.toml"):
+                            replay(r,t,verify_git=verify_git)
+                        git.assert_not_called()
 
     def test_binary(self):
         r,t=fixture()

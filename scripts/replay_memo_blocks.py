@@ -29,6 +29,10 @@ def replay(report, raw, *, verify_git=True):
         raise ValueError("environment link mismatch")
     if set(report["sources"])!=set(SOURCES):
         raise ValueError("source inventory mismatch")
+    # Contradictory records must fail even when comparing separate environments.
+    for path in p["files"].keys() & report["sources"].keys():
+        if p["files"][path] != report["sources"][path]:
+            raise ValueError("conflicting source hash: " + path)
     if verify_git:
         for path,h in {**p["files"],**report["sources"]}.items():
             data=subprocess.check_output(["git","show",report["revision"]+":"+path],cwd=ROOT)

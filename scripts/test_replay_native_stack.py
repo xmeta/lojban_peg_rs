@@ -2,6 +2,7 @@ import copy
 import hashlib
 import json
 import unittest
+from unittest.mock import patch
 
 from bench_native_stack import HARNESS, DRIVER, BUILD
 from bench_memo_frontier import cases, LAYOUTS
@@ -19,6 +20,8 @@ def synthetic():
             "files":dict.fromkeys((HARNESS,DRIVER,"Cargo.toml","Cargo.lock","scripts/bench_parser.py",
                                   "scripts/bench_memo_frontier.py"),"b"*64),
             "page_bytes":4096,"layouts":{},"summary":{}}
+    for path in report["files"].keys() & report["provenance"]["files"].keys():
+        report["files"][path]=report["provenance"]["files"][path]
     for n in LAYOUTS:
         rows=[]
         for (name,rule,data) in cases():
@@ -54,6 +57,23 @@ class ReplayTests(unittest.TestCase):
             verify(d,t,verify_git=False)
         d["same_timing_environment"]=False
         self.assertFalse(verify(d,t,verify_git=False)["same_timing_environment"])
+
+    def test_conflicting_source_digest_both_directions(self):
+        for side in ("provenance", "report"):
+            for verify_git in (False, True):
+                with self.subTest(side=side,verify_git=verify_git):
+                    d,t=synthetic()
+                    if side=="provenance":
+                        d["provenance"]["files"]["Cargo.toml"]="e"*64
+                        d["same_timing_environment"]=False
+                    else:
+                        d["files"]["Cargo.toml"]="e"*64
+                    # Must reject the exact conflict before invoking Git, even
+                    # with the production verification path enabled.
+                    with patch("replay_native_stack.subprocess.check_output") as git:
+                        with self.assertRaisesRegex(ValueError,"conflicting source hash: Cargo.toml"):
+                            verify(d,t,verify_git=verify_git)
+                        git.assert_not_called()
 
     def test_calibration(self):
         d,t=synthetic()
