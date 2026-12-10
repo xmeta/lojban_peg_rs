@@ -218,6 +218,10 @@ jobs:
   compact-memo-tag-experiment:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [compact-memo-tag, compact-memo-tag-precomputed]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -226,16 +230,16 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
       - name: Tagged layout regression and lint
         run: |
-          cargo +stable test --release --locked --features compact-memo-tag
-          cargo +stable clippy --release --all-targets --locked --features compact-memo-tag -- -D warnings
+          cargo +stable test --release --locked --features ${{ matrix.layout }}
+          cargo +stable clippy --release --all-targets --locked --features ${{ matrix.layout }} -- -D warnings
           cargo +stable test --release --locked --all-features --lib
       - name: All seven start rules against independent PEG interpreter
         run: |
-          python3 scripts/audit_arbitrary_peg.py --feature compact-memo-tag
-          python3 scripts/audit_arbitrary_peg.py --feature compact-memo-tag --self-test --cases 1000
+          python3 scripts/audit_arbitrary_peg.py --feature ${{ matrix.layout }}
+          python3 scripts/audit_arbitrary_peg.py --feature ${{ matrix.layout }} --self-test --cases 1000
       - name: Tagged layout Wasm build
         run: |
-          cargo +stable build --release --locked --target wasm32-unknown-unknown --lib --features compact-memo-tag
+          cargo +stable build --release --locked --target wasm32-unknown-unknown --lib --features ${{ matrix.layout }}
           node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 16384
-          cargo +stable build --profile wasm-size --locked --target wasm32-unknown-unknown --lib --features compact-memo-tag
+          cargo +stable build --profile wasm-size --locked --target wasm32-unknown-unknown --lib --features ${{ matrix.layout }}
           node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm 16384

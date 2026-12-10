@@ -148,7 +148,7 @@ def main():
     ap.add_argument("--cases", type=int, default=3000)
     ap.add_argument("--seed", type=int, default=20261209)
     ap.add_argument("--allow-unsupported", action="store_true")
-    ap.add_argument("--feature", choices=("compact-memo", "compact-memo-packed", "compact-memo-tag"))
+    ap.add_argument("--feature", choices=("compact-memo", "compact-memo-packed", "compact-memo-tag", "compact-memo-tag-precomputed"))
     ap.add_argument("--self-test", action="store_true",
                     help="mutate the PEG; require differences")
     args = ap.parse_args()

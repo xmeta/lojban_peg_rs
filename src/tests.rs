@@ -1328,3 +1328,39 @@ fn compact_tag_reused_parser_matches_fresh_across_length_classes() {
         }
     }
 }
+
+#[cfg(feature = "compact-memo-tag-precomputed")]
+#[test]
+fn precomputed_tag_context_rejects_stale_writes_and_reads() {
+    let mut p = Box::new(LojbanParser::new());
+    p.configure_tag(2047);
+    p.begin_generation();
+    let idx = LojbanParser::memo_idx(23, 17);
+    let old = p.memo_key(23, 17);
+    p.memo_set(idx, old, 11);
+    assert_eq!(p.memo_get_pure(idx, old), Some(11));
+    p.begin_generation();
+    let current = p.memo_key(23, 17);
+    p.memo_set(idx, current, 22);
+    p.memo_set(idx, old, 33);
+    assert_eq!(p.memo_get_pure(idx, old), None);
+    assert_eq!(p.memo_get_pure(idx, current), Some(22));
+
+    // Invalidation also happens before the next generation begins.
+    p.configure_tag(2048);
+    p.memo_set(idx, current, 44);
+    assert_eq!(p.memo_get_pure(idx, current), None);
+    p.begin_generation();
+    let changed = p.memo_key(23, 17);
+    p.memo_set(idx, changed, 55);
+    p.memo_set(idx, current, 66);
+    assert_eq!(p.memo_get_pure(idx, changed), Some(55));
+    assert_eq!(p.memo_get_pure(idx, current), None);
+    // Ineligible positions never insert a zero tag, even when the table
+    // contains an invalid zero slot.
+    let invalid = p.memo_key(-1, 17);
+    assert_eq!(invalid, 0);
+    p.memo_set(idx, invalid, 77);
+    assert_eq!(p.memo_get_pure(idx, invalid), None);
+    assert_eq!(p.memo_get_pure(idx, changed), Some(55));
+}

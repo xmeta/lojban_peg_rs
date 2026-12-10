@@ -148,6 +148,10 @@ pub struct LojbanParser {
     memo_tag_shift: u32,
     #[cfg(feature = "compact-memo-tag")]
     memo_epoch_tag: u32,
+    #[cfg(feature = "compact-memo-tag-precomputed")]
+    memo_tag_context: u32,
+    #[cfg(feature = "compact-memo-tag-precomputed")]
+    memo_tag_limit: u32,
     pub(crate) last_sa: i32,
     pub(crate) last_si: i32,
     pub(crate) last_su: i32,
@@ -223,6 +227,10 @@ impl LojbanParser {
             memo_tag_shift: 31,
             #[cfg(feature = "compact-memo-tag")]
             memo_epoch_tag: 0,
+            #[cfg(feature = "compact-memo-tag-precomputed")]
+            memo_tag_context: 0,
+            #[cfg(feature = "compact-memo-tag-precomputed")]
+            memo_tag_limit: 1u32 << 31,
             vy_cache: vy_cache::VyRunCache::new(),
             ast_buf: [0u32; AST_CAP],
         }
@@ -236,13 +244,26 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn memo_key(&self, pos: i32, rule_id: u32) -> u64 {
-        ((pos as u32 as u64) << 32) | ((self.gen_base | rule_id) as u64)
+        #[cfg(not(feature = "compact-memo-tag-precomputed"))]
+        {
+            ((pos as u32 as u64) << 32) | ((self.gen_base | rule_id) as u64)
+        }
+        #[cfg(feature = "compact-memo-tag-precomputed")]
+        {
+            let low = ((pos as u32 >> 11) << 10) | rule_id;
+            if low >= self.memo_tag_limit || self.memo_epoch_tag == 0 {
+                return 0;
+            }
+            // Carry the full logical generation and class in the temporary
+            // key. Recursive calls can invalidate the generation before set.
+            ((self.memo_tag_context as u64) << 32) | ((self.memo_epoch_tag | low) as u64)
+        }
     }
 
     // For a fixed rule the bucket determines pos mod 2048: multiplication
     // by an odd number is bijective modulo 2^11. The tag stores the rest
     // of the position and the full 10-bit rule. No probabilistic hash match.
-    #[cfg(feature = "compact-memo-tag")]
+    #[cfg(all(feature = "compact-memo-tag", not(feature = "compact-memo-tag-precomputed")))]
     #[inline(always)]
     fn compact_tag(&self, key: u64) -> u32 {
         let low = ((key >> 43) as u32) << 10 | (key as u32 & 1023);
@@ -255,6 +276,16 @@ impl LojbanParser {
         self.memo_epoch_tag | low
     }
 
+    #[cfg(feature = "compact-memo-tag-precomputed")]
+    #[inline(always)]
+    fn compact_tag(&self, key: u64) -> u32 {
+        if (key >> 32) as u32 == self.memo_tag_context {
+            key as u32
+        } else {
+            0
+        }
+    }
+
     #[cfg(feature = "compact-memo-tag")]
     fn configure_tag(&mut self, input_len: usize) {
         let high = (input_len.min(i32::MAX as usize) as u32) >> 11;
@@ -264,6 +295,11 @@ impl LojbanParser {
             self.memo_tags.fill(TagSlot::ZERO);
             self.memo_tag_shift = shift;
             self.memo_epoch_tag = 0;
+            #[cfg(feature = "compact-memo-tag-precomputed")]
+            {
+                self.memo_tag_limit = 1u32 << shift;
+                self.memo_tag_context = 0;
+            }
         }
     }
 
@@ -512,6 +548,10 @@ impl LojbanParser {
             // epoch, clear and skip caching for that generation. A full
             // generation rollover also clears, including forced wrap tests.
             self.memo_epoch_tag = self.gen << self.memo_tag_shift;
+            #[cfg(feature = "compact-memo-tag-precomputed")]
+            {
+                self.memo_tag_context = self.gen_base | self.memo_tag_shift;
+            }
             if self.memo_epoch_tag == 0 || self.gen == 1 {
                 self.memo_tags.fill(TagSlot::ZERO);
             }

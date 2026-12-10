@@ -50,7 +50,7 @@ def run(args, **kwargs):
     return subprocess.run(args, check=True, text=True, **kwargs)
 
 def compile_runner(source, directory, feature=None):
-    if feature not in (None, "compact-memo", "compact-memo-packed", "compact-memo-tag"):
+    if feature not in (None, "compact-memo", "compact-memo-packed", "compact-memo-tag", "compact-memo-tag-precomputed"):
         raise ValueError("unsupported audit feature")
     flags = ["--cfg", f'feature="{feature}"'] if feature else []
     directory.mkdir()

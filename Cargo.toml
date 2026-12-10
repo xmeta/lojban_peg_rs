@@ -24,6 +24,8 @@ compact-memo = []
 compact-memo-packed = []
 # Experimental exact 8-byte tag/value slot. Wins over other compact features.
 compact-memo-tag = []
+# Experimental variant: precompute the exact tag once per rule invocation.
+compact-memo-tag-precomputed = ["compact-memo-tag"]
 
 [dependencies]
 # Zero external dependencies (works completely offline, no allocator overhead on wasm32)
