@@ -1530,6 +1530,94 @@ fn pruning_switch_is_observable_in_gate_state() {
 /// 位置 -1 では結果も -1。-1 以外の負の位置では -1 に正規化されない（R-3、下の反例テスト）。
 /// 以前は 28 関数が位置 -1 でパニックした（`phonology.rs` の葉 8 関数で `pos as usize` が巨大値になった）。
 /// 各ケースで全規則関数を呼ぶ。生成データの先頭 1 バイトが負の位置、残りが入力文。
+/// 先頭バイトで負の位置を選び、残りを入力として全規則を呼ぶ。障害キーは
+/// （違反の種類・規則・AST モード・位置の区分 −1／それ以外）なので、縮小候補は
+/// 同じ規則・同じモードの同じ種類の違反を再現したときだけ採用される。
+fn negative_position_holds(
+    p: &mut LojbanParser,
+    rules: &[(&str, crate::rule_contract_tests::RuleFn)],
+    data: &[u8],
+) -> Result<(), Failure> {
+    let Some((&sel, s)) = data.split_first() else {
+        return Ok(());
+    };
+    // 実際の解析で現れる負の位置は -1 だけなので、半分は -1 にする。
+    let pos = match sel {
+        0..=127 => -1,
+        128 => i32::MIN,
+        b => -i32::from(b - 127),
+    };
+    let class = if pos == -1 { "-1" } else { "<-1" };
+    for ast in [false, true] {
+        // 実際の解析と同じ状態（世代・ゲート・キャッシュ）を作ってから単独で呼ぶ。
+        p.parse_bytes(s, StartRule::LojbanText);
+        for &(name, rule) in rules {
+            let key = |kind: &str| format!("{kind} {name} ast={ast} pos{class}");
+            p.recursion_depth = 0;
+            p.limit_error = None;
+            p.ast_len = 0;
+            p.ast_truncated = false;
+            p.ast_mode = ast;
+            let max_before = p.max_pos;
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| rule(p, s, pos)));
+            p.ast_mode = false;
+            let Ok(r) = r else {
+                *p = LojbanParser::new();
+                ensure_key!(
+                    false,
+                    key("panic"),
+                    "{name} panicked at pos={pos}, ast={ast}"
+                );
+                unreachable!();
+            };
+            ensure_key!(
+                r < 0,
+                key("non-negative"),
+                "{name}(pos={pos}, ast={ast}) = {r}"
+            );
+            if pos == -1 {
+                ensure_key!(r == -1, key("not -1"), "{name}(pos=-1, ast={ast}) = {r}");
+            }
+            ensure_key!(
+                p.ast_len == 0 && !p.ast_truncated && p.max_pos == max_before,
+                key("side effect"),
+                "{name}(pos={pos}, ast={ast}) changed AST or farthest position"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// 負例：負の位置の性質でも、縮小で別の規則の違反にすり替わる候補は採用されない。
+/// 規則 `x` は入力に `x` があると、規則 `any` は常に、負の位置で 0 を返す（契約違反）。
+#[test]
+fn negative_position_shrinking_keeps_the_rule() {
+    fn x(_: &mut LojbanParser, s: &[u8], _: i32) -> i32 {
+        if s.contains(&b'x') {
+            0
+        } else {
+            -1
+        }
+    }
+    fn any(_: &mut LojbanParser, s: &[u8], _: i32) -> i32 {
+        if s.is_empty() {
+            -1
+        } else {
+            0
+        }
+    }
+    let rules: &[(&str, crate::rule_contract_tests::RuleFn)] = &[("x", x), ("any", any)];
+    let mut p = Box::new(LojbanParser::new());
+    let mut prop = |d: &[u8]| negative_position_holds(&mut p, rules, d);
+    let original = b"\x00ab x cd".to_vec();
+    let err = prop(&original).unwrap_err();
+    assert_eq!(err.key.2, "non-negative x ast=false pos-1");
+    let (reduced, err) = shrink(original, err, &mut prop);
+    // 先頭（位置の選択）は −1 の区分（0..=127）のまま、入力は `x` の違反を保って "x" になる。
+    assert!(matches!(reduced.as_slice(), [0..=127, b'x']), "{reduced:?}");
+    assert_eq!(err.key.2, "non-negative x ast=false pos-1");
+}
+
 #[test]
 fn prop_rules_are_total_at_negative_positions() {
     use crate::rule_contract_tests::RULES;
@@ -1549,47 +1637,7 @@ fn prop_rules_are_total_at_negative_positions() {
         },
         || {
             let mut p = Box::new(LojbanParser::new());
-            move |data: &[u8]| {
-                let Some((&sel, s)) = data.split_first() else {
-                    return Ok(());
-                };
-                // 実際の解析で現れる負の位置は -1 だけなので、半分は -1 にする。
-                let pos = match sel {
-                    0..=127 => -1,
-                    128 => i32::MIN,
-                    b => -i32::from(b - 127),
-                };
-                for ast in [false, true] {
-                    // 実際の解析と同じ状態（世代・ゲート・キャッシュ）を作ってから単独で呼ぶ。
-                    p.parse_bytes(s, StartRule::LojbanText);
-                    for &(name, rule) in RULES {
-                        p.recursion_depth = 0;
-                        p.limit_error = None;
-                        p.ast_len = 0;
-                        p.ast_truncated = false;
-                        p.ast_mode = ast;
-                        let max_before = p.max_pos;
-                        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            rule(&mut p, s, pos)
-                        }));
-                        p.ast_mode = false;
-                        let Ok(r) = r else {
-                            *p = LojbanParser::new();
-                            ensure!(false, "{name} panicked at pos={pos}, ast={ast}");
-                            unreachable!();
-                        };
-                        ensure!(r < 0, "{name}(pos={pos}, ast={ast}) = {r}");
-                        if pos == -1 {
-                            ensure!(r == -1, "{name}(pos=-1, ast={ast}) = {r}");
-                        }
-                        ensure!(
-                            p.ast_len == 0 && !p.ast_truncated && p.max_pos == max_before,
-                            "{name}(pos={pos}, ast={ast}) changed AST or farthest position"
-                        );
-                    }
-                }
-                Ok(())
-            }
+            move |data: &[u8]| negative_position_holds(&mut p, RULES, data)
         },
     );
 }

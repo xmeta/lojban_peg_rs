@@ -104,6 +104,11 @@ const browser = await chromium.launch();
 let failures = 0;
 // LOJBAN_PLAYGROUND_ONLY=<name> runs a single property (used by the mutation controls).
 const ONLY = process.env.LOJBAN_PLAYGROUND_ONLY;
+const PROPERTIES = ['latest_input_wins', 'batch_matches_reference', 'elided_terminators_fill_owned_slots'];
+if (ONLY !== undefined && !PROPERTIES.includes(ONLY)) {
+  console.error(`unknown LOJBAN_PLAYGROUND_ONLY=${JSON.stringify(ONLY)}; expected one of ${PROPERTIES.join(', ')}`);
+  process.exit(2);
+}
 async function property(name, body) {
   if (ONLY && ONLY !== name) return;
   for (let i = 0; i < CASES; i++) {

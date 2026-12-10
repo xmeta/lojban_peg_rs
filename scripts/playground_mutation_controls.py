@@ -47,6 +47,15 @@ def classify(returncode, stdout, stderr, prop):
     return "KILLED" if failed[0].startswith(expected) else "INCONCLUSIVE"
 
 
+PROPERTIES = ["latest_input_wins", "batch_matches_reference", "elided_terminators_fill_owned_slots"]
+
+
+def baseline_ok(returncode, stdout):
+    """The unmodified pages pass only if every property ran and passed."""
+    return (returncode == 0 and "Playground properties passed" in stdout
+            and all(f"ok {p} (" in stdout for p in PROPERTIES))
+
+
 def self_test():
     p = "latest_input_wins"
     cases = [
@@ -62,11 +71,17 @@ def self_test():
     for (code, out, err), want in cases:
         got = classify(code, out, err, p)
         assert got == want, (code, out, err, got, want)
-    print(f"classifier: {len(cases)}/{len(cases)} cases passed")
+    every = "".join(f"ok {q} (12 cases)\n" for q in PROPERTIES) + "Playground properties passed\n"
+    partial = f"ok {p} (12 cases)\nPlayground properties passed\n"  # e.g. a leaked filter
+    baselines = [((0, every), True), ((0, partial), False), ((1, every), False), ((0, ""), False)]
+    for (code, out), want in baselines:
+        assert baseline_ok(code, out) == want, (code, out, want)
+    print(f"classifier: {len(cases) + len(baselines)}/{len(cases) + len(baselines)} cases passed")
 
 
 def run_props(prop=None):
     env = dict(os.environ)
+    env.pop("LOJBAN_PLAYGROUND_ONLY", None)  # the baseline must run every property
     if prop:
         env["LOJBAN_PLAYGROUND_ONLY"] = prop
     return subprocess.run(["node", "scripts/test_playground_props.mjs", "12"], cwd=ROOT,
@@ -79,11 +94,12 @@ def main():
         return
     # The unmodified pages must pass; otherwise a "kill" would mean nothing.
     base = run_props()
-    if base.returncode != 0 or "Playground properties passed" not in base.stdout:
+    if not baseline_ok(base.returncode, base.stdout):
         sys.exit(f"BASELINE-FAILED: unmodified pages do not pass\n{base.stdout}{base.stderr}")
     print("baseline: unmodified pages pass")
     killed = 0
     for name, rel, prop, edits in MUTANTS:
+        assert prop in PROPERTIES, (name, prop)
         path = ROOT / rel
         original = path.read_text(encoding="utf-8")
         mutated = original
