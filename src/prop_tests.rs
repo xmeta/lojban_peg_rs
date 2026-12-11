@@ -1963,18 +1963,18 @@ fn exhaustive_vowel_run_work_bound_on_short_inputs() {
 /// トークン分類キャッシュ（`TOK_SLOTS`）も上限到達については メモと同じ一方向の契約に従う。
 /// キャッシュの命中は再帰上限で守られた探索を省くので、上限ぎりぎりでは「キャッシュありだけが
 /// 上限に達しない」ことがある（`lo mu broda`・上限 15、Codex レビュー 3）。逆向きと、上限に
-/// 達しない解析の結果の違いは許されない。`no_memo = 2` はメモとトークンキャッシュの両方を無効にする
-/// （`prop_memoization_never_changes_the_parse` は速さのため `no_memo = 1`、トークンキャッシュは
-/// `prop_caches_only_remove_recursion_limit_hits` が担う）。
+/// 達しない解析の結果の違いは許されない。比較側は `no_memo = 2`：メモ表は有効のまま、トークン
+/// キャッシュだけを無効にするので、差はトークンキャッシュだけに由来する（メモが上限を避けた結果を
+/// 取り違えない。Codex レビュー 5）。メモ表は `prop_memoization_never_changes_the_parse`（`no_memo = 1`）が担う。
 #[test]
-fn prop_caches_only_remove_recursion_limit_hits() {
+fn prop_token_cache_only_removes_recursion_limit_hits() {
     let gen = TextGen::new();
     forall(
-        "caches_only_remove_recursion_limit_hits",
-        200,
+        "token_cache_only_removes_recursion_limit_hits",
+        1000,
         |rng| {
             let mut v = vec![rng.range(4, 130) as u8];
-            v.extend(gen.text(rng, 4));
+            v.extend(gen.text(rng, 7));
             v
         },
         || {
@@ -1994,7 +1994,7 @@ fn prop_caches_only_remove_recursion_limit_hits() {
                         ensure_key!(
                             b.limit.is_some(),
                             format!("{ast}"),
-                            "limit {limit}: only cached hit it"
+                            "limit {limit}: only the token-cached parse hit it"
                         );
                     }
                     if b.limit.is_none() {

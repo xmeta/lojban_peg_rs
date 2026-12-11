@@ -46,6 +46,18 @@ def grammar_stats(sha):
             "sha256": hashlib.sha256(source).hexdigest()}
 
 
+def source_stats(sha):
+    """Non-test Rust source: tracked src/**/*.rs whose path names neither tests nor kani_proofs
+    (the Issue #61 metric; the same filter as `git ls-files 'src/*.rs' | grep -vE "tests|kani_proofs"`)."""
+    names = subprocess.check_output(
+        ["git", "ls-tree", "-r", "--name-only", sha, "src"], cwd=bench.ROOT, text=True
+    ).split()
+    files = [n for n in names if n.endswith(".rs") and "tests" not in n and "kani_proofs" not in n]
+    lines = sum(len(subprocess.check_output(["git", "show", f"{sha}:{n}"], cwd=bench.ROOT).splitlines())
+                for n in files)
+    return {"files": len(files), "lines": lines}
+
+
 def failures(report):
     issues = []
     for case in report["cases"]:
@@ -59,6 +71,8 @@ def failures(report):
         issues.append("generated grammar line count did not decrease")
     if report["grammar"]["candidate"]["bytes"] >= report["grammar"]["baseline"]["bytes"]:
         issues.append("generated grammar byte count did not decrease")
+    if 2 * report["source"]["candidate"]["lines"] > report["source"]["baseline"]["lines"]:
+        issues.append("non-test Rust source is more than half of the baseline")
     return issues
 
 
@@ -76,13 +90,15 @@ def self_test():
               "total_ir": {"baseline": 100, "candidate": 99},
               "wasm_bytes": {"baseline": 100, "candidate": 100},
               "grammar": {"baseline": {"lines": 10, "bytes": 100},
-                          "candidate": {"lines": 9, "bytes": 90}}}
+                          "candidate": {"lines": 9, "bytes": 90}},
+              "source": {"baseline": {"lines": 21775}, "candidate": {"lines": 10887}}}
     assert failures(report) == []
     report["total_ir"]["candidate"] = 101
     report["wasm_bytes"]["candidate"] = 101
     report["grammar"]["candidate"] = {"lines": 10, "bytes": 100}
     report["cases"][0]["differences"] = ["end"]
-    assert len(failures(report)) == 5
+    report["source"]["candidate"]["lines"] = 10888  # one line over half of 21775
+    assert len(failures(report)) == 6
     print("Callgrind parser and performance gate negative controls passed")
 
 
@@ -115,6 +131,7 @@ def main():
         "scope": "whole native process, fixed corpus, sum of Ir",
         "wasm_profile": "release", "wasm_bytes": {},
         "grammar": {k: grammar_stats(sha) for k, sha in shas.items()},
+        "source": {k: source_stats(sha) for k, sha in shas.items()},
         "total_ir": {k: 0 for k in shas}, "cases": [],
     }
     with tempfile.TemporaryDirectory() as tmp:
@@ -147,8 +164,9 @@ def main():
                       flush=True)
     report["failures"] = failures(report)
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"total Ir: {report['total_ir']}; release Wasm bytes: {report['wasm_bytes']}",
-          flush=True)
+    lines = {k: v["lines"] for k, v in report["source"].items()}
+    print(f"total Ir: {report['total_ir']}; release Wasm bytes: {report['wasm_bytes']}; "
+          f"non-test Rust lines: {lines}", flush=True)
     if report["failures"]:
         raise SystemExit("; ".join(report["failures"]))
 

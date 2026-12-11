@@ -16,8 +16,8 @@ impl LojbanParser {
     pub(crate) fn classify_selmao(&mut self, s: &[u8], pos: i32) -> (u8, i32) {
         let t = pos as usize & (crate::TOK_SLOTS - 1);
         if let Some(&(g, p, sid, end)) = self.tok.get(t) {
-            #[cfg(test)] // no_memo = 2 はトークンキャッシュも無効にする（上限到達の比較の基準）
-            let g = if self.no_memo > 1 { u32::MAX } else { g };
+            #[cfg(test)] // no_memo のビット 2：トークンキャッシュを無効にする
+            let g = if self.no_memo & 2 != 0 { u32::MAX } else { g };
             if g == self.gen && p == pos {
                 return (sid, end);
             }

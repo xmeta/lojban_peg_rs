@@ -183,7 +183,7 @@ pub struct LojbanParser {
     /// テスト専用：ゲート・FIRST 集合の枝刈りを全位置で無効化し、素の PEG 経路と比較する。
     #[cfg(test)]
     pub(crate) no_pruning: bool,
-    /// テスト専用：1 でメモ表、2 でトークン分類キャッシュも参照しない（キャッシュが意味を変えない検査）。
+    /// テスト専用のビット：1 でメモ表、2 でトークン分類キャッシュを参照しない（キャッシュが意味を変えない検査）。
     #[cfg(test)]
     pub(crate) no_memo: u8,
     cache: [Slot; 2048],
@@ -247,7 +247,7 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn memo_get(&self, idx: usize, key: u64) -> Option<i32> {
         #[cfg(test)]
-        if self.no_memo > 0 {
+        if self.no_memo & 1 != 0 {
             return None;
         }
         // 添字はここでマスクするので常に範囲内（None 枝は到達不能で、最適化で消える）。
@@ -261,7 +261,7 @@ impl LojbanParser {
     pub(crate) fn memo_get_pure(&self, idx: usize, key: u64) -> Option<i32> {
         // AST 副作用を持たない規則は AST モードでも成功・失敗ともに再利用できる
         #[cfg(test)]
-        if self.no_memo > 0 {
+        if self.no_memo & 1 != 0 {
             return None;
         }
         match self.cache.get(idx & Self::CACHE_MASK) {

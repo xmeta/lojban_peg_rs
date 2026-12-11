@@ -103,6 +103,14 @@ function words(r, max) {
 
 const browser = await chromium.launch();
 let failures = 0;
+// Uncaught exceptions in page code (event handlers, timers) never reach a property's catch, so
+// every page reports them here; a case with any is an infrastructure error, never a kill.
+const pageErrors = [];
+async function newPage() {
+  const page = await browser.newPage();
+  page.on('pageerror', (err) => pageErrors.push(String(err.stack ?? err)));
+  return page;
+}
 // LOJBAN_PLAYGROUND_ONLY=<name> runs a single property (used by the mutation controls).
 const ONLY = process.env.LOJBAN_PLAYGROUND_ONLY;
 const PROPERTIES = ['latest_input_wins', 'batch_matches_reference', 'elided_terminators_fill_owned_slots'];
@@ -115,23 +123,30 @@ const selected = (name) => ONLY === undefined || ONLY === name;
 async function property(name, body) {
   for (let i = 0; i < CASES; i++) {
     const seed = (SEED ^ (i * 0x9e3779b1) ^ name.length) >>> 0;
+    let err = null;
     try {
       await body(rng(seed));
-    } catch (err) {
-      failures++;
-      // An assertion failure is a property violation; anything else (timeouts, page errors)
-      // is reported as an error so the mutation controls do not count it as a kill.
-      const kind = err instanceof assert.AssertionError ? 'assertion' : 'error';
-      console.error(`property ${name} failed [${kind}]: case=${i} LOJBAN_PROP_SEED=${SEED} case_seed=${seed}\n${err.stack ?? err}`);
-      return;
+    } catch (e) {
+      err = e;
     }
+    // Errors since the page was created (setup included) or since the previous case.
+    const uncaught = pageErrors.splice(0);
+    if (err === null && uncaught.length === 0) continue;
+    failures++;
+    // An assertion failure is a property violation; anything else (timeouts, uncaught page
+    // errors, even alongside an assertion) is reported as an error so the mutation controls do
+    // not count it as a kill.
+    const kind = err instanceof assert.AssertionError && uncaught.length === 0 ? 'assertion' : 'error';
+    const detail = [err?.stack ?? err, ...uncaught.map((e) => `uncaught page error: ${e}`)].filter((x) => x !== null);
+    console.error(`property ${name} failed [${kind}]: case=${i} LOJBAN_PROP_SEED=${SEED} case_seed=${seed}\n${detail.join('\n')}`);
+    return;
   }
   console.log(`ok ${name} (${CASES} cases)`);
 }
 
 // #8: the latest input wins.
 if (selected('latest_input_wins')) {
-  const page = await browser.newPage();
+  const page = await newPage();
   // Count Worker terminations (a held parse that can no longer answer), and record each reply id
   // once the page's own Worker message handler has finished processing it (delivery to the page,
   // not just a send by the Worker).
@@ -247,7 +262,7 @@ if (selected('latest_input_wins')) {
 
 // ab2f190: batch statuses equal the reference classification.
 if (selected('batch_matches_reference')) {
-  const page = await browser.newPage();
+  const page = await newPage();
   await page.goto(base + 'playground.html');
   await page.locator('#wasmStatus').filter({ hasText: 'Rust Wasm 稼働中' }).waitFor({ timeout: 15000 });
   await page.click('#tabBatch');
@@ -271,7 +286,7 @@ if (selected('batch_matches_reference')) {
 
 // fcd5ec4: elided terminator markers = owning constructs − explicit terminators.
 if (selected('elided_terminators_fill_owned_slots')) {
-  const page = await browser.newPage();
+  const page = await newPage();
   await page.goto(base + 'playground.html');
   await page.locator('#wasmStatus').filter({ hasText: 'Rust Wasm 稼働中' }).waitFor({ timeout: 15000 });
   await page.click('#tabBrackets');
@@ -316,6 +331,11 @@ if (selected('elided_terminators_fill_owned_slots')) {
   await page.close();
 }
 
+const late = pageErrors.splice(0);
+if (late.length) {
+  failures++;
+  console.error(`property teardown failed [error]: uncaught page error after the last case\n${late.join('\n')}`);
+}
 await browser.close();
 server.close();
 // Completion marker: printed only when every selected property ran to its end without an
