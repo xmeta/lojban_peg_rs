@@ -32,6 +32,10 @@ jobs:
           python3 scripts/replay_all_memo.py "$p/post-pr62/screen-f367083.json.gz" "$p/exact-dcae4b1/timing.json.gz"
           echo "881b395eba2187f10724589ae79c29bb03dbdd4fb4242fec2f9b95cc9a71f735  $p/post-pr62/blocks-af2b7e2.json.gz" | sha256sum -c -
           python3 scripts/replay_all_memo_blocks.py "$p/post-pr62/blocks-af2b7e2.json.gz" "$p/exact-dcae4b1/timing.json.gz" "$p/post-pr62/screen-f367083.json.gz"
+          python3 scripts/test_analyze_all_memo_variation.py
+          echo "d046369a04759702566739e4833b2e2750df823172faa6b51d578891482b0576  $p/post-pr62/variation-af2b7e2.json" | sha256sum -c -
+          python3 scripts/analyze_all_memo_variation.py "$p/post-pr62/blocks-af2b7e2.json.gz" "$p/exact-dcae4b1/timing.json.gz" "$p/post-pr62/screen-f367083.json.gz" > "$RUNNER_TEMP/memo-variation.json"
+          python3 scripts/verify_memo_variation.py "$p/post-pr62/variation-af2b7e2.json" "$RUNNER_TEMP/memo-variation.json"
           echo "607909e55b56dbc7ababe788e72187e34e0a180fee4ce99242016038a1162c30  $p/post-pr62/stack-f5421b1.json.gz" | sha256sum -c -
           python3 scripts/replay_all_native_stack.py "$p/post-pr62/stack-f5421b1.json.gz" "$p/exact-dcae4b1/timing.json.gz" "$p/post-pr62/screen-f367083.json.gz"
           python3 scripts/replay_memo_ci_evidence.py --revision e31b91a1b55993d28edc30f10abba97bcbf22542 --wasm "$p/hosted-e31b91a/half-wasm-screen.json.gz" --limits "$p/hosted-e31b91a/layout-limits.json.gz" --timing "$p/exact-dcae4b1/timing.json.gz"

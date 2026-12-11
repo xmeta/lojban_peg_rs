@@ -111,3 +111,40 @@ Measured revision: `f5421b1ed81f45be03a39e0e1d7bef96d590ec81`. UTC 2026-12-11T07
 Both parse and AST report these maxima. No observed stack-write reduction for Half+selective vs Default; the parser object resides outside the alternate stack. Painted extent is only a lower bound on write extent, not exact stack-pointer high-water; successful capacity is specific to the observed corpus and harness. Neither establishes a universal stack bound or engine stack usage.
 
 Raw SHA-256: `2bf9c87b2d03bfec3ed22272122c522ce3534815c97b5a3d9df85d19591197c7`. Compressed SHA-256: `607909e55b56dbc7ababe788e72187e34e0a180fee4ce99242016038a1162c30`. Formal admission HOLD: conditional timing bounds, RSS uncertainty, engine stack scope, owner-approved guard and independent review remain open. No product default change.
+
+## Post-hoc variation diagnostics (not admission evidence)
+
+Replayed the fixed 28-block timing archive and 392-process screen, then computed
+equal-case log costs per block/layout/target/mode. Within each 14-block stratum
+all seven layout positions and all directed first-order transitions occur twice;
+target ordering is balanced 7/7. The analysis removes additive block and layout
+effects before grouping residuals by layout position or predecessor. This is
+descriptive, not an identified causal carryover model or a test of independence.
+
+| Target/mode | Adjusted position max/min | Common second/first stratum | Common lag-1 correlation | Half+selective first / second stratum ratio |
+|---|---:|---:|---:|---:|
+| Native parse | 1.016929 | 1.012483 | .350865 | .992669 / .969318 |
+| Native AST | 1.016809 | 1.012293 | .241189 | .986720 / .987469 |
+| Wasm parse | 1.024030 | 1.003065 | .344827 | .975990 / .948722 |
+| Wasm AST | 1.023946 | 1.012584 | .451033 | .974776 / .941316 |
+
+The stratum ratios use geometric means of paired block-level equal-case log
+costs, not the earlier median-of-block-ratios estimator. Position variability
+is comparable to the candidate's observed timing advantage. Positive serial
+correlations and drift are descriptive warnings, not proof of dependence.
+Do not retrofit an IID certificate or a narrower interval to these data.
+
+Native RSS remains a single whole-process observation per workload/layout.
+Half+selective has 30 lower, 4 equal, 22 higher matched rows vs Default;
+median difference -4096 B, range -200704 to +159744 B, maximum 2678784 B
+vs Default 2699264 B. Packed has maximum 2633728 B. Cross-workload variation
+does not estimate within-workload repeatability. A future prospective
+randomized fresh-process RSS experiment needs repeated observations within
+each row, blocked layouts, explicit process and parser-object scopes, and
+a predeclared upper-tail decision rule. No owner guard has been approved.
+
+Fixed report: `variation-af2b7e2.json`, SHA-256 `d046369a04759702566739e4833b2e2750df823172faa6b51d578891482b0576`.
+Replay via `scripts/analyze_all_memo_variation.py` and
+`scripts/verify_memo_variation.py`; six tests cover injected effects,
+schedule corruption, incomplete/nonfinite data and replay mismatch. Formal
+HOLD; no default switch.
