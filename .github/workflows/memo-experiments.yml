@@ -42,6 +42,8 @@ jobs:
           echo "e2e711d5f88b327ca4d7194c94049829fb9cba8b789fc13e6e87595e27019258  $p/post-pr62/profile-acadea9.json.gz" | sha256sum -c -
           python3 scripts/profile_current_memo_rules.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/profile-acadea9.json.gz"
           python3 scripts/test_bench_all_memo_rss.py
+          echo "051e952b68da1c34239740ebfa8a1d79c7cf47c1dcad133ed135c63e8ab2810c  $p/post-pr62/rss-4cb580d.json.gz" | sha256sum -c -
+          python3 scripts/bench_all_memo_rss.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report "$p/post-pr62/rss-4cb580d.json.gz"
           python3 scripts/test_current_memo_admission.py
           python3 scripts/current_memo_admission.py "$p" > "$RUNNER_TEMP/memo-current-admission.json"
           python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["status"]=="hold" and d["formal_admission"] is False and d["selected_default"] is None and len(d["candidates"])==7' "$RUNNER_TEMP/memo-current-admission.json"

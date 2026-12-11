@@ -227,3 +227,26 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_all_memo_rss.py 
 
 The protocol and eight synthetic positive/negative controls are present
 in the PR; this section is not a report of completed measurements.
+
+## Completed repeated Native RSS experiment
+
+Measured revision `4cb580d9604bf263e18e3d7f7dab3c3cf24832a3`. UTC 2026-12-11T09:24:45.715235+00:00 to 2026-12-11T09:29:20.043523+00:00. All 14 fixed blocks, 5,488 fresh workload processes, 43,904 parser calls and 28 separate calibration processes completed. All final semantic summaries matched the fixed reference; the measured object/memo geometry, source provenance, before/after checks and replay passed. Minimum observed calibration increment 8,212,480 B.
+
+| Layout | Max RSS KiB | Median block max KiB | Median matched row delta KiB | Median within-row range KiB | Conditional paired block-max ratio [lower, median, upper] |
+|---|---:|---:|---:|---:|---|
+| default | 2644 | 2620 | 0 | 172 | baseline |
+| soa | 2644 | 2614 | 0 | 178 | 0.978593 / 0.996949 / 1.007680 |
+| packed | 2620 | 2616 | 0 | 176 | 0.990783 / 0.997712 / 1.006144 |
+| tag | 2640 | 2632 | 18 | 176 | 0.998473 / 1.001522 / 1.013825 |
+| tag2 | 2636 | 2626 | 12 | 176 | 0.987897 / 1.001522 / 1.004580 |
+| half | 2624 | 2608 | -4 | 168 | 0.980031 / 0.995413 / 1.003063 |
+| half_selective | 2624 | 2612 | 0 | 172 | 0.980183 / 0.996949 / 1.006144 |
+
+Each non-baseline paired interval includes 1.0; none establishes a reduction or increase even under the conditional IID assumption. Within-row process variation (median range 168–178 KiB) is much larger than the 20 KiB memo reduction. Half and Half+selective have smaller observed maxima than Default, but these maxima are finite observations, not confidence bounds. RSS is whole-process and harness-specific. No formal admission or default switch.
+
+Raw SHA-256: `534613cd6db7a7d91239f85d261296fbe4fdceb3741f60ae60f492d68a66db5c`. Compressed SHA-256: `051e952b68da1c34239740ebfa8a1d79c7cf47c1dcad133ed135c63e8ab2810c`. Fixed replay:
+
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/bench_all_memo_rss.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report "$p/post-pr62/rss-4cb580d.json.gz"
+```

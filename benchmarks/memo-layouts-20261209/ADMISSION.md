@@ -57,8 +57,8 @@ CI additionally runs the existing independent all-start-rule oracle and mutation
 
 `memo-pareto-seven-status-v2` registers exactly Default, SoA, Packed, Tag,
 Tag2, Half, and Half+selective. No layout is silently omitted or excluded
-on descriptive point estimates. It replays the five fixed timing, screen,
-block, stack and post-integration profile archives with pinned raw digests and checks that the
+on descriptive point estimates. It replays the six fixed timing, screen,
+block, stack, post-integration profile and repeated RSS archives with pinned raw digests and checks that the
 measured production source matches HEAD within the declared source scope.
 
 Run:
