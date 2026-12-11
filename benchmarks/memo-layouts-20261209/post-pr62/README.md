@@ -250,3 +250,35 @@ Raw SHA-256: `534613cd6db7a7d91239f85d261296fbe4fdceb3741f60ae60f492d68a66db5c`.
 p=benchmarks/memo-layouts-20261209
 python3 scripts/bench_all_memo_rss.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report "$p/post-pr62/rss-4cb580d.json.gz"
 ```
+
+## Preregistered retained parser pool memory experiment
+
+Measurement revision `10fe134f8d0fe6393f6ea1cb170ec14a9c8d06a6`.
+All seven layouts, 14 balanced blocks, 98 fresh processes. Each process
+keeps boxed parsers simultaneously alive and snapshots Linux
+`/proc/self/smaps_rollup` at counts 0, 64, 256 and 1,024. The 56 fixed
+parse/AST rows are assigned cyclically, each retained parser is revisited
+after the final snapshot and its semantic output is checked against the
+reference. The experiment requires 100,352 retained instances to pass
+these checks. Initialization, allocation and reuse are not timed.
+
+Primary metric: within-process anonymous resident memory increment from
+0 to 1,024 parsers. Total RSS and PSS increments are separately reported.
+Each instance's compiled object size and memo capacity must match the
+fixed screen; the final anonymous increment must be at least 80% of the
+retained object bytes (visibility sanity check, not a calibrated allocator
+model or an owner-approved acceptance threshold). The full pool remains
+live at the snapshots; no raw addresses or smaps contents are recorded.
+All 21 pairwise block ratios receive conditional simultaneous median
+bounds. No independence claim, no universal peak-RSS claim, no
+parser-exclusive attribution and no substitute for the single-parser
+resource gate. This is a separate multi-instance workload, not proof
+that such a pool is typical of editor usage.
+
+```sh
+p=benchmarks/memo-layouts-20261209
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_memo_pool_rss.py --revision HEAD --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report /tmp/memo-pool.json
+```
+
+Eight synthetic tests are included. This protocol is not a completed
+measurement report or an admission decision.
