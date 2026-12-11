@@ -305,3 +305,42 @@ Raw SHA-256: `d63fd1f37d18a1d63ed001c7192751d944c65f846a62debb1373cac517820c1e`.
 p=benchmarks/memo-layouts-20261209
 python3 scripts/bench_memo_pool_rss.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report "$p/post-pr62/pool-10fe134.json.gz"
 ```
+
+## Fixed post-integration hosted evidence
+
+Exact push workflow [48756775639](https://github.com/xmeta/lojban_peg_rs/actions/runs/48756775639),
+HEAD `f52787adf690987384786f7f95212429a6c9abd2`, SUCCESS.
+The original artifact ZIPs (IDs 16506657423, 16507186660) match the SHA-256
+digests returned by GitHub's artifact API. Both members have been extracted,
+deterministically gzipped, and independently replayed using the existing
+replayers; the manifest records the identities and raw/compressed hashes.
+The limit replay covers 2,406 rows per layout, all seven layouts,
+33,684 fresh/reused calls, zero differences. The hosted four-layout Wasm
+screen is separately scoped (Native counter NOT_MEASURED); it does not
+replace the local seven-layout screen. CI now checks ZIP/gzip identity and
+replays both archives. This is retained CI evidence, not a new independent
+execution or admission.
+
+## Isolated smaller packed-cache screen
+
+Measurement revision `db6151055c3028f8890e99b4fc3801f5d1430d60`.
+Compare Default, Half+Selective (1024 slots), Quarter+Selective (512 slots,
+6 KiB), Eighth+Selective (256 slots, 3 KiB). The latter two are temporary
+git archive copies with exactly one literal changed in the half-cache
+capacity branch of src/lib.rs; the original and each patched blob are
+hashed. All full keys and result values, generation and AST policy remain
+unchanged. No production Cargo feature, default or seven-layout registry
+changes. Screen uses the same 56 fixed rows, Native retired instruction
+counts and Wasm dynamic opcode counts, three runs per row per target,
+full semantic comparison, plus descriptive Native process RSS, object
+size, Wasm file/linear memory and linear stack region. No elapsed-time,
+full limit/reuse, Native guard-stack, pool or independent acceptance
+claims for the two prototypes. They are discovery candidates only and
+must enter a new registered comparison before formal adoption.
+
+```sh
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_smaller_memo.py --revision HEAD --timing benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report /tmp/smaller-memo.json
+```
+
+Execute the measurement command at its exact preregistered revision.
+Seven regression controls cover source patch shape and aggregation.

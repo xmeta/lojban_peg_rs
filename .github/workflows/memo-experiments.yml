@@ -43,6 +43,14 @@ jobs:
           python3 scripts/profile_current_memo_rules.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/profile-acadea9.json.gz"
           python3 scripts/test_bench_all_memo_rss.py
           python3 scripts/test_bench_memo_pool_rss.py
+          python3 scripts/test_bench_smaller_memo.py
+          echo "184cda13e0740492080409f240052115a538457fff6ad85137f5fe79b705c654  $p/post-pr62/hosted-f52787a/limits.zip" | sha256sum -c -
+          echo "2ef50b59fccaf58c8b2a9f31f75051d6da42a74cb518017f858730a06702f786  $p/post-pr62/hosted-f52787a/layout-limits.json.gz" | sha256sum -c -
+          unzip -p "$p/post-pr62/hosted-f52787a/limits.zip" "layout-limits.json" | cmp - <(gzip -cd "$p/post-pr62/hosted-f52787a/layout-limits.json.gz")
+          echo "0bcd2ed1fdb72f190a82ba60f3d92c33ba6d68cee6bc6cf7fe07b0cc592b4d2b  $p/post-pr62/hosted-f52787a/wasm.zip" | sha256sum -c -
+          echo "ef7afd8308a6bb814d7520d39db40b8f347d333631177fd8921da77056237571  $p/post-pr62/hosted-f52787a/half-wasm-screen.json.gz" | sha256sum -c -
+          unzip -p "$p/post-pr62/hosted-f52787a/wasm.zip" "half-wasm-screen.json" | cmp - <(gzip -cd "$p/post-pr62/hosted-f52787a/half-wasm-screen.json.gz")
+          python3 scripts/replay_memo_ci_evidence.py --revision f52787adf690987384786f7f95212429a6c9abd2 --wasm "$p/post-pr62/hosted-f52787a/half-wasm-screen.json.gz" --limits "$p/post-pr62/hosted-f52787a/layout-limits.json.gz" --timing "$p/exact-dcae4b1/timing.json.gz"
           echo "57469b9fc66246dfd9dbf6481dafaafa2c8eae66e6a5a269b490704c95670032  $p/post-pr62/pool-10fe134.json.gz" | sha256sum -c -
           python3 scripts/bench_memo_pool_rss.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report "$p/post-pr62/pool-10fe134.json.gz"
           echo "051e952b68da1c34239740ebfa8a1d79c7cf47c1dcad133ed135c63e8ab2810c  $p/post-pr62/rss-4cb580d.json.gz" | sha256sum -c -
