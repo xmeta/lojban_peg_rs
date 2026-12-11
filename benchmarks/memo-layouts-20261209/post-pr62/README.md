@@ -93,3 +93,21 @@ Each entry is [conditional lower, point, conditional upper], candidate / Default
 Half+selective improves all four aggregate point estimates versus Default, but every aggregate interval crosses 1.0. Its worst per-case point ratios are 1.048503 / 1.068732 / 1.081629 / 1.056105 respectively; all four upper bounds exceed the proposed 1.05 guard. Neither a guaranteed speedup nor a confirmed guard violation follows. Individual p50/p95/p99 and all 21 pairwise comparisons remain in the raw report; tail ratios are descriptive, not confidence bounds.
 
 Raw SHA-256: `df1df72a6760d7c0f598de2cef180a7ddd47a73ec93b01e98b61e5faac9c468a`. Compressed SHA-256: `881b395eba2187f10724589ae79c29bb03dbdd4fb4242fec2f9b95cc9a71f735`. Formal admission HOLD; no default change.
+
+## Completed seven-layout Native guarded-stack experiment
+
+Measured revision: `f5421b1ed81f45be03a39e0e1d7bef96d590ec81`. UTC 2026-12-11T07:35:21.191891+00:00 to 2026-12-11T07:37:46.739055+00:00. Linked screen revision `f367083f8ef62346ccb89c15ae651776b91ab09b`. Replay verified source inventory, source equivalence, linked evidence digests, 392 case-mode-layout rows, 1,176 successful parser calls, zero failed parser guard trials, and two paint/calibration controls per layout (14 successful calibrations and 14 expected undersized guard faults). All 11 replay tests passed.
+
+| Layout | Maximum observed write extent (lower bound, B) | Maximum successful guarded capacity (B) |
+|---|---:|---:|
+| default | 25368 | 28672 |
+| soa | 26792 | 28672 |
+| packed | 25368 | 28672 |
+| tag | 27000 | 28672 |
+| tag2 | 27928 | 28672 |
+| half | 25368 | 28672 |
+| half_selective | 25368 | 28672 |
+
+Both parse and AST report these maxima. No observed stack-write reduction for Half+selective vs Default; the parser object resides outside the alternate stack. Painted extent is only a lower bound on write extent, not exact stack-pointer high-water; successful capacity is specific to the observed corpus and harness. Neither establishes a universal stack bound or engine stack usage.
+
+Raw SHA-256: `2bf9c87b2d03bfec3ed22272122c522ce3534815c97b5a3d9df85d19591197c7`. Compressed SHA-256: `607909e55b56dbc7ababe788e72187e34e0a180fee4ce99242016038a1162c30`. Formal admission HOLD: conditional timing bounds, RSS uncertainty, engine stack scope, owner-approved guard and independent review remain open. No product default change.
