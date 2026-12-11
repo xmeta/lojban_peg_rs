@@ -81,3 +81,5 @@ flag and labels its result historical; historical library arithmetic is
 unchanged for existing archive replay. No product default change.
 
 The retained parser pool experiment is a separate descriptive multi-instance use case. Its conditional paired anonymous-residency intervals cannot replace single-parser peak RSS, independence verification, engine stack scope, or a formal admission decision.
+
+Isolated 6/3 KiB packed-cache prototypes are discovery experiments, not production features. Their screen is archived and replayed separately; they are not silently added to the fixed seven-feature registry or excluded by point estimates. A future expanded registry and full evidence are required before any prototype admission. All candidates remain HOLD.

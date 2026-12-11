@@ -44,6 +44,8 @@ jobs:
           python3 scripts/test_bench_all_memo_rss.py
           python3 scripts/test_bench_memo_pool_rss.py
           python3 scripts/test_bench_smaller_memo.py
+          echo "1487fa7c1778b81c1679a5f28ec21a5e355609697b78ad805ff475b3fb6bdc50  $p/post-pr62/smaller-db61510.json.gz" | sha256sum -c -
+          python3 scripts/bench_smaller_memo.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/smaller-db61510.json.gz"
           echo "184cda13e0740492080409f240052115a538457fff6ad85137f5fe79b705c654  $p/post-pr62/hosted-f52787a/limits.zip" | sha256sum -c -
           echo "2ef50b59fccaf58c8b2a9f31f75051d6da42a74cb518017f858730a06702f786  $p/post-pr62/hosted-f52787a/layout-limits.json.gz" | sha256sum -c -
           unzip -p "$p/post-pr62/hosted-f52787a/limits.zip" "layout-limits.json" | cmp - <(gzip -cd "$p/post-pr62/hosted-f52787a/layout-limits.json.gz")

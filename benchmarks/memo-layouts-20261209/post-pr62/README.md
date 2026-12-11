@@ -344,3 +344,36 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_smaller_memo.py 
 
 Execute the measurement command at its exact preregistered revision.
 Seven regression controls cover source patch shape and aggregation.
+
+## Completed isolated smaller-cache screen
+
+Exact revision `db6151055c3028f8890e99b4fc3801f5d1430d60`. UTC 2026-12-11T10:09:58.336805+00:00 to 2026-12-11T10:13:14.693211+00:00. All four fixed layouts, 224 Native RSS processes, 672 Native count samples and 672 Wasm measured calls completed, with semantic checks and fixed replay passing. Each cell below for compute metrics is equal-case geometric mean / worst-case ratio relative to Default (lower is better).
+
+| Layout | Memo B | Object B | Wasm B | Native parse | Native AST | Wasm parse | Wasm AST |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| default | 32768 | 165280 | 779703 | 1.000000000 / 1.000000000 | 1.000000000 / 1.000000000 | 1.000000000 / 1.000000000 | 1.000000000 / 1.000000000 |
+| half_selective | 12288 | 144792 | 757713 | 0.994696130 / 1.000000000 | 0.994760249 / 1.000000000 | 0.992428927 / 1.000000000 | 0.992483607 / 1.000000000 |
+| quarter_selective | 6144 | 138648 | 751160 | 0.997754377 / 1.054182920 | 0.998331162 / 1.054128732 | 0.995192504 / 1.039401844 | 0.995884889 / 1.039339794 |
+| eighth_selective | 3072 | 135576 | 748071 | 1.002356260 / 1.058604818 | 1.006119282 / 1.126752089 | 1.000181832 / 1.046437586 | 1.004291859 / 1.145566673 |
+
+Worst observed prototype rows:
+
+| Prototype | Target/mode | Worst case | Rule ID | Ratio to Default |
+|---|---|---|---:|---:|
+| quarter_selective | native/parse | word-valid | 2 | 1.054182920 |
+| quarter_selective | native/ast | word-valid | 2 | 1.054128732 |
+| quarter_selective | wasm/parse | word-valid | 2 | 1.039401844 |
+| quarter_selective | wasm/ast | word-valid | 2 | 1.039339794 |
+| eighth_selective | native/parse | word-valid | 2 | 1.058604818 |
+| eighth_selective | native/ast | saiy | 0 | 1.126752089 |
+| eighth_selective | wasm/parse | saiy | 0 | 1.046437586 |
+| eighth_selective | wasm/ast | saiy | 0 | 1.145566673 |
+
+Quarter and Eighth have smaller object and Wasm file sizes, but both increase all four geometric-mean count ratios relative to Half+Selective. Quarter's worst Native ratios exceed 1.05 versus Default; Eighth's worst Native AST and Wasm AST ratios exceed 1.12. Neither is a drop-in nonregressing replacement on this corpus. This is a tradeoff, not a proof of Pareto dominance or permanent exclusion; 1.05 is historical/proposed, not owner-approved. Wasm linear memory 1,507,328 B and observed combined linear stack region 15,856 B remain unchanged for all four. Single-run RSS maxima do not establish residency improvement. No timing, full limit/reuse audit, Native guarded stack, pool or formal admission evidence for prototypes. They remain isolated discovery candidates, not registered production features. Half+Selective remains the priority existing candidate; no change to Default.
+
+Raw SHA-256: `48d7d39229e63eca294e9338984d4006d2fdd70706bbe4261bf01ef84c69d9c0`. Compressed SHA-256: `1487fa7c1778b81c1679a5f28ec21a5e355609697b78ad805ff475b3fb6bdc50`. Fixed replay:
+
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/bench_smaller_memo.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/smaller-db61510.json.gz"
+```
