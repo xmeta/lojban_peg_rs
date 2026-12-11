@@ -59,17 +59,23 @@ Test each advertised profile/target, bind artifact names, capability,
 revision, toolchain, features, hashes and smoke checks to a manifest.
 Do not overwrite existing assets or bypass current release policy.
 
-Pilot: scripts/build_experimental_variants.py builds local Linux/x86_64
-artifacts from exact git archives. It uses the already measured v3
-experimental generator (Python, development-only) to avoid changing
-production sources. No tag, release, upload or official release asset
-creation. Output directory must be new. All artifacts are marked
-experimental/HOLD, including the baseline comparator. Production Rust
-generation, cross-platform matrices and distribution integration remain
-separate acceptance work.
+Pilot: scripts/build_experimental_variants.py builds native artifacts from
+exact git archives. The schema 2 pilot binds the native rustc host/target,
+binary extension, Cargo recipe, complete Rust source/Cargo input inventory,
+and generator/driver hashes. The same three profiles run independently on
+Linux x86_64, Windows x86_64 MSVC, macOS arm64 and macOS x86_64 in a
+nonpublishing CI matrix; each job verifies local bytes and reruns CLI smoke.
+These are requested test targets, not claims of successful builds. The
+original Linux-only schema 1 manifest remains readable.
+The pilot uses the measured v3 Python development-only generator; it does
+not change production sources. No tags, releases, uploads or official
+assets. Output directory must be new. All artifacts remain experimental/HOLD.
+Production Rust generation, formal Pareto admission and distribution
+integration remain separate acceptance work.
 
 ```sh
 CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/build_experimental_variants.py --revision HEAD --output /tmp/lojban-experimental-builds
 ```
 
+Run with Python 3.12+ and a native stable Rust toolchain; cross-compilation is rejected.
 Do not publish pilot outputs. Production release workflow remains unchanged.
