@@ -631,3 +631,38 @@ Raw SHA-256: `3a055f6054e29a20dffae85bd5d623e8360a706245dca91961efe6fc5c8f1d5f`.
 p=benchmarks/memo-layouts-20261209
 python3 scripts/bench_recognition_core.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-cacda2d.json.gz"
 ```
+
+## Corrected recognition-core experiment v2
+
+Exact measurement revision `65e0978521dbcbbbeb640585d167e0b9c65a2e42`.
+Keep the previous v1 evidence immutable. Move the cache array capacity
+to a non-generic module constant, retaining the associated CACHE_SLOTS
+API; the field type and initializer use the same constant. Compare all
+three 12 KiB configurations using the identical Native parse-only
+counter harness, differing only in the imported parser type alias.
+The full baseline/generic types retain all 2,406 limit rows each and
+the recognition type the 1,203 parse-only limit rows, fresh and reused.
+
+For baseline and corrected full AST type, build no_std Wasm modules
+and stack-pointer witnesses, run the existing Wasm ABI/atomic AST
+regression suite, compare export names/kinds, and measure the 56 fixed
+rows with the existing instrumented opcode and linear stack probe.
+No new recognition-only Wasm ABI is proposed or measured. Export
+names/kinds and behavioral tests do not prove all function signatures
+or every ABI behavior identical. No new production source or feature.
+
+Nine new regression controls test exact constant replacement, matched
+harness, Wasm row/semantic/stack/export integrity, missing cases and
+aggregation. The separate external Rust compile check exercises
+selected existing constructors and public methods, plus an expected
+E0599 for calling parse_bytes_ast on RecognitionParser. It is not a
+comprehensive downstream source/semver compatibility proof; the generic
+core is still publicly exposed in the isolated prototype.
+
+```sh
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_recognition_core_v2.py --revision HEAD --timing benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report /tmp/recognition-v2.json
+python3 scripts/check_recognition_core_api.py 65e0978521dbcbbbeb640585d167e0b9c65a2e42
+```
+
+Native/Wasm measurement at exact preregistered revision; API checker
+can run after measurement using the exact source revision.
