@@ -125,6 +125,8 @@ def aggregate(report, ref, rows, limits):
         out[name] = {"memo_bytes": capacity, "parser_bytes": size,
                      "binary_bytes": item["binary_bytes"], "rows": len(rows),
                      "limit_calls": 2 * len(limits)}
+    if len({v["parser_bytes"] - v["memo_bytes"] for v in out.values()}) != 1:
+        raise ValueError("inconsistent non-memo object geometry")
     for name in CONFIGS:
         ratios = [a / b for a, b in zip(counts[name], counts["recognition-12k"], strict=True)]
         out[name]["instructions_geomean_ratio"] = math.exp(statistics.mean(map(math.log, ratios)))
@@ -140,9 +142,16 @@ def aggregate(report, ref, rows, limits):
 def verify(report):
     if report["schema"] != 1 or report["reference_sha256"] != REF_SHA or report["target"] != TARGET:
         raise ValueError("wrong report identity")
+    if not re.fullmatch(r"[0-9a-f]{40}", report["revision"]):
+        raise ValueError("invalid revision identity")
     if report["source_sha256"] != inventory(report["revision"]):
         raise ValueError("wrong source inventory")
     validate_provenance(report["provenance"])
+    if report["provenance"]["architecture"] != "x86_64":
+        raise ValueError("wrong provenance architecture")
+    for p, digest in report["provenance"]["files"].items():
+        if sha(blob(report["revision"], p)) != digest:
+            raise ValueError("wrong provenance source hash: " + p)
     perf, lim = harnesses(blob(report["revision"], "scripts/parser_bench/native_all_memo.rs"), "recognition")
     if report["harness_sha256"] != [sha(perf), sha(lim)]:
         raise ValueError("wrong harness identity")

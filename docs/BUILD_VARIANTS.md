@@ -164,3 +164,31 @@ limit rows with fresh/reused calls), matched instruction-counter harness,
 calibration and exact Git-archive builds. It compares instruction counts
 and object/executable bytes; it cannot prove latency, total RSS, stack,
 or statistical dominance. Formal admission remains HOLD.
+
+#### First direct recognition capacity screen (2026-12-12 JST)
+
+Measured at exact revision `ead036bd820591aa54bbb6ed08dabef404cdc52b`
+on the local WSL2 Linux x86_64 AMD Ryzen 7 3700X, pinned to CPU 2,
+Rust 1.100.1. Raw evidence:
+[direct-recognition-ead036b.json.gz](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-ead036b.json.gz).
+
+| Candidate | Object B | Memo B | CLI B | Instruction geometric mean vs 12k | Worst row vs 12k |
+|---|---:|---:|---:|---:|---:|
+| recognition-12k | 13720 | 12288 | 725888 | 1.000000 | 1.000000 |
+| recognition-6k | 7576 | 6144 | 725760 | 1.003061 | 1.061916 |
+| recognition-3k | 4504 | 3072 | 725296 | 1.007803 | 1.067468 |
+
+All three matched the 28 historical parse rows and all 2406 fresh/reused
+limit calls per candidate. Local release differential tests passed for
+each capacity (two test functions per profile), and both invalid feature
+configurations were rejected. The fixed report is replayed in CI with
+negative controls. Replay verifies metadata, raw results and derived
+summary, not retained binary bytes (no binaries are committed).
+
+Within these three configurations, the observed object-size and
+geometric-mean instruction coordinates are nondominated; this is not
+a certified frontier. The new 12k CLI is 160 B larger than the previous
+725728 B staged Linux CLI; direct and staged builds still need matched
+cross-implementation comparisons. No elapsed-time bounds, retained-pool
+RSS, stack or cross-platform performance measurements were made here.
+All three candidates remain HOLD; no release or default change.
