@@ -4,10 +4,33 @@
 //! `no_std` WebAssembly 対応で、固定 32 KiB メモ化キャッシュと 128 KiB AST バッファを使用します。
 
 #![cfg_attr(target_arch = "wasm32", no_std)]
+// INV-19：ネイティブ側に unsafe は一切ない（unsafe は wasm.rs のエクスポート用静的変数だけ）。
+#![cfg_attr(not(target_arch = "wasm32"), forbid(unsafe_code))]
+// INV-21：パニックしうる構文をライブラリ本体で禁止する（範囲外アクセスは `get` で失敗値に倒す）。
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::indexing_slicing,
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented
+    )
+)]
 
 mod ast_names;
 mod grammar;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod invariant_tests;
+#[cfg(kani)]
+mod kani_proofs;
 mod phonology;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod prop_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod rule_contract_tests;
 mod tables;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
@@ -16,7 +39,11 @@ mod vy_cache;
 mod wasm;
 
 pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
-use crate::tables::{CHAR_FLAGS, F_H, F_SPACE, F_VOWEL};
+use crate::tables::{at, cf, F_H, F_SPACE, F_VOWEL};
+
+/// 字句分類キャッシュの 1 スロット：(世代, 位置, selma'o, 終了位置)。
+pub(crate) type TokSlot = (u32, i32, u8, i32);
+const TOK_EMPTY: TokSlot = (0, -1, 0, -1);
 
 #[derive(Clone, Copy)]
 #[repr(C, align(16))]
@@ -78,6 +105,10 @@ impl StartRule {
     }
 }
 
+/// selma'o 分類キャッシュの枠数（2 の冪）。1 は統合前 main と同じで、再帰上限の到達も旧動作と同一。
+pub(crate) const TOK_SLOTS: usize = 1;
+const _: () = assert!(TOK_SLOTS.is_power_of_two());
+
 /// AST イベントバッファの固定容量（`u32` 要素数 = 128 KiB）。
 pub const AST_CAP: usize = 32_768;
 /// 再帰循環ガード規則の既定最大ネスト数。
@@ -112,9 +143,14 @@ impl AstEvent {
     }
 }
 
+/// 解析できる入力の最大バイト数。位置は `i32` で表し、字句規則は位置に小さな定数（最大 +5）を
+/// 足してから範囲を確かめるため、`i32::MAX` から余裕を取って加算が溢れないようにする。
+pub const MAX_INPUT_LEN: usize = i32::MAX as usize - 64;
+
 /// 文法拒否ではなくリソース上限による解析中断の種別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParseLimit {
+    /// 入力が [`MAX_INPUT_LEN`] バイトを超える。
     InputTooLong,
     RecursionLimit,
 }
@@ -134,10 +170,9 @@ pub struct LojbanParser {
     pub(crate) last_bu: i32,
     pub(crate) last_guard: i32,
     pub(crate) last_zohu: i32,
-    pub(crate) tok_gen: u32,
-    pub(crate) tok_pos: i32,
-    pub(crate) tok_end: i32,
-    pub(crate) tok_selmao: u8,
+    /// selma'o 分類の小さな直接マップキャッシュ（位置の下位ビットで索引）。
+    /// 同じ位置の再分類の多くは 2〜4 回後の分類呼び出しで起きる。
+    pub(crate) tok: [TokSlot; TOK_SLOTS],
     pub(crate) max_pos: i32,
     pub(crate) ast_mode: bool,
     pub(crate) ast_truncated: bool,
@@ -145,6 +180,12 @@ pub struct LojbanParser {
     pub(crate) ast_len: usize,
     pub(crate) recursion_depth: usize,
     pub(crate) recursion_limit: usize,
+    /// テスト専用：ゲート・FIRST 集合の枝刈りを全位置で無効化し、素の PEG 経路と比較する。
+    #[cfg(test)]
+    pub(crate) no_pruning: bool,
+    /// テスト専用のビット：1 でメモ表、2 でトークン分類キャッシュを参照しない（キャッシュが意味を変えない検査）。
+    #[cfg(test)]
+    pub(crate) no_memo: u8,
     cache: [Slot; 2048],
     pub(crate) vy_cache: vy_cache::VyRunCache,
     pub(crate) ast_buf: [u32; AST_CAP],
@@ -168,10 +209,7 @@ impl LojbanParser {
             last_bu: -1,
             last_guard: -1,
             last_zohu: -1,
-            tok_gen: 0,
-            tok_pos: -1,
-            tok_end: -1,
-            tok_selmao: 0,
+            tok: [TOK_EMPTY; TOK_SLOTS],
             max_pos: 0,
             ast_mode: false,
             ast_truncated: false,
@@ -179,6 +217,10 @@ impl LojbanParser {
             ast_len: 0,
             recursion_depth: 0,
             recursion_limit: DEFAULT_RECURSION_LIMIT,
+            #[cfg(test)]
+            no_pruning: false,
+            #[cfg(test)]
+            no_memo: 0,
             cache: [Slot::ZERO; 2048],
             vy_cache: vy_cache::VyRunCache::new(),
             ast_buf: [0u32; AST_CAP],
@@ -193,35 +235,125 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn memo_key(&self, pos: i32, rule_id: u32) -> u64 {
-        ((pos as u32 as u64) << 32) | ((self.gen_base | rule_id) as u64)
+        Self::compose_key(pos, self.gen_base, rule_id)
+    }
+
+    /// メモキー `pos << 32 | gen << 10 | rule_id`。`gen_base` は `gen << 10`。
+    #[inline(always)]
+    pub(crate) const fn compose_key(pos: i32, gen_base: u32, rule_id: u32) -> u64 {
+        ((pos as u32 as u64) << 32) | ((gen_base | rule_id) as u64)
     }
 
     #[inline(always)]
     pub(crate) fn memo_get(&self, idx: usize, key: u64) -> Option<i32> {
-        // SAFETY: idx は CACHE_MASK (2047) でマスク済み
-        let slot = unsafe { *self.cache.get_unchecked(idx) };
-        if slot.key == key && (!self.ast_mode || slot.val < 0) {
-            Some(slot.val)
-        } else {
-            None
+        #[cfg(test)]
+        if self.no_memo & 1 != 0 {
+            return None;
+        }
+        // 添字はここでマスクするので常に範囲内（None 枝は到達不能で、最適化で消える）。
+        match self.cache.get(idx & Self::CACHE_MASK) {
+            Some(slot) if slot.key == key && (!self.ast_mode || slot.val < 0) => Some(slot.val),
+            _ => None,
         }
     }
 
     #[inline(always)]
     pub(crate) fn memo_get_pure(&self, idx: usize, key: u64) -> Option<i32> {
         // AST 副作用を持たない規則は AST モードでも成功・失敗ともに再利用できる
-        let slot = unsafe { *self.cache.get_unchecked(idx) };
-        if slot.key == key {
-            Some(slot.val)
-        } else {
-            None
+        #[cfg(test)]
+        if self.no_memo & 1 != 0 {
+            return None;
+        }
+        match self.cache.get(idx & Self::CACHE_MASK) {
+            Some(slot) if slot.key == key => Some(slot.val),
+            _ => None,
         }
     }
 
     #[inline(always)]
     pub(crate) fn memo_set(&mut self, idx: usize, key: u64, val: i32) {
-        unsafe {
-            *self.cache.get_unchecked_mut(idx) = Slot { key, val, _pad: 0 };
+        if let Some(slot) = self.cache.get_mut(idx & Self::CACHE_MASK) {
+            *slot = Slot { key, val, _pad: 0 };
+        }
+    }
+
+    /// 最遠成功位置を更新する。
+    #[inline(always)]
+    pub(crate) fn note_max_pos(&mut self, end: i32) {
+        if end > self.max_pos {
+            self.max_pos = end;
+        }
+    }
+
+    /// メモ化規則の終了処理：最遠位置を更新し、結果を記録して返す。
+    #[inline(always)]
+    pub(crate) fn memo_finish(&mut self, idx: usize, key: u64, res: i32) -> i32 {
+        self.note_max_pos(res);
+        self.memo_set(idx, key, res);
+        res
+    }
+
+    /// PEG の `e*`：`e` が失敗するか前進しなくなるまで繰り返す。
+    /// 最後の（失敗・空成功の）試行の AST は巻き戻す。`(終了位置, 成功回数)` を返す。
+    #[inline(always)]
+    pub(crate) fn repeat(
+        &mut self,
+        s: &[u8],
+        mut pos: i32,
+        e: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> (i32, i32) {
+        let mut count = 0;
+        loop {
+            let mark = self.ast_checkpoint();
+            let next = e(self, s, pos);
+            if next < 0 || next == pos {
+                self.ast_restore(mark);
+                return (pos, count);
+            }
+            pos = next;
+            count += 1;
+        }
+    }
+
+    /// 先読みの評価：AST を記録せず、AST 状態を必ず元に戻す。
+    #[inline(always)]
+    fn lookahead(&mut self, s: &[u8], pos: i32, e: impl Fn(&mut Self, &[u8], i32) -> i32) -> i32 {
+        let mark = self.ast_checkpoint();
+        let mode = self.ast_mode;
+        self.ast_mode = false;
+        let end = e(self, s, pos);
+        self.ast_mode = mode;
+        self.ast_restore(mark);
+        end
+    }
+
+    /// PEG の `&e`：成功すれば位置を進めずに成功する。
+    #[inline(always)]
+    pub(crate) fn and_ahead(
+        &mut self,
+        s: &[u8],
+        pos: i32,
+        e: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> i32 {
+        if self.lookahead(s, pos, e) >= 0 {
+            pos
+        } else {
+            -1
+        }
+    }
+
+    /// PEG の `!e`：失敗すれば位置を進めずに成功する。
+    #[inline(always)]
+    pub(crate) fn not_ahead(
+        &mut self,
+        s: &[u8],
+        pos: i32,
+        e: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> i32 {
+        if self.lookahead(s, pos, e) < 0 {
+            pos
+        } else {
+            -1
         }
     }
 
@@ -262,7 +394,7 @@ impl LojbanParser {
     /// 直前の成功した AST 解析イベント列を返す。失敗時・容量超過時は空スライス。
     #[inline]
     pub fn ast_slice(&self) -> &[u32] {
-        &self.ast_buf[..self.ast_len]
+        self.ast_buf.get(..self.ast_len).unwrap_or_default()
     }
 
     /// 直前の成功した AST 解析イベント列を [`AstEvent`] として列挙する。
@@ -290,14 +422,22 @@ impl LojbanParser {
         self.ast_truncated = mark.1;
     }
 
+    /// AST テープの `ast_len + offset` に書く（呼び出し元が容量を確認済み。範囲外なら何もしない）。
+    #[inline(always)]
+    fn ast_put(&mut self, offset: usize, value: u32) {
+        if let Some(slot) = self.ast_buf.get_mut(self.ast_len + offset) {
+            *slot = value;
+        }
+    }
+
     #[inline(always)]
     pub(crate) fn ast_push_enter(&mut self, rule_id: u32, pos: i32) {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len + 2 <= AST_CAP {
-            self.ast_buf[self.ast_len] = rule_id << 1;
-            self.ast_buf[self.ast_len + 1] = pos as u32;
+        if self.ast_len <= AST_CAP - 2 {
+            self.ast_put(0, rule_id << 1);
+            self.ast_put(1, pos as u32);
             self.ast_len += 2;
         } else {
             self.ast_truncated = true;
@@ -309,12 +449,34 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len + 2 <= AST_CAP {
-            self.ast_buf[self.ast_len] = (rule_id << 1) | 1;
-            self.ast_buf[self.ast_len + 1] = end_pos as u32;
+        if self.ast_len <= AST_CAP - 2 {
+            self.ast_put(0, (rule_id << 1) | 1);
+            self.ast_put(1, end_pos as u32);
             self.ast_len += 2;
         } else {
             self.ast_truncated = true;
+        }
+    }
+
+    /// AST を記録する規則の開始：開始イベントを積み、失敗時の巻き戻し点を返す。
+    #[inline(always)]
+    pub(crate) fn ast_begin(&mut self, rule_id: u32, pos: i32) -> (usize, bool) {
+        let mark = self.ast_checkpoint();
+        if self.ast_mode {
+            self.ast_push_enter(rule_id, pos);
+        }
+        mark
+    }
+
+    /// AST を記録する規則の終了：成功なら終了イベントを積み、失敗なら規則全体を巻き戻す。
+    #[inline(always)]
+    pub(crate) fn ast_finish(&mut self, rule_id: u32, res: i32, mark: (usize, bool)) {
+        if self.ast_mode {
+            if res >= 0 {
+                self.ast_push_exit(rule_id, res);
+            } else {
+                self.ast_restore(mark);
+            }
         }
     }
 
@@ -323,11 +485,11 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len + 4 <= AST_CAP {
-            self.ast_buf[self.ast_len] = rule_id << 1;
-            self.ast_buf[self.ast_len + 1] = pos as u32;
-            self.ast_buf[self.ast_len + 2] = (rule_id << 1) | 1;
-            self.ast_buf[self.ast_len + 3] = end_pos as u32;
+        if self.ast_len <= AST_CAP - 4 {
+            self.ast_put(0, rule_id << 1);
+            self.ast_put(1, pos as u32);
+            self.ast_put(2, (rule_id << 1) | 1);
+            self.ast_put(3, end_pos as u32);
             self.ast_len += 4;
         } else {
             self.ast_truncated = true;
@@ -349,17 +511,25 @@ impl LojbanParser {
             .map(normalize))
     }
 
+    /// 次の世代番号と、キャッシュ全消去が必要かを返す（1..=GEN_MAX を巡回する）。
+    #[inline(always)]
+    pub(crate) const fn next_generation(gen: u32) -> (u32, bool) {
+        let g = gen.wrapping_add(1);
+        if g > Self::GEN_MAX || g == 0 {
+            (1, true)
+        } else {
+            (g, false)
+        }
+    }
+
     fn begin_generation(&mut self) {
-        self.gen = self.gen.wrapping_add(1);
-        if self.gen > Self::GEN_MAX || self.gen == 0 {
+        let (gen, wrapped) = Self::next_generation(self.gen);
+        self.gen = gen;
+        if wrapped {
             for slot in self.cache.iter_mut() {
                 slot.key = 0;
             }
-            self.tok_gen = 0;
-            self.tok_pos = -1;
-            self.tok_end = -1;
-            self.tok_selmao = 0;
-            self.gen = 1;
+            self.tok = [TOK_EMPTY; TOK_SLOTS];
         }
         self.gen_base = self.gen << 10;
     }
@@ -369,20 +539,15 @@ impl LojbanParser {
     // Longer vowel runs (e.g. the 'iy' in 'saiy') need the full probe.
     fn isolated_vowel(suffix: &[u8]) -> bool {
         match suffix {
-            [vowel] => CHAR_FLAGS[*vowel as usize] & F_VOWEL != 0,
-            [vowel, next, ..] => {
-                CHAR_FLAGS[*vowel as usize] & F_VOWEL != 0
-                    && CHAR_FLAGS[*next as usize] & F_SPACE != 0
-            }
+            [vowel] => cf(*vowel) & F_VOWEL != 0,
+            [vowel, next, ..] => cf(*vowel) & F_VOWEL != 0 && cf(*next) & F_SPACE != 0,
             [] => false,
         }
     }
 
     fn matches_h_vowel(suffix: &[u8], vowel: u8) -> bool {
         match suffix {
-            [b',', h, v, ..] | [h, v, ..] => {
-                CHAR_FLAGS[*h as usize] & F_H != 0 && (*v | 32) == vowel
-            }
+            [b',', h, v, ..] | [h, v, ..] => cf(*h) & F_H != 0 && (*v | 32) == vowel,
             _ => false,
         }
     }
@@ -402,13 +567,13 @@ impl LojbanParser {
     fn scan_erasures(&mut self, s: &[u8]) {
         self.ast_mode = false;
         for i in (0..s.len().saturating_sub(1)).rev() {
-            let first = s[i] | 32;
+            let first = at(s, i) | 32;
             if !matches!(first, b's' | b'b' | b'z') {
                 continue;
             }
-            let suffix = &s[i + 2..];
+            let suffix = s.get(i + 2..).unwrap_or_default();
             let pos = i as i32;
-            match (first, s[i + 1] | 32) {
+            match (first, at(s, i + 1) | 32) {
                 (b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) => {
                     let end = self.r_SA(s, pos);
                     if self.keep_gate_probe(end) {
@@ -493,12 +658,25 @@ impl LojbanParser {
         self.last_zohu = -1;
         self.recursion_depth = 0;
         self.limit_error = None;
-        if s.len() > i32::MAX as usize {
+        if s.len() > MAX_INPUT_LEN {
             self.limit_error = Some(ParseLimit::InputTooLong);
             return -1;
         }
         if matches!(rule, StartRule::LojbanText) {
             self.scan_erasures(s);
+        }
+        #[cfg(test)]
+        if self.no_pruning {
+            // 全ゲートを「全位置に候補あり」とみなす（最も保守的な走査結果と同値）。
+            self.last_sa = i32::MAX;
+            self.last_si = i32::MAX;
+            self.last_su = i32::MAX;
+            self.last_bahe = i32::MAX;
+            self.last_pre = i32::MAX;
+            self.last_zei = i32::MAX;
+            self.last_bu = i32::MAX;
+            self.last_guard = i32::MAX;
+            self.last_zohu = i32::MAX;
         }
         self.ast_mode = record_ast;
         let res = match rule {
@@ -547,6 +725,19 @@ impl LojbanParser {
         end >= 0 && end as usize == input.len()
     }
 }
+
+// コンパイル時に証明する不変条件（docs/INVARIANTS.md）。
+// INV-1: 世代ビットは規則 ID の 10 ビットと重ならず、キーの下位 32 ビットに収まる。
+const _: () = assert!((LojbanParser::GEN_MAX as u64) << 10 <= u32::MAX as u64);
+const _: () = assert!(LojbanParser::GEN_MAX.leading_zeros() >= 10);
+// メモ表の添字はアクセス箇所でマスクするので常に範囲内（境界検査は消える）。
+const _: () = assert!(LojbanParser::CACHE_SLOTS.is_power_of_two());
+const _: () = assert!(LojbanParser::CACHE_MASK == LojbanParser::CACHE_SLOTS - 1);
+const _: () = assert!(core::mem::size_of::<Slot>() == 16);
+// AST は (tag, pos) の対で積むため容量は偶数。規則 ID は tag の 31 ビットに収まる。
+const _: () = assert!(AST_CAP.is_multiple_of(2));
+const _: () = assert!(MAX_INPUT_LEN + 64 <= i32::MAX as usize);
+const _: () = assert!(AST_RULE_COUNT < (1 << 31));
 
 impl Default for LojbanParser {
     fn default() -> Self {

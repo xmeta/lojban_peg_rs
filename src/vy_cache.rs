@@ -4,9 +4,13 @@
 //! Non-vowel/y bytes reset the suffix automaton.
 //! The 256 KiB Wasm input cap needs at most 256 transitions per refill.
 //! Native inputs above that cap use a wider stride. No heap allocation.
-use crate::tables::{eval_vy_run, is_d_pair, is_fd_pair, CHAR_FLAGS, F_VY};
+use core::num::NonZeroUsize;
+
+use crate::tables::{at, cf, eval_vy_run, is_d_pair, is_fd_pair, F_VY};
 
 const BLOCK: usize = 256;
+/// `BLOCK` を非零型で表したもの。`stride` は常にこれ以上なので、除数が 0 になることは型で排除される。
+const BLOCK_NZ: NonZeroUsize = NonZeroUsize::MIN.saturating_add(BLOCK - 1);
 const CHECKPOINTS: usize = 1024;
 
 type Result = (bool, bool, bool, bool, i32, bool);
@@ -14,7 +18,7 @@ type Result = (bool, bool, bool, bool, i32, bool);
 pub(crate) struct VyRunCache {
     start: usize,
     end: usize,
-    stride: usize,
+    stride: NonZeroUsize,
     mixed: bool,
     local_bytes: usize,
     states: [u8; CHECKPOINTS],
@@ -32,7 +36,7 @@ impl VyRunCache {
         Self {
             start: 0,
             end: 0,
-            stride: BLOCK,
+            stride: BLOCK_NZ,
             mixed: false,
             local_bytes: 0,
             states: [0; CHECKPOINTS],
@@ -79,7 +83,7 @@ impl VyRunCache {
     #[inline]
     pub(crate) fn eval(&mut self, s: &[u8], pos: usize) -> Result {
         self.count(1);
-        if pos >= s.len() || CHAR_FLAGS[s[pos] as usize] & F_VY == 0 {
+        if pos >= s.len() || cf(at(s, pos)) & F_VY == 0 {
             return eval_vy_run(s, pos, self);
         }
         let in_index = self.start <= pos && pos < self.end;
@@ -88,7 +92,7 @@ impl VyRunCache {
             // Short suffixes must remain cheap even after promotion.
             // Probe only on a miss; a cached value costs one query.
             let mut end = pos;
-            while end < s.len() && end - pos < 32 && CHAR_FLAGS[s[end] as usize] & F_VY != 0 {
+            while end < s.len() && end - pos < 32 && cf(at(s, end)) & F_VY != 0 {
                 self.count(1);
                 end += 1;
             }
@@ -115,18 +119,19 @@ impl VyRunCache {
                 self.fill_chunk::<false>(s, pos);
             }
         }
-        decode(self.values[pos - self.chunk_start])
+        let v = self.values.get(pos - self.chunk_start);
+        decode(v.copied().unwrap_or(0))
     }
 
     #[cold]
     fn build_run(&mut self, s: &[u8], pos: usize) {
         let mut start = pos;
-        while start > 0 && CHAR_FLAGS[s[start - 1] as usize] & F_VY != 0 {
+        while start > 0 && cf(at(s, start - 1)) & F_VY != 0 {
             self.count(1);
             start -= 1;
         }
         let mut end = pos + 1;
-        while end < s.len() && CHAR_FLAGS[s[end] as usize] & F_VY != 0 {
+        while end < s.len() && cf(at(s, end)) & F_VY != 0 {
             self.count(1);
             end += 1;
         }
@@ -146,15 +151,18 @@ impl VyRunCache {
         // For very large native inputs use wider blocks; within a block
         // only a 256-position chunk is materialized. The Wasm cap fits
         // entirely in the fixed 256-position block layout.
-        self.stride = BLOCK.max((end - start).div_ceil(CHECKPOINTS));
+        let want = NonZeroUsize::new((end - start).div_ceil(CHECKPOINTS));
+        self.stride = BLOCK_NZ.max(want.unwrap_or(BLOCK_NZ));
         self.chunk_start = 0;
         self.chunk_end = 0;
-        let blocks = (end - start).div_ceil(self.stride);
+        let blocks = (end - start).div_ceil(self.stride.get());
         let mut state = 0;
         for block in (0..blocks).rev() {
-            self.states[block] = state;
-            let left = start + block * self.stride;
-            let right = end.min(left + self.stride);
+            if let Some(slot) = self.states.get_mut(block) {
+                *slot = state;
+            }
+            let left = start + block * self.stride.get();
+            let right = end.min(left + self.stride.get());
             for q in (left..right).rev() {
                 self.count(1);
                 state = step::<MIXED>(s, q, end, state).0;
@@ -164,11 +172,11 @@ impl VyRunCache {
 
     fn fill_chunk<const MIXED: bool>(&mut self, s: &[u8], pos: usize) {
         let block = (pos - self.start) / self.stride;
-        let left = self.start + block * self.stride;
-        let right = self.end.min(left + self.stride);
+        let left = self.start + block * self.stride.get();
+        let right = self.end.min(left + self.stride.get());
         let chunk_start = left + ((pos - left) / BLOCK) * BLOCK;
         let chunk_end = right.min(chunk_start + BLOCK);
-        let mut state = self.states[block];
+        let mut state = self.states.get(block).copied().unwrap_or(0);
         for q in (chunk_end..right).rev() {
             self.count(1);
             state = step::<MIXED>(s, q, self.end, state).0;
@@ -177,7 +185,9 @@ impl VyRunCache {
             self.count(1);
             let (next, value) = step::<MIXED>(s, q, self.end, state);
             state = next;
-            self.values[q - chunk_start] = value;
+            if let Some(slot) = self.values.get_mut(q - chunk_start) {
+                *slot = value;
+            }
         }
         self.chunk_start = chunk_start;
         self.chunk_end = chunk_end;
@@ -190,7 +200,7 @@ impl VyRunCache {
 fn step<const MIXED: bool>(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8) {
     // At a run separator, discard all suffix state. A run's right
     // boundary is therefore indistinguishable from the isolated DP.
-    if MIXED && CHAR_FLAGS[s[q] as usize] & F_VY == 0 {
+    if MIXED && cf(at(s, q)) & F_VY == 0 {
         return (0, 0);
     }
     let n1 = state & 1 != 0;
@@ -198,10 +208,10 @@ fn step<const MIXED: bool>(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8
     let g1 = state & 4 != 0;
     let g2 = state & 8 != 0;
     let y1 = state & 16 != 0;
-    let b0 = s[q];
+    let b0 = at(s, q);
     let c0 = b0 | 32;
-    let has_next = q + 1 < end && (!MIXED || CHAR_FLAGS[s[q + 1] as usize] & F_VY != 0);
-    let b1 = if has_next { s[q + 1] } else { 0 };
+    let has_next = q + 1 < end && (!MIXED || cf(at(s, q + 1)) & F_VY != 0);
+    let b1 = if has_next { at(s, q + 1) } else { 0 };
     let y = c0 == b'y' && (y1 || !n1);
     let v = c0 != b'y' && !n1;
     let fd = has_next && is_fd_pair(b0, b1) && !n2 && !g2;

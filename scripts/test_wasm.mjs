@@ -2,8 +2,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const path = process.argv[2] ?? 'target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm';
-const { instance } = await WebAssembly.instantiate(await readFile(path));
+const { module, instance } = await WebAssembly.instantiate(await readFile(path));
 const e = instance.exports;
+// INV-20: static mut の安全性の前提。import が無いのでエクスポート関数の実行中にホストへ戻れず
+// （再入できず）、共有メモリでもないので他スレッドからも同時に触れない。
+assert.equal(WebAssembly.Module.imports(module).length, 0, 'the module must not import host functions');
+assert.ok(!(e.memory.buffer instanceof SharedArrayBuffer), 'memory must not be shared');
 const enc = new TextEncoder();
 function parse(text, rule = 0, ast = false) {
   const bytes = enc.encode(text);
