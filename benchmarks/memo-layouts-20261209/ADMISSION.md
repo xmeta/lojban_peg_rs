@@ -57,8 +57,8 @@ CI additionally runs the existing independent all-start-rule oracle and mutation
 
 `memo-pareto-seven-status-v2` registers exactly Default, SoA, Packed, Tag,
 Tag2, Half, and Half+selective. No layout is silently omitted or excluded
-on descriptive point estimates. It replays the four fixed timing, screen,
-block and stack archives with pinned raw digests and checks that the
+on descriptive point estimates. It replays the five fixed timing, screen,
+block, stack and post-integration profile archives with pinned raw digests and checks that the
 measured production source matches HEAD within the declared source scope.
 
 Run:
@@ -72,8 +72,8 @@ algorithm. It cannot output a confirmed frontier, exclusion or new default.
 All candidates are unresolved; hard constraints have not been independently
 accepted for current evidence, the proposed historical 1.05 guard is not
 owner-approved, and missing simultaneous RSS/elapsed-time/tail uncertainty,
-exact Native SP high-water, Wasm engine stack scope and post-integration
-rule inventory remain explicit. Future exclusions require independently
+exact Native SP high-water, Wasm engine stack scope and independent review of the updated post-integration
+rule profile remain explicit. Future exclusions require independently
 verified hard-constraint failures or a confirmed violation of an approved
 guard. A new prospective inference and selection policy must be reviewed
 before formal adoption. The historical v1 CLI requires an explicit replay

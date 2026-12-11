@@ -38,6 +38,9 @@ jobs:
           python3 scripts/verify_memo_variation.py "$p/post-pr62/variation-af2b7e2.json" "$RUNNER_TEMP/memo-variation.json"
           echo "607909e55b56dbc7ababe788e72187e34e0a180fee4ce99242016038a1162c30  $p/post-pr62/stack-f5421b1.json.gz" | sha256sum -c -
           python3 scripts/replay_all_native_stack.py "$p/post-pr62/stack-f5421b1.json.gz" "$p/exact-dcae4b1/timing.json.gz" "$p/post-pr62/screen-f367083.json.gz"
+          python3 scripts/test_profile_current_memo_rules.py
+          echo "e2e711d5f88b327ca4d7194c94049829fb9cba8b789fc13e6e87595e27019258  $p/post-pr62/profile-acadea9.json.gz" | sha256sum -c -
+          python3 scripts/profile_current_memo_rules.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/profile-acadea9.json.gz"
           python3 scripts/test_current_memo_admission.py
           python3 scripts/current_memo_admission.py "$p" > "$RUNNER_TEMP/memo-current-admission.json"
           python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["status"]=="hold" and d["formal_admission"] is False and d["selected_default"] is None and len(d["candidates"])==7' "$RUNNER_TEMP/memo-current-admission.json"

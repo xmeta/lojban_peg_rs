@@ -148,3 +148,41 @@ Replay via `scripts/analyze_all_memo_variation.py` and
 `scripts/verify_memo_variation.py`; six tests cover injected effects,
 schedule corruption, incomplete/nonfinite data and replay mismatch. Formal
 HOLD; no default switch.
+
+## Post-integration memo-rule profile
+
+Measured revision `acadea9b600a613364147f63d6a59c76204931ab`, packed layout,
+with selective-memo-rafsi disabled. The isolated instrumented parser recorded
+56 parse/AST semantic summaries identical to the fixed timing corpus. All
+251 resolved IDs (136 grammar macro calls, 113 dynamic selmao forwarding
+callers, 2 direct phonology keys) are accounted for; 177 IDs were observed
+and no observed ID was unmapped. The total 76,656 queries / 1,470 returned
+hits / 75,186 store attempts equal the historical totals but are a separate
+post-integration measurement. The conservative syntactic filter includes
+callback references and optional macro operands; it is not a Rust parser
+or transitive purity proof. Exact memo macro bodies and known forwarding
+shapes are checked; test/Kani modules are excluded explicitly.
+
+| Rule | ID | Queries | Hits | Store attempts |
+|---|---:|---:|---:|---:|
+| r_stressed_CCV_rafsi | 250 | 38 | 0 | 38 |
+| r_CCV_rafsi | 17 | 32 | 0 | 32 |
+| r_r_hyphen | 219 | 2 | 0 | 2 |
+
+These three candidates remain justified for exploratory selective-memo tests
+on this corpus, not for arbitrary inputs. The 72 queries are only 0.094% of
+all queries; do not infer an aggregate speedup from zero observed hits.
+Instrumentation changes the parser object and is not a timing/space benchmark.
+The 7 tests include unknown macro operands, duplicate IDs, changed macro
+expansion, changed dynamic forwarding and unknown observed IDs. Callback
+references are counted. Historical archives and scripts remain unchanged.
+
+Raw SHA-256 `14bd5b40b1c0327a047f05fccc9685c74f8ff85164afaa3e7612313b8c73d408`.
+Compressed SHA-256 `e2e711d5f88b327ca4d7194c94049829fb9cba8b789fc13e6e87595e27019258`. Fixed replay and CI tests:
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/test_profile_current_memo_rules.py
+python3 scripts/profile_current_memo_rules.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/profile-acadea9.json.gz"
+```
+No production change, no adopted default, formal HOLD pending independent
+review and remaining resource/statistical gates.

@@ -17,6 +17,7 @@ from bench_all_memo import LAYOUTS, CAPACITY
 from replay_all_memo import verify as verify_screen
 from replay_all_memo_blocks import replay
 from replay_all_native_stack import verify as verify_stack
+from profile_current_memo_rules import verify as verify_profile
 
 POLICY="memo-pareto-seven-status-v2"
 SCOPE="post-pr62-seven-layout-experimental"
@@ -26,14 +27,16 @@ MISSING=("native_peak_rss_simultaneous_bounds","native_exact_stack_high_water",
          "wasm_engine_stack_scope","verified_simultaneous_timing_bounds",
          "individual_tail_uncertainty","owner_approved_guard_and_selection_policy",
          "independent_hard_constraint_and_evidence_acceptance",
-         "post_pr62_memo_rule_inventory_and_candidate_rationale")
+         "independent_review_of_post_pr62_memo_rule_profile")
 FIXED_RAW_SHA256={
+    "profile":"14bd5b40b1c0327a047f05fccc9685c74f8ff85164afaa3e7612313b8c73d408",
     "blocks":"df1df72a6760d7c0f598de2cef180a7ddd47a73ec93b01e98b61e5faac9c468a",
     "screen":"9899c80bfb047083e1254da7a6f7cf6c9c675edca880385a17fab8361580dbe7",
     "stack":"2bf9c87b2d03bfec3ed22272122c522ce3534815c97b5a3d9df85d19591197c7",
     "timing":"fc4fa36177fae2d0cd9e71101c391644680af5c52db0a51ffcc8297f2ee4aef8",
 }
-ARCHIVE_NAMES={"timing":"exact-dcae4b1/timing.json.gz",
+ARCHIVE_NAMES={"profile":"post-pr62/profile-acadea9.json.gz",
+               "timing":"exact-dcae4b1/timing.json.gz",
                "screen":"post-pr62/screen-f367083.json.gz",
                "blocks":"post-pr62/blocks-af2b7e2.json.gz",
                "stack":"post-pr62/stack-f5421b1.json.gz"}
@@ -97,8 +100,18 @@ def load_status(root):
     st=verify_stack(json.loads(raw["stack"]),raw["timing"],raw["screen"])
     subprocess.run(["git","diff","--quiet",screen["revision"],"HEAD","--",
                     "src","grammar","Cargo.toml","Cargo.lock","build.rs"],cwd=ROOT,check=True)
-    return registry_status(s,b,st,screen["revision"],
+    profile=json.loads(raw["profile"])
+    result=verify_profile(profile,raw["timing"])
+    subprocess.run(["git","diff","--quiet",profile["revision"],"HEAD","--",
+                    "src","grammar","Cargo.toml","Cargo.lock","build.rs"],cwd=ROOT,check=True)
+    out=registry_status(s,b,st,screen["revision"],
                            evidence)
+    out["post_pr62_rule_profile"]={k:result[k] for k in
+        ("inventory_count","observed_count","unknown_observed_ids","zero_hit_candidates",
+         "queries","hits","stores")}
+    out["post_pr62_rule_profile"]["revision"]=profile["revision"]
+    out["post_pr62_rule_profile"]["independently_accepted"]=False
+    return out
 
 
 def main():
