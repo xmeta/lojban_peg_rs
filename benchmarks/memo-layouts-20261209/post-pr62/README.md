@@ -848,3 +848,33 @@ Raw SHA-256: `e119e41ecab5bbe9143f7d233991274bf405a406d2ad1ca3818036ddfc503218`.
 p=benchmarks/memo-layouts-20261209
 python3 scripts/bench_recognition_timing.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-timing-1fa1306.json.gz"
 ```
+
+## Concrete recognition v3 guarded Native stack
+
+Exact measurement revision `76afad8e393855f8fb6daa24fd88351f182a920d`.
+Matched parse-only and AST-only runners derived from the existing Linux x86_64
+SysV alternate-stack harness. Baseline/full each 28 parse + 28 AST rows;
+recognition 28 parse rows. Parser object and constructor outside measured
+stack; two fresh broad 4 MiB painted probes per row, then successful
+page-rounded guarded capacity (doubling on a recorded SIGSEGV, if any).
+Paint detects changed bytes only, not read extent or exact minimum SP.
+Ten known 8200-byte positive calibrations and ten expected undersized
+SIGSEGV controls passed. All 140 rows, 420 successful parser calls,
+zero guard-trial failures and semantic mismatches. Nine replay tests passed.
+
+| Configuration | Mode | Maximum observed write lower bound B | Maximum successful capacity B |
+|---|---|---:|---:|
+| baseline | parse / AST | 25352 | 28672 |
+| separate_full | parse / AST | 25352 | 28672 |
+| recognition | parse | 16096 | 16384 |
+
+Worst write row nested/rule 0 throughout. Recognition reduces observed
+write lower bound by 36.51% and tested maximum successful capacity by
+42.86% on these rows. Not an exact high-water measurement, proof of
+minimum required stack, constructor stack or universal recursion bound.
+No formal admission. Raw SHA-256: `b7c09b98a18703ef031cd323261b306018e11de2b0d75c7ccb45e0b7bb586736`. Gzip SHA-256: `36b424d1671114b260cd508601c446299c4cca40fcb2a4655ddadca761c02f2a`.
+
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/bench_recognition_stack.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-stack-76afad8.json.gz"
+```
