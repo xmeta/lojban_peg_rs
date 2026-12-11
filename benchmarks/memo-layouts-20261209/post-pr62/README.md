@@ -74,3 +74,22 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_all_native_stack
 gzip -n -9 -c /tmp/all-native-stack.json > /tmp/all-native-stack.json.gz
 python3 scripts/replay_all_native_stack.py /tmp/all-native-stack.json.gz "$p/exact-dcae4b1/timing.json.gz" "$p/post-pr62/screen-f367083.json.gz"
 ```
+
+## Completed paired-block timing experiment
+
+Measured revision: `af2b7e21911a5c2e1a1e9a350ddae17854420447`. UTC 2026-12-11T07:23:13.372360+00:00 to 2026-12-11T07:34:46.669941+00:00. Source-equivalent to the screen; all original Wasm hashes matched. 28 blocks, 2,352 comparisons, 153,664 batch observations and 1,404,928 individual-call observations. Zero-duration observations: 0. The complete replay matched the stored summary.
+
+Each entry is [conditional lower, point, conditional upper], candidate / Default, equal-case geometric mean of paired per-case median ratios. These are not independent-host observations. The order-statistic intervals have conditional 95% family-wise coverage if the i.i.d. block assumption holds. The assumption is not established.
+
+| Layout | Native parse | Native AST | Wasm parse | Wasm AST |
+|---|---|---|---|---|
+| soa | 0.794300 / 0.979935 / 1.217589 | 0.801138 / 0.983159 / 1.201630 | 0.735129 / 1.011614 / 1.308456 | 0.776714 / 1.000738 / 1.279170 |
+| packed | 0.811555 / 0.987749 / 1.193487 | 0.829945 / 0.991966 / 1.208311 | 0.719897 / 0.985132 / 1.276650 | 0.742032 / 0.983502 / 1.271148 |
+| tag | 0.875441 / 1.064312 / 1.279634 | 0.880382 / 1.070017 / 1.297544 | 0.805126 / 1.080271 / 1.395633 | 0.820564 / 1.080471 / 1.343990 |
+| tag2 | 0.880908 / 1.074872 / 1.293903 | 0.879025 / 1.064982 / 1.280161 | 0.786861 / 1.049614 / 1.306311 | 0.795594 / 1.046896 / 1.279474 |
+| half | 0.831677 / 1.002036 / 1.256160 | 0.833916 / 0.999455 / 1.221071 | 0.716754 / 0.970492 / 1.248149 | 0.747404 / 0.964596 / 1.222796 |
+| half_selective | 0.807114 / 0.980816 / 1.227632 | 0.815394 / 0.987674 / 1.218843 | 0.718523 / 0.977537 / 1.249934 | 0.720266 / 0.968300 / 1.224550 |
+
+Half+selective improves all four aggregate point estimates versus Default, but every aggregate interval crosses 1.0. Its worst per-case point ratios are 1.048503 / 1.068732 / 1.081629 / 1.056105 respectively; all four upper bounds exceed the proposed 1.05 guard. Neither a guaranteed speedup nor a confirmed guard violation follows. Individual p50/p95/p99 and all 21 pairwise comparisons remain in the raw report; tail ratios are descriptive, not confidence bounds.
+
+Raw SHA-256: `df1df72a6760d7c0f598de2cef180a7ddd47a73ec93b01e98b61e5faac9c468a`. Compressed SHA-256: `881b395eba2187f10724589ae79c29bb03dbdd4fb4242fec2f9b95cc9a71f735`. Formal admission HOLD; no default change.
