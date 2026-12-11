@@ -455,3 +455,50 @@ Raw SHA-256: `eb904e87007247f66e4bbbd9deceb5ff638255908665cc33605eb103df3f7288`.
 p=benchmarks/memo-layouts-20261209
 python3 scripts/trace_memo_collisions.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/trace-fe17362.json.gz"
 ```
+
+## Framed dynamic collision trace v2 and hosted manifest verification
+
+The independent review of 5648934 identified a P2 completeness gap: the
+legacy v1 replay can accept a newly generated empty trace or undetected
+terminal-store truncation if the summary is recomputed. The fixed v1
+archive is unchanged and remains digest-bound historical evidence; it is
+not a general-purpose completeness validator.
+
+V2 separately instruments the packed lookup bodies and actual store
+path with query/hit/store counters, and the logging wrappers with an
+event sequence. ROW/END frames bind each row to its input identity and
+terminal counters; stdout repeats the row ID and counters along with
+semantics. The verifier checks exact sequence, count, identity, replayed
+lookup results and returned values. All-empty corpus, missing tail/middle,
+duplicate/reordered sequence, wrong row, missing frame and counter
+mismatch are negative controls. Legitimate zero-event rows remain
+allowed with explicit terminal records. These redundancy checks do
+not attest against a producer that consistently forges every field;
+v2 remains instrumented finite-corpus evidence, not independent
+execution or admission.
+
+Exact measurement revision `2fd2fdf24c497dc85947e6ca56816af9f2ccca10`.
+All 168 rows, 455,465 events, 229,979 queries, 4,493 hits and
+225,486 stores match the redundant method counters and replay; 24 rows
+have explicit zero-event frames. Local comparison to the preserved v1
+archive found every event, final semantic summary and aggregate identical.
+The all-empty mutation of the actual v2 report with terminal counts
+preserved was rejected. Eleven framing tests and three manifest tests
+passed. Raw SHA-256 `3917b91ddefa629213716ddcb77ecdf844c00c9d353ed80ad55862ac6de4f42a`, gzip SHA-256 `a70b7844bc1a4520efada559eee802322a912c72f400917bf4c1c2e328ba152b`.
+
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/trace_memo_collisions_v2.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/trace-v2-2fd2fdf.json.gz"
+python3 scripts/verify_hosted_memo_manifest.py "$p/post-pr62/hosted-f52787a"
+```
+
+The P3 manifest issue is addressed by checking the fixed run/revision,
+artifact IDs, event/conclusion, member names, all ZIP/raw/gzip digests,
+ZIP member bytes and embedded report revisions against the preserved
+manifest and exact expected values. CI verifies the manifest as well as
+the previous digest and replay checks. The original manifest and
+archive bytes were not changed.
+
+Implementation-side validation complete; independent re-review and
+exact new HEAD CI are still required. No production code/default change
+and no formal admission.
