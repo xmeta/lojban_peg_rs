@@ -1,0 +1,63 @@
+name: Memo experiment evidence
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  rule-inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve full inventory on measured revision and reject unknown IDs
+        run: |
+          echo "4613535ff2e1565d7cd3d2c496beb65db05171f26d857d2dc3bc8752d8667039  benchmarks/memo-layouts-20261209/profile-1d09c4b/raw.json.gz" | sha256sum -c -
+          python3 scripts/audit_memo_rule_inventory.py benchmarks/memo-layouts-20261209/profile-1d09c4b/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report "$RUNNER_TEMP/rule-inventory.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: memo-rule-inventory
+          path: ${{ runner.temp }}/rule-inventory.json
+          if-no-files-found: warn
+  layout-limits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Compare all seven layouts, limits and real-input class transitions
+        run: python3 scripts/audit_memo_layout_limits.py --report "$RUNNER_TEMP/layout-limits.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: memo-layout-limits
+          path: ${{ runner.temp }}/layout-limits.json
+          if-no-files-found: warn
+  half-wasm-screen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_NET_OFFLINE: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - name: Same-revision Wasm opcode and memory screening (Native not measured)
+        run: |
+          env -u RUSTUP_TOOLCHAIN -u TMPDIR python3 scripts/bench_half_wasm_ci.py --timing benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report "$RUNNER_TEMP/half-wasm-screen.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: half-wasm-screen
+          path: ${{ runner.temp }}/half-wasm-screen.json
+          if-no-files-found: warn
