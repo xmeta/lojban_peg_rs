@@ -1,0 +1,116 @@
+//! Native recognition-only experiment. No production release integration.
+#![forbid(unsafe_code)]
+#[allow(dead_code)]
+#[path = "../../scripts/recognition_codegen.rs"]
+mod generator;
+
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+};
+
+fn exactly_once<'a>(text: &'a str, marker: &str) -> Result<usize, String> {
+    if text.matches(marker).count() != 1 {
+        return Err(format!("expected exactly one anchor: {marker:?}"));
+    }
+    text.find(marker).ok_or_else(|| "anchor missing".to_owned())
+}
+
+fn read(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    println!("cargo:rerun-if-changed={}", path.display());
+    Ok(fs::read_to_string(path)?)
+}
+
+fn module(name: &str, path: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    let path = path.to_str().ok_or("non-UTF-8 source path")?;
+    Ok(format!("#[path = {path:?}]\nmod {name};\n"))
+}
+
+fn generate() -> Result<(), Box<dyn std::error::Error>> {
+    let target = env::var("CARGO_CFG_TARGET_ARCH")?;
+    if target == "wasm32" || target == "wasm64" {
+        return Err("this recognition experiment is native-only".into());
+    }
+    let six = env::var_os("CARGO_FEATURE_MEMO_6K").is_some();
+    let three = env::var_os("CARGO_FEATURE_MEMO_3K").is_some();
+    if six && three {
+        return Err("memo-6k and memo-3k are mutually exclusive".into());
+    }
+    if env::var_os("CARGO_FEATURE_COMPACT_MEMO_HALF").is_none()
+        || env::var_os("CARGO_FEATURE_SELECTIVE_MEMO_RAFSI").is_none()
+    {
+        return Err("the recognition experiment requires its default features".into());
+    }
+    let slots = if three {
+        256
+    } else if six {
+        512
+    } else {
+        1024
+    };
+    let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").ok_or("missing manifest dir")?)
+        .join("../../src")
+        .canonicalize()?;
+    let out = PathBuf::from(env::var_os("OUT_DIR").ok_or("missing OUT_DIR")?);
+    let recognition = out.join("recognition");
+    fs::create_dir_all(&recognition)?;
+    println!("cargo:rerun-if-changed=../../scripts/recognition_codegen.rs");
+    let lib = read(&root.join("lib.rs"))?;
+    // Share canonical common definitions, but do not compile the full parser.
+    let a = exactly_once(&lib, "pub use crate::ast_names::")?;
+    let b = exactly_once(
+        &lib,
+        "/// 固定容量メモ化キャッシュと AST バッファを備えたロジバン PEG パーサー。",
+    )?;
+    if a >= b {
+        return Err("invalid common definitions boundary".into());
+    }
+    let common = &lib[a..b];
+    let unused = "use crate::tables::{at, cf, F_H, F_SPACE, F_VOWEL};\n";
+    exactly_once(common, unused)?;
+    let mut body = String::new();
+    for name in ["ast_names", "tables", "vy_cache"] {
+        body.push_str(&module(name, &root.join(format!("{name}.rs")))?);
+    }
+    for name in [
+        "phonology_generated.rs",
+        "selmao_generated.rs",
+        "first_generated.rs",
+    ] {
+        println!("cargo:rerun-if-changed={}", root.join(name).display());
+    }
+    body.push_str(&common.replacen(unused, "", 1));
+    body.push_str(&module("recognition", &recognition.join("mod.rs"))?);
+    body.push_str("pub use recognition::RecognitionParser;\n");
+    let mut core = generator::core(&lib)?;
+    let start = exactly_once(&core, "const MEMO_SLOTS: usize = if cfg!(all(")?;
+    let tail = "    } else {\n        2048\n    };";
+    let tail_start = exactly_once(&core, tail)?;
+    if start >= tail_start {
+        return Err("invalid memo slots boundary".into());
+    }
+    core.replace_range(
+        start..tail_start + tail.len(),
+        &format!("const MEMO_SLOTS: usize = {slots};"),
+    );
+    fs::write(recognition.join("mod.rs"), core)?;
+    for name in ["grammar", "phonology"] {
+        fs::write(
+            recognition.join(format!("{name}.rs")),
+            generator::child(&read(&root.join(format!("{name}.rs")))?)?,
+        )?;
+    }
+    fs::write(out.join("lib_body.rs"), body)?;
+    fs::write(
+        out.join("cli.rs"),
+        generator::cli(&read(&root.join("main.rs"))?)?,
+    )?;
+    Ok(())
+}
+
+fn main() {
+    if let Err(e) = generate() {
+        eprintln!("recognition build generation failed: {e}");
+        std::process::exit(1);
+    }
+}

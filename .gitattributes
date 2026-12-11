@@ -4,3 +4,4 @@ src/*.rs text eol=lf
 scripts/*.rs text eol=lf
 Cargo.toml text eol=lf
 Cargo.lock text eol=lf
+experiments/recognition-cli/** text eol=lf

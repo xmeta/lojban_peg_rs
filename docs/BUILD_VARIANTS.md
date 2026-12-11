@@ -131,3 +131,36 @@ The [fixed evidence record](../benchmarks/memo-layouts-20261209/post-pr62/rust-r
 binds both revisions, generator and artifact digests, and the staged source
 hashes. This is a local reproducibility result, not independent review or
 evidence of a new Pareto member.
+
+### Direct Cargo native recognition package (HOLD)
+
+The separate experimental, unpublished package at
+`experiments/recognition-cli/Cargo.toml` uses a dependency-free Rust build
+script and the existing generator. It generates only the recognition core,
+plus shared canonical grammar, tables and phonology; it does not compile the
+full AST parser into the recognition library. Its only Cargo dev dependency
+is the local full parser for differential tests. The root manifest, default
+CLI and Wasm implementation are unchanged.
+
+Build each candidate from the repository root into a separate target directory:
+
+```sh
+cargo build --manifest-path experiments/recognition-cli/Cargo.toml --release --locked --offline --target-dir target/recognition-12k
+cargo build --manifest-path experiments/recognition-cli/Cargo.toml --release --locked --offline --target-dir target/recognition-6k --features memo-6k
+cargo build --manifest-path experiments/recognition-cli/Cargo.toml --release --locked --offline --target-dir target/recognition-3k --features memo-3k
+```
+
+Each directory contains its own release/lojban-parse-recognition (with
+.exe on Windows). The cache geometries are 1024, 512 and 256 packed
+12-byte entries, respectively; AST storage remains zero. The two tiny
+features are mutually exclusive, and disabling the default features is
+rejected. The CI builds, tests and smoke-compares all three configurations
+on each native target; the CI is nonpublishing. The separate package is
+experimental and is not the official default or a formal Pareto member.
+
+The native Linux x86_64 screen `scripts/bench_direct_recognition.py`
+uses the fixed historical v3 recognition reference (28 parse rows, 1203
+limit rows with fresh/reused calls), matched instruction-counter harness,
+calibration and exact Git-archive builds. It compares instruction counts
+and object/executable bytes; it cannot prove latency, total RSS, stack,
+or statistical dominance. Formal admission remains HOLD.

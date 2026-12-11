@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Native instruction/geometry screen for the direct Cargo recognition package.
+
+Finite corpus; no automatic admission, timing/RSS confidence, or independent review.
+"""
+import argparse
+import gzip
+import hashlib
+import json
+import math
+import os
+import re
+from pathlib import Path
+import statistics
+import subprocess
+import tempfile
+
+from audit_memo_layout_limits import corpus
+from bench_parser import ROOT, command, summarize
+from bench_recognition_core_v3 import harnesses, spec_rows
+from bench_smaller_memo import counter
+from build_experimental_variants import smoke
+from memo_measurement_provenance import capture, require_same, timestamp, validate_provenance
+from summarize_memo_frontier import check_semantic
+
+REF = "benchmarks/memo-layouts-20261209/post-pr62/recognition-v3-d753399.json.gz"
+REF_SHA = "31ad55f8659e8535edb9b3add3287dde839554d403d1a7528c706f808b3278ed"
+PKG = "experiments/recognition-cli"
+DRIVERS = (
+    "scripts/bench_direct_recognition.py", "scripts/recognition_codegen.rs",
+    "scripts/parser_bench/native_all_memo.rs", "scripts/bench_recognition_core.py",
+    "scripts/bench_recognition_core_v2.py", "scripts/bench_recognition_core_v3.py",
+    "scripts/audit_memo_layout_limits.py", "scripts/bench_parser.py",
+    "scripts/bench_smaller_memo.py", "scripts/bench_memo_blocks.py",
+    "scripts/memo_measurement_provenance.py", "scripts/summarize_memo_frontier.py",
+    "scripts/build_experimental_variants.py", "scripts/bench_memo_frontier.py",
+    "scripts/pareto_median_bounds.py", "scripts/pareto_admission.py",
+    "scripts/wasm_resource_probe.py", "scripts/wasm_stack_access_probe.py",
+)
+TARGET = "x86_64-unknown-linux-gnu"
+CONFIGS = {"recognition-12k": ("", 12288), "recognition-6k": ("memo-6k", 6144),
+           "recognition-3k": ("memo-3k", 3072)}
+BUILD = ["cargo", "+stable", "build", "--release", "--locked", "--offline",
+         "--target", TARGET, "--target-dir", "target",
+         "--bin", "lojban-parse-recognition", "--example", "native_probe", "--example", "limits_probe"]
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def blob(revision, path):
+    return subprocess.check_output(["git", "show", revision + ":" + path], cwd=ROOT)
+
+
+def inventory(revision):
+    paths = command("git", "ls-tree", "-r", "--name-only", revision, "--", "src",
+                    "Cargo.toml", "Cargo.lock", ".gitattributes", PKG).splitlines()
+    return {p: sha(blob(revision, p)) for p in sorted(set(paths) | set(DRIVERS))}
+
+
+def references():
+    raw = (ROOT / REF).read_bytes()
+    if sha(raw) != REF_SHA:
+        raise ValueError("historical reference hash mismatch")
+    ref = json.loads(gzip.decompress(raw))
+    if ref["complete"] is not True or ref["limit_rows"] != spec_rows():
+        raise ValueError("historical limits reference mismatch")
+    rows = [(i, r) for i, r in enumerate(ref["rows"]) if r["mode"] == "parse"]
+    limits = [(i, r) for i, r in enumerate(corpus()) if r[2] == "parse"]
+    if len(rows) != 28 or len(limits) != 1203:
+        raise ValueError("reference coverage mismatch")
+    return ref, rows, limits
+
+
+def recipe(name):
+    feature, _ = CONFIGS[name]
+    return BUILD + (["--features", feature] if feature else [])
+
+
+def aggregate(report, ref, rows, limits):
+    if report["complete"] is not True or set(report["configs"]) != set(CONFIGS):
+        raise ValueError("incomplete direct recognition screen")
+    out = {}
+    counts = {}
+    expected_limits = ref["configs"]["recognition"]["limits"]
+    for name, (feature, capacity) in CONFIGS.items():
+        item = report["configs"][name]
+        if item["build"] != recipe(name) or item["memo_bytes"] != capacity:
+            raise ValueError("wrong build configuration")
+        if len(item["rows"]) != len(rows) or len(item["limits"]) != len(limits):
+            raise ValueError("coverage mismatch")
+        cal = [counter(v) for v in item["calibration"]]
+        if len(cal) != 2 or not 5 * cal[0] < cal[1] < 20 * cal[0]:
+            raise ValueError("invalid calibration")
+        sizes = set()
+        counts[name] = []
+        for got, (i, expected) in zip(item["rows"], rows, strict=True):
+            if got["index"] != i or got["batch"] != expected["batches"]["native"]:
+                raise ValueError("wrong row or batch")
+            if got["memo_bytes"] != capacity or len(got["counts"]) != 3:
+                raise ValueError("wrong capacity or samples")
+            check_semantic(got["semantic"], expected["semantic"], len(bytes.fromhex(expected["input_hex"])))
+            sizes.add(got["parser_bytes"])
+            counts[name].append(statistics.median(counter(v) for v in got["counts"]))
+        if len(sizes) != 1 or item["limits"] != expected_limits:
+            raise ValueError("geometry or fresh/reused limits mismatch")
+        size = sizes.pop()
+        if type(size) is not int or size < capacity:
+            raise ValueError("invalid parser geometry")
+        if type(item["binary_bytes"]) is not int or item["binary_bytes"] <= 0:
+            raise ValueError("invalid binary size")
+        expected_smoke = {
+            "valid": {"exit": 0, "stdout": "VALID (5/5)\n", "stderr": ""},
+            "invalid": {"exit": 1, "stdout": "INVALID (max_pos=0/3)\n", "stderr": ""},
+            "stdin": {"exit": 0, "stdout": "OK\nFAIL\n", "stderr": ""},
+            "ast": {"exit": 2, "stdout": "", "stderr": "AST unsupported by recognition-only build\n"},
+        }
+        if item["smoke"] != expected_smoke:
+            raise ValueError("CLI smoke mismatch")
+        if len(item["probe_sha256"]) != 2 or any(
+                not isinstance(h, str) or not re.fullmatch(r"[0-9a-f]{64}", h)
+                for h in [item["binary_sha256"], *item["probe_sha256"]]):
+            raise ValueError("wrong binary/probe hash")
+        out[name] = {"memo_bytes": capacity, "parser_bytes": size,
+                     "binary_bytes": item["binary_bytes"], "rows": len(rows),
+                     "limit_calls": 2 * len(limits)}
+    for name in CONFIGS:
+        ratios = [a / b for a, b in zip(counts[name], counts["recognition-12k"], strict=True)]
+        out[name]["instructions_geomean_ratio"] = math.exp(statistics.mean(map(math.log, ratios)))
+        out[name]["instructions_worst_ratio"] = max(ratios)
+        out[name]["instructions_best_ratio"] = min(ratios)
+    return {"configs": out, "formal_admission": "HOLD",
+            "limitations": ["finite fixed corpus", "native Linux/x86_64 only",
+                            "retired instructions, not latency",
+                            "object bytes, not process/stack/retained pool peak",
+                            "no independent review or product release"]}
+
+
+def verify(report):
+    if report["schema"] != 1 or report["reference_sha256"] != REF_SHA or report["target"] != TARGET:
+        raise ValueError("wrong report identity")
+    if report["source_sha256"] != inventory(report["revision"]):
+        raise ValueError("wrong source inventory")
+    validate_provenance(report["provenance"])
+    perf, lim = harnesses(blob(report["revision"], "scripts/parser_bench/native_all_memo.rs"), "recognition")
+    if report["harness_sha256"] != [sha(perf), sha(lim)]:
+        raise ValueError("wrong harness identity")
+    ref, rows, limits = references()
+    expected = aggregate(report, ref, rows, limits)
+    if expected != report["summary"]:
+        raise ValueError("summary mismatch")
+    return expected
+
+
+def run(args):
+    rev = command("git", "rev-parse", "HEAD")
+    if command("git", "status", "--porcelain"):
+        raise ValueError("measurement requires clean checkout")
+    if args.report.exists():
+        raise ValueError("report already exists")
+    prov = capture(rev, args.cpu)
+    ref, rows, limits = references()
+    data = {"schema": 1, "revision": rev, "target": TARGET, "reference_sha256": REF_SHA,
+            "source_sha256": inventory(rev), "provenance": prov, "started_at": timestamp(),
+            "configs": {}, "complete": False}
+    if any(sha((ROOT / p).read_bytes()) != h for p, h in data["source_sha256"].items()):
+        raise ValueError("dirty source bytes")
+    perf, lim = harnesses(blob(rev, "scripts/parser_bench/native_all_memo.rs"), "recognition")
+    data["harness_sha256"] = [sha(perf), sha(lim)]
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, (_, capacity) in CONFIGS.items():
+            stage = Path(tmp, name)
+            stage.mkdir()
+            archive = stage / "source.tar"
+            subprocess.run(["git", "archive", "-o", archive, rev], cwd=ROOT, check=True)
+            subprocess.run(["tar", "-xf", archive], cwd=stage, check=True)
+            folder = stage / PKG
+            (folder / "examples").mkdir()
+            (folder / "examples/native_probe.rs").write_bytes(perf)
+            (folder / "examples/limits_probe.rs").write_bytes(lim)
+            subprocess.run(recipe(name), cwd=folder, check=True)
+            base = folder / "target" / TARGET / "release"
+            cli = base / "lojban-parse-recognition"
+            exe = base / "examples/native_probe"
+            limits_exe = base / "examples/limits_probe"
+            item = {"build": recipe(name), "memo_bytes": capacity,
+                    "binary_bytes": cli.stat().st_size, "binary_sha256": sha(cli.read_bytes()),
+                    "probe_sha256": [sha(exe.read_bytes()), sha(limits_exe.read_bytes())],
+                    "smoke": smoke(cli, True), "rows": [], "limits": []}
+            affinity = os.sched_getaffinity(0)
+            try:
+                os.sched_setaffinity(0, {args.cpu})
+                item["calibration"] = json.loads(subprocess.check_output([exe, "calibrate"], timeout=30))["calibration"]
+                for i, row in rows:
+                    raw = bytes.fromhex(row["input_hex"])
+                    batch = row["batches"]["native"]
+                    v = json.loads(subprocess.check_output(
+                        [exe, "parse", str(batch), "3", str(row["rule"])], input=raw, timeout=60))
+                    counters = v.pop("counts")
+                    geo = {k: v.pop(k) for k in ("memo_bytes", "parser_bytes")}
+                    item["rows"].append({"index": i, "batch": batch, "counts": counters,
+                                         "semantic": summarize(v, len(raw)), **geo})
+                payload = "".join(f"{rule}\t{mode}\t{limit}\t{raw.hex()}\n"
+                                  for _, (_, rule, mode, limit, raw) in limits).encode()
+                result = subprocess.check_output([limits_exe], input=payload, timeout=240).splitlines()
+                if len(result) != 2 * len(limits):
+                    raise ValueError("wrong limit output count")
+                for j, (i, (_, _, _, _, raw)) in enumerate(limits):
+                    pair = []
+                    for line in result[2*j:2*j+2]:
+                        v = json.loads(line)
+                        if v.pop("memo_bytes") != capacity:
+                            raise ValueError("limit capacity mismatch")
+                        pair.append(summarize(v, len(raw)))
+                    item["limits"].append({"index": i, "results": pair})
+            finally:
+                os.sched_setaffinity(0, affinity)
+            data["configs"][name] = item
+            print("Measured", name, "CLI bytes", item["binary_bytes"], "rows", len(item["rows"]),
+                  "limit calls", 2 * len(item["limits"]), flush=True)
+    require_same(prov, capture(rev, args.cpu, nonce=prov["nonce"]))
+    data["complete"] = True
+    data["finished_at"] = timestamp()
+    data["summary"] = aggregate(data, ref, rows, limits)
+    verify(data)
+    with args.report.open("xb") as f:
+        f.write(gzip.compress((json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n").encode(), mtime=0))
+    print(json.dumps(data["summary"], indent=2), flush=True)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--report", type=Path, required=True)
+    p.add_argument("--cpu", type=int, default=2)
+    p.add_argument("--replay", action="store_true")
+    a = p.parse_args()
+    if a.replay:
+        print(json.dumps(verify(json.loads(gzip.decompress(a.report.read_bytes()))), indent=2))
+    else:
+        run(a)
+
+
+if __name__ == "__main__":
+    main()

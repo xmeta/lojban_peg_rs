@@ -38,7 +38,7 @@ const N: usize = 0;
 
 "#;
 
-fn core(source: &str) -> Result<String> {
+pub(crate) fn core(source: &str) -> Result<String> {
     let anchor = "#[repr(C)]\npub struct LojbanParser {";
     if source.matches(anchor).count() != 1 {
         return Err("unexpected parser boundary".into());
@@ -138,7 +138,7 @@ fn core(source: &str) -> Result<String> {
     Ok(format!("{PREFIX}{text}"))
 }
 
-fn child(source: &str) -> Result<String> {
+pub(crate) fn child(source: &str) -> Result<String> {
     let mut text = source.to_owned();
     once(
         &mut text,
@@ -165,7 +165,7 @@ fn cut(text: &mut String, from: &str, to: &str, replacement: &str) -> Result<()>
     Ok(())
 }
 
-fn cli(source: &str) -> Result<String> {
+pub(crate) fn cli(source: &str) -> Result<String> {
     let mut text = source.to_owned();
     once(
         &mut text,
