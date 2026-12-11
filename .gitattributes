@@ -2,3 +2,5 @@ benchmarks/external-results/** text eol=lf
 scripts/*.py text eol=lf
 src/*.rs text eol=lf
 scripts/*.rs text eol=lf
+Cargo.toml text eol=lf
+Cargo.lock text eol=lf
