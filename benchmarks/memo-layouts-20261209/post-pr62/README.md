@@ -569,3 +569,44 @@ Raw SHA-256: `cc5bd6577e7abe08c75747c0e2739b3faa3a6c9445ddb1984eb1555ff23d3880`.
 p=benchmarks/memo-layouts-20261209
 python3 scripts/bench_ast_memo_store.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/ast-store-68beff1.json.gz"
 ```
+
+## Isolated Native recognition-only core feasibility experiment
+
+Exact preregistered revision `cacda2d266e752360aadb3cec323cac870c3d920`.
+The three compared configurations all use 12 KiB Half+Selective memo
+storage. Baseline is unmodified. Generic full and recognition use the
+same temporary git archive transformation of lib.rs, grammar.rs and
+phonology.rs: ParserCore<const N: usize> stores [u32; N], with the full
+AST-capacity LojbanParser alias and zero-capacity RecognitionParser
+alias. The AST parse entry point is specialized to the full-capacity
+type, recognition has no such method. Zero capacity disables AST helper
+recording/checkpoint restoration; the existing full-capacity bounds,
+byte/event representation, max position and limit contracts are kept
+for full mode. No allocator, dependency, native unsafe or production
+source change. Public generic-core exposure is exploratory, not an
+accepted API; a production implementation may use sealed/private
+internals and public wrappers.
+
+Native fixed screen: baseline/full generic 56 case/mode rows each;
+recognition 28 parse-only rows; three calibrated instruction counter
+samples per row plus descriptive process RSS. The existing 2,406-row
+limit corpus (nine recursion limits, seven starts, input-length classes
+and fresh/reused instances) is applied to each full type; recognition
+executes the 1,203 parse-only rows. Compare all semantics and diagnostics
+to the contemporaneous unmodified control; require the full object size
+to match and recognition to remove exactly 131,072 B. Nine regression
+tests use preserved reference fixtures, including negative geometry,
+missing row, semantic and counter controls.
+
+The recognition harness omits the AST call branch; measured instruction
+differences include that harness change. No elapsed-time, repeated RSS,
+pool, guarded stack or Wasm execution/ABI claims. In particular no
+Wasm recognition-only ABI is proposed; the original production Wasm
+source remains unchanged. These are separate discovery configurations
+outside the seven-layout memo registry. No adoption or default change.
+
+```sh
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_recognition_core.py --revision HEAD --timing benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report /tmp/recognition-core.json
+```
+
+Execute at the exact preregistered revision.
