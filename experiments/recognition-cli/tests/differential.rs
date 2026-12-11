@@ -19,7 +19,13 @@ fn check(p: &mut RecognitionParser, r: &mut reference::LojbanParser, data: &[u8]
 
 #[test]
 fn geometry_and_reused_differential() {
-    let slots = if cfg!(feature = "memo-3k") {
+    let slots = if cfg!(feature = "memo-zero") {
+        0
+    } else if cfg!(feature = "memo-768") {
+        64
+    } else if cfg!(feature = "memo-1536") {
+        128
+    } else if cfg!(feature = "memo-3k") {
         256
     } else if cfg!(feature = "memo-6k") {
         512

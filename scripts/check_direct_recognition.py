@@ -11,7 +11,8 @@ from build_experimental_variants import ROOT, command, host_target, smoke
 from verify_experimental_variants import verify_files
 
 PACKAGE = ROOT / "experiments/recognition-cli/Cargo.toml"
-PROFILES = (("12k", []), ("6k", ["--features", "memo-6k"]), ("3k", ["--features", "memo-3k"]))
+PROFILES = (("12k", []), ("6k", ["--features", "memo-6k"]), ("3k", ["--features", "memo-3k"]),
+            ("1536", ["--features", "memo-1536"]), ("768", ["--features", "memo-768"]))
 
 
 def main():
@@ -45,7 +46,8 @@ def main():
                 raise ValueError("CLI smoke differs: " + name)
             print("Direct Cargo profile", name, "CLI bytes", exe.stat().st_size, "HOLD", flush=True)
         for features, diagnostic in [
-            (["--features", "memo-6k,memo-3k"], "memo-6k and memo-3k are mutually exclusive"),
+            (["--features", "memo-6k,memo-3k"], "recognition memo capacity features are mutually exclusive"),
+            (["--features", "memo-768,memo-zero"], "recognition memo capacity features are mutually exclusive"),
             (["--no-default-features"], "the recognition experiment requires its default features"),
         ]:
             bad = subprocess.run(recipe("check", folder / "negative") + features,

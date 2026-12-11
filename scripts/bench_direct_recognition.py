@@ -40,6 +40,16 @@ DRIVERS = (
 TARGET = "x86_64-unknown-linux-gnu"
 CONFIGS = {"recognition-12k": ("", 12288), "recognition-6k": ("memo-6k", 6144),
            "recognition-3k": ("memo-3k", 3072)}
+SMALL_CONFIGS = {**CONFIGS, "recognition-1536": ("memo-1536", 1536),
+                 "recognition-768": ("memo-768", 768)}
+
+
+def configurations(schema):
+    if type(schema) is not int or schema not in (1, 2):
+        raise ValueError("unknown capacity screen schema")
+    return CONFIGS if schema == 1 else SMALL_CONFIGS
+
+
 BUILD = ["cargo", "+stable", "build", "--release", "--locked", "--offline",
          "--target", TARGET, "--target-dir", "target",
          "--bin", "lojban-parse-recognition", "--example", "native_probe", "--example", "limits_probe"]
@@ -73,20 +83,21 @@ def references():
     return ref, rows, limits
 
 
-def recipe(name):
-    feature, _ = CONFIGS[name]
+def recipe(name, schema=1):
+    feature, _ = configurations(schema)[name]
     return BUILD + (["--features", feature] if feature else [])
 
 
 def aggregate(report, ref, rows, limits):
-    if report["complete"] is not True or set(report["configs"]) != set(CONFIGS):
+    configs = configurations(report["schema"])
+    if report["complete"] is not True or set(report["configs"]) != set(configs):
         raise ValueError("incomplete direct recognition screen")
     out = {}
     counts = {}
     expected_limits = ref["configs"]["recognition"]["limits"]
-    for name, (feature, capacity) in CONFIGS.items():
+    for name, (feature, capacity) in configs.items():
         item = report["configs"][name]
-        if item["build"] != recipe(name) or item["memo_bytes"] != capacity:
+        if item["build"] != recipe(name, report["schema"]) or item["memo_bytes"] != capacity:
             raise ValueError("wrong build configuration")
         if len(item["rows"]) != len(rows) or len(item["limits"]) != len(limits):
             raise ValueError("coverage mismatch")
@@ -127,7 +138,7 @@ def aggregate(report, ref, rows, limits):
                      "limit_calls": 2 * len(limits)}
     if len({v["parser_bytes"] - v["memo_bytes"] for v in out.values()}) != 1:
         raise ValueError("inconsistent non-memo object geometry")
-    for name in CONFIGS:
+    for name in configs:
         ratios = [a / b for a, b in zip(counts[name], counts["recognition-12k"], strict=True)]
         out[name]["instructions_geomean_ratio"] = math.exp(statistics.mean(map(math.log, ratios)))
         out[name]["instructions_worst_ratio"] = max(ratios)
@@ -140,7 +151,8 @@ def aggregate(report, ref, rows, limits):
 
 
 def verify(report):
-    if report["schema"] != 1 or report["reference_sha256"] != REF_SHA or report["target"] != TARGET:
+    configurations(report["schema"])
+    if report["reference_sha256"] != REF_SHA or report["target"] != TARGET:
         raise ValueError("wrong report identity")
     if not re.fullmatch(r"[0-9a-f]{40}", report["revision"]):
         raise ValueError("invalid revision identity")
@@ -170,7 +182,7 @@ def run(args):
         raise ValueError("report already exists")
     prov = capture(rev, args.cpu)
     ref, rows, limits = references()
-    data = {"schema": 1, "revision": rev, "target": TARGET, "reference_sha256": REF_SHA,
+    data = {"schema": args.schema, "revision": rev, "target": TARGET, "reference_sha256": REF_SHA,
             "source_sha256": inventory(rev), "provenance": prov, "started_at": timestamp(),
             "configs": {}, "complete": False}
     if any(sha((ROOT / p).read_bytes()) != h for p, h in data["source_sha256"].items()):
@@ -178,7 +190,7 @@ def run(args):
     perf, lim = harnesses(blob(rev, "scripts/parser_bench/native_all_memo.rs"), "recognition")
     data["harness_sha256"] = [sha(perf), sha(lim)]
     with tempfile.TemporaryDirectory() as tmp:
-        for name, (_, capacity) in CONFIGS.items():
+        for name, (_, capacity) in configurations(args.schema).items():
             stage = Path(tmp, name)
             stage.mkdir()
             archive = stage / "source.tar"
@@ -188,12 +200,12 @@ def run(args):
             (folder / "examples").mkdir()
             (folder / "examples/native_probe.rs").write_bytes(perf)
             (folder / "examples/limits_probe.rs").write_bytes(lim)
-            subprocess.run(recipe(name), cwd=folder, check=True)
+            subprocess.run(recipe(name, args.schema), cwd=folder, check=True)
             base = folder / "target" / TARGET / "release"
             cli = base / "lojban-parse-recognition"
             exe = base / "examples/native_probe"
             limits_exe = base / "examples/limits_probe"
-            item = {"build": recipe(name), "memo_bytes": capacity,
+            item = {"build": recipe(name, args.schema), "memo_bytes": capacity,
                     "binary_bytes": cli.stat().st_size, "binary_sha256": sha(cli.read_bytes()),
                     "probe_sha256": [sha(exe.read_bytes()), sha(limits_exe.read_bytes())],
                     "smoke": smoke(cli, True), "rows": [], "limits": []}
@@ -243,6 +255,7 @@ def main():
     p.add_argument("--report", type=Path, required=True)
     p.add_argument("--cpu", type=int, default=2)
     p.add_argument("--replay", action="store_true")
+    p.add_argument("--schema", type=int, choices=(1, 2), default=1)
     a = p.parse_args()
     if a.replay:
         print(json.dumps(verify(json.loads(gzip.decompress(a.report.read_bytes()))), indent=2))

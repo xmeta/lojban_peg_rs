@@ -31,23 +31,25 @@ fn generate() -> Result<(), Box<dyn std::error::Error>> {
     if target == "wasm32" || target == "wasm64" {
         return Err("this recognition experiment is native-only".into());
     }
-    let six = env::var_os("CARGO_FEATURE_MEMO_6K").is_some();
-    let three = env::var_os("CARGO_FEATURE_MEMO_3K").is_some();
-    if six && three {
-        return Err("memo-6k and memo-3k are mutually exclusive".into());
+    let selected: Vec<_> = [
+        ("CARGO_FEATURE_MEMO_6K", 512),
+        ("CARGO_FEATURE_MEMO_3K", 256),
+        ("CARGO_FEATURE_MEMO_1536", 128),
+        ("CARGO_FEATURE_MEMO_768", 64),
+        ("CARGO_FEATURE_MEMO_ZERO", 0),
+    ]
+    .into_iter()
+    .filter_map(|(feature, slots)| env::var_os(feature).map(|_| slots))
+    .collect();
+    if selected.len() > 1 {
+        return Err("recognition memo capacity features are mutually exclusive".into());
     }
     if env::var_os("CARGO_FEATURE_COMPACT_MEMO_HALF").is_none()
         || env::var_os("CARGO_FEATURE_SELECTIVE_MEMO_RAFSI").is_none()
     {
         return Err("the recognition experiment requires its default features".into());
     }
-    let slots = if three {
-        256
-    } else if six {
-        512
-    } else {
-        1024
-    };
+    let slots = selected.first().copied().unwrap_or(1024);
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").ok_or("missing manifest dir")?)
         .join("../../src")
         .canonicalize()?;
@@ -93,6 +95,28 @@ fn generate() -> Result<(), Box<dyn std::error::Error>> {
         start..tail_start + tail.len(),
         &format!("const MEMO_SLOTS: usize = {slots};"),
     );
+    if slots == 0 {
+        // Zero entries: get/get_mut on an empty slice always miss; the
+        // mask is zero instead of underflowing. Token and vowel-run
+        // caches remain enabled. Do not change the canonical core.
+        for (old, new) in [
+            (
+                "const CACHE_MASK: usize = Self::CACHE_SLOTS - 1;",
+                "const CACHE_MASK: usize = Self::CACHE_SLOTS.saturating_sub(1);",
+            ),
+            (
+                "assert!(RecognitionParser::CACHE_SLOTS.is_power_of_two());",
+                "assert!(RecognitionParser::CACHE_SLOTS == 0);",
+            ),
+            (
+                "assert!(RecognitionParser::CACHE_MASK == RecognitionParser::CACHE_SLOTS - 1);",
+                "assert!(RecognitionParser::CACHE_MASK == 0);",
+            ),
+        ] {
+            exactly_once(&core, old)?;
+            core = core.replacen(old, new, 1);
+        }
+    }
     fs::write(recognition.join("mod.rs"), core)?;
     for name in ["grammar", "phonology"] {
         fs::write(
