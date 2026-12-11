@@ -828,3 +828,23 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_recognition_timi
 ```
 
 Execute at the exact preregistered revision.
+
+## Completed concrete recognition v3 timing screen
+
+Exact measurement revision `1fa13066658fd7d89d4667cd99a6199e609a9efe`, UTC 2026-12-11T14:19:20.414967+00:00 to 2026-12-11T14:21:07.285152+00:00. All 24 blocks, 120 fresh processes, 23,520 batch and 215,040 individual observations completed; all 3,360 case/process final semantics match reference. Zero individual-duration observations: 0. Nine regression controls and fixed replay passed.
+
+| Mode | Pair | Geometric mean [lower, point, upper] | Worst case [lower, point, upper] | Worst point row |
+|---|---|---|---|---|
+| parse | separate_full_vs_baseline | 0.929760709, 0.978498128, 1.022224259 | 0.993138825, 1.098347999, 1.182723876 | word-invalid, rule 2 |
+| parse | recognition_vs_baseline | 0.843199404, 0.888395508, 0.931066788 | 0.944199457, 1.001059481, 1.093255572 | word-valid, rule 5 |
+| parse | recognition_vs_separate_full | 0.866372303, 0.908365196, 0.949270197 | 1.003734798, 1.107874200, 1.168727860 | word-invalid, rule 5 |
+| ast | separate_full_vs_baseline | 0.946280325, 0.991107012, 1.038305343 | 1.088715552, 1.146801264, 1.228726354 | word-invalid, rule 5 |
+
+Values are ratios of paired per-block median batch times, with conditional 95% simultaneous median intervals over the fixed 112 case family. IID blocks are NOT verified, so neither the intervals nor the equal-case aggregate establish formal performance admission. Recognition versus baseline has a geometric mean point ratio of 0.888395508 (11.16% less elapsed time), but worst point 1.001059481 and upper worst 1.093255572. Against the separated full control the mean point is 0.908365196, worst point 1.107874200. The unchanged full implementation still shows timing variation: neither full control comparison establishes nonregression. Individual-call tails include timer/loop costs and are descriptive, including recognition-vs-baseline worst p99 point ratio 2.684355659. The 28 fixed rows are equally weighted, not a measured workload distribution. No owner-approved guard, independent measurement, construction latency, native guarded stack or engine stack guarantee. No production change, adoption or permanent exclusion.
+
+Raw SHA-256: `e119e41ecab5bbe9143f7d233991274bf405a406d2ad1ca3818036ddfc503218`. Gzip SHA-256: `0a7b9d9d664a4d047ff685f1677926e1595366075cf1b71e35847a5e332143f5`. Replay:
+
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/bench_recognition_timing.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-timing-1fa1306.json.gz"
+```

@@ -50,6 +50,8 @@ jobs:
           python3 scripts/test_bench_recognition_core_v3.py
           python3 scripts/test_bench_recognition_resources.py
           python3 scripts/test_bench_recognition_timing.py
+          echo "0a7b9d9d664a4d047ff685f1677926e1595366075cf1b71e35847a5e332143f5  $p/post-pr62/recognition-timing-1fa1306.json.gz" | sha256sum -c -
+          python3 scripts/bench_recognition_timing.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-timing-1fa1306.json.gz"
           echo "47414480f5df1561eb72ddf7f456f5556ef38de05e483798015d0ce973feaef5  $p/post-pr62/recognition-resources-376ce60.json.gz" | sha256sum -c -
           python3 scripts/bench_recognition_resources.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-resources-376ce60.json.gz"
           echo "31ad55f8659e8535edb9b3add3287dde839554d403d1a7528c706f808b3278ed  $p/post-pr62/recognition-v3-d753399.json.gz" | sha256sum -c -
