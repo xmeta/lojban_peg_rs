@@ -693,3 +693,38 @@ p=benchmarks/memo-layouts-20261209
 python3 scripts/bench_recognition_core_v2.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-v2-65e0978.json.gz"
 python3 scripts/check_recognition_core_api.py 65e0978521dbcbbbeb640585d167e0b9c65a2e42
 ```
+
+## Separate concrete Native recognition core v3
+
+Exact measurement revision `d753399b1bcf0fc2dfeb0b18dd4f813b6c74e804`.
+V2 full generic Wasm regressions motivate a different isolated design.
+Append only a Native-gated module declaration/reexport to the original
+lib.rs. Keep all original implementation bytes, grammar.rs, phonology.rs
+and Wasm source unchanged. Derive the additional concrete RecognitionParser
+and its grammar/phonology implementations deterministically from the exact
+source snapshot in temporary git archive copies. No handwritten second
+grammar, arbitrary-capacity generic type, AST parse entrypoint, allocator
+or dependency. This generator is exploratory, not a production build
+system or a claim of maintainable integration. The generated grammar
+still compiles a second implementation when both types are used.
+
+Compare baseline, separate full type and concrete recognition type using
+the same 12 KiB memo layout and matched Native parse-only harness
+(only imported type differs). Run 28 fixed parse rows per configuration,
+three counter samples each, plus 2,406/2,406/1,203 Native limit rows
+respectively, each fresh/reused. Full Wasm comparison uses the same
+56 rows x 3, ABI regression suites, export names/kinds, file/linear
+memory and instrumented stack-region observation. Compare actual Wasm
+binary hashes; do not infer identity solely from source preservation.
+Nine regression controls include source prefix preservation, deterministic
+generation, no generic/AST entry, and missing/invalid measurement controls.
+Selected external Rust API compile checks are repeated for the concrete type.
+No elapsed-time, repeated RSS, Native stack, recognition-only Wasm or
+formal admission. No production/default/registry changes.
+
+```sh
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_recognition_core_v3.py --revision HEAD --timing benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report /tmp/recognition-v3.json
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/check_recognition_core_api_v3.py d753399b1bcf0fc2dfeb0b18dd4f813b6c74e804
+```
+
+Measure at the exact preregistered revision.

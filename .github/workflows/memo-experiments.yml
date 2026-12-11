@@ -47,6 +47,7 @@ jobs:
           python3 scripts/test_bench_ast_memo_store.py
           python3 scripts/test_bench_recognition_core.py
           python3 scripts/test_bench_recognition_core_v2.py
+          python3 scripts/test_bench_recognition_core_v3.py
           echo "589459e25c1f4de8a50c39f304c7dd46e38f320d4ccef939c7268f280dd71f60  $p/post-pr62/recognition-v2-65e0978.json.gz" | sha256sum -c -
           echo "439e7cea4db710dfd034f20196b791666584601fdabdccb7155718b2a750763c  $p/post-pr62/recognition-api-65e0978.json" | sha256sum -c -
           python3 scripts/bench_recognition_core_v2.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-v2-65e0978.json.gz"
