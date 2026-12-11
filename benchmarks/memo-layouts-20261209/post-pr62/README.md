@@ -610,3 +610,24 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_recognition_core
 ```
 
 Execute at the exact preregistered revision.
+
+## Completed Native recognition core screen
+
+Revision `cacda2d266e752360aadb3cec323cac870c3d920`, UTC 2026-12-11T13:16:30.815533+00:00 to 2026-12-11T13:19:29.593979+00:00. All 140 fixed case/mode rows, 420 Native counter samples and 12,030 limit/fresh/reused calls completed, zero semantic differences. Baseline's 4,812 limit outputs independently compared by the implementation-side driver to the preserved hosted f52787a Half+Selective archive and matched.
+
+| Configuration | Parser B | Memo B | Native parse mean / worst | Native AST mean / worst | Limit calls | Observed process peak RSS B |
+|---|---:|---:|---|---|---:|---:|
+| baseline | 144792 | 12288 | baseline | baseline | 4812 | 2666496 |
+| generic_full | 144792 | 12288 | 1.000087678 / 1.001545407 | 1.000087570 / 1.001543916 | 4812 | 2691072 |
+| recognition | 13720 | 12288 | 0.903535705 / 0.968379981 | not supported | 2406 | 2490368 |
+
+Recognition removes exactly 131,072 B (128 KiB) from the same-capacity full parser, reducing its object size by 90.5240%. All 28 Native parse point ratios are below one, geometric mean 0.903535705, worst 0.968379981. The recognition runner omits the AST branch, unlike the full runners; thus the comparison includes a harness specialization and cannot attribute the whole gain to the core. Generic full changes mean counts slightly (+0.0088% parse/AST), maximum +0.155% approximately. RSS maxima are descriptive, not a repeated peak-RSS confidence bound.
+
+The generic build emitted Rust future-incompatible warning const_evaluatable_unchecked on the cache initializer using Self::CACHE_SLOTS. It must be corrected (e.g. use a non-generic constant), then the exact corrected implementation rebuilt and remeasured. No compile-fail API test, Wasm build/ABI test, elapsed time, guarded stack or full public API compatibility claim. The generic core is publicly exposed in this isolated prototype only; production sealing/wrappers remain unresolved. Separate discovery use case, no formal Pareto/admission assertion.
+
+Raw SHA-256: `3a055f6054e29a20dffae85bd5d623e8360a706245dca91961efe6fc5c8f1d5f`. Compressed SHA-256: `d53f9ed76f4ed4731e430959bd450bfdfe7d045f0ecd123800d4751637e595db`. Replay:
+
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/bench_recognition_core.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-cacda2d.json.gz"
+```
