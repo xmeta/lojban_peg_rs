@@ -728,3 +728,23 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/check_recognition_core
 ```
 
 Measure at the exact preregistered revision.
+
+## Completed separate concrete recognition-core v3 screen
+
+Revision `d753399b1bcf0fc2dfeb0b18dd4f813b6c74e804`, UTC 2026-12-11T14:00:06.833899+00:00 to 2026-12-11T14:01:48.052645+00:00. All 84 Native parse rows, 252 counter samples, 12,030 Native limit/reuse calls and 336 Wasm measured calls completed with zero semantic differences. Baseline limit outputs match all 4,812 preserved hosted outputs. Both external API controls passed (positive compilation and expected E0599).
+
+| Native configuration | Parser B | Parse mean / worst | Observed peak process RSS B |
+|---|---:|---|---:|
+| baseline | 144792 | 1 / 1 | 2654208 |
+| separate_full | 144792 | 1.000000028 / 1.000000219 | 2633728 |
+| recognition | 13720 | 0.908304367 / 0.986808578 | 2469888 |
+
+Both full Wasm binaries have SHA-256 `b88c5fda109756f9d3059f508b7e634b39e12b72dda4c7d9dcc6c58484d079ae`, identical 757,713 B, 1,507,328 B linear memory, 15,856 B observed combined stack region, all per-row opcode ratios 1.0 and both ABI suites passing. This is exact identity for this build, not a universal codegen promise. Native full ratios are near one, not a proof of zero regression; recognition has 128 KiB smaller object and 9.17% lower geometric mean instruction count, worst ratio 0.986809. No elapsed-time, RSS bounds, Native guarded stack, engine stack, or recognition-only Wasm evidence. The generated source approach still duplicates compiled implementation when both types are used; binary size impact in that use case and production generator design need separate evaluation. No new production feature, default, or formal admission.
+
+Raw SHA-256: `8c9374461562f1078a21d97c29fb7d5faf125e5e57a6588f1d319732b5dbfc1e`. Gzip SHA-256: `31ad55f8659e8535edb9b3add3287dde839554d403d1a7528c706f808b3278ed`. API report SHA-256: `ea8a43d0ec84938e6161fc46d14438507f3cba12fd219c340caafad9e7e78ae9`. Replay:
+
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/bench_recognition_core_v3.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-v3-d753399.json.gz"
+python3 scripts/check_recognition_core_api_v3.py d753399b1bcf0fc2dfeb0b18dd4f813b6c74e804
+```
