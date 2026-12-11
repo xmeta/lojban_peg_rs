@@ -44,10 +44,14 @@ SMALL_CONFIGS = {**CONFIGS, "recognition-1536": ("memo-1536", 1536),
                  "recognition-768": ("memo-768", 768)}
 
 
+ZERO_CONFIGS = {"recognition-12k": CONFIGS["recognition-12k"],
+                "recognition-zero": ("memo-zero", 0)}
+
+
 def configurations(schema):
-    if type(schema) is not int or schema not in (1, 2):
+    if type(schema) is not int or schema not in (1, 2, 3):
         raise ValueError("unknown capacity screen schema")
-    return CONFIGS if schema == 1 else SMALL_CONFIGS
+    return {1: CONFIGS, 2: SMALL_CONFIGS, 3: ZERO_CONFIGS}[schema]
 
 
 BUILD = ["cargo", "+stable", "build", "--release", "--locked", "--offline",
@@ -255,7 +259,7 @@ def main():
     p.add_argument("--report", type=Path, required=True)
     p.add_argument("--cpu", type=int, default=2)
     p.add_argument("--replay", action="store_true")
-    p.add_argument("--schema", type=int, choices=(1, 2), default=1)
+    p.add_argument("--schema", type=int, choices=(1, 2, 3), default=1)
     a = p.parse_args()
     if a.replay:
         print(json.dumps(verify(json.loads(gzip.decompress(a.report.read_bytes()))), indent=2))
