@@ -64,6 +64,9 @@ jobs:
           python3 scripts/bench_zero_recognition.py --replay --report "$p/post-pr62/recognition-zero-bounded-392e83b.json.gz"
           echo "1f98c4f894876753fe0384ab413bbb9f1ef91ebee6c120dc267668cdfb3b5939  $p/post-pr62/recognition-zero-diagnostic-b616453.json.gz" | sha256sum -c -
           python3 scripts/bench_direct_recognition.py --replay --report "$p/post-pr62/recognition-zero-diagnostic-b616453.json.gz"
+          echo "165125ef4909428274287d0be599036f3e278f00f17778b30532d5204e3332cf  $p/post-pr62/direct-recognition-runtime-a17224e.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition_runtime.py --replay --report "$p/post-pr62/direct-recognition-runtime-a17224e.json.gz"
+          python3 scripts/test_bench_direct_recognition_runtime.py
           echo "36b424d1671114b260cd508601c446299c4cca40fcb2a4655ddadca761c02f2a  $p/post-pr62/recognition-stack-76afad8.json.gz" | sha256sum -c -
           python3 scripts/bench_recognition_stack.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-stack-76afad8.json.gz"
           echo "0a7b9d9d664a4d047ff685f1677926e1595366075cf1b71e35847a5e332143f5  $p/post-pr62/recognition-timing-1fa1306.json.gz" | sha256sum -c -

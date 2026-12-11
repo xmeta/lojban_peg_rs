@@ -243,3 +243,50 @@ and [matched negative diagnostic](../benchmarks/memo-layouts-20261209/post-pr62/
 
 All nonzero points remain HOLD. Actual runtime, RSS/stack, pool scaling
 and cross-implementation/cross-platform Pareto comparisons are outstanding.
+
+### Direct recognition runtime and retained-pool comparison
+
+Measured revision `a17224ee0dfcdd7b9260a8d997f295c9f5b38f4c` on WSL2
+Linux x86_64, Ryzen 7 3700X, CPU 2. The 25-block order was fixed before
+measurement; each candidate occupies each of the five positions five
+times. Timing and pool runners are generated from the existing historical
+parse-only harness transformations. Each candidate is built in a separate
+exact Git archive with the same locked offline release recipe. Each block
+runs five fresh timing processes (reused parser, 28 rows, seven measured
+batches and 64 individual-call observations per row), then five separate
+fresh pool processes with 0/64/256/1024 live heap-allocated parsers.
+
+| Memo B | Geomean time ratio vs 12k | Conditional simultaneous 95% interval | Worst row point | Worst row upper | Median anonymous increment at 1024 (B) |
+|---:|---:|---:|---:|---:|---:|
+| 12288 | 1.000000 | reference | 1.000000 | reference | 14049280 |
+| 6144 | 0.998191 | [0.945965, 1.051916] | 1.236995 | 1.364144 | 7753728 |
+| 3072 | 0.989553 | [0.937062, 1.041795] | 1.146388 | 1.325810 | 4608000 |
+| 1536 | 1.005789 | [0.943609, 1.061811] | 1.126479 | 1.174728 | 3031040 |
+| 768 | 1.069393 | [1.018004, 1.128859] | 1.917884 | 1.976000 | 2244608 |
+
+All 24,500 batch samples and 224,000 individual observations were retained;
+all 128,000 retained-pool reuse checks matched the fixed reference.
+Anonymous increments at 1024 are whole-process smaps measurements
+relative to the process's own zero-object snapshot, not peak RSS or
+parser-exclusive memory. All three RSS/Anonymous/PSS quantities at each
+count are recorded. Pool medians and ranges are descriptive.
+
+The ten pairwise comparisons form a fixed 280-row family. Order-statistic
+intervals are conditional on independent identically distributed block
+ratios, an assumption not established on this single host. The balanced
+schedule does not prove IID. No unconditional confidence claim, admission
+or speed guarantee follows. The 3k mean point is smaller than the 6k/12k
+means with less retained memory, but its intervals against them include 1
+and other metrics differ; do not delete the larger candidates on these
+point estimates alone. The 1536 B candidate has promising memory/time
+balance; 768 B incurs a substantial worst-case time cost (saiy).
+
+Raw evidence: [runtime and pool screen](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-runtime-a17224e.json.gz)
+(SHA256 `165125ef4909428274287d0be599036f3e278f00f17778b30532d5204e3332cf`).
+The verifier rederives the complete summary from raw observations and
+exact Git source identities; binary hashes are recorded, not retained
+binary verification. The normal CI replays this evidence and negative
+controls, not a new performance run. Native guarded stack measurements,
+constructor/CLI end-to-end timing, broader workload and cross-host
+replication remain outstanding. All candidates remain HOLD; zero remains
+rejected. No official default or release change.
