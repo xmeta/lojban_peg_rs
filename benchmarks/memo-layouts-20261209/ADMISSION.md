@@ -1,4 +1,6 @@
-# Proposed pre-registered memo-layout admission protocol v1
+# Historical pre-registered three-layout admission protocol v1
+
+**Retired for current admission.** See the seven-layout status protocol below. Historical arithmetic and archived outputs are preserved.
 
 Owner direction in #37 and #51: adopt only nondominated configurations; prefer a default that improves both memory and computation. This protocol is a proposal for independent review, fixed before the new three-way measurements. It does not authorize adoption by itself.
 
@@ -25,7 +27,7 @@ The default candidate must be confirmed nondominated, no worse than the current 
 
 JSON object: policy = memo-pareto-v1, baseline = default, revision (40 hex), corpus_sha256 and environment_sha256 (64 hex), candidates with keys default, soa, packed. Each has hard_constraints (true/false/null), simultaneous_bounds_verified (true/false), metrics (names from METRICS; intervals or null), guards (names from GUARDS; intervals or null). The tool validates the structure and decision logic, not authenticity, completeness of the underlying corpus or the statistical method; these must be independently verified before setting the flags. Missing or unverified data deliberately yields hold.
 
-Run: python3 scripts/pareto_admission.py manifest.json
+Historical replay only: python3 scripts/pareto_admission.py manifest.json --historical
 Tests: python3 scripts/test_pareto_admission.py
 
 ## Three-way measurement driver
@@ -49,3 +51,31 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_memo_instruction
 ```
 
 CI additionally runs the existing independent all-start-rule oracle and mutation negative controls for each compact layout. Missing native/Wasm stack, Wasm instruction counts, corrected simultaneous uncertainty and remaining acceptance constraints still block product adoption.
+
+
+## Current seven-layout status protocol (post-PR #62)
+
+`memo-pareto-seven-status-v2` registers exactly Default, SoA, Packed, Tag,
+Tag2, Half, and Half+selective. No layout is silently omitted or excluded
+on descriptive point estimates. It replays the four fixed timing, screen,
+block and stack archives with pinned raw digests and checks that the
+measured production source matches HEAD within the declared source scope.
+
+Run:
+```sh
+python3 scripts/current_memo_admission.py benchmarks/memo-layouts-20261209
+python3 scripts/test_current_memo_admission.py
+```
+
+This is an evidence status generator, **not** a completed admission
+algorithm. It cannot output a confirmed frontier, exclusion or new default.
+All candidates are unresolved; hard constraints have not been independently
+accepted for current evidence, the proposed historical 1.05 guard is not
+owner-approved, and missing simultaneous RSS/elapsed-time/tail uncertainty,
+exact Native SP high-water, Wasm engine stack scope and post-integration
+rule inventory remain explicit. Future exclusions require independently
+verified hard-constraint failures or a confirmed violation of an approved
+guard. A new prospective inference and selection policy must be reviewed
+before formal adoption. The historical v1 CLI requires an explicit replay
+flag and labels its result historical; historical library arithmetic is
+unchanged for existing archive replay. No product default change.

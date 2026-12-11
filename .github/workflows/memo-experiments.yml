@@ -38,6 +38,9 @@ jobs:
           python3 scripts/verify_memo_variation.py "$p/post-pr62/variation-af2b7e2.json" "$RUNNER_TEMP/memo-variation.json"
           echo "607909e55b56dbc7ababe788e72187e34e0a180fee4ce99242016038a1162c30  $p/post-pr62/stack-f5421b1.json.gz" | sha256sum -c -
           python3 scripts/replay_all_native_stack.py "$p/post-pr62/stack-f5421b1.json.gz" "$p/exact-dcae4b1/timing.json.gz" "$p/post-pr62/screen-f367083.json.gz"
+          python3 scripts/test_current_memo_admission.py
+          python3 scripts/current_memo_admission.py "$p" > "$RUNNER_TEMP/memo-current-admission.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["status"]=="hold" and d["formal_admission"] is False and d["selected_default"] is None and len(d["candidates"])==7' "$RUNNER_TEMP/memo-current-admission.json"
           python3 scripts/replay_memo_ci_evidence.py --revision e31b91a1b55993d28edc30f10abba97bcbf22542 --wasm "$p/hosted-e31b91a/half-wasm-screen.json.gz" --limits "$p/hosted-e31b91a/layout-limits.json.gz" --timing "$p/exact-dcae4b1/timing.json.gz"
           python3 scripts/replay_half_memo.py "$p/half-e31b91a/raw.json.gz" "$p/exact-dcae4b1/timing.json.gz"
       - uses: actions/upload-artifact@v4

@@ -142,8 +142,15 @@ def evaluate(doc):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
+    parser.add_argument("--historical", action="store_true",
+                        help="Replay the retired three-layout decision protocol only")
     args = parser.parse_args()
-    print(json.dumps(evaluate(json.loads(args.manifest.read_text())), indent=2))
+    if not args.historical:
+        parser.error("three-layout protocol is historical only; use --historical for replay, "
+                     "or current_memo_admission.py for the seven-layout status")
+    result = evaluate(json.loads(args.manifest.read_text()))
+    print(json.dumps({"scope":"historical-three-layout-only",
+                      "current_admission":False,"historical_result":result}, indent=2))
 
 
 if __name__ == "__main__":
