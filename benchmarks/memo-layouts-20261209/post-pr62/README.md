@@ -536,3 +536,36 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_ast_memo_store.p
 ```
 
 Run from the exact preregistered revision.
+
+## Completed AST-success store policy screen
+
+Exact revision `68beff18a2c2a6e68cd03dc8347b93e06789143f`, UTC 2026-12-11T13:06:48.171552+00:00 to 2026-12-11T13:10:48.947654+00:00. All four layouts, 224 fixed case/mode rows, 672 Native counter samples and 672 Wasm measured calls completed with semantic comparisons and fixed replay passing. Each compute cell is the equal-case geometric mean / worst-case ratio to the unchanged policy at the same capacity.
+
+| Layout | Memo B | Object B | Wasm B | Native parse | Native AST | Wasm parse | Wasm AST |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| half_selective | 12288 | 144792 | 757713 | 1.000000000 / 1.000000000 | 1.000000000 / 1.000000000 | 1.000000000 / 1.000000000 | 1.000000000 / 1.000000000 |
+| half_ast_skip | 12288 | 144792 | 767256 | 1.029435210 / 1.152442335 | 1.031318705 / 1.138507059 | 1.019172208 / 1.074074074 | 1.021708076 / 1.078224289 |
+| quarter_selective | 6144 | 138648 | 751160 | 1.000000000 / 1.000000000 | 1.000000000 / 1.000000000 | 1.000000000 / 1.000000000 | 1.000000000 / 1.000000000 |
+| quarter_ast_skip | 6144 | 138648 | 760702 | 1.029406640 / 1.152442335 | 1.031287946 / 1.138507059 | 1.019182296 / 1.074074074 | 1.021679453 / 1.077275658 |
+
+Worst observed rows:
+
+| Prototype | Target/mode | Worst case | Rule ID | Ratio to same capacity control |
+|---|---|---|---:|---:|
+| half_ast_skip | native/parse | word-invalid | 5 | 1.152442335 |
+| half_ast_skip | native/ast | word-invalid | 5 | 1.138507059 |
+| half_ast_skip | wasm/parse | word-invalid | 5 | 1.074074074 |
+| half_ast_skip | wasm/ast | erase | 0 | 1.078224289 |
+| quarter_ast_skip | native/parse | word-invalid | 5 | 1.152442335 |
+| quarter_ast_skip | native/ast | word-invalid | 5 | 1.138507059 |
+| quarter_ast_skip | wasm/parse | word-invalid | 5 | 1.074074074 |
+| quarter_ast_skip | wasm/ast | erase | 0 | 1.077275658 |
+
+Both suppression prototypes increase all four mean instruction-count ratios by roughly 1.9–3.2% and the worst Native parse ratio by 15.24%. The 12 KiB prototype increases the Wasm file by 9,543 B, the 6 KiB prototype by 9,542 B; object size, Wasm linear memory and observed combined stack region are unchanged. Single fresh-process RSS maxima are descriptive only. The measured variants are not nonregressing replacements. Because parse-only mode also regresses even though no AST-success stores are intentionally suppressed there, the cost of the new dispatch/check and compiler code-generation changes is a plausible contributor, not a proven decomposition. The experiment does not count actual suppressed writes or identify causal per-rule savings; targeted specialization or a cheaper layout may behave differently. No production change, formal dominance, adoption, or permanent exclusion. Full limit/reuse and timing evidence for these isolated prototypes is absent.
+
+Raw SHA-256: `cc5bd6577e7abe08c75747c0e2739b3faa3a6c9445ddb1984eb1555ff23d3880`. Compressed SHA-256: `3fd4c61a8a93f4f04d195c1777a21e8ec85c8a2139842a53b46b831489ee1b64`. Replay:
+
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/bench_ast_memo_store.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/ast-store-68beff1.json.gz"
+```

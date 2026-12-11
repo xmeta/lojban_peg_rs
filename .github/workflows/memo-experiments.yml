@@ -45,6 +45,8 @@ jobs:
           python3 scripts/test_bench_memo_pool_rss.py
           python3 scripts/test_bench_smaller_memo.py
           python3 scripts/test_bench_ast_memo_store.py
+          echo "3fd4c61a8a93f4f04d195c1777a21e8ec85c8a2139842a53b46b831489ee1b64  $p/post-pr62/ast-store-68beff1.json.gz" | sha256sum -c -
+          python3 scripts/bench_ast_memo_store.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/ast-store-68beff1.json.gz"
           python3 scripts/test_trace_memo_collisions.py
           python3 scripts/test_trace_memo_collisions_v2.py
           echo "a70b7844bc1a4520efada559eee802322a912c72f400917bf4c1c2e328ba152b  $p/post-pr62/trace-v2-2fd2fdf.json.gz" | sha256sum -c -
