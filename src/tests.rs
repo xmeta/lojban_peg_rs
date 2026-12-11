@@ -403,7 +403,7 @@ fn token_cache_is_invalidated_on_generation_wrap() {
     p.gen = LojbanParser::GEN_MAX;
     p.begin_generation();
     assert_eq!(p.gen, 1);
-    assert_ne!(p.tok_gen, p.gen);
+    assert!(p.tok.iter().all(|&(g, ..)| g != p.gen));
     let (new, end) = p.classify_selmao(b"klama", 0);
     assert_eq!((new, end), (0, -1));
 }
@@ -446,6 +446,17 @@ fn assert_root_span(events: &[u32], len: usize) {
 
 #[test]
 fn recursion_limits_preserve_parser_reusability_and_ast_integrity() {
+    // Debug builds retain larger recursive frames than release builds. Give this
+    // deliberately deep recursion test its own stack without changing parser limits.
+    std::thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(recursion_limits_preserve_parser_reusability_and_ast_integrity_inner)
+        .expect("spawn recursion test")
+        .join()
+        .expect("recursion test failed");
+}
+
+fn recursion_limits_preserve_parser_reusability_and_ast_integrity_inner() {
     let mut p = Box::new(LojbanParser::new());
     let shallow = b"lu mi klama li'u";
     let deep = format!("{}mi klama{}", "lu ".repeat(64), " li'u".repeat(64));
@@ -943,7 +954,13 @@ fn ast_rule_names_match_generated_code() {
                 let end = rest.find(['(', '<']).unwrap();
                 current_fn = &rest[..end];
             }
-            for push in ["ast_push_enter(", "ast_push_exit(", "ast_push_leaf("] {
+            for push in [
+                "ast_push_enter(",
+                "ast_push_exit(",
+                "ast_push_leaf(",
+                "ast_begin(",
+                "ast_finish(",
+            ] {
                 let Some(i) = line.find(push) else { continue };
                 let Some(id) = digits(&line[i + push.len()..]) else {
                     continue;

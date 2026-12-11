@@ -206,6 +206,8 @@ pub const AST_RULE_NAMES: [&str; AST_RULE_COUNT] = [
 #[inline]
 pub const fn ast_rule_name(rule_id: u32) -> Option<&'static str> {
     if (rule_id as usize) < AST_RULE_COUNT {
+        // 添字は直前の条件で AST_RULE_NAMES の長さ（型の配列長）未満。const fn では get を使えない。
+        #[allow(clippy::indexing_slicing)]
         Some(AST_RULE_NAMES[rule_id as usize])
     } else {
         None

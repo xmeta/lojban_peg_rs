@@ -30,6 +30,9 @@ compact-memo-tag-precomputed = ["compact-memo-tag"]
 compact-memo-half = ["compact-memo-packed"]
 selective-memo-rafsi = []
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
 [dependencies]
 # Zero external dependencies (works completely offline, no allocator overhead on wasm32)
 

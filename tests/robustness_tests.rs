@@ -37,6 +37,17 @@ use std::io::Write;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+// Test-only stack for recursive PEG evaluation, especially in debug builds.
+// Keep ordinary cargo test usable without changing production parser limits.
+fn on_parser_stack(test: fn()) {
+    std::thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(test)
+        .expect("spawn parser test")
+        .join()
+        .expect("parser test failed");
+}
+
 const SEEDS: &[&str] = &[
     "mi klama le zarci",
     "la .lojban. cu bangu",
@@ -622,6 +633,10 @@ fn after_case(reused: &mut LojbanParser, input: &[u8]) -> (bool, bool, bool) {
 
 #[test]
 fn arbitrary_input_keeps_parser_invariants() {
+    on_parser_stack(arbitrary_input_keeps_parser_invariants_inner);
+}
+
+fn arbitrary_input_keeps_parser_invariants_inner() {
     let cases = env_u64("LOJBAN_ROBUSTNESS_CASES", 4000);
     let seed = env_u64("LOJBAN_ROBUSTNESS_SEED", 20261209);
     let replay_budget = env_u64("LOJBAN_ROBUSTNESS_REPLAY_BUDGET", 40_000) as usize;
@@ -687,6 +702,10 @@ fn arbitrary_input_keeps_parser_invariants() {
 /// This uses a fresh parser; a history-dependent report needs the seed/case run instead.
 #[test]
 fn reported_input_from_hex() {
+    on_parser_stack(reported_input_from_hex_inner);
+}
+
+fn reported_input_from_hex_inner() {
     let Ok(text) = std::env::var("LOJBAN_ROBUSTNESS_INPUT_HEX") else {
         return;
     };
@@ -870,6 +889,10 @@ fn shrink_keeps_the_failure_kind() {
 
 #[test]
 fn parser_replay_matches_the_main_loop() {
+    on_parser_stack(parser_replay_matches_the_main_loop_inner);
+}
+
+fn parser_replay_matches_the_main_loop_inner() {
     // The history replay must leave the parser exactly as the main loop does.
     let mut rng = Rng(7);
     let inputs: Vec<Vec<u8>> = (0..60).map(|_| generate(&mut rng)).collect();
@@ -924,6 +947,10 @@ fn watchdog_reports_only_a_case_that_overruns() {
 /// added as is). One long-lived parser checks the cases of a file in order.
 #[test]
 fn regression_corpus_keeps_parser_invariants() {
+    on_parser_stack(regression_corpus_keeps_parser_invariants_inner);
+}
+
+fn regression_corpus_keeps_parser_invariants_inner() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/regression");
     let mut files: Vec<_> = std::fs::read_dir(&dir)
         .expect("regression corpus directory")
@@ -961,6 +988,10 @@ fn regression_corpus_keeps_parser_invariants() {
 
 #[test]
 fn sequence_format_splits_cases() {
+    on_parser_stack(sequence_format_splits_cases_inner);
+}
+
+fn sequence_format_splits_cases_inner() {
     let data = [&b"mi"[..], b"", b"\xff"].join(&CASE_SEPARATOR);
     assert_eq!(check_sequence(&data), Ok(3));
     assert_eq!(check_sequence(b""), Ok(1));
@@ -1124,6 +1155,10 @@ fn reduction_is_recorded_first_and_every_recheck_is_watched() {
 
 #[test]
 fn parser_panic_is_reported_with_rule_and_input_and_shrunk() {
+    on_parser_stack(parser_panic_is_reported_with_rule_and_input_and_shrunk_inner);
+}
+
+fn parser_panic_is_reported_with_rule_and_input_and_shrunk_inner() {
     // Inject a panic for the Cmavo rule on inputs containing `x`.
     let mut runner = |parser: &mut LojbanParser, input: &[u8], rule: StartRule| {
         if rule == StartRule::Cmavo && input.contains(&b'x') {

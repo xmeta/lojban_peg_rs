@@ -286,3 +286,35 @@ Native・Wasmで通常解析とAST記録を比較した結果、および比較�
     - Chromium: テストサーバだけが Worker に注入する明示的なバリアで、テストが解放するまで `info` の応答を止める（Worker がテストサーバの `/__init_barrier` を問い合わせ続ける）。バリアに到達したことを確認してから、入力・プリセット・規則変更・ベンチマーク・一括検証を操作する。そのあともバリアが閉じたまま問い合わせが続いていて、ページが未準備（判定は初期表示のまま）であることを確認してから解放する。操作中に例外が出ないこと、準備完了後に最新の入力が解析されることを確認した。
     - 再査読の指摘: 当初は `init` だけを2秒遅らせていた。この方式では、後続の `info` が fetch 経由で先に応答し得るため、操作が準備前に行われる保証がなかった。上記のバリアに置き換えた。`init`・`info` を失敗させたときも、初期化失敗の表示のまま、操作で例外が出ないことを確認した。
   - 修正を戻した一時コピー（P1: `showPending` なし／P2: `info` 前に公開し `parserInfo` を確認しない）では、それぞれ当該検査が失敗する。P2 はバリア方式で3回続けて実行し、3回とも `Cannot read properties of null (reading 'cap')` のページ例外で失敗した。
+
+## プロパティベーステストと不変条件
+
+- `src/prop_tests.rs`: 修正済みバグ（#3, #4, #7, #17, #18、ZOI/ZO、負の位置での葉関数のパニック、AST容量など）をそれぞれ性質として書き、依存なしの生成器と縮小器で検査する。各候補は新規状態から同一 seed の先行ケースを再生し、障害キー（assertion 位置と意味上の文脈）が一致した場合だけ採用する。元の検出は縮小前に記録し、入力は可逆 hex、再実行値は `LOJBAN_PROP_SEED`・`LOJBAN_PROP_SCALE`・`LOJBAN_PROP_REPLAY_BUDGET`（既定40,000ケース分）で報告する。予算内の最終再確認に成功した候補のみ報告し、最小性は主張しない。
+- `src/invariant_tests.rs` と `docs/INVARIANTS.md`: 暗黙の不変条件の一覧。全数検査や構成上の検査で示したもの、反例を見つけたもの（INV-9, INV-11）を記録する。
+- 有界全数検証: `exhaustive_parse_invariants_on_short_inputs`（INV-7〜12、30 記号・長さ 5 以下の全 25,137,931 入力）、`exhaustive_zoi_delimiter_equality_on_short_words`（INV-13、7,845,601 対）、`exhaustive_vowel_run_work_bound_on_short_inputs`（INV-14、長さ 10 以下の全 12,207,031 入力で処理量 ≤ 128n + 256）、`exhaustive_contract_on_all_short_inputs`（INV-15〜17、長さ 4 以下の全 837,931 入力、手動）。CI では長さを小さくして実行する。
+- パニックしうる構文の禁止（INV-21、全域証明ではない）: ライブラリ本体は `clippy::indexing_slicing`・`unwrap_used`・`expect_used`・`panic`・`unreachable` などを deny し、範囲外アクセスを `get` 系で失敗値に倒す。lint は指定した構文の不在を検査するだけで、裏付けは有界検査・fuzz・プロパティテストによる。範囲内の挙動は変わらない（全テスト・変異 13/13 が通過）。命令数と release Wasm サイズは PR #62 の基準以下（CI の `performance-pr62`）。
+- `src/rule_contract_tests.rs`: 全 459 規則関数を直接呼び、位置・AST の事後条件を検査する（位置 −1..=len で違反・パニック 0）。再帰上限に達した呼び出しも AST の巻き戻し（INV-17）は検査し、位置の事後条件だけを除外する。違反は（種類・規則・AST モード）を持つ構造体で返し、ランダム入力版の縮小はこのキーが一致する候補だけを採用する（`contract_shrinking_keeps_the_rule_and_violation_kind`）。かつて位置 −1 でパニックした 28 関数は、入力読み出しを範囲外で 0 を返す `tables::at` に統一したため（INV-21）、呼び出し側の静的検査は不要になった。
+- `src/kani_proofs.rs`: メモキー・世代・AST テープ・再帰ガード・ZOI 区切り語の Kani による証明（`cargo kani`）。
+- `scripts/mutation_controls.py`: 13個の変異の負の対照（負の位置のガードを外す変異を含む）。無変異 baseline の全指定テスト成功と、変異後の正確な property failure を区別する判定器に変更した。統合 HEAD での全変異実行結果は CI で確認する。
+- `src/grammar.rs` の繰り返し部分はマクロと補助関数にまとめた。開発者は旧 HEAD で callgrind 命令数と Wasm サイズを報告した。統合 HEAD の同一条件の比較は未検証。
+
+### 修正済みバグと回帰テストの対応
+
+`git log` の修正コミット（`fix:`）と、このブランチで見つけて修正した欠陥の全件。
+変異は `scripts/mutation_controls.py` で、修正を戻すと対応するテストが失敗することを確認している。
+
+| 修正 | 内容 | 回帰の検出 |
+|---|---|---|
+| 8388f40 (#3) | y 列で接尾辞 DP を繰り返す | `prop_vowel_run_cache_matches_dp`, `prop_public_vowel_run_work_is_linear`（変異あり） |
+| 43e3e44 (#4) | 世代の折り返しでトークン・メモが残る | `prop_generation_wrap_never_revives_stale_results`, `prop_token_classification_…`（変異 2 個） |
+| #7 | 上限エラー時の解析結果・AST モードのメモ再利用 | `prop_recursion_limit_is_all_or_nothing`, `prop_memoization_never_changes_the_parse`（変異 2 個） |
+| a2c1abf (#17) | Trie が PEG の順序付き選択を守らない | `prop_trie_classification_matches_peg_ordered_choice`（変異あり） |
+| 29315a3 (#6 #18) | ゲートの不健全な前段判定・PEG 文字クラスの記号 | #18: `prop_erasure_scan_is_conservative`, `prop_pruning_never_changes_the_parse`（変異あり）。#6: `scripts/test_peg_source_props.py`（文字クラス内の `;` `#` を含むランダムな規則 400 件で、クラスが保たれコメントが消え、独立 PEG 解釈器と所属が一致する。修正前の前処理に戻すと失敗する） |
+| 2c5d468 | 文脈付き y を文字規則として生成し失敗する | 生成器の修正。`test_generate_phonology.py` が生成した字句フラグを全 256 バイトについて独立 PEG 解釈器と照合する（全数検査）。`generate_phonology.py --check`（CI） |
+| v1.0.2 | lujvo 葉の内部記録・ZO が y を読み飛ばす | `prop_ast_is_transactional_…`, `prop_zo_quotes_exactly_the_next_word`（変異 2 個） |
+| ZOI | 区切り語の 256 バイト切り詰め・h の正規化 | `prop_long_zoi_delimiters_…`, `prop_zoi_delimiter_equality_…`, `prop_zoi_word_does_not_leak_…`（変異 2 個） |
+| AST 容量 | 成功時に溢れた AST を消さない | `prop_ast_is_transactional_well_formed_and_atomic`（変異あり） |
+| 本ブランチ | 位置 −1 で葉 8 関数がパニック | `prop_rules_are_total_at_negative_positions`、全規則の契約テスト（変異あり） |
+| 本ブランチ | 2 GiB 近い入力で位置が溢れる | Kani K11（全域の証明。約 2 GiB の入力が要るため実行テストは置かない） |
+| aad9d8e (#8), ab2f190, fcd5ec4 | Playground（Worker の取り消し・LIMIT 表示・VAU/VEhO 推定） | `scripts/test_playground_props.mjs`（実 Chromium・Worker・Wasm）。ランダムな編集列の後に表示される判定は最後の入力のものだけ（#8）。ランダムな一括検証の各行が Wasm の判定と一致（ab2f190）。生成文で省略表示 `(vau)` と `(ve'o)` の数が、所有する構文の数から明示した終止詞の数を引いたものに等しい（fcd5ec4）。各修正を戻す変異 4 個を `scripts/playground_mutation_controls.py` が検出。`test_browser.py` の固定例も維持 |
+| 6594aa1, 87a571a | リリース手順・clippy 対応 | 実行時の挙動を変えない |

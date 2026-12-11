@@ -994,6 +994,7 @@ mi dlama</textarea>
       async function updateUI() {
         if (!editorClient || !parserInfo) return; // 初期化完了前は何もしない（完了時に最新入力を解析する）
         const revision = ++uiRevision;
+        document.body.dataset.uiRequested = revision; // tests wait for the matching uiRendered
         const text = elInput.value;
         currentText = text;
         const ruleId = parseInt(elRule.value, 10) || 0;
@@ -1073,6 +1074,7 @@ mi dlama</textarea>
         elAstNodes.textContent = ast ? `${countNodes(elChkCompact.checked ? compactAst(ast) : ast)} nodes` : currentAstTruncated ? "AST容量超過" : "0 nodes";
 
         renderAll(ast);
+        document.body.dataset.uiRendered = revision;
       }
 
       const BENCH_LABEL = "108 KB ベンチマーク実行";
@@ -1295,6 +1297,7 @@ mi dlama</textarea>
 
       const BATCH_LABEL = "一括検証を実行";
 
+      let batchRuns = 0;
       async function runBatchValidation() {
         if (!batchClient) return;
         const btn = document.getElementById("btnRunBatch");
@@ -1306,6 +1309,7 @@ mi dlama</textarea>
         const lines = document.getElementById("batchInput").value.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
         const ruleId = Number(elRule.value) || 0;
         const encoded = lines.map((line) => encoder.encode(line));
+        const run = ++batchRuns;
         btn.dataset.running = "1";
         btn.textContent = "中止";
         summary.textContent = `検証中... (${lines.length} 行)`;
@@ -1338,6 +1342,7 @@ mi dlama</textarea>
         summary.textContent =
           `VALID ${counts.valid} ・ INVALID ${counts.invalid} ・ LIMIT ${counts.limit} / ${lines.length} ・ 合計 ${totalUs.toFixed(0)} µs`;
         const box = document.getElementById("batchResults");
+        box.dataset.run = run; // tests wait for this run's rows, not a previous run's
         if (!rows.length) {
           box.innerHTML = '<div class="p-3 text-slate-500">検証する行がありません。</div>';
           return;

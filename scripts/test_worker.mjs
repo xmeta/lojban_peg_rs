@@ -58,7 +58,7 @@ assert.ok(result.tree.split("\n").every((l) => l.length < 200), "excerpts are ca
 const html = await readFile(new URL("../web/index.html", import.meta.url), "utf8");
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const elements = Object.fromEntries(["inp", "rule", "status", "ast", "tree"].map((key) => [
-  key, { value: key === "inp" ? "mi klama" : "0", checked: false, handlers: {},
+  key, { value: key === "inp" ? "mi klama" : "0", checked: false, handlers: {}, dataset: {},
     addEventListener(event, handler) { this.handlers[event] = handler; } },
 ]));
 let timerId = 0;
@@ -105,6 +105,8 @@ const third = workers[2];
 third.onmessage({ data: { id: third.data.id, kind: "result",
   end: 8, length: 8, error: 0, us: "1", maxPos: 8, memoBytes: 32768 } });
 assert.match(elements.status.textContent, /^VALID/);
+// The shown verdict is tagged with the revision it belongs to (the latest edit's).
+assert.equal(String(elements.status.dataset.shown), String(elements.status.dataset.revision));
 assert.equal(elements.tree.textContent, "");
 elements.ast.checked = true;
 elements.ast.handlers.change();
