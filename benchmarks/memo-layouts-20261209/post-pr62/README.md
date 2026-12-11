@@ -797,3 +797,34 @@ Raw SHA-256: `60e661e6b19c716bd514b07f531bf485fccdf5345fa7e15a714d2cb248cd14e6`.
 p=benchmarks/memo-layouts-20261209
 python3 scripts/bench_recognition_resources.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-resources-376ce60.json.gz"
 ```
+
+## Concrete recognition v3 prospective Native timing screen
+
+Exact measurement revision `1fa13066658fd7d89d4667cd99a6199e609a9efe`.
+All three 12 KiB configurations use matched parse-only runners; the
+baseline and separate full control also use matched AST-only runners.
+The recognition-only type is not asked to record AST. Separate fresh
+processes, each reuse one parser over the fixed 28 rows in that mode.
+Twenty-four blocks in four seeded shuffled strata of six, each with
+all six parse permutations, three of each AST order, and three of each
+mode order. Five processes per block. Reference batch lengths retained.
+Each row has three warmup batches, seven measured batches and 64
+individual observations. Timing includes loop/check overhead and
+excludes construction and IO. All final semantic outputs validated.
+
+The fixed comparison family has 112 paired case ratios (three parse
+pairs and one AST pair, each over 28 cases). Per block use the ratio of
+median batch times per call; form conditional 95% family-wise
+order-statistic median intervals and propagate monotonically to
+equal-case geometric mean and worst case. IID blocks are not established;
+balanced ordering and repeated runs on one host are not independent
+replication. No formal nonregression margin or adoption. Individual
+nearest-rank quantiles are descriptive; zero observations are retained
+and unresolved ratios not fabricated. Nine regression controls cover
+schedule, matched runners, missing/invalid observations and semantics.
+
+```sh
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_recognition_timing.py --revision HEAD --timing benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report /tmp/recognition-timing.json
+```
+
+Execute at the exact preregistered revision.
