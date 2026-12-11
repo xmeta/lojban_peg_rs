@@ -1135,81 +1135,85 @@ fn prop_public_vowel_run_work_is_linear() {
 
 #[test]
 fn prop_recursion_limit_is_all_or_nothing() {
-    let gen = TextGen::new();
-    const WRAPPERS: &[(&str, &str)] = &[
-        ("lu ", " li'u"),
-        ("lo nu ", " kei"),
-        ("to ", " toi"),
-        ("le ", " ku"),
-        ("ke ", " ke'e"),
-        ("li vei ", " ve'o"),
-        ("mi klama lo nu ", " kei"),
-        ("lo'u ", " le'u"),
-    ];
-    forall(
-        "recursion_limit_is_all_or_nothing",
-        500,
-        |rng| {
-            let depth = rng.range(0, 40);
-            let mut open = String::new();
-            let mut close = String::new();
-            for _ in 0..depth {
-                let (o, c) = *rng.pick(WRAPPERS);
-                open.push_str(o);
-                close.insert_str(0, c);
-            }
-            let core = if rng.chance(70) {
-                "mi klama".to_string()
-            } else {
-                String::from_utf8_lossy(&gen.text(rng, 4)).into_owned()
-            };
-            let mut v = vec![rng.range(1, 64) as u8];
-            v.extend(format!("{open}{core}{close}").into_bytes());
-            v
-        },
-        || {
-            let mut limited = Box::new(LojbanParser::new());
-            let mut unlimited = Box::new(LojbanParser::new());
-            unlimited.set_recursion_limit(10_000);
-            move |input: &[u8]| {
-                let Some((&limit, s)) = input.split_first() else {
-                    return Ok(());
-                };
-                limited.set_recursion_limit(limit as usize);
-                for ast in [false, true] {
-                    let got = run(&mut limited, s, StartRule::LojbanText, ast);
-                    ensure_key!(
-                        limited.recursion_depth == 0,
-                        format!("{ast}"),
-                        "depth not restored"
-                    );
-                    let want = run(&mut unlimited, s, StartRule::LojbanText, ast);
-                    match got.limit {
-                        // 上限到達は解析全体を -1 とし、AST を公開しない
-                        Some(_) => ensure_key!(
-                            got.result == -1 && got.ast.is_empty() && !got.truncated,
-                            format!("{ast}"),
-                            "limit hit but result {got:?}"
-                        ),
-                        // 上限に達しなかった解析は上限なしと完全に一致する
-                        None => ensure_key!(
-                            got == want,
-                            format!("{ast}"),
-                            "limit {limit}: {got:?} != unlimited {want:?}"
-                        ),
-                    }
+    // 上限なし側（10,000）の降下は既定のテストスレッドのスタックを超えうる（debug・シード 129 で
+    // スタック溢れ。Codex レビュー 4）。明示した大きなスタックで実行する。
+    crate::rule_contract_tests::on_big_stack(move || {
+        let gen = TextGen::new();
+        const WRAPPERS: &[(&str, &str)] = &[
+            ("lu ", " li'u"),
+            ("lo nu ", " kei"),
+            ("to ", " toi"),
+            ("le ", " ku"),
+            ("ke ", " ke'e"),
+            ("li vei ", " ve'o"),
+            ("mi klama lo nu ", " kei"),
+            ("lo'u ", " le'u"),
+        ];
+        forall(
+            "recursion_limit_is_all_or_nothing",
+            500,
+            |rng| {
+                let depth = rng.range(0, 40);
+                let mut open = String::new();
+                let mut close = String::new();
+                for _ in 0..depth {
+                    let (o, c) = *rng.pick(WRAPPERS);
+                    open.push_str(o);
+                    close.insert_str(0, c);
                 }
-                // 上限到達後もパーサーは再利用できる
-                limited.set_recursion_limit(DEFAULT_RECURSION_LIMIT);
-                let reuse = run(&mut limited, b"mi klama", StartRule::LojbanText, true);
-                ensure!(
-                    reuse.result == 8 && reuse.limit.is_none() && !reuse.ast.is_empty(),
-                    "parser not reusable: {reuse:?}"
-                );
-                Ok(())
-            }
-        },
-    );
+                let core = if rng.chance(70) {
+                    "mi klama".to_string()
+                } else {
+                    String::from_utf8_lossy(&gen.text(rng, 4)).into_owned()
+                };
+                let mut v = vec![rng.range(1, 64) as u8];
+                v.extend(format!("{open}{core}{close}").into_bytes());
+                v
+            },
+            || {
+                let mut limited = Box::new(LojbanParser::new());
+                let mut unlimited = Box::new(LojbanParser::new());
+                unlimited.set_recursion_limit(10_000);
+                move |input: &[u8]| {
+                    let Some((&limit, s)) = input.split_first() else {
+                        return Ok(());
+                    };
+                    limited.set_recursion_limit(limit as usize);
+                    for ast in [false, true] {
+                        let got = run(&mut limited, s, StartRule::LojbanText, ast);
+                        ensure_key!(
+                            limited.recursion_depth == 0,
+                            format!("{ast}"),
+                            "depth not restored"
+                        );
+                        let want = run(&mut unlimited, s, StartRule::LojbanText, ast);
+                        match got.limit {
+                            // 上限到達は解析全体を -1 とし、AST を公開しない
+                            Some(_) => ensure_key!(
+                                got.result == -1 && got.ast.is_empty() && !got.truncated,
+                                format!("{ast}"),
+                                "limit hit but result {got:?}"
+                            ),
+                            // 上限に達しなかった解析は上限なしと完全に一致する
+                            None => ensure_key!(
+                                got == want,
+                                format!("{ast}"),
+                                "limit {limit}: {got:?} != unlimited {want:?}"
+                            ),
+                        }
+                    }
+                    // 上限到達後もパーサーは再利用できる
+                    limited.set_recursion_limit(DEFAULT_RECURSION_LIMIT);
+                    let reuse = run(&mut limited, b"mi klama", StartRule::LojbanText, true);
+                    ensure!(
+                        reuse.result == 8 && reuse.limit.is_none() && !reuse.ast.is_empty(),
+                        "parser not reusable: {reuse:?}"
+                    );
+                    Ok(())
+                }
+            },
+        );
+    });
 }
 
 // ---------------------------------------------------------------------------

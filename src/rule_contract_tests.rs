@@ -706,13 +706,18 @@ pub(crate) fn run_contract(rules: &[(&str, RuleFn)], corpus: &[&[u8]]) -> Vec<Vi
     failures
 }
 
+/// 512 MiB のスタックで実行する。スレッド名は呼び出し元（libtest のテスト名）を引き継ぎ、
+/// 中の panic はそのまま再送出するので、失敗の報告は直接実行したときと同じ形になる
+/// （mutation controls はスレッド名と panic 位置で assertion 失敗を判定する）。
 pub(crate) fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
-    std::thread::Builder::new()
-        .stack_size(512 << 20)
-        .spawn(f)
+    let mut b = std::thread::Builder::new().stack_size(512 << 20);
+    if let Some(name) = std::thread::current().name() {
+        b = b.name(name.to_string());
+    }
+    b.spawn(f)
         .unwrap()
         .join()
-        .unwrap()
+        .unwrap_or_else(|e| std::panic::resume_unwind(e))
 }
 
 #[test]

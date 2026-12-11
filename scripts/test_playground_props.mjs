@@ -64,8 +64,8 @@ const server = createServer(async (req, res) => {
     let body = await readFile(path);
     if (path.endsWith('/web/parser-worker.js')) {
       // Test-only barrier: a parse of an input starting with "~" announces itself on the
-      // "lojban-test" channel and waits until the page releases that id, then announces
-      // completion. The test thus knows a parse is in flight without relying on timing.
+      // "lojban-test" channel and waits until the page releases that id. The test thus knows a
+      // parse is in flight without relying on timing (delivery of its reply is observed on the page).
       const marker = '  const { id, bytes, rule } = data;';
       const source = body.toString();
       assert.equal(source.split(marker).length, 2);
@@ -75,7 +75,6 @@ const server = createServer(async (req, res) => {
     bc.onmessage = async ({ data: m }) => {
       if (m.release !== id) return;
       await self.onmessage({ data: { ...data, released: true } });
-      bc.postMessage({ finished: id });
       bc.close();
     };
     bc.postMessage({ started: id });
@@ -133,11 +132,24 @@ async function property(name, body) {
 // #8: the latest input wins.
 if (selected('latest_input_wins')) {
   const page = await browser.newPage();
-  // Count Worker terminations, so a held parse that can no longer answer is an observed event.
+  // Count Worker terminations (a held parse that can no longer answer), and record each reply id
+  // once the page's own Worker message handler has finished processing it (delivery to the page,
+  // not just a send by the Worker).
   await page.addInitScript(() => {
     window.__terminated = 0;
+    window.__delivered = [];
     const terminate = Worker.prototype.terminate;
     Worker.prototype.terminate = function () { window.__terminated++; return terminate.call(this); };
+    const desc = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
+    Object.defineProperty(Worker.prototype, 'onmessage', {
+      configurable: true,
+      get() { return desc.get.call(this); },
+      set(handler) {
+        desc.set.call(this, (event) => {
+          try { return handler.call(this, event); } finally { window.__delivered.push(event.data?.id); }
+        });
+      },
+    });
   });
   await page.goto(base + 'index.html');
   // The page tags #status with the revision of the latest edit (data-revision) and the revision
@@ -147,18 +159,17 @@ if (selected('latest_input_wins')) {
   // Page side of the barrier: "~" parses are released at once unless one is being held.
   await page.evaluate(() => {
     const bc = new BroadcastChannel('lojban-test');
-    window.__test = { bc, hold: null, held: null, heldAt: 0, finished: [] };
+    window.__test = { bc, hold: null, held: null, heldAt: 0 };
     bc.onmessage = ({ data: m }) => {
       const t = window.__test;
       if (m.started !== undefined) {
         // Only the parse of the exact revision armed below is held; any other is released.
         if (m.started === t.hold) { t.hold = null; t.held = m.started; t.heldAt = window.__terminated; } else bc.postMessage({ release: m.started });
       }
-      if (m.finished !== undefined) t.finished.push(m.finished);
     };
   });
   await property('latest_input_wins', async (r) => {
-    await page.evaluate(() => Object.assign(window.__test, { hold: null, held: null, heldAt: 0, finished: [] }));
+    await page.evaluate(() => Object.assign(window.__test, { hold: null, held: null, heldAt: 0 }));
     const n = 2 + r.below(6);
     // Half the cases leave a slow parse in flight right before the last edit (the #8 race).
     const race = r.chance(50);
@@ -210,14 +221,14 @@ if (selected('latest_input_wins')) {
     const ctx = `last=${JSON.stringify(last.slice(0, 40))} shown=${shown} expected=${expected}`;
     if (ref.status === 'limit') assert.equal(shown, expected, ctx);
     else assert.ok(shown.startsWith(expected), ctx);
-    // Release the held parse. Exactly one of two observed outcomes must follow: its Worker was
-    // terminated after the hold (the fixed page; it can never answer), or the Worker announces
-    // completion of THAT id, after which a late stale answer has been delivered to the page.
+    // Release the held parse. One of two observed outcomes must follow: its Worker was terminated
+    // after the hold (the fixed page; it can never answer), or the page's Worker message handler
+    // has processed the reply for THAT id (a late stale answer reached the page).
     if (race) {
       await page.evaluate(() => window.__test.bc.postMessage({ release: window.__test.held }));
       await page.waitForFunction(() => {
         const t = window.__test;
-        return window.__terminated > t.heldAt || t.finished.includes(t.held);
+        return window.__terminated > t.heldAt || window.__delivered.includes(t.held);
       }, null, { timeout: 15000 });
     }
     // Only a buggy page can show anything after this point, so a short grace period cannot
