@@ -4,6 +4,8 @@
 //! `no_std` WebAssembly 対応で、固定 32 KiB メモ化キャッシュと 128 KiB AST バッファを使用します。
 
 #![cfg_attr(target_arch = "wasm32", no_std)]
+// INV-19：ネイティブ側に unsafe は一切ない（unsafe は wasm.rs のエクスポート用静的変数だけ）。
+#![cfg_attr(not(target_arch = "wasm32"), forbid(unsafe_code))]
 // INV-21：パニックしうる構文をライブラリ本体で禁止する（範囲外アクセスは `get` で失敗値に倒す）。
 #![cfg_attr(
     not(test),
@@ -248,12 +250,10 @@ impl LojbanParser {
         if self.no_memo {
             return None;
         }
-        // SAFETY: idx は CACHE_MASK (2047) でマスク済み
-        let slot = unsafe { *self.cache.get_unchecked(idx) };
-        if slot.key == key && (!self.ast_mode || slot.val < 0) {
-            Some(slot.val)
-        } else {
-            None
+        // 添字はここでマスクするので常に範囲内（None 枝は到達不能で、最適化で消える）。
+        match self.cache.get(idx & Self::CACHE_MASK) {
+            Some(slot) if slot.key == key && (!self.ast_mode || slot.val < 0) => Some(slot.val),
+            _ => None,
         }
     }
 
@@ -264,18 +264,16 @@ impl LojbanParser {
         if self.no_memo {
             return None;
         }
-        let slot = unsafe { *self.cache.get_unchecked(idx) };
-        if slot.key == key {
-            Some(slot.val)
-        } else {
-            None
+        match self.cache.get(idx & Self::CACHE_MASK) {
+            Some(slot) if slot.key == key => Some(slot.val),
+            _ => None,
         }
     }
 
     #[inline(always)]
     pub(crate) fn memo_set(&mut self, idx: usize, key: u64, val: i32) {
-        unsafe {
-            *self.cache.get_unchecked_mut(idx) = Slot { key, val, _pad: 0 };
+        if let Some(slot) = self.cache.get_mut(idx & Self::CACHE_MASK) {
+            *slot = Slot { key, val, _pad: 0 };
         }
     }
 
@@ -732,7 +730,7 @@ impl LojbanParser {
 // INV-1: 世代ビットは規則 ID の 10 ビットと重ならず、キーの下位 32 ビットに収まる。
 const _: () = assert!((LojbanParser::GEN_MAX as u64) << 10 <= u32::MAX as u64);
 const _: () = assert!(LojbanParser::GEN_MAX.leading_zeros() >= 10);
-// メモ表の添字はマスクで常に範囲内（get_unchecked の安全性の根拠）。
+// メモ表の添字はアクセス箇所でマスクするので常に範囲内（境界検査は消える）。
 const _: () = assert!(LojbanParser::CACHE_SLOTS.is_power_of_two());
 const _: () = assert!(LojbanParser::CACHE_MASK == LojbanParser::CACHE_SLOTS - 1);
 const _: () = assert!(core::mem::size_of::<Slot>() == 16);

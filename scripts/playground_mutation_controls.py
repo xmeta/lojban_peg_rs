@@ -2,8 +2,9 @@
 """Negative controls for scripts/test_playground_props.mjs.
 
 Each mutant puts a fixed Playground bug back into web/ and runs only the property that
-guards it. It counts as killed only if that property fails with an assertion failure;
-timeouts, page errors or failures of other properties are reported as inconclusive.
+guards it (and only that property's page setup). It counts as killed only if that property
+fails with an assertion failure and the run reaches its completion marker; timeouts, page
+errors, uncaught errors or failures of other properties are reported as inconclusive.
 Files are restored afterwards.
 """
 import os
@@ -37,13 +38,16 @@ MUTANTS = [
 
 
 def classify(returncode, stdout, stderr, prop):
-    """KILLED only for exactly one structured assertion failure of the expected property."""
+    """KILLED only for exactly one structured assertion failure of the expected property, in a
+    run that reached its completion marker (so no uncaught error followed the failure)."""
     failed = [l for l in stderr.splitlines() if l.startswith("property ")]
     expected = f"property {prop} failed [assertion]:"
+    done = [l for l in stdout.splitlines() if l.startswith("Playground properties finished:")]
     if returncode == 0:
-        return "SURVIVED" if not failed and f"ok {prop} " in stdout else "INCONCLUSIVE"
-    if returncode != 1 or len(failed) != 1:
-        return "INCONCLUSIVE"  # abnormal exit, no failure line, or several failures
+        ok = not failed and f"ok {prop} " in stdout and done == ["Playground properties finished: failures=0"]
+        return "SURVIVED" if ok else "INCONCLUSIVE"
+    if returncode != 1 or len(failed) != 1 or done != ["Playground properties finished: failures=1"]:
+        return "INCONCLUSIVE"  # abnormal exit, no completion, no failure line, or several failures
     return "KILLED" if failed[0].startswith(expected) else "INCONCLUSIVE"
 
 
@@ -52,27 +56,33 @@ PROPERTIES = ["latest_input_wins", "batch_matches_reference", "elided_terminator
 
 def baseline_ok(returncode, stdout):
     """The unmodified pages pass only if every property ran and passed."""
-    return (returncode == 0 and "Playground properties passed" in stdout
+    return (returncode == 0 and "Playground properties finished: failures=0" in stdout
+            and "Playground properties passed" in stdout
             and all(f"ok {p} (" in stdout for p in PROPERTIES))
 
 
 def self_test():
     p = "latest_input_wins"
+    d0 = "Playground properties finished: failures=0\n"
+    d1 = "Playground properties finished: failures=1\n"
     cases = [
-        ((1, "", f"property {p} failed [assertion]: case=1"), "KILLED"),
-        ((1, "", f"property {p} failed [error]: case=1 TimeoutError"), "INCONCLUSIVE"),
-        ((1, "", "property batch_matches_reference failed [assertion]: case=0"), "INCONCLUSIVE"),
-        ((1, "", f"property {p} failed [assertion]: x\nproperty other failed [assertion]: y"), "INCONCLUSIVE"),
+        ((1, d1, f"property {p} failed [assertion]: case=1"), "KILLED"),
+        # The assertion line was printed, but an uncaught error then killed the run.
+        ((1, "", f"property {p} failed [assertion]: case=1\nError: page crashed"), "INCONCLUSIVE"),
+        ((1, d1, f"property {p} failed [error]: case=1 TimeoutError"), "INCONCLUSIVE"),
+        ((1, d1, "property batch_matches_reference failed [assertion]: case=0"), "INCONCLUSIVE"),
+        ((1, d1, f"property {p} failed [assertion]: x\nproperty other failed [assertion]: y"), "INCONCLUSIVE"),
         ((1, "", "Error: browser crashed"), "INCONCLUSIVE"),
-        ((2, "", f"property {p} failed [assertion]: x"), "INCONCLUSIVE"),
-        ((0, f"ok {p} (12 cases)\n", ""), "SURVIVED"),
+        ((2, d1, f"property {p} failed [assertion]: x"), "INCONCLUSIVE"),
+        ((0, f"ok {p} (12 cases)\n" + d0, ""), "SURVIVED"),
+        ((0, f"ok {p} (12 cases)\n", ""), "INCONCLUSIVE"),
         ((0, "", ""), "INCONCLUSIVE"),
     ]
     for (code, out, err), want in cases:
         got = classify(code, out, err, p)
         assert got == want, (code, out, err, got, want)
-    every = "".join(f"ok {q} (12 cases)\n" for q in PROPERTIES) + "Playground properties passed\n"
-    partial = f"ok {p} (12 cases)\nPlayground properties passed\n"  # e.g. a leaked filter
+    every = "".join(f"ok {q} (12 cases)\n" for q in PROPERTIES) + d0 + "Playground properties passed\n"
+    partial = f"ok {p} (12 cases)\n{d0}Playground properties passed\n"  # e.g. a leaked filter
     baselines = [((0, every), True), ((0, partial), False), ((1, every), False), ((0, ""), False)]
     for (code, out), want in baselines:
         assert baseline_ok(code, out) == want, (code, out, want)

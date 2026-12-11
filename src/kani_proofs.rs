@@ -8,7 +8,7 @@ use crate::{LojbanParser, AST_CAP, TOK_SLOTS};
 const GEN_MAX: u32 = 0x003F_FFFF;
 const RULE_LIMIT: u32 = 1 << 10;
 
-/// INV-K1: メモ表の添字は全入力で表の範囲内（`get_unchecked` の安全性）。
+/// INV-K1: メモ表の添字は全入力で表の範囲内（マスク済みの `get` が常に成功する）。
 #[kani::proof]
 fn memo_index_is_in_bounds() {
     let pos: i32 = kani::any();

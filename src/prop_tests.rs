@@ -1695,13 +1695,13 @@ fn contract_shrinking_keeps_the_rule_and_violation_kind() {
         let mut prop = |s: &[u8]| contract_holds(rules, s);
         let original = b"ab x cd".to_vec();
         let err = prop(&original).unwrap_err();
-        assert_eq!(err.key.2, "INV-16 x ast=false");
+        assert_eq!(err.key.2, "INV-16 x ast=false memo=warm");
         let (reduced, err) = shrink(original, err, &mut prop);
         assert_eq!(reduced, b"x");
-        assert_eq!(err.key.2, "INV-16 x ast=false");
+        assert_eq!(err.key.2, "INV-16 x ast=false memo=warm");
         // 対照：同じ入力でも `any` だけなら別のキーになる。
         let other = contract_holds(&[("any", any)], b"a").unwrap_err();
-        assert_eq!(other.key.2, "INV-16 any ast=false");
+        assert_eq!(other.key.2, "INV-16 any ast=false memo=warm");
     });
 }
 

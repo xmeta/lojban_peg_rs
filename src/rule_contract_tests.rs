@@ -551,13 +551,16 @@ pub(crate) struct Violation {
     pub(crate) kind: &'static str,
     pub(crate) rule: String,
     pub(crate) ast: bool,
+    /// 呼び出し直前に新しい世代を始めた（メモが空）か。空でないと失敗経路を通らずメモの値が返りうる。
+    pub(crate) cold: bool,
     pub(crate) detail: String,
 }
 
 impl Violation {
     /// 縮小で保つべき同一性：違反の種類・規則・AST モード（入力や位置は縮小で変わってよい）。
     pub(crate) fn key(&self) -> String {
-        format!("{} {} ast={}", self.kind, self.rule, self.ast)
+        let memo = if self.cold { "cold" } else { "warm" };
+        format!("{} {} ast={} memo={memo}", self.kind, self.rule, self.ast)
     }
 }
 
@@ -574,11 +577,16 @@ pub(crate) fn run_contract(rules: &[(&str, RuleFn)], corpus: &[&[u8]]) -> Vec<Vi
     for &s in corpus {
         let text = String::from_utf8_lossy(s);
         let len = s.len() as i32;
-        for ast in [false, true] {
+        for (ast, cold) in [(false, false), (true, false), (false, true), (true, true)] {
             for &(name, rule) in rules {
                 // 解析開始時と同じ状態（世代・ゲート走査）を作り、規則を単独で呼ぶ。
                 p.parse_bytes(s, StartRule::LojbanText);
                 for pos in -1..=len {
+                    // cold では新しい世代を始めてメモを空にする（ゲートは入力ごとの走査結果のまま）。
+                    // こうしないと、解析済みの失敗がメモから返り、AST の巻き戻し経路を通らない。
+                    if cold {
+                        p.begin_generation();
+                    }
                     p.recursion_depth = 0;
                     p.limit_error = None;
                     p.ast_len = 0;
@@ -592,6 +600,7 @@ pub(crate) fn run_contract(rules: &[(&str, RuleFn)], corpus: &[&[u8]]) -> Vec<Vi
                         kind,
                         rule: name.to_string(),
                         ast,
+                        cold,
                         detail,
                     };
                     let Ok(r) = call else {
@@ -604,7 +613,8 @@ pub(crate) fn run_contract(rules: &[(&str, RuleFn)], corpus: &[&[u8]]) -> Vec<Vi
                     };
                     let limited = p.limit_error.is_some();
                     p.ast_mode = false;
-                    let ctx = || format!("{name}({text:?}, pos={pos}, ast={ast}) = {r}");
+                    let ctx =
+                        || format!("{name}({text:?}, pos={pos}, ast={ast}, cold={cold}) = {r}");
                     if pos < 0 {
                         if r != -1 {
                             failures.push(violation("INV-15 result", ctx()));
@@ -728,7 +738,7 @@ fn contract_checker_detects_a_broken_rule() {
 }
 
 /// INV-15〜17 の有界全数検証：30 記号（小文字 26・`'`・`.`・`,`・空白）からなる長さ
-/// `LOJBAN_EXHAUSTIVE_LEN`（既定 3）以下の全入力 × 全規則 × 全位置 × 通常/AST。
+/// `LOJBAN_EXHAUSTIVE_LEN`（既定 3）以下の全入力 × 全規則 × 全位置 × 通常/AST × メモ温/冷。
 /// 時間がかかるので通常は実行しない（`cargo test --release -- --ignored exhaustive`）。
 #[test]
 #[ignore]

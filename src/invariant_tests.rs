@@ -433,47 +433,35 @@ fn inv11_body() {
     }
 }
 
-/// INV-19: メモ表の `get_unchecked` に渡る添字は、すべて `memo_idx`（Kani K1 で範囲内と証明）由来。
-/// 全ソースの `memo_get`/`memo_get_pure`/`memo_set`/`memo_finish` 呼び出しと添字変数の束縛を全数検査する。
+/// INV-19: ネイティブビルドに `unsafe` は一切ない。保証の本体は `lib.rs` の
+/// `forbid(unsafe_code)`（コンパイラが検査し、内側の `allow` でも解除できない）で、この試験は
+/// その属性が外されていないことと、`unsafe` が Wasm エクスポート（`wasm.rs`）以外にないことを確かめる。
+/// メモ表は `get(idx & CACHE_MASK)` で読み書きするので、添字の出どころによらず範囲外にならない。
 #[test]
-fn inv19_every_unchecked_memo_index_comes_from_memo_idx() {
-    let mut uses = 0;
-    let mut binds = 0;
-    for file in [
-        "grammar.rs",
-        "lib.rs",
-        "phonology.rs",
-        "vy_cache.rs",
-        "tables.rs",
-    ] {
-        let path = format!("{}/src/{file}", env!("CARGO_MANIFEST_DIR"));
-        let src = std::fs::read_to_string(path).unwrap();
-        for line in src.lines() {
-            for f in ["memo_get(", "memo_get_pure(", "memo_set(", "memo_finish("] {
-                let mut rest = line;
-                while let Some(i) = rest.find(f) {
-                    let arg = rest[i + f.len()..].split([',', ')']).next().unwrap().trim();
-                    let is_def = rest[..i].trim_end().ends_with("fn");
-                    if !is_def {
-                        assert!(
-                            arg == "idx" || arg == "memo_idx",
-                            "{file}: unexpected memo index `{arg}` in `{line}`"
-                        );
-                        uses += 1;
-                    }
-                    rest = &rest[i + f.len()..];
-                }
-            }
-            let t = line.trim();
-            if t.starts_with("let ") && (t.contains(" idx =") || t.contains("memo_idx")) {
-                assert!(
-                    t.contains("Self::memo_idx(") || t.contains("memo_lookup"),
-                    "{file}: memo index bound from something else: `{t}`"
-                );
-                binds += 1;
-            }
+fn inv19_native_build_forbids_unsafe_code() {
+    let dir = format!("{}/src", env!("CARGO_MANIFEST_DIR"));
+    let lib = std::fs::read_to_string(format!("{dir}/lib.rs")).unwrap();
+    assert!(lib.contains("#![cfg_attr(not(target_arch = \"wasm32\"), forbid(unsafe_code))]"));
+    let mut files = 0;
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        // この試験自身の文字列は除外（本ファイルもコンパイラの forbid の対象）。
+        if !name.ends_with(".rs") || name == "wasm.rs" || name == "invariant_tests.rs" {
+            continue;
         }
+        files += 1;
+        let src = std::fs::read_to_string(&path).unwrap();
+        let hits = src
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .filter(|l| {
+                ["unsafe {", "unsafe fn", "unsafe impl", "get_unchecked"]
+                    .iter()
+                    .any(|k| l.contains(k))
+            })
+            .count();
+        assert_eq!(hits, 0, "{name}: `unsafe` outside wasm.rs");
     }
-    // memo_finish/memo_set の定義内の `idx` は引数で、呼び出し元はすべて上の束縛を渡す。
-    assert!(uses >= 140 && binds >= 4, "uses={uses} binds={binds}");
+    assert!(files >= 10, "files={files}");
 }

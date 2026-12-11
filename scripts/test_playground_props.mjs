@@ -52,7 +52,7 @@ function reference(text) {
   new Uint8Array(w.memory.buffer, w.input_ptr(), bytes.length).set(bytes);
   const end = w.parse(bytes.length, 0);
   const error = w.parse_error();
-  if (error !== 0) return { status: 'limit', length: bytes.length };
+  if (error !== 0) return { status: 'limit', error, length: bytes.length };
   return { status: end === bytes.length ? 'valid' : 'invalid', end, length: bytes.length, maxPos: w.max_pos() };
 }
 
@@ -94,6 +94,8 @@ const base = `http://127.0.0.1:${server.address().port}/web/`;
 
 const WORDS = ['mi', 'do', 'klama', 'cadzu', 'le', 'zarci', 'ku', 'cu', 'barda', 'dlama', '.i', 'lo', 'nu', 'kei', 'ui', 'li', 'pa', 're', 'xy', "'"];
 const SLOW = '~ mi klama'; // parsed behind the test server's barrier (see above)
+// The page's wording for parse_error() codes (web/index.html).
+const LIMIT_REASON = { 1: '入力上限超過', 2: '再帰上限超過', 3: '不明な開始規則' };
 const DEEP = 'lu '.repeat(200) + 'mi' + " li'u".repeat(200);
 
 function words(r, max) {
@@ -109,8 +111,9 @@ if (ONLY !== undefined && !PROPERTIES.includes(ONLY)) {
   console.error(`unknown LOJBAN_PLAYGROUND_ONLY=${JSON.stringify(ONLY)}; expected one of ${PROPERTIES.join(', ')}`);
   process.exit(2);
 }
+// Whether a property (and its page setup) runs at all under LOJBAN_PLAYGROUND_ONLY.
+const selected = (name) => ONLY === undefined || ONLY === name;
 async function property(name, body) {
-  if (ONLY && ONLY !== name) return;
   for (let i = 0; i < CASES; i++) {
     const seed = (SEED ^ (i * 0x9e3779b1) ^ name.length) >>> 0;
     try {
@@ -128,8 +131,14 @@ async function property(name, body) {
 }
 
 // #8: the latest input wins.
-{
+if (selected('latest_input_wins')) {
   const page = await browser.newPage();
+  // Count Worker terminations, so a held parse that can no longer answer is an observed event.
+  await page.addInitScript(() => {
+    window.__terminated = 0;
+    const terminate = Worker.prototype.terminate;
+    Worker.prototype.terminate = function () { window.__terminated++; return terminate.call(this); };
+  });
   await page.goto(base + 'index.html');
   // The page tags #status with the revision of the latest edit (data-revision) and the revision
   // whose verdict is shown (data-shown). Waits compare those, never substrings of the text.
@@ -138,17 +147,17 @@ async function property(name, body) {
   // Page side of the barrier: "~" parses are released at once unless one is being held.
   await page.evaluate(() => {
     const bc = new BroadcastChannel('lojban-test');
-    window.__test = { bc, hold: false, held: null, finished: null };
+    window.__test = { bc, hold: false, held: null, heldAt: 0, finished: [] };
     bc.onmessage = ({ data: m }) => {
       const t = window.__test;
       if (m.started !== undefined) {
-        if (t.hold) { t.hold = false; t.held = m.started; } else bc.postMessage({ release: m.started });
+        if (t.hold) { t.hold = false; t.held = m.started; t.heldAt = window.__terminated; } else bc.postMessage({ release: m.started });
       }
-      if (m.finished !== undefined) t.finished = m.finished;
+      if (m.finished !== undefined) t.finished.push(m.finished);
     };
   });
   await property('latest_input_wins', async (r) => {
-    await page.evaluate(() => Object.assign(window.__test, { hold: false, held: null, finished: null }));
+    await page.evaluate(() => Object.assign(window.__test, { hold: false, held: null, heldAt: 0, finished: [] }));
     const n = 2 + r.below(6);
     // Half the cases leave a slow parse in flight right before the last edit (the #8 race).
     const race = r.chance(50);
@@ -182,20 +191,26 @@ async function property(name, body) {
     const ref = reference(last);
     const expected = ref.status === 'valid'
       ? `VALID (${ref.length}/${ref.length} B)`
-      : ref.status === 'invalid' ? `INVALID (max_pos=${ref.maxPos}/${ref.length} B)` : null;
+      : ref.status === 'invalid' ? `INVALID (max_pos=${ref.maxPos}/${ref.length} B)`
+      : `${LIMIT_REASON[ref.error] ?? '不明な解析エラー'}（文法エラーとは区別）`;
     // Settled = the verdict shown belongs to the revision of the last edit.
     await page.waitForFunction(current, null, { timeout: 15000 });
     const [shown, revision] = await page.evaluate(() => {
       const s = document.getElementById('status');
       return [s.textContent, s.dataset.revision];
     });
-    if (expected) assert.ok(shown.startsWith(expected), `last=${JSON.stringify(last.slice(0, 40))} shown=${shown} expected=${expected}`);
-    else assert.ok(!shown.startsWith('VALID') && !shown.startsWith('INVALID'), `limit input shown as ${shown}`);
-    // Let a held parse finish: a stale answer must not be shown even when it arrives late.
-    // (The fixed page has terminated that Worker, so no completion is announced.)
+    const ctx = `last=${JSON.stringify(last.slice(0, 40))} shown=${shown} expected=${expected}`;
+    if (ref.status === 'limit') assert.equal(shown, expected, ctx);
+    else assert.ok(shown.startsWith(expected), ctx);
+    // Release the held parse. Exactly one of two observed outcomes must follow: its Worker was
+    // terminated after the hold (the fixed page; it can never answer), or the Worker announces
+    // completion of THAT id, after which a late stale answer has been delivered to the page.
     if (race) {
       await page.evaluate(() => window.__test.bc.postMessage({ release: window.__test.held }));
-      await page.waitForFunction(() => window.__test.finished !== null, null, { timeout: 300 }).catch(() => {});
+      await page.waitForFunction(() => {
+        const t = window.__test;
+        return window.__terminated > t.heldAt || t.finished.includes(t.held);
+      }, null, { timeout: 15000 });
     }
     // Only a buggy page can show anything after this point, so a short grace period cannot
     // make the fixed page fail; it gives a late stale answer the chance to be observed.
@@ -212,7 +227,7 @@ async function property(name, body) {
 }
 
 // ab2f190: batch statuses equal the reference classification.
-{
+if (selected('batch_matches_reference')) {
   const page = await browser.newPage();
   await page.goto(base + 'playground.html');
   await page.locator('#wasmStatus').filter({ hasText: 'Rust Wasm 稼働中' }).waitFor({ timeout: 15000 });
@@ -236,7 +251,7 @@ async function property(name, body) {
 }
 
 // fcd5ec4: elided terminator markers = owning constructs − explicit terminators.
-{
+if (selected('elided_terminators_fill_owned_slots')) {
   const page = await browser.newPage();
   await page.goto(base + 'playground.html');
   await page.locator('#wasmStatus').filter({ hasText: 'Rust Wasm 稼働中' }).waitFor({ timeout: 15000 });
@@ -284,5 +299,8 @@ async function property(name, body) {
 
 await browser.close();
 server.close();
+// Completion marker: printed only when every selected property ran to its end without an
+// uncaught error. The mutation controls require it before counting a failure as a kill.
+console.log(`Playground properties finished: failures=${failures}`);
 if (failures) process.exit(1);
 console.log('Playground properties passed');
