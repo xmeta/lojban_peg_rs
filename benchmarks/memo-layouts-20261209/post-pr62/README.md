@@ -426,3 +426,32 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/trace_memo_collisions.
 
 Run from the exact preregistered trace revision. No production code,
 layout registry, or default change; all remain HOLD.
+
+## Completed dynamic collision trace
+
+Revision `fe173626d6226dd36a448d2f782703a957835b9d`. All 168 fresh-parser reference rows matched final semantics, and all 229,979 observed queries and 225,486 stores (455,465 total events) were replayed on exact-key direct maps. The original-hash lookup results and returned values were checked against the trace.
+
+| Layout | Queries | Stores | Hits | No prior store | Same-key AST rejection | Evicted reusable | Evicted AST-ineligible | Different-key overwrites |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| half_selective | 76588 | 75118 | 1470 | 50942 | 1328 | 13 | 22835 | 65551 |
+| quarter_selective | 76651 | 75145 | 1506 | 50942 | 738 | 38 | 23427 | 68275 |
+| eighth_selective | 76740 | 75223 | 1517 | 50942 | 378 | 109 | 23794 | 70439 |
+
+Most overwrites do not correspond to a later reusable lookup. Reusable evicted keys rise from 13 to 38 to 109; many prior successful values are ineligible under AST-mode lookup policy. These are event counts, not proof that all command-count regressions are caused by those evictions.
+
+Fixed-trace hit counts (not alternate executions):
+
+| Layout | Original | Fold position | Fold whole XOR | Add |
+|---|---:|---:|---:|---:|
+| half_selective | 1470 | 1457 | 1466 | 1470 |
+| quarter_selective | 1506 | 1485 | 1487 | 1505 |
+| eighth_selective | 1517 | 1532 | 1491 | 1551 |
+
+No fixed-trace alternative improves the 12 KiB total hit count. At 6 KiB all alternatives reduce hits; at 3 KiB addition increases hits by 34 on the unchanged event stream. Neither the hit count nor the synthetic collision-pair reduction establishes lower actual compute cost. Full alternate execution and Native/Wasm instruction measurements are required before any hash adoption. The counts cannot be pooled as independent measurements; this is one finite corpus per configuration.
+
+Raw SHA-256: `eb904e87007247f66e4bbbd9deceb5ff638255908665cc33605eb103df3f7288`. Compressed SHA-256: `03608418f4b1f3d0356aac69eb443c9691c648814d395d79f733c3e176256849`. Replay:
+
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/trace_memo_collisions.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/trace-fe17362.json.gz"
+```
