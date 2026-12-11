@@ -57,6 +57,8 @@ jobs:
           echo "ff20f6736c169c5b164e2eed99f079e97cb57f70a37b97312cf576f6fdb6d5c2  $p/post-pr62/rust-recognition-codegen-5536544.json" | sha256sum -c -
           echo "b29af3a4277555a87f06d5e68193aa5f3dbd71e200e370d1e2ee1ae4b6fac90a  $p/post-pr62/direct-recognition-ead036b.json.gz" | sha256sum -c -
           python3 scripts/bench_direct_recognition.py --replay --report "$p/post-pr62/direct-recognition-ead036b.json.gz"
+          echo "30384eee691dbdc34551e26232d495bb89936fd769baaa0158e27583c9c1dcba  $p/post-pr62/direct-recognition-small-0e5adf6.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition.py --replay --report "$p/post-pr62/direct-recognition-small-0e5adf6.json.gz"
           python3 scripts/test_bench_direct_recognition.py
           echo "36b424d1671114b260cd508601c446299c4cca40fcb2a4655ddadca761c02f2a  $p/post-pr62/recognition-stack-76afad8.json.gz" | sha256sum -c -
           python3 scripts/bench_recognition_stack.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-stack-76afad8.json.gz"

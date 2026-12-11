@@ -28,6 +28,24 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual([v["parser_bytes"] for v in result["configs"].values()],
                          [13720, 7576, 4504])
 
+    def test_small_capacity_screen(self):
+        fixture = ROOT / "benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-small-0e5adf6.json.gz"
+        report = json.loads(gzip.decompress(fixture.read_bytes()))
+        result = verify(report)
+        self.assertEqual(result["formal_admission"], "HOLD")
+        self.assertEqual([v["parser_bytes"] for v in result["configs"].values()],
+                         [13720, 7576, 4504, 2968, 2200])
+        for mut in ("schema", "config", "capacity"):
+            bad = copy.deepcopy(report)
+            if mut == "schema":
+                bad["schema"] = 1
+            elif mut == "config":
+                bad["configs"].pop("recognition-768")
+            else:
+                bad["configs"]["recognition-768"]["memo_bytes"] = 1536
+            with self.assertRaises(ValueError):
+                verify(bad)
+
     def test_source_identity(self):
         self.reject(lambda d: d["source_sha256"].update({"Cargo.toml": "0"*64}))
 
