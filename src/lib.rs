@@ -105,8 +105,8 @@ impl StartRule {
     }
 }
 
-/// selma'o 分類キャッシュのエントリ数（2 の冪。1/2/4/8 の比較で Ir は 8 と同等・Wasm 最小の 4、PR #62）。
-pub(crate) const TOK_SLOTS: usize = 4;
+/// selma'o 分類キャッシュの枠数（2 の冪）。1 は統合前 main と同じで、再帰上限の到達も旧動作と同一。
+pub(crate) const TOK_SLOTS: usize = 1;
 const _: () = assert!(TOK_SLOTS.is_power_of_two());
 
 /// AST イベントバッファの固定容量（`u32` 要素数 = 128 KiB）。

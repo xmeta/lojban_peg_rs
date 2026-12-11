@@ -1960,12 +1960,41 @@ fn exhaustive_vowel_run_work_bound_on_short_inputs() {
     eprintln!("INV-14: checked {count} inputs");
 }
 
-/// トークン分類キャッシュ（`TOK_SLOTS`）も上限到達については メモと同じ一方向の契約に従う。
-/// キャッシュの命中は再帰上限で守られた探索を省くので、上限ぎりぎりでは「キャッシュありだけが
-/// 上限に達しない」ことがある（`lo mu broda`・上限 15、Codex レビュー 3）。逆向きと、上限に
-/// 達しない解析の結果の違いは許されない。比較側は `no_memo = 2`：メモ表は有効のまま、トークン
-/// キャッシュだけを無効にするので、差はトークンキャッシュだけに由来する（メモが上限を避けた結果を
-/// 取り違えない。Codex レビュー 5）。メモ表は `prop_memoization_never_changes_the_parse`（`no_memo = 1`）が担う。
+/// トークン分類キャッシュの有無の比較。上限到達は一方向の含意だけを許す：キャッシュありで上限に
+/// 達するならなしでも達し、なしで達しない解析は、あり側と結果・上限・AST・切り詰め（`Outcome`）と
+/// 診断位置 `max_pos` がすべて一致する（INV-10 のメモ表と同じ範囲）。比較側は `no_memo = 2`：メモ表は
+/// 有効のまま、トークンキャッシュだけを無効にするので、差はトークンキャッシュだけに由来する。
+/// 枠数は統合前 main と同じ 1（`TOK_SLOTS`）。
+fn token_cache_case(
+    cached: &mut LojbanParser,
+    bare: &mut LojbanParser,
+    s: &[u8],
+    rule: StartRule,
+    ast: bool,
+) -> Result<TokenCacheCase, String> {
+    let a = run(cached, s, rule, ast);
+    let am = cached.max_pos();
+    let b = run(bare, s, rule, ast);
+    let bm = bare.max_pos();
+    match (a.limit.is_some(), b.limit.is_some()) {
+        (true, false) => Err(format!(
+            "only the token-cached parse hit the limit: {a:?} / {b:?}"
+        )),
+        (false, true) => Ok(TokenCacheCase::LimitRemoved),
+        (true, true) => Ok(TokenCacheCase::BothLimited),
+        (false, false) if a != b => Err(format!("result changed: {a:?} != {b:?}")),
+        (false, false) if am != bm => Err(format!("max_pos only changed: {am} != {bm}")),
+        (false, false) => Ok(TokenCacheCase::Same),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum TokenCacheCase {
+    Same,
+    BothLimited,
+    LimitRemoved,
+}
+
 #[test]
 fn prop_token_cache_only_removes_recursion_limit_hits() {
     let gen = TextGen::new();
@@ -1988,22 +2017,8 @@ fn prop_token_cache_only_removes_recursion_limit_hits() {
                 cached.set_recursion_limit(limit as usize);
                 bare.set_recursion_limit(limit as usize);
                 for ast in [false, true] {
-                    let a = run(&mut cached, s, StartRule::LojbanText, ast);
-                    let b = run(&mut bare, s, StartRule::LojbanText, ast);
-                    if a.limit.is_some() {
-                        ensure_key!(
-                            b.limit.is_some(),
-                            format!("{ast}"),
-                            "limit {limit}: only the token-cached parse hit it"
-                        );
-                    }
-                    if b.limit.is_none() {
-                        ensure_key!(
-                            a == b,
-                            format!("{ast}"),
-                            "limit {limit} ast={ast}: {a:?} != {b:?}"
-                        );
-                    }
+                    let r = token_cache_case(&mut cached, &mut bare, s, StartRule::LojbanText, ast);
+                    ensure_key!(r.is_ok(), format!("{ast}"), "limit {limit}: {r:?}");
                 }
                 Ok(())
             }
@@ -2011,43 +2026,49 @@ fn prop_token_cache_only_removes_recursion_limit_hits() {
     );
 }
 
+/// 低い上限の行列（上限 1〜40 × 全 7 開始規則 × 通常/AST × 入力）で、トークンキャッシュの有無を
+/// 分類する。許されるのは「同一」「両方上限」「キャッシュありだけが上限を避ける」だけで、逆向き・
+/// 結果の変化・`max_pos` だけの変化は 0 件でなければならない。
 #[test]
-fn token_cache_only_removes_recursion_limit_hits() {
+fn token_cache_matrix_over_limits_rules_and_modes() {
+    const RULES: [StartRule; 7] = [
+        StartRule::LojbanText,
+        StartRule::Lujvo,
+        StartRule::Fuhivla,
+        StartRule::Gismu,
+        StartRule::Brivla,
+        StartRule::Cmevla,
+        StartRule::Cmavo,
+    ];
     let mut cached = Box::new(LojbanParser::new());
     let mut bare = Box::new(LojbanParser::new());
     bare.no_memo = 2;
-    let mut boundary = Vec::new();
+    let mut counts = std::collections::HashMap::new();
     for text in [
         &b"lo mu broda"[..],
         b"mi klama le zarci",
         b"lo nu mi klama kei cu barda",
+        b"zoi gy. abc .gy cu valsi",
+        b"bi'u zei dirba bu ku",
+        b"brodrkoja'a",
     ] {
         for limit in 1..=40 {
             cached.set_recursion_limit(limit);
             bare.set_recursion_limit(limit);
-            for ast in [false, true] {
-                let a = run(&mut cached, text, StartRule::LojbanText, ast);
-                let b = run(&mut bare, text, StartRule::LojbanText, ast);
-                assert!(
-                    a.limit.is_none() || b.limit.is_some(),
-                    "{limit}: only the cached parse hit it"
-                );
-                if b.limit.is_none() {
-                    assert_eq!(a, b, "limit {limit} ast={ast}");
-                }
-                if a.limit.is_none() && b.limit.is_some() {
-                    boundary.push((text, limit, ast));
+            for rule in RULES {
+                for ast in [false, true] {
+                    let ctx = format!(
+                        "{:?} {rule:?} limit={limit} ast={ast}",
+                        String::from_utf8_lossy(text)
+                    );
+                    let case = token_cache_case(&mut cached, &mut bare, text, rule, ast)
+                        .unwrap_or_else(|e| panic!("{ctx}: {e}"));
+                    *counts.entry(case).or_insert(0usize) += 1;
                 }
             }
         }
     }
-    // 報告された境界例：上限 15 ではキャッシュありだけが受理する（通常・AST とも）。
-    assert!(
-        boundary.contains(&(&b"lo mu broda"[..], 15, false)),
-        "{boundary:?}"
-    );
-    assert!(
-        boundary.contains(&(&b"lo mu broda"[..], 15, true)),
-        "{boundary:?}"
-    );
+    eprintln!("token cache matrix: {counts:?}");
+    assert_eq!(counts.values().sum::<usize>(), 6 * 40 * 7 * 2);
+    assert!(counts.get(&TokenCacheCase::Same).copied().unwrap_or(0) > 0);
 }

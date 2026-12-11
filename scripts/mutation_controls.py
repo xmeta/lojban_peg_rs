@@ -42,6 +42,11 @@ MUTANTS = [
    "            if g == self.gen && p == pos {",
    "            if g == self.gen && p >= 0 {",
    ["prop_token_cache_only_removes_recursion_limit_hits"]),
+  # Diagnostics only: a cache hit moves the farthest position but no parse result.
+  ("token cache hit moves max_pos", "src/phonology.rs",
+   "            if g == self.gen && p == pos {\n                return (sid, end);",
+   "            if g == self.gen && p == pos {\n                self.note_max_pos(end + 1);\n                return (sid, end);",
+   ["prop_token_cache_only_removes_recursion_limit_hits"]),
   ("#7 AST mode reuses memoized successes", "src/lib.rs",
    "            Some(slot) if slot.key == key && (!self.ast_mode || slot.val < 0) => Some(slot.val),",
    "            Some(slot) if slot.key == key => Some(slot.val),",
