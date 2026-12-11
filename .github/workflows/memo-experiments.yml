@@ -45,6 +45,9 @@ jobs:
           python3 scripts/test_bench_memo_pool_rss.py
           python3 scripts/test_bench_smaller_memo.py
           python3 scripts/test_trace_memo_collisions.py
+          python3 scripts/test_trace_memo_collisions_v2.py
+          python3 scripts/test_verify_hosted_memo_manifest.py
+          python3 scripts/verify_hosted_memo_manifest.py "$p/post-pr62/hosted-f52787a"
           echo "03608418f4b1f3d0356aac69eb443c9691c648814d395d79f733c3e176256849  $p/post-pr62/trace-fe17362.json.gz" | sha256sum -c -
           python3 scripts/trace_memo_collisions.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/trace-fe17362.json.gz"
           echo "f71d4ce8c295e09d757bf7759c9e99018e4d6bc042d72642c2be2727dc6e2239  $p/post-pr62/hash-structure-f69da93.json" | sha256sum -c -
