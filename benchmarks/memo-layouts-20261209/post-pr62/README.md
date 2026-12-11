@@ -377,3 +377,52 @@ Raw SHA-256: `48d7d39229e63eca294e9338984d4006d2fdd70706bbe4261bf01ef84c69d9c0`.
 p=benchmarks/memo-layouts-20261209
 python3 scripts/bench_smaller_memo.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/smaller-db61510.json.gz"
 ```
+
+## Hash structure and dynamic collision investigation
+
+The full 251-ID production inventory at `f69da939b243e0e8829dacd9218aab761ef689cf`
+was used in a synthetic structural enumeration (not a parser workload).
+The original XOR of odd multipliers, folded position product,
+folded whole XOR, and modular addition were compared. Original/add
+have exact same-rule aliasing at a distance of N slots: the lower
+bits of the 32-bit product depend only on the lower bits of the position.
+The folded variants remove those aliases in the sampled range but can
+introduce adjacent-position collisions; mixing the whole XOR also
+introduces same-position rule conflicts. The packed layouts retain full
+keys, so index collisions are evictions/misses, not false key matches.
+Do not apply these variants to compact tags without re-proving their
+exact reconstruction contract.
+
+| Slots | Original | Fold position | Fold whole XOR | Add |
+|---:|---:|---:|---:|---:|
+| 1024 | 1641.5 | 1742.371094 | 1903.722656 | 1462 |
+| 512 | 3385 | 3479.359375 | 3795.765625 | 3463 |
+| 256 | 7098 | 7112.613281 | 7651.738281 | 7227 |
+
+Average number of unordered colliding key pairs over 256 synthetic
+eight-position windows at offsets 0,32,...,8160; all 251 IDs appear
+once at each position. These results match a separately implemented JS
+enumeration of the same source IDs. The Python enumeration and SHA-256
+check are in CI. This does not estimate actual hit rate or runtime.
+
+Dynamic trace protocol fixed at `fe173626d6226dd36a448d2f782703a957835b9d`:
+native full-key packed 12/6/3 KiB variants only; fresh parser for each
+of the 56 reference rows. Record the original lookup index, full
+generation/position/rule key, pure flag, actual AST mode, hit and value;
+record stores with value. Reconstruct every observed lookup using a
+direct-mapped exact-key replay, distinguishing no prior store,
+same-key AST rejection, evicted reusable and evicted AST-ineligible
+keys. Different-key overwrites are classified by evicted/storing rule ID.
+All final semantics must match the fixed reference. Counterfactual
+hashes replay the unchanged event sequence only, not the parser's
+alternate dynamic execution. Changes in hit outcomes change downstream
+calls, so fixed-trace results cannot establish actual performance.
+Instrumentation is for Native only; no timing/RSS claims.
+Seven positive/negative synthetic tests are included.
+
+```sh
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/trace_memo_collisions.py --revision HEAD --timing benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report /tmp/memo-trace.json
+```
+
+Run from the exact preregistered trace revision. No production code,
+layout registry, or default change; all remain HOLD.

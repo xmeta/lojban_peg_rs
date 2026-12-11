@@ -44,6 +44,9 @@ jobs:
           python3 scripts/test_bench_all_memo_rss.py
           python3 scripts/test_bench_memo_pool_rss.py
           python3 scripts/test_bench_smaller_memo.py
+          python3 scripts/test_trace_memo_collisions.py
+          echo "f71d4ce8c295e09d757bf7759c9e99018e4d6bc042d72642c2be2727dc6e2239  $p/post-pr62/hash-structure-f69da93.json" | sha256sum -c -
+          python3 scripts/analyze_memo_hash_structure.py f69da939b243e0e8829dacd9218aab761ef689cf | cmp - "$p/post-pr62/hash-structure-f69da93.json"
           echo "1487fa7c1778b81c1679a5f28ec21a5e355609697b78ad805ff475b3fb6bdc50  $p/post-pr62/smaller-db61510.json.gz" | sha256sum -c -
           python3 scripts/bench_smaller_memo.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/smaller-db61510.json.gz"
           echo "184cda13e0740492080409f240052115a538457fff6ad85137f5fe79b705c654  $p/post-pr62/hosted-f52787a/limits.zip" | sha256sum -c -
