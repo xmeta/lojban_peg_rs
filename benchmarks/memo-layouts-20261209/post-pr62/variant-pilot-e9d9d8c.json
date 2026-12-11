@@ -1,0 +1,229 @@
+{
+  "artifacts": {
+    "compact": {
+      "build": [
+        "cargo",
+        "+stable",
+        "build",
+        "--release",
+        "--locked",
+        "--offline",
+        "--bin",
+        "lojban-parse",
+        "--target-dir",
+        "target",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--features",
+        "compact-memo-half,selective-memo-rafsi"
+      ],
+      "bytes": 797312,
+      "capability": "full",
+      "configured_memo_bytes": 12288,
+      "features": "compact-memo-half,selective-memo-rafsi",
+      "filename": "lojban-parse-compact-experimental-linux-x86_64",
+      "sha256": "2e67842a152d773b56fe7bc83bad8be804f638c3f033c2a0c3b313164e03a8c8",
+      "smoke": {
+        "ast": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "VALID (5/5)\ngismu [0..5] \"klama\"\n"
+        },
+        "invalid": {
+          "exit": 1,
+          "stderr": "",
+          "stdout": "INVALID (max_pos=0/3)\n"
+        },
+        "stdin": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "OK\nFAIL\n"
+        },
+        "valid": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "VALID (5/5)\n"
+        }
+      },
+      "source_sha256": {
+        "Cargo.lock": "fab840d6149a4b7035238c64d7936c9ae9c433c6fea96b76fce38819bb91f566",
+        "Cargo.toml": "4d0564833079782d60168ed6391259c4c99df41711616cc846fa448caf15c5f9",
+        "src/ast_names.rs": "3fc0d63e6d3a81135c32ff5eee42975dd72c42d4ade461005d3cd05abd9352ad",
+        "src/first_generated.rs": "984680a746eae8f63eead65a7fd89d2a67badd158ded320eed882f9d3f31946e",
+        "src/grammar.rs": "ac50a67c51e7c4f54a61c9a9f79eb626768016341acde61d216a1d2c1075efc7",
+        "src/invariant_tests.rs": "4965134b6efb046f0f4f80c4530b2ac1b9f05edc19a73608d987fa6f8a915a8b",
+        "src/kani_proofs.rs": "e699fc571aa6da8df1bce9752bc874c30c876f9d1cf5f3fe567f52602de86886",
+        "src/lib.rs": "c116997276dae0cdea88df11e14daafe74ab59f7048c6ec0b61fad36f8bbb825",
+        "src/main.rs": "6da97eb20ec698189c9c41f12674a19f032603fbfd44e525a689be62db924ad6",
+        "src/phonology.rs": "9f95a356c38909b7773d258814c0fde3aa184fb46d7efe38c23b36930defb403",
+        "src/phonology_generated.rs": "d085270cba55992a9965e7ea5f8b08f7df18fc5d48b28b69000388c76a021cb2",
+        "src/prop_tests.rs": "8b93731749288013d656b4fe50413756eda9780d4b52871ee21aa3ec95e05800",
+        "src/rule_contract_tests.rs": "bab9b4c9058895ef609582d706aea96d8cd37fe1f551169c50df2a3367698757",
+        "src/selmao_generated.rs": "c2a609d0a2af6bc4c92fd34146e89acea836862d82ab599afd89d51d39162bdd",
+        "src/tables.rs": "8050da9e7175bdd40b86ffdb370ce05525c32349163ead76fdf5fb8478e7de1d",
+        "src/tests.rs": "5bca916e7a4e85a9c2ccbed8b6bee5e27361b647e8e9303871779e7610b1c59a",
+        "src/vy_cache.rs": "7d4ca75b789c0c8c2188885cd3a8e3be2813557e8fc00b08286abfc441db23d5",
+        "src/wasm.rs": "ab29dd2874f195790de3e5dbecca09408f9d398d2369a3f53392a53d650fde9d"
+      }
+    },
+    "recognition": {
+      "build": [
+        "cargo",
+        "+stable",
+        "build",
+        "--release",
+        "--locked",
+        "--offline",
+        "--bin",
+        "lojban-parse",
+        "--target-dir",
+        "target",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--features",
+        "compact-memo-half,selective-memo-rafsi"
+      ],
+      "bytes": 725728,
+      "capability": "recognition",
+      "configured_memo_bytes": 12288,
+      "features": "compact-memo-half,selective-memo-rafsi",
+      "filename": "lojban-parse-recognition-experimental-linux-x86_64",
+      "sha256": "a4113301f47fd8133a89f7067c910f5bdb604521d0a1bef1bc471b716ff4f08c",
+      "smoke": {
+        "ast": {
+          "exit": 2,
+          "stderr": "AST unsupported by recognition-only build\n",
+          "stdout": ""
+        },
+        "invalid": {
+          "exit": 1,
+          "stderr": "",
+          "stdout": "INVALID (max_pos=0/3)\n"
+        },
+        "stdin": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "OK\nFAIL\n"
+        },
+        "valid": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "VALID (5/5)\n"
+        }
+      },
+      "source_sha256": {
+        "Cargo.lock": "fab840d6149a4b7035238c64d7936c9ae9c433c6fea96b76fce38819bb91f566",
+        "Cargo.toml": "4d0564833079782d60168ed6391259c4c99df41711616cc846fa448caf15c5f9",
+        "src/ast_names.rs": "3fc0d63e6d3a81135c32ff5eee42975dd72c42d4ade461005d3cd05abd9352ad",
+        "src/first_generated.rs": "984680a746eae8f63eead65a7fd89d2a67badd158ded320eed882f9d3f31946e",
+        "src/grammar.rs": "ac50a67c51e7c4f54a61c9a9f79eb626768016341acde61d216a1d2c1075efc7",
+        "src/invariant_tests.rs": "4965134b6efb046f0f4f80c4530b2ac1b9f05edc19a73608d987fa6f8a915a8b",
+        "src/kani_proofs.rs": "e699fc571aa6da8df1bce9752bc874c30c876f9d1cf5f3fe567f52602de86886",
+        "src/lib.rs": "8b747bb6b83174731b3b12e3856b246e3a6b98bfdc8760a18bece0e864e691a1",
+        "src/main.rs": "ccc1a5b6d6eb29ee88ec0d99e402a5097b9e65cc267067b25eae360764fedfb9",
+        "src/phonology.rs": "9f95a356c38909b7773d258814c0fde3aa184fb46d7efe38c23b36930defb403",
+        "src/phonology_generated.rs": "d085270cba55992a9965e7ea5f8b08f7df18fc5d48b28b69000388c76a021cb2",
+        "src/prop_tests.rs": "8b93731749288013d656b4fe50413756eda9780d4b52871ee21aa3ec95e05800",
+        "src/recognition/grammar.rs": "fa654a4104b38cd602ceedcf9c67f013aa61f825fd8430b802168a35fbbbd8c1",
+        "src/recognition/mod.rs": "582e4e662ac04f36710f28ae335479934f08de4f8efc93b57520eca0c542911d",
+        "src/recognition/phonology.rs": "84922028a41023ea951289ab95ea6ad3c2110a3bb9365c32fcf7734c034cb9e3",
+        "src/rule_contract_tests.rs": "bab9b4c9058895ef609582d706aea96d8cd37fe1f551169c50df2a3367698757",
+        "src/selmao_generated.rs": "c2a609d0a2af6bc4c92fd34146e89acea836862d82ab599afd89d51d39162bdd",
+        "src/tables.rs": "8050da9e7175bdd40b86ffdb370ce05525c32349163ead76fdf5fb8478e7de1d",
+        "src/tests.rs": "5bca916e7a4e85a9c2ccbed8b6bee5e27361b647e8e9303871779e7610b1c59a",
+        "src/vy_cache.rs": "7d4ca75b789c0c8c2188885cd3a8e3be2813557e8fc00b08286abfc441db23d5",
+        "src/wasm.rs": "ab29dd2874f195790de3e5dbecca09408f9d398d2369a3f53392a53d650fde9d"
+      }
+    },
+    "standard": {
+      "build": [
+        "cargo",
+        "+stable",
+        "build",
+        "--release",
+        "--locked",
+        "--offline",
+        "--bin",
+        "lojban-parse",
+        "--target-dir",
+        "target",
+        "--target",
+        "x86_64-unknown-linux-gnu"
+      ],
+      "bytes": 798352,
+      "capability": "full",
+      "configured_memo_bytes": 32768,
+      "features": "",
+      "filename": "lojban-parse-standard-experimental-linux-x86_64",
+      "sha256": "9322871994cc5470680d18bf87970c9ea0d396265bfb0d4f3ee8926d539d4f7d",
+      "smoke": {
+        "ast": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "VALID (5/5)\ngismu [0..5] \"klama\"\n"
+        },
+        "invalid": {
+          "exit": 1,
+          "stderr": "",
+          "stdout": "INVALID (max_pos=0/3)\n"
+        },
+        "stdin": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "OK\nFAIL\n"
+        },
+        "valid": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "VALID (5/5)\n"
+        }
+      },
+      "source_sha256": {
+        "Cargo.lock": "fab840d6149a4b7035238c64d7936c9ae9c433c6fea96b76fce38819bb91f566",
+        "Cargo.toml": "4d0564833079782d60168ed6391259c4c99df41711616cc846fa448caf15c5f9",
+        "src/ast_names.rs": "3fc0d63e6d3a81135c32ff5eee42975dd72c42d4ade461005d3cd05abd9352ad",
+        "src/first_generated.rs": "984680a746eae8f63eead65a7fd89d2a67badd158ded320eed882f9d3f31946e",
+        "src/grammar.rs": "ac50a67c51e7c4f54a61c9a9f79eb626768016341acde61d216a1d2c1075efc7",
+        "src/invariant_tests.rs": "4965134b6efb046f0f4f80c4530b2ac1b9f05edc19a73608d987fa6f8a915a8b",
+        "src/kani_proofs.rs": "e699fc571aa6da8df1bce9752bc874c30c876f9d1cf5f3fe567f52602de86886",
+        "src/lib.rs": "c116997276dae0cdea88df11e14daafe74ab59f7048c6ec0b61fad36f8bbb825",
+        "src/main.rs": "6da97eb20ec698189c9c41f12674a19f032603fbfd44e525a689be62db924ad6",
+        "src/phonology.rs": "9f95a356c38909b7773d258814c0fde3aa184fb46d7efe38c23b36930defb403",
+        "src/phonology_generated.rs": "d085270cba55992a9965e7ea5f8b08f7df18fc5d48b28b69000388c76a021cb2",
+        "src/prop_tests.rs": "8b93731749288013d656b4fe50413756eda9780d4b52871ee21aa3ec95e05800",
+        "src/rule_contract_tests.rs": "bab9b4c9058895ef609582d706aea96d8cd37fe1f551169c50df2a3367698757",
+        "src/selmao_generated.rs": "c2a609d0a2af6bc4c92fd34146e89acea836862d82ab599afd89d51d39162bdd",
+        "src/tables.rs": "8050da9e7175bdd40b86ffdb370ce05525c32349163ead76fdf5fb8478e7de1d",
+        "src/tests.rs": "5bca916e7a4e85a9c2ccbed8b6bee5e27361b647e8e9303871779e7610b1c59a",
+        "src/vy_cache.rs": "7d4ca75b789c0c8c2188885cd3a8e3be2813557e8fc00b08286abfc441db23d5",
+        "src/wasm.rs": "ab29dd2874f195790de3e5dbecca09408f9d398d2369a3f53392a53d650fde9d"
+      }
+    }
+  },
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "drivers": {
+    "scripts/audit_memo_layout_limits.py": "b76322dffa7f3670e7cde71c16e682653e1c7f5f506b013ea57974b1eac12764",
+    "scripts/bench_memo_blocks.py": "2c4bc2649bdf183d62dbea44d6bbcdfdffb59a6e15f38c9f4da4af86b71cbe28",
+    "scripts/bench_memo_frontier.py": "48f365a076d8eedcba94d232ac5636c5dd467aa7ed0a61437692416b7e3b6f5e",
+    "scripts/bench_parser.py": "e2b3f361871bebf97f415172dd2b8c466da584ee9d9574ae9e8ef02a0bdc70ab",
+    "scripts/bench_recognition_core.py": "869919f60738ef9be4f8f23d431b569c9ed04c6270914bc63869881e3ed59fad",
+    "scripts/bench_recognition_core_v2.py": "e8bed1e6ab8563e349f4e569bfdcee6ead113b21fdb81711e473ff85c972026e",
+    "scripts/bench_recognition_core_v3.py": "ed19ecc0af8df261f0c56cee6ca117a44145970786fc07818e29abc18f920d2f",
+    "scripts/bench_smaller_memo.py": "68b05c4f2cc3fcef173aef5b9e7b658e92b735fbfc6b36d77e82ea4b65fb8e97",
+    "scripts/build_experimental_variants.py": "d5ebf4d3c13685d1da86bfdd51a6f61d8a7a1e137c7acf51c301e91802b39401",
+    "scripts/memo_measurement_provenance.py": "d6427616752fc093f13a7ba099e22c7ad96ca764042acebfcec6d19573428683",
+    "scripts/pareto_admission.py": "618adca5a16e97125e2e67fc4908fc5e39b99d2e731057d258c1262bb34547ea",
+    "scripts/pareto_median_bounds.py": "0109ec72d453ee681d78432772cf794092af366651e2caca37d293e9013f5701",
+    "scripts/summarize_memo_frontier.py": "7d41154e67b47a10294d7e9404cf946bf14e3a8696a8248ea80e813831e48e9b",
+    "scripts/verify_experimental_variants.py": "b5aa5fa7dce61c7d41e75955feb4daf5a1038162d634e38d488fd55864669251",
+    "scripts/wasm_resource_probe.py": "92dd5165659659ab87b0ff5dbaa06eb5f8bc5120aae65745b6dc7a9ff901d40b",
+    "scripts/wasm_stack_access_probe.py": "545757d31f35d55ffb3247651d13371640c43c42ea035cb6f3be8388f77a651e"
+  },
+  "official_release": false,
+  "platform": "linux-x86_64",
+  "revision": "e9d9d8c33550c810ff32c5c85814b9453be71a1f",
+  "schema": 2,
+  "status": "HOLD",
+  "target": "x86_64-unknown-linux-gnu",
+  "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5"
+}

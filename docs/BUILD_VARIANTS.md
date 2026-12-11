@@ -79,3 +79,17 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/build_experimental_var
 
 Run with Python 3.12+ and a native stable Rust toolchain; cross-compilation is rejected.
 Do not publish pilot outputs. Production release workflow remains unchanged.
+
+
+### First schema 2 native build (2026-12-12 JST)
+
+Local WSL2 Linux x86_64, exact revision
+`e9d9d8c33550c810ff32c5c85814b9453be71a1f`, Rust 1.100.1.
+[Fixed manifest](../benchmarks/memo-layouts-20261209/post-pr62/variant-pilot-e9d9d8c.json)
+records three actual builds: standard 798352 B, compact 797312 B,
+recognition 725728 B. All local artifact hashes and repeat CLI smoke checks
+passed; full AST outputs matched, recognition AST rejected. The manifest
+can be replayed from Git; executable bytes were verified locally and are
+not committed or published. This does not establish a runtime or memory
+frontier. Other native targets require their own CI results; all new
+profiles remain HOLD and official release policy is unchanged.

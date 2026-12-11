@@ -15,6 +15,11 @@ class Tests(unittest.TestCase):
         cls.m=json.loads((ROOT/"benchmarks/memo-layouts-20261209/post-pr62/variant-pilot-f684705.json").read_bytes())
     def test_metadata(self):
         self.assertEqual(verify_metadata(self.m),self.m)
+    def test_fixed_schema2_linux_manifest(self):
+        m=json.loads((ROOT/"benchmarks/memo-layouts-20261209/post-pr62/variant-pilot-e9d9d8c.json").read_bytes())
+        self.assertEqual(m["revision"],"e9d9d8c33550c810ff32c5c85814b9453be71a1f")
+        self.assertEqual(m["target"],"x86_64-unknown-linux-gnu")
+        self.assertEqual(verify_metadata(m),m)
     def test_recognition_cli(self):
         src=recognition_cli((ROOT/"src/main.rs").read_bytes())
         self.assertNotIn(b"parse_bytes_ast",src)
