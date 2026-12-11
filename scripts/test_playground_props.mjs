@@ -147,17 +147,18 @@ if (selected('latest_input_wins')) {
   // Page side of the barrier: "~" parses are released at once unless one is being held.
   await page.evaluate(() => {
     const bc = new BroadcastChannel('lojban-test');
-    window.__test = { bc, hold: false, held: null, heldAt: 0, finished: [] };
+    window.__test = { bc, hold: null, held: null, heldAt: 0, finished: [] };
     bc.onmessage = ({ data: m }) => {
       const t = window.__test;
       if (m.started !== undefined) {
-        if (t.hold) { t.hold = false; t.held = m.started; t.heldAt = window.__terminated; } else bc.postMessage({ release: m.started });
+        // Only the parse of the exact revision armed below is held; any other is released.
+        if (m.started === t.hold) { t.hold = null; t.held = m.started; t.heldAt = window.__terminated; } else bc.postMessage({ release: m.started });
       }
       if (m.finished !== undefined) t.finished.push(m.finished);
     };
   });
   await property('latest_input_wins', async (r) => {
-    await page.evaluate(() => Object.assign(window.__test, { hold: false, held: null, heldAt: 0, finished: [] }));
+    await page.evaluate(() => Object.assign(window.__test, { hold: null, held: null, heldAt: 0, finished: [] }));
     const n = 2 + r.below(6);
     // Half the cases leave a slow parse in flight right before the last edit (the #8 race).
     const race = r.chance(50);
@@ -178,10 +179,17 @@ if (selected('latest_input_wins')) {
           inp.dispatchEvent(new Event('input', { bubbles: true }));
         }, last);
       } else if (race && k === n - 2) {
-        // The #8 race: hold this parse in the Worker and wait until it is really in flight.
-        await page.evaluate(() => { window.__test.hold = true; });
-        await page.locator('#inp').fill(last);
-        await page.waitForFunction(() => window.__test.held !== null, null, { timeout: 15000 });
+        // The #8 race: hold the parse of THIS edit's revision in the Worker and wait until it is
+        // really in flight. The edit and the arming run in one browser task, before the debounce
+        // can dispatch it, so a late "started" of an earlier SLOW edit cannot take the hold.
+        const id = await page.evaluate((text) => {
+          const inp = document.getElementById('inp');
+          inp.value = text;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          window.__test.hold = Number(document.getElementById('status').dataset.revision);
+          return window.__test.hold;
+        }, last);
+        await page.waitForFunction((n) => window.__test.held === n, id, { timeout: 15000 });
       } else {
         await page.locator('#inp').fill(last);
         // Sometimes inside the 150 ms debounce, sometimes after dispatch.

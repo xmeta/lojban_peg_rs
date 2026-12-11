@@ -1007,7 +1007,7 @@ fn prop_memoization_never_changes_the_parse() {
         || {
             let mut memo = Box::new(LojbanParser::new());
             let mut bare = Box::new(LojbanParser::new());
-            bare.no_memo = true;
+            bare.no_memo = 1;
             move |input: &[u8]| {
                 let Some((&limit, s)) = input.split_first() else {
                     return Ok(());
@@ -1804,7 +1804,7 @@ fn exhaustive_parse_invariants_on_short_inputs() {
         let mut plain = Box::new(LojbanParser::new());
         plain.no_pruning = true;
         let mut bare = Box::new(LojbanParser::new());
-        bare.no_memo = true;
+        bare.no_memo = 1;
         let mut ga = Box::new(LojbanParser::new());
         let mut gb = Box::new(LojbanParser::new());
         for_all_strings(SHORT_ALPHABET, max_len, |s| {
@@ -1954,4 +1954,96 @@ fn exhaustive_vowel_run_work_bound_on_short_inputs() {
         n
     });
     eprintln!("INV-14: checked {count} inputs");
+}
+
+/// トークン分類キャッシュ（`TOK_SLOTS`）も上限到達については メモと同じ一方向の契約に従う。
+/// キャッシュの命中は再帰上限で守られた探索を省くので、上限ぎりぎりでは「キャッシュありだけが
+/// 上限に達しない」ことがある（`lo mu broda`・上限 15、Codex レビュー 3）。逆向きと、上限に
+/// 達しない解析の結果の違いは許されない。`no_memo = 2` はメモとトークンキャッシュの両方を無効にする
+/// （`prop_memoization_never_changes_the_parse` は速さのため `no_memo = 1`、トークンキャッシュは
+/// `prop_caches_only_remove_recursion_limit_hits` が担う）。
+#[test]
+fn prop_caches_only_remove_recursion_limit_hits() {
+    let gen = TextGen::new();
+    forall(
+        "caches_only_remove_recursion_limit_hits",
+        200,
+        |rng| {
+            let mut v = vec![rng.range(4, 130) as u8];
+            v.extend(gen.text(rng, 4));
+            v
+        },
+        || {
+            let mut cached = Box::new(LojbanParser::new());
+            let mut bare = Box::new(LojbanParser::new());
+            bare.no_memo = 2;
+            move |input: &[u8]| {
+                let Some((&limit, s)) = input.split_first() else {
+                    return Ok(());
+                };
+                cached.set_recursion_limit(limit as usize);
+                bare.set_recursion_limit(limit as usize);
+                for ast in [false, true] {
+                    let a = run(&mut cached, s, StartRule::LojbanText, ast);
+                    let b = run(&mut bare, s, StartRule::LojbanText, ast);
+                    if a.limit.is_some() {
+                        ensure_key!(
+                            b.limit.is_some(),
+                            format!("{ast}"),
+                            "limit {limit}: only cached hit it"
+                        );
+                    }
+                    if b.limit.is_none() {
+                        ensure_key!(
+                            a == b,
+                            format!("{ast}"),
+                            "limit {limit} ast={ast}: {a:?} != {b:?}"
+                        );
+                    }
+                }
+                Ok(())
+            }
+        },
+    );
+}
+
+#[test]
+fn token_cache_only_removes_recursion_limit_hits() {
+    let mut cached = Box::new(LojbanParser::new());
+    let mut bare = Box::new(LojbanParser::new());
+    bare.no_memo = 2;
+    let mut boundary = Vec::new();
+    for text in [
+        &b"lo mu broda"[..],
+        b"mi klama le zarci",
+        b"lo nu mi klama kei cu barda",
+    ] {
+        for limit in 1..=40 {
+            cached.set_recursion_limit(limit);
+            bare.set_recursion_limit(limit);
+            for ast in [false, true] {
+                let a = run(&mut cached, text, StartRule::LojbanText, ast);
+                let b = run(&mut bare, text, StartRule::LojbanText, ast);
+                assert!(
+                    a.limit.is_none() || b.limit.is_some(),
+                    "{limit}: only the cached parse hit it"
+                );
+                if b.limit.is_none() {
+                    assert_eq!(a, b, "limit {limit} ast={ast}");
+                }
+                if a.limit.is_none() && b.limit.is_some() {
+                    boundary.push((text, limit, ast));
+                }
+            }
+        }
+    }
+    // 報告された境界例：上限 15 ではキャッシュありだけが受理する（通常・AST とも）。
+    assert!(
+        boundary.contains(&(&b"lo mu broda"[..], 15, false)),
+        "{boundary:?}"
+    );
+    assert!(
+        boundary.contains(&(&b"lo mu broda"[..], 15, true)),
+        "{boundary:?}"
+    );
 }

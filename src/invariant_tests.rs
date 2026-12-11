@@ -337,7 +337,7 @@ fn inv8_results_are_bounded_and_deterministic() {
 fn inv9_refuted_recursion_limit_depends_on_memo_state() {
     let mut memo = Box::new(LojbanParser::new());
     let mut bare = Box::new(LojbanParser::new());
-    bare.no_memo = true;
+    bare.no_memo = 1;
     memo.set_recursion_limit(15);
     bare.set_recursion_limit(15);
     assert_eq!(memo.parse("aaa", StartRule::LojbanText), -1);
@@ -354,7 +354,7 @@ fn inv10_max_pos_does_not_depend_on_memoization() {
     let mut rng = Rng::new(10);
     let mut memo = Box::new(LojbanParser::new());
     let mut bare = Box::new(LojbanParser::new());
-    bare.no_memo = true;
+    bare.no_memo = 1;
     for _ in 0..scaled(800) {
         let s = gen.text(&mut rng, 7);
         let a = memo.parse_bytes(&s, StartRule::LojbanText);

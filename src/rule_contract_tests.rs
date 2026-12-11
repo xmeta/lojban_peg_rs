@@ -520,8 +520,72 @@ pub(crate) const RULES: &[(&str, RuleFn)] = &[
     ("r_zei_clause", LojbanParser::r_zei_clause),
     ("r_zei_clause_slow", LojbanParser::r_zei_clause_slow),
     ("r_zei_tail", LojbanParser::r_zei_tail),
+    // 位置引数以外も取る規則関数の適合器（`[...]` は固定した追加引数。`adapted` を参照）。
+    (
+        "r_CMAVO_impl_slow[end=cmavo_form]",
+        adapted::cmavo_impl_slow,
+    ),
+    ("r_zoi_close[gy]", adapted::zoi_close_gy),
+    ("r_zoi_close[]", adapted::zoi_close_empty),
+    ("r_zoi_close_recognize[gy]", adapted::zoi_close_recognize_gy),
+    ("r_zoi_open[.0]", adapted::zoi_open),
+    ("r_zoi_open_recognize[.0]", adapted::zoi_open_recognize),
+    ("r_zoi_word[gy]", adapted::zoi_word_gy),
+    ("r_zoi_word[]", adapted::zoi_word_empty),
+    ("r_zoi_word_recognize[gy]", adapted::zoi_word_recognize_gy),
 ];
 // END GENERATED RULE TABLE
+
+/// 追加引数を固定して `RuleFn` にする適合器。ZOI の区切り語は「gy」（コーパスの `zoi gy. … .gy`）と
+/// 空（閉じ語は常に失敗する）。`r_CMAVO_impl_slow` は呼び出し元と同じく `end = r_cmavo_form(pos)`
+/// が成功した位置でだけ呼ぶ（前提）。`r_zoi_open` の区切り語は入力の `pos..結果` の部分列であることも検査する。
+mod adapted {
+    use crate::LojbanParser as P;
+    pub(super) fn cmavo_impl_slow(p: &mut P, s: &[u8], pos: i32) -> i32 {
+        let end = p.r_cmavo_form(s, pos);
+        if end < 0 {
+            return -1;
+        }
+        p.r_CMAVO_impl_slow(s, pos, end)
+    }
+    fn delim_in_input(s: &[u8], pos: i32, (res, d): (i32, &[u8])) -> i32 {
+        let inside = |r: i32| {
+            let start = usize::try_from(pos).ok()?;
+            s.get(start..usize::try_from(r).ok()?)?
+                .starts_with(d)
+                .then_some(())
+        };
+        assert!(
+            res < 0 || (!d.is_empty() && inside(res).is_some()),
+            "delimiter {d:?} at {pos}..{res}"
+        );
+        res
+    }
+    pub(super) fn zoi_open(p: &mut P, s: &[u8], pos: i32) -> i32 {
+        delim_in_input(s, pos, p.r_zoi_open(s, pos))
+    }
+    pub(super) fn zoi_open_recognize(p: &mut P, s: &[u8], pos: i32) -> i32 {
+        delim_in_input(s, pos, p.r_zoi_open_recognize(s, pos))
+    }
+    pub(super) fn zoi_close_gy(p: &mut P, s: &[u8], pos: i32) -> i32 {
+        p.r_zoi_close(s, pos, b"gy")
+    }
+    pub(super) fn zoi_close_empty(p: &mut P, s: &[u8], pos: i32) -> i32 {
+        p.r_zoi_close(s, pos, b"")
+    }
+    pub(super) fn zoi_close_recognize_gy(p: &mut P, s: &[u8], pos: i32) -> i32 {
+        p.r_zoi_close_recognize(s, pos, b"gy")
+    }
+    pub(super) fn zoi_word_gy(p: &mut P, s: &[u8], pos: i32) -> i32 {
+        p.r_zoi_word(s, pos, b"gy")
+    }
+    pub(super) fn zoi_word_empty(p: &mut P, s: &[u8], pos: i32) -> i32 {
+        p.r_zoi_word(s, pos, b"")
+    }
+    pub(super) fn zoi_word_recognize_gy(p: &mut P, s: &[u8], pos: i32) -> i32 {
+        p.r_zoi_word_recognize(s, pos, b"gy")
+    }
+}
 
 /// 文法の主要構文（消去語・引用・ZOI・ZEI・BU・終端詞）を含む入力群。
 const CORPUS: &[&str] = &[
@@ -653,9 +717,7 @@ pub(crate) fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'st
 
 #[test]
 fn every_rule_satisfies_the_position_and_ast_contract() {
-    std::panic::set_hook(Box::new(|_| {}));
     let all = on_big_stack(|| run_contract(RULES, &corpus()));
-    let _ = std::panic::take_hook();
     if let Ok(path) = std::env::var("LOJBAN_CONTRACT_DUMP") {
         let lines: Vec<String> = all.iter().map(ToString::to_string).collect();
         std::fs::write(path, lines.join("\n")).unwrap();
@@ -673,6 +735,7 @@ fn every_rule_satisfies_the_position_and_ast_contract() {
 #[test]
 fn rule_table_lists_every_rule_function() {
     let mut found = Vec::new();
+    let mut other = Vec::new();
     for file in [
         "grammar.rs",
         "lib.rs",
@@ -685,16 +748,32 @@ fn rule_table_lists_every_rule_function() {
         for line in src.lines() {
             if let Some(i) = line.find("fn r_") {
                 let rest = &line[i + 3..];
+                let name = rest[..rest.find(['(', '<']).unwrap()].to_string();
                 if rest.contains("(&mut self, s: &[u8], pos: i32) -> i32") {
-                    found.push(rest[..rest.find('(').unwrap()].to_string());
+                    found.push(name);
+                } else {
+                    other.push(name); // 追加引数を取る規則関数：適合器が必要
                 }
             }
         }
     }
     found.sort();
-    let table: Vec<String> = RULES.iter().map(|(n, _)| n.to_string()).collect();
+    other.sort();
+    let table: Vec<String> = RULES
+        .iter()
+        .filter(|(n, _)| !n.contains('['))
+        .map(|(n, _)| n.to_string())
+        .collect();
     assert_eq!(found, table);
     assert!(table.len() >= 450);
+    // 追加引数を取る規則関数は、すべて少なくとも 1 つの適合器で表に載っている（除外はない）。
+    let mut adapted: Vec<String> = RULES
+        .iter()
+        .filter_map(|(n, _)| n.split_once('[').map(|(b, _)| b.to_string()))
+        .collect();
+    adapted.dedup();
+    assert_eq!(other, adapted);
+    assert_eq!(other.len(), 7, "{other:?}");
 }
 
 /// 負の対照：位置の事後条件を破る規則を混ぜると検出される。
@@ -731,9 +810,7 @@ fn contract_checker_detects_a_broken_rule() {
     fn panics(_: &mut LojbanParser, s: &[u8], pos: i32) -> i32 {
         i32::from(s[pos as usize])
     }
-    std::panic::set_hook(Box::new(|_| {}));
     let f = on_big_stack(|| run_contract(&[("panics", panics)], &corpus()));
-    let _ = std::panic::take_hook();
     assert!(f.iter().any(|m| m.kind == "panic" && m.rule == "panics"));
 }
 
@@ -748,7 +825,6 @@ fn exhaustive_contract_on_all_short_inputs() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(3);
     const ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz'., ";
-    std::panic::set_hook(Box::new(|_| {}));
     let (count, failures) = on_big_stack(move || {
         let mut failures = Vec::new();
         let mut count = 0usize;
@@ -773,7 +849,6 @@ fn exhaustive_contract_on_all_short_inputs() {
         }
         (count, failures)
     });
-    let _ = std::panic::take_hook();
     eprintln!("checked {count} inputs");
     assert!(
         failures.is_empty(),

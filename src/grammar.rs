@@ -6921,13 +6921,12 @@ impl LojbanParser {
         q6784 = t6786;
         step!(q6784 = self.r_pause(s, q6784));
         step!(q6784 = optional!(self, s, q6784, r_spaces));
-        restore_if_failed!(self, q6784, sv6785);
-        let res = q6784;
         let tail = s.get(pos as usize..t6786 as usize).unwrap_or_default();
-        if res >= 0 && !delim.is_empty() && Self::zoi_delimiters_equal(delim, tail) {
-            return res;
+        if delim.is_empty() || !Self::zoi_delimiters_equal(delim, tail) {
+            q6784 = -1; // 区切り語の不一致も失敗として AST を巻き戻す（AST モードで直接呼ばれても）
         }
-        -1
+        restore_if_failed!(self, q6784, sv6785);
+        q6784
     }
     #[inline(always)]
     pub(crate) fn r_A(&mut self, s: &[u8], pos: i32) -> i32 {
