@@ -43,6 +43,8 @@ jobs:
           python3 scripts/profile_current_memo_rules.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/profile-acadea9.json.gz"
           python3 scripts/test_bench_all_memo_rss.py
           python3 scripts/test_bench_memo_pool_rss.py
+          echo "57469b9fc66246dfd9dbf6481dafaafa2c8eae66e6a5a269b490704c95670032  $p/post-pr62/pool-10fe134.json.gz" | sha256sum -c -
+          python3 scripts/bench_memo_pool_rss.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report "$p/post-pr62/pool-10fe134.json.gz"
           echo "051e952b68da1c34239740ebfa8a1d79c7cf47c1dcad133ed135c63e8ab2810c  $p/post-pr62/rss-4cb580d.json.gz" | sha256sum -c -
           python3 scripts/bench_all_memo_rss.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report "$p/post-pr62/rss-4cb580d.json.gz"
           python3 scripts/test_current_memo_admission.py

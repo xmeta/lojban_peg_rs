@@ -19,6 +19,7 @@ from replay_all_memo_blocks import replay
 from replay_all_native_stack import verify as verify_stack
 from profile_current_memo_rules import verify as verify_profile
 from bench_all_memo_rss import replay as replay_rss
+from bench_memo_pool_rss import replay as replay_pool
 
 POLICY="memo-pareto-seven-status-v2"
 SCOPE="post-pr62-seven-layout-experimental"
@@ -30,6 +31,7 @@ MISSING=("native_peak_rss_simultaneous_bounds","native_exact_stack_high_water",
          "independent_hard_constraint_and_evidence_acceptance",
          "independent_review_of_post_pr62_memo_rule_profile")
 FIXED_RAW_SHA256={
+    "pool":"d63fd1f37d18a1d63ed001c7192751d944c65f846a62debb1373cac517820c1e",
     "rss":"534613cd6db7a7d91239f85d261296fbe4fdceb3741f60ae60f492d68a66db5c",
     "profile":"14bd5b40b1c0327a047f05fccc9685c74f8ff85164afaa3e7612313b8c73d408",
     "blocks":"df1df72a6760d7c0f598de2cef180a7ddd47a73ec93b01e98b61e5faac9c468a",
@@ -37,7 +39,8 @@ FIXED_RAW_SHA256={
     "stack":"2bf9c87b2d03bfec3ed22272122c522ce3534815c97b5a3d9df85d19591197c7",
     "timing":"fc4fa36177fae2d0cd9e71101c391644680af5c52db0a51ffcc8297f2ee4aef8",
 }
-ARCHIVE_NAMES={"rss":"post-pr62/rss-4cb580d.json.gz",
+ARCHIVE_NAMES={"pool":"post-pr62/pool-10fe134.json.gz",
+               "rss":"post-pr62/rss-4cb580d.json.gz",
                "profile":"post-pr62/profile-acadea9.json.gz",
                "timing":"exact-dcae4b1/timing.json.gz",
                "screen":"post-pr62/screen-f367083.json.gz",
@@ -128,6 +131,19 @@ def load_status(root):
         out["candidates"][n]["descriptive_observations"]["repeated_native_rss"]={
             k:v[k] for k in ("observed_max_bytes","block_max_median_bytes",
                              "matched_row_delta_median_bytes","within_row_range_median_bytes")}
+    pool=json.loads(raw["pool"])
+    ps=replay_pool(pool,raw["timing"],raw["screen"])
+    subprocess.run(["git","diff","--quiet",pool["revision"],"HEAD","--",
+                    "src","grammar","Cargo.toml","Cargo.lock","build.rs"],cwd=ROOT,check=True)
+    out["retained_parser_pool"]={"revision":pool["revision"],"processes":ps["processes"],
+                                 "retained_instances_checked":ps["retained_instances_checked"],
+                                 "simultaneous_bounds_verified":False,
+                                 "independently_accepted":False,
+                                 "not_a_single_parser_rss_gate":True,
+                                 "conditional_paired_anon_increment_bounds":ps["conditional_paired_anon_increment_bounds"]}
+    for n in REGISTERED:
+        out["candidates"][n]["descriptive_observations"]["retained_parser_pool"]={
+            k:v for k,v in ps["layouts"][n].items() if k!="anon_delta_bytes"}
     return out
 
 

@@ -282,3 +282,26 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_memo_pool_rss.py
 
 Eight synthetic tests are included. This protocol is not a completed
 measurement report or an admission decision.
+
+## Completed retained parser pool memory experiment
+
+Measured revision `10fe134f8d0fe6393f6ea1cb170ec14a9c8d06a6`. UTC 2026-12-11T09:37:03.392580+00:00 to 2026-12-11T09:41:55.155998+00:00. All 14 fixed blocks, 98 processes and 100,352 retained/reused parser semantic checks completed. Geometry, source provenance, fixed schedule and replay passed.
+
+| Layout | Object B | Median anonymous increment MiB (1024) | Median B/parser (64 / 256 / 1024) | Conditional paired anonymous increment ratio vs Default |
+|---|---:|---:|---|---|
+| default | 165280 | 164.023438 | 168320 / 168032 / 167960 | baseline |
+| soa | 157080 | 156.019531 | 160064 / 159824 / 159764 | 0.951202667 / 0.951202667 / 0.951226482 |
+| packed | 157080 | 156.023438 | 160128 / 159840 / 159768 | 0.951226482 / 0.951226482 / 0.951226482 |
+| tag | 148896 | 148.027344 | 152000 / 151664 / 151580 | 0.902452965 / 0.902476780 / 0.902476780 |
+| tag2 | 148904 | 148.027344 | 152000 / 151664 / 151580 | 0.902452965 / 0.902476780 / 0.902476780 |
+| half | 144792 | 144.023438 | 147840 / 147552 / 147480 | 0.878066206 / 0.878066206 / 0.878066206 |
+| half_selective | 144792 | 144.023438 | 147840 / 147552 / 147480 | 0.878066206 / 0.878066206 / 0.878066206 |
+
+At 1,024 retained parsers the median anonymous increments of Default and both Half layouts were 171,991,040 B and 151,019,520 B, respectively: exactly 20,971,520 B (20 MiB) difference, a 12.1934% reduction. Per-parser median increments differ by 20,480 B, near the compiled object difference of 20,488 B. Both Half variants have identical paired anonymous increment ratios in this measurement. Their conditional intervals exclude 1, but the IID assumption is not independently established; repeated equal page-quantized observations do not imply zero true uncertainty. This pool experiment is separate from the single-parser peak-RSS experiment and does not establish a universal memory advantage, engine stack use, or a formal frontier. No production/default change.
+
+Raw SHA-256: `d63fd1f37d18a1d63ed001c7192751d944c65f846a62debb1373cac517820c1e`. Compressed SHA-256: `57469b9fc66246dfd9dbf6481dafaafa2c8eae66e6a5a269b490704c95670032`. Fixed replay:
+
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/bench_memo_pool_rss.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report "$p/post-pr62/pool-10fe134.json.gz"
+```

@@ -57,8 +57,8 @@ CI additionally runs the existing independent all-start-rule oracle and mutation
 
 `memo-pareto-seven-status-v2` registers exactly Default, SoA, Packed, Tag,
 Tag2, Half, and Half+selective. No layout is silently omitted or excluded
-on descriptive point estimates. It replays the six fixed timing, screen,
-block, stack, post-integration profile and repeated RSS archives with pinned raw digests and checks that the
+on descriptive point estimates. It replays the seven fixed timing, screen,
+block, stack, post-integration profile, repeated RSS and retained parser pool archives with pinned raw digests and checks that the
 measured production source matches HEAD within the declared source scope.
 
 Run:
@@ -79,3 +79,5 @@ guard. A new prospective inference and selection policy must be reviewed
 before formal adoption. The historical v1 CLI requires an explicit replay
 flag and labels its result historical; historical library arithmetic is
 unchanged for existing archive replay. No product default change.
+
+The retained parser pool experiment is a separate descriptive multi-instance use case. Its conditional paired anonymous-residency intervals cannot replace single-parser peak RSS, independence verification, engine stack scope, or a formal admission decision.
