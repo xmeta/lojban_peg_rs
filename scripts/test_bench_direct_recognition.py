@@ -46,6 +46,21 @@ class ReplayTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify(bad)
 
+    def test_zero_memo_rejected(self):
+        fixture = ROOT / "benchmarks/memo-layouts-20261209/post-pr62/recognition-zero-diagnostic-b616453.json.gz"
+        report = json.loads(gzip.decompress(fixture.read_bytes()))
+        result = verify(report)
+        self.assertEqual(result["configs"]["recognition-12k"]["semantic_gate"], "PASS")
+        zero = result["configs"]["recognition-zero"]
+        self.assertEqual(zero["semantic_gate"], "FAIL")
+        self.assertEqual(zero["limit_mismatch_count"], 10)
+        self.assertEqual(zero["limit_mismatch_kinds"], {"resource-limit-transition": 10})
+        self.assertEqual(zero["parser_bytes"], 1432)
+        bad = copy.deepcopy(report)
+        bad["summary"]["configs"]["recognition-zero"]["semantic_gate"] = "PASS"
+        with self.assertRaises(ValueError):
+            verify(bad)
+
     def test_source_identity(self):
         self.reject(lambda d: d["source_sha256"].update({"Cargo.toml": "0"*64}))
 

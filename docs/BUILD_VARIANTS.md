@@ -152,9 +152,9 @@ cargo build --manifest-path experiments/recognition-cli/Cargo.toml --release --l
 
 Each directory contains its own release/lojban-parse-recognition (with
 .exe on Windows). The cache geometries are 1024, 512 and 256 packed
-12-byte entries, respectively; AST storage remains zero. The two tiny
+12-byte entries, respectively; AST storage remains zero. The capacity
 features are mutually exclusive, and disabling the default features is
-rejected. The CI builds, tests and smoke-compares all three configurations
+rejected. The CI builds, tests and smoke-compares the nonzero configurations
 on each native target; the CI is nonpublishing. The separate package is
 experimental and is not the official default or a formal Pareto member.
 
@@ -192,3 +192,54 @@ a certified frontier. The new 12k CLI is 160 B larger than the previous
 cross-implementation comparisons. No elapsed-time bounds, retained-pool
 RSS, stack or cross-platform performance measurements were made here.
 All three candidates remain HOLD; no release or default change.
+
+### Capacity lower-bound screen (2026-12-12 JST)
+
+Five nonzero direct Cargo candidates were measured at exact revision
+`0e5adf616e4db93c3168a1168de596b2c52bc1f7`, Linux x86_64 WSL2 Ryzen 7
+3700X CPU 2, using the same fixed historical parse and limit corpus.
+All five passed 28 normal rows and 2406 fresh/reused limit calls.
+
+| Memo B | Object B | CLI B | Instruction geomean vs 12k | Worst row vs 12k |
+|---:|---:|---:|---:|---:|
+| 12288 | 13720 | 725888 | 1.000000 | 1.000000 |
+| 6144 | 7576 | 725760 | 1.003061 | 1.061916 |
+| 3072 | 4504 | 725296 | 1.007803 | 1.067468 |
+| 1536 | 2968 | 724224 | 1.015874 | 1.144040 |
+| 768 | 2200 | 723888 | 1.076785 | 1.984992 |
+
+The worst observed case at 1536/768 B was the 13-byte saiy case.
+1536 B is a plausible knee, not a certified default. The two new
+nonzero candidates use features `memo-1536` and `memo-768`; all
+capacity features are mutually exclusive. The existing normal CI matrix
+now tests the five nonzero candidates. Raw evidence:
+[five-capacity screen](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-small-0e5adf6.json.gz).
+
+#### Zero PEG memo: rejected under existing semantic gate
+
+`memo-zero` is a diagnostic-only research feature; no AST buffer or PEG
+memo entries, but token and vowel-run caches remain. The bounded batch-1
+screen at `392e83bd45fe45645e92efbaa32a37902be16a69` matched 28/28
+normal rows without timeout. The first matched-batch attempt at
+`55ba2058f3c8cbb276ef28b93250a1875b069705` failed aggregation on
+limit equivalence. A separate explicit rejected-candidate diagnostic at
+`b616453c4b430014b238d33a54f5c4aa28b1404d` reproduced 10 mismatches
+in 2406 limit calls (5 rows, each fresh and reused), all resource-limit
+transitions; the 12k control still matched all limit calls. No acceptance
+condition was changed: v1/v2 still require exact limits, and schema 3
+records a FAIL for the zero candidate. Normal rows still matched.
+
+Zero memo object 1432 B, CLI 696832 B, instruction geomean 2.548778x,
+worst row 435.897742x (saiy); these are descriptive instruction counts,
+not wall-time speedups. The rejected limit rows involve blari'o (lujvo,
+BRIVLA and text), coi (text), and mi saiy klama (text), at recursion
+limits 4, 8, 15 and 16. Do not include zero in the accepted candidate
+set or normal release matrix. No change to the canonical parser or
+official release/default. Replay of this negative experiment is not
+a successful semantic gate.
+
+Raw evidence: [bounded](../benchmarks/memo-layouts-20261209/post-pr62/recognition-zero-bounded-392e83b.json.gz)
+and [matched negative diagnostic](../benchmarks/memo-layouts-20261209/post-pr62/recognition-zero-diagnostic-b616453.json.gz).
+
+All nonzero points remain HOLD. Actual runtime, RSS/stack, pool scaling
+and cross-implementation/cross-platform Pareto comparisons are outstanding.
