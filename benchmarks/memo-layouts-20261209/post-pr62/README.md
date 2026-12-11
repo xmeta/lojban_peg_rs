@@ -186,3 +186,44 @@ python3 scripts/profile_current_memo_rules.py --replay --timing "$p/exact-dcae4b
 ```
 No production change, no adopted default, formal HOLD pending independent
 review and remaining resource/statistical gates.
+
+## Preregistered repeated Native RSS experiment
+
+Measurement revision `4cb580d9604bf263e18e3d7f7dab3c3cf24832a3`.
+All seven layouts, 56 fixed corpus/mode rows and 14 fresh-process blocks
+(5,488 workload processes, eight parser calls each, 43,904 parser calls).
+The layout order is the first fixed 14-block balanced schedule from the
+existing paired-block experiment. Each layout executes all 56 rows per
+block; each row starts a fresh process. The entire fixed schedule is
+required; no early stopping or post-hoc exclusion.
+
+The dedicated development-only Native runner checks consumed position on
+each call and records final diagnostics/AST, object size, and memo capacity.
+GNU time reports whole-process maximum RSS, including startup, input,
+stack, parser and output serialization. It is not parser-exclusive memory,
+and its absolute RSS values cannot be directly compared with the earlier
+instruction-counter harness. Each layout has before/after calibration:
+fresh baseline versus touching an 8 MiB allocation, requiring at least
+4 MiB observed RSS increase. Calibration failure rejects the run.
+The 28 calibration processes are separate from the 5,488 workload processes.
+
+For each block and layout take the maximum over the 56 rows. The primary
+comparison family is all 21 unordered layout pairs, with one ratio of
+paired block maxima per block (not 56 independent samples). Report the
+median and simultaneous distribution-free 95% median bounds, conditional
+on independent identically distributed blocks. That assumption has not
+been established; the bounds cannot establish a formal frontier.
+Report within-row repeated RSS ranges and matched differences
+descriptively. No universal peak bound, owner-approved regression
+threshold, or admission claim is implied. Incomplete or unverified
+records remain HOLD. All fixed source, corpus, geometry, semantics,
+calibration, block order and aggregate checks must pass.
+
+Run from the exact measurement revision:
+```sh
+p=benchmarks/memo-layouts-20261209
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_all_memo_rss.py --revision HEAD --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report /tmp/memo-rss.json
+```
+
+The protocol and eight synthetic positive/negative controls are present
+in the PR; this section is not a report of completed measurements.
