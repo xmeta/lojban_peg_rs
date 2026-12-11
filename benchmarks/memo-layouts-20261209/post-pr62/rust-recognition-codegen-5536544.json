@@ -1,0 +1,79 @@
+{
+  "baseline_binary_sha256": "a4113301f47fd8133a89f7067c910f5bdb604521d0a1bef1bc471b716ff4f08c",
+  "baseline_manifest_sha256": "35b06fc214b0c27dc5d78a4c5c9cf1189ab40b90917ac340fbcf761f086c3538",
+  "baseline_revision": "e9d9d8c33550c810ff32c5c85814b9453be71a1f",
+  "binary_bytes": 725728,
+  "binary_sha256": "a4113301f47fd8133a89f7067c910f5bdb604521d0a1bef1bc471b716ff4f08c",
+  "build": [
+    "cargo",
+    "+stable",
+    "build",
+    "--release",
+    "--locked",
+    "--offline",
+    "--bin",
+    "lojban-parse",
+    "--target-dir",
+    "target",
+    "--target",
+    "x86_64-unknown-linux-gnu",
+    "--features",
+    "compact-memo-half,selective-memo-rafsi"
+  ],
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "existing_output_rejected": true,
+  "generator_executable_sha256": "75ca1ab14e5ae555ce0ccb239c9c8095b808305a3f29064bf22bf96cfe86fc9e",
+  "generator_source_sha256": "42235ea72f17f8657e097c42933e59c9413d9fee12cc5e2311abf37b0f4696e6",
+  "official_release": false,
+  "revision": "5536544e994deee7fe96193e243a37c9007ba39c",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5",
+  "schema": 1,
+  "smoke": {
+    "ast": {
+      "exit": 2,
+      "stderr": "AST unsupported by recognition-only build\n",
+      "stdout": ""
+    },
+    "invalid": {
+      "exit": 1,
+      "stderr": "",
+      "stdout": "INVALID (max_pos=0/3)\n"
+    },
+    "stdin": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "OK\nFAIL\n"
+    },
+    "valid": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "VALID (5/5)\n"
+    }
+  },
+  "staged_source_sha256": {
+    "Cargo.lock": "fab840d6149a4b7035238c64d7936c9ae9c433c6fea96b76fce38819bb91f566",
+    "Cargo.toml": "4d0564833079782d60168ed6391259c4c99df41711616cc846fa448caf15c5f9",
+    "src/ast_names.rs": "3fc0d63e6d3a81135c32ff5eee42975dd72c42d4ade461005d3cd05abd9352ad",
+    "src/first_generated.rs": "984680a746eae8f63eead65a7fd89d2a67badd158ded320eed882f9d3f31946e",
+    "src/grammar.rs": "ac50a67c51e7c4f54a61c9a9f79eb626768016341acde61d216a1d2c1075efc7",
+    "src/invariant_tests.rs": "4965134b6efb046f0f4f80c4530b2ac1b9f05edc19a73608d987fa6f8a915a8b",
+    "src/kani_proofs.rs": "e699fc571aa6da8df1bce9752bc874c30c876f9d1cf5f3fe567f52602de86886",
+    "src/lib.rs": "8b747bb6b83174731b3b12e3856b246e3a6b98bfdc8760a18bece0e864e691a1",
+    "src/main.rs": "ccc1a5b6d6eb29ee88ec0d99e402a5097b9e65cc267067b25eae360764fedfb9",
+    "src/phonology.rs": "9f95a356c38909b7773d258814c0fde3aa184fb46d7efe38c23b36930defb403",
+    "src/phonology_generated.rs": "d085270cba55992a9965e7ea5f8b08f7df18fc5d48b28b69000388c76a021cb2",
+    "src/prop_tests.rs": "8b93731749288013d656b4fe50413756eda9780d4b52871ee21aa3ec95e05800",
+    "src/recognition/grammar.rs": "fa654a4104b38cd602ceedcf9c67f013aa61f825fd8430b802168a35fbbbd8c1",
+    "src/recognition/mod.rs": "582e4e662ac04f36710f28ae335479934f08de4f8efc93b57520eca0c542911d",
+    "src/recognition/phonology.rs": "84922028a41023ea951289ab95ea6ad3c2110a3bb9365c32fcf7734c034cb9e3",
+    "src/rule_contract_tests.rs": "bab9b4c9058895ef609582d706aea96d8cd37fe1f551169c50df2a3367698757",
+    "src/selmao_generated.rs": "c2a609d0a2af6bc4c92fd34146e89acea836862d82ab599afd89d51d39162bdd",
+    "src/tables.rs": "8050da9e7175bdd40b86ffdb370ce05525c32349163ead76fdf5fb8478e7de1d",
+    "src/tests.rs": "5bca916e7a4e85a9c2ccbed8b6bee5e27361b647e8e9303871779e7610b1c59a",
+    "src/vy_cache.rs": "7d4ca75b789c0c8c2188885cd3a8e3be2813557e8fc00b08286abfc441db23d5",
+    "src/wasm.rs": "ab29dd2874f195790de3e5dbecca09408f9d398d2369a3f53392a53d650fde9d"
+  },
+  "status": "HOLD",
+  "target": "x86_64-unknown-linux-gnu",
+  "unit_tests_passed": true
+}

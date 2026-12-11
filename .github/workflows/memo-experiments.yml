@@ -54,6 +54,7 @@ jobs:
           python3 scripts/test_experimental_variants.py
           echo "b4261bf2e5144c7eaaf1313bd8cab4518246561e16d8ff00778f54e0410b393b  $p/post-pr62/variant-pilot-f684705.json" | sha256sum -c -
           python3 scripts/verify_experimental_variants.py "$p/post-pr62/variant-pilot-f684705.json"
+          echo "ff20f6736c169c5b164e2eed99f079e97cb57f70a37b97312cf576f6fdb6d5c2  $p/post-pr62/rust-recognition-codegen-5536544.json" | sha256sum -c -
           echo "36b424d1671114b260cd508601c446299c4cca40fcb2a4655ddadca761c02f2a  $p/post-pr62/recognition-stack-76afad8.json.gz" | sha256sum -c -
           python3 scripts/bench_recognition_stack.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-stack-76afad8.json.gz"
           echo "0a7b9d9d664a4d047ff685f1677926e1595366075cf1b71e35847a5e332143f5  $p/post-pr62/recognition-timing-1fa1306.json.gz" | sha256sum -c -

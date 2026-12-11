@@ -120,3 +120,14 @@ inputs byte for byte with the Git snapshot and historical generator, checks
 refusal to overwrite, and executes the new and previous recognition CLI
 smoke suites. Python remains a test/oracle dependency only for this path.
 No generated source or executable is published. Formal adoption remains HOLD.
+
+
+Local WSL2 evidence at exact generator/checker revision
+`5536544e994deee7fe96193e243a37c9007ba39c`: 3 Rust unit tests, 21
+staged files matched byte for byte, existing output rejected, offline
+native build and CLI smoke succeeded. The 725728-byte recognition
+binary SHA-256 matches the previously verified schema 2 Linux binary.
+The [fixed evidence record](../benchmarks/memo-layouts-20261209/post-pr62/rust-recognition-codegen-5536544.json)
+binds both revisions, generator and artifact digests, and the staged source
+hashes. This is a local reproducibility result, not independent review or
+evidence of a new Pareto member.
