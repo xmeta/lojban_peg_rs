@@ -15,13 +15,13 @@ import statistics
 import subprocess
 import tempfile
 
-from audit_memo_layout_limits import corpus
+from audit_memo_layout_limits import corpus, classify
 from bench_parser import ROOT, command, summarize
 from bench_recognition_core_v3 import harnesses, spec_rows
 from bench_smaller_memo import counter
 from build_experimental_variants import smoke
 from memo_measurement_provenance import capture, require_same, timestamp, validate_provenance
-from summarize_memo_frontier import check_semantic
+from summarize_memo_frontier import check_semantic, validate_semantic
 
 REF = "benchmarks/memo-layouts-20261209/post-pr62/recognition-v3-d753399.json.gz"
 REF_SHA = "31ad55f8659e8535edb9b3add3287dde839554d403d1a7528c706f808b3278ed"
@@ -118,8 +118,27 @@ def aggregate(report, ref, rows, limits):
             check_semantic(got["semantic"], expected["semantic"], len(bytes.fromhex(expected["input_hex"])))
             sizes.add(got["parser_bytes"])
             counts[name].append(statistics.median(counter(v) for v in got["counts"]))
-        if len(sizes) != 1 or item["limits"] != expected_limits:
-            raise ValueError("geometry or fresh/reused limits mismatch")
+        if len(sizes) != 1:
+            raise ValueError("inconsistent geometry")
+        # Keep the historical acceptance rule unchanged for every nonzero
+        # candidate. The zero-only diagnostic may record a rejected candidate,
+        # never silently accept a semantic or resource-limit difference.
+        differences = []
+        if report["schema"] == 3 and name == "recognition-zero":
+            for got, expected, (i, (case, rule, mode, limit, raw)) in zip(
+                    item["limits"], expected_limits, limits, strict=True):
+                if got["index"] != i or expected["index"] != i or len(got["results"]) != 2:
+                    raise ValueError("incorrect limit identity or result count")
+                for invocation, (actual, reference) in enumerate(zip(
+                        got["results"], expected["results"], strict=True)):
+                    validate_semantic(actual, len(raw))
+                    diff = classify(reference, actual)
+                    if diff is not None:
+                        differences.append({"index": i, "case": case, "rule": rule,
+                                            "limit": limit, "invocation": invocation,
+                                            "input_sha256": sha(raw), **diff})
+        elif item["limits"] != expected_limits:
+            raise ValueError("fresh/reused limits mismatch")
         size = sizes.pop()
         if type(size) is not int or size < capacity:
             raise ValueError("invalid parser geometry")
@@ -140,6 +159,14 @@ def aggregate(report, ref, rows, limits):
         out[name] = {"memo_bytes": capacity, "parser_bytes": size,
                      "binary_bytes": item["binary_bytes"], "rows": len(rows),
                      "limit_calls": 2 * len(limits)}
+        if report["schema"] == 3:
+            out[name]["limit_mismatch_count"] = len(differences)
+            out[name]["limit_mismatch_kinds"] = dict(sorted(
+                (kind, sum(x["kind"] == kind for x in differences))
+                for kind in {x["kind"] for x in differences}))
+            out[name]["first_limit_mismatches"] = differences[:5]
+            out[name]["semantic_gate"] = "FAIL" if differences else "PASS"
+
     if len({v["parser_bytes"] - v["memo_bytes"] for v in out.values()}) != 1:
         raise ValueError("inconsistent non-memo object geometry")
     for name in configs:
