@@ -15,6 +15,18 @@ jobs:
         run: |
           echo "4613535ff2e1565d7cd3d2c496beb65db05171f26d857d2dc3bc8752d8667039  benchmarks/memo-layouts-20261209/profile-1d09c4b/raw.json.gz" | sha256sum -c -
           python3 scripts/audit_memo_rule_inventory.py benchmarks/memo-layouts-20261209/profile-1d09c4b/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report "$RUNNER_TEMP/rule-inventory.json"
+      - name: Replay fixed hosted and local evidence
+        run: |
+          p=benchmarks/memo-layouts-20261209
+          echo "19c4466c55f3302baf5dcd52ba5ad7e30f3fd20a31ec3cfffe33442cd5940125  $p/hosted-e31b91a/half-wasm-screen.json.gz" | sha256sum -c -
+          echo "b7329baaa31c25bc438c2a1804382d30cce2dfadba74194093afc7183133cb91  $p/hosted-e31b91a/layout-limits.json.gz" | sha256sum -c -
+          echo "d0d7d0963de3e4abc1983b3eeca71abc69725ead4ca7a0c88e85a3ad7d61db20  $p/hosted-e31b91a/rule-inventory.json.gz" | sha256sum -c -
+          echo "f47a7c05b719962185c7e2b6b3d03e25b0f561b14ac0ffbf55202e11d8afbf9e  $p/half-e31b91a/raw.json.gz" | sha256sum -c -
+          gzip -cd "$p/hosted-e31b91a/rule-inventory.json.gz" | cmp - "$RUNNER_TEMP/rule-inventory.json"
+          python3 scripts/test_replay_memo_ci_evidence.py
+          python3 scripts/test_replay_half_memo.py
+          python3 scripts/replay_memo_ci_evidence.py --revision e31b91a1b55993d28edc30f10abba97bcbf22542 --wasm "$p/hosted-e31b91a/half-wasm-screen.json.gz" --limits "$p/hosted-e31b91a/layout-limits.json.gz" --timing "$p/exact-dcae4b1/timing.json.gz"
+          python3 scripts/replay_half_memo.py "$p/half-e31b91a/raw.json.gz" "$p/exact-dcae4b1/timing.json.gz"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
