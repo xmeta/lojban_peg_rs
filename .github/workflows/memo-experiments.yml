@@ -51,6 +51,9 @@ jobs:
           python3 scripts/test_bench_recognition_resources.py
           python3 scripts/test_bench_recognition_timing.py
           python3 scripts/test_bench_recognition_stack.py
+          python3 scripts/test_experimental_variants.py
+          echo "b4261bf2e5144c7eaaf1313bd8cab4518246561e16d8ff00778f54e0410b393b  $p/post-pr62/variant-pilot-f684705.json" | sha256sum -c -
+          python3 scripts/verify_experimental_variants.py "$p/post-pr62/variant-pilot-f684705.json"
           echo "36b424d1671114b260cd508601c446299c4cca40fcb2a4655ddadca761c02f2a  $p/post-pr62/recognition-stack-76afad8.json.gz" | sha256sum -c -
           python3 scripts/bench_recognition_stack.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-stack-76afad8.json.gz"
           echo "0a7b9d9d664a4d047ff685f1677926e1595366075cf1b71e35847a5e332143f5  $p/post-pr62/recognition-timing-1fa1306.json.gz" | sha256sum -c -
@@ -158,3 +161,20 @@ jobs:
         run: python3 scripts/check_recognition_core_api.py 65e0978521dbcbbbeb640585d167e0b9c65a2e42
       - name: Check isolated concrete recognition API
         run: python3 scripts/check_recognition_core_api_v3.py d753399b1bcf0fc2dfeb0b18dd4f813b6c74e804
+
+  experimental-cli-variants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CARGO_NET_OFFLINE: 'true'
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Build and verify local experimental profiles (no publication)
+        run: |
+          python3 scripts/build_experimental_variants.py --revision HEAD --output "$RUNNER_TEMP/experimental-cli-variants"
+          python3 scripts/verify_experimental_variants.py "$RUNNER_TEMP/experimental-cli-variants/manifest.json" --files

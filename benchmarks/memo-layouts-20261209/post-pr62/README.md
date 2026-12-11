@@ -878,3 +878,15 @@ No formal admission. Raw SHA-256: `b7c09b98a18703ef031cd323261b306018e11de2b0d75
 p=benchmarks/memo-layouts-20261209
 python3 scripts/bench_recognition_stack.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-stack-76afad8.json.gz"
 ```
+
+## Multi-profile CLI packaging pilot (HOLD)
+
+The use-case-specific build policy is in docs/BUILD_VARIANTS.md. Exact Linux x86_64 pilot revision `f6847055f55d1827cd5129d8e3e7f506af862bca`. Three separate offline release CLI builds using isolated archives and target directories. All valid/invalid/stdin controls matched; both full CLIs produced the same AST, recognition explicitly rejected AST (exit 2). Verified all three local executable byte lengths and SHA-256 hashes. The checked-in manifest is metadata only; the local executable bytes are not committed or uploaded. Ten manifest regression controls passed. No production code, default, release workflow or official distribution change.
+
+| Profile | Configured memo B | CLI executable B | AST |
+|---|---:|---:|---|
+| compact | 12288 | 797328 | yes |
+| recognition | 12288 | 725744 | rejected |
+| standard | 32768 | 798368 | yes |
+
+Manifest SHA-256: `b4261bf2e5144c7eaaf1313bd8cab4518246561e16d8ff00778f54e0410b393b`. Pilot output sizes are specific to the measured CLI, build and target, not full capability-class admission evidence. CI verifies manifest metadata and separately builds/tests the three profiles without publishing. Cross-platform, production Rust-only integration, complete capability-specific candidate comparisons and independent review remain open.
