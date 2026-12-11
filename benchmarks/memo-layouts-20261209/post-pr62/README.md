@@ -36,3 +36,21 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_all_memo_blocks.
 gzip -n -9 -c /tmp/all-blocks.json > /tmp/all-blocks.json.gz
 python3 scripts/replay_all_memo_blocks.py /tmp/all-blocks.json.gz "$p/exact-dcae4b1/timing.json.gz" /tmp/all-memo.json.gz
 ```
+
+## Completed post-integration screen
+
+Measured revision: `f367083f8ef62346ccb89c15ae651776b91ab09b`. UTC 2026-12-11T04:47:19.763895+00:00 to 2026-12-11T04:54:51.299554+00:00. All 56 reference rows matched across seven layouts; 1,176 Native counter samples, 1,176 Wasm resource calls and 392 Native process RSS observations. Before/after provenance matched.
+
+| Layout | Memo B | Native object B | Observed peak RSS B | Wasm file B | Native parse / AST ratio | Wasm parse / AST ratio |
+|---|---:|---:|---:|---:|---:|---:|
+| default | 32768 | 165280 | 2699264 | 779703 | 1.000000000 / 1.000000000 | 1.000000000 / 1.000000000 |
+| soa | 24576 | 157080 | 2699264 | 771659 | 1.000734803 / 0.998919359 | 1.028160016 / 1.024463076 |
+| packed | 24576 | 157080 | 2633728 | 770475 | 0.995210355 / 0.995451556 | 0.993499193 / 0.993696576 |
+| tag | 16384 | 148896 | 2666496 | 772391 | 1.161228296 / 1.155236715 | 1.107489643 / 1.105578654 |
+| tag2 | 16384 | 148904 | 2666496 | 772501 | 1.145047479 / 1.139345315 | 1.131109146 / 1.128055097 |
+| half | 12288 | 144792 | 2699264 | 757885 | 0.995514976 / 0.995577028 | 0.993807477 / 0.993858519 |
+| half_selective | 12288 | 144792 | 2678784 | 757713 | 0.994696048 / 0.994760068 | 0.992428927 / 0.992483607 |
+
+All layouts have Wasm linear memory 1,507,328 B and observed combined Wasm stack region 15,856 B. Half+selective and Packed have worst per-row median count ratio 1.0 in all four target/mode groups against Default. The descriptive nine-metric vector (memo capacity, Native object, Wasm file, linear memory, observed Wasm stack and four aggregate count ratios) favors Half+selective over all six alternatives. This excludes RSS, elapsed time and unmeasured resources; Packed has lower observed maximum RSS. This is not a formal frontier.
+
+Raw SHA-256: `9899c80bfb047083e1254da7a6f7cf6c9c675edca880385a17fab8361580dbe7`. Compressed SHA-256: `7d8094ba36c330604454da2a96a5918efd4855a73510f6c696a1efdd9617cf69`. Local replay reproduced the entire summary. Default remains 32 KiB; HOLD.
