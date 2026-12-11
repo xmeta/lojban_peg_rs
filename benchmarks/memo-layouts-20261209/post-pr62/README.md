@@ -748,3 +748,33 @@ p=benchmarks/memo-layouts-20261209
 python3 scripts/bench_recognition_core_v3.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-v3-d753399.json.gz"
 python3 scripts/check_recognition_core_api_v3.py d753399b1bcf0fc2dfeb0b18dd4f813b6c74e804
 ```
+
+## Concrete recognition v3 retained-pool and dual-linkage experiment
+
+Exact preregistered revision `376ce60c1227a3cc4c102756bfc9488aa6599db3`.
+Compare unmodified baseline, separated full type, and recognition type,
+all 12 KiB memo. Parse-only pool harness is matched except type import.
+All six permutations repeated twice (12 blocks, 36 fresh processes),
+each holding 0/64/256/1024 boxed instances simultaneously; 28 fixed parse
+rows assigned cyclically and all 1024 retained parsers revisited with
+semantic checks. Read Linux smaps_rollup RSS, Anonymous, and PSS.
+Report descriptive within-process increment medians and paired ranges,
+not confidence bounds; independence is not established. Object-residency
+sanity check, exact semantics and balanced ordering required.
+
+Measure actual stripped release executable file sizes for the matched
+parse-only pool examples and the two-mode CLI example. The latter keeps
+two boxed objects live and executes all 56 parse/AST rows; full-only
+control uses LojbanParser for both and mixed binary uses RecognitionParser
+for parse, LojbanParser for AST. Compare complete linked executable sizes,
+not individual function sizes or universal downstream binary sizes.
+All temporary sources generated from exact archived v3 transformation.
+Nine synthetic regression controls cover matched harness, block plan,
+object and resident geometry, semantic and output checks. No timing,
+stack or formal Pareto/admission claim.
+
+```sh
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_recognition_resources.py --revision HEAD --timing benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report /tmp/recognition-resources.json
+```
+
+Execute at the exact preregistered revision.
