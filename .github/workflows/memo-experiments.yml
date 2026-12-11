@@ -49,6 +49,8 @@ jobs:
           python3 scripts/test_bench_recognition_core_v2.py
           python3 scripts/test_bench_recognition_core_v3.py
           python3 scripts/test_bench_recognition_resources.py
+          echo "47414480f5df1561eb72ddf7f456f5556ef38de05e483798015d0ce973feaef5  $p/post-pr62/recognition-resources-376ce60.json.gz" | sha256sum -c -
+          python3 scripts/bench_recognition_resources.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-resources-376ce60.json.gz"
           echo "31ad55f8659e8535edb9b3add3287dde839554d403d1a7528c706f808b3278ed  $p/post-pr62/recognition-v3-d753399.json.gz" | sha256sum -c -
           echo "ea8a43d0ec84938e6161fc46d14438507f3cba12fd219c340caafad9e7e78ae9  $p/post-pr62/recognition-api-v3-d753399.json" | sha256sum -c -
           python3 scripts/bench_recognition_core_v3.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-v3-d753399.json.gz"

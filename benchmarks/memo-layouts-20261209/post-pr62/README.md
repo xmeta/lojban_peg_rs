@@ -778,3 +778,22 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_recognition_reso
 ```
 
 Execute at the exact preregistered revision.
+
+## Completed concrete recognition resource screen
+
+Exact measurement revision `376ce60c1227a3cc4c102756bfc9488aa6599db3`, UTC 2026-12-11T14:11:36.424967+00:00 to 2026-12-11T14:12:58.982056+00:00. All 12 balanced blocks, 36 pool processes, 36,864 retained-parser reuse outputs and 168 dual-mode semantic checks passed. All nine regression controls and fixed replay passed.
+
+| Configuration | Object B | Median anonymous increment B (1024) | Median B/parser | Pool executable B | Dual executable B |
+|---|---:|---:|---:|---:|---:|
+| baseline | 144792 | 151019520 | 147480 | 771424 | 759584 |
+| separate_full | 144792 | 151019520 | 147480 | 771424 | 759584 |
+| recognition | 13720 | 14049280 | 13720 | 710944 | 1131952 |
+
+Recognition-only pool reduces the median within-process anonymous increment by 136,970,240 B (130.625 MiB, 90.697%) at 1,024 live objects. The paired observed ratio range is [0.093002441, 0.093029563]; identical or near-identical page-quantized observations are not zero true uncertainty or a confidence bound. No claim of single-process peak RSS or parser-exclusive heap. The parse-only pool example executable is 60,480 B smaller (-7.84%); the dual-mode executable is 372,368 B larger (+49.02%). Both control executable sizes are unchanged. This exposes the cost of duplicated compiled grammar in a combined-use binary, not a universal size penalty. The dual workload uses two boxed parser instances in all configurations; no mixed pool residency, timing, guarded stack or code-sharing benefit is established. Scope is Linux/x86_64, exact toolchain, 12 KiB memo layout, finite fixed workload; no production changes or formal adoption.
+
+Raw SHA-256: `60e661e6b19c716bd514b07f531bf485fccdf5345fa7e15a714d2cb248cd14e6`. Gzip SHA-256: `47414480f5df1561eb72ddf7f456f5556ef38de05e483798015d0ce973feaef5`. Replay:
+
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/bench_recognition_resources.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-resources-376ce60.json.gz"
+```
