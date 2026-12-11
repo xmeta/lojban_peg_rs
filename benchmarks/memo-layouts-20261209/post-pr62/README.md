@@ -54,3 +54,23 @@ Measured revision: `f367083f8ef62346ccb89c15ae651776b91ab09b`. UTC 2026-12-11T04
 All layouts have Wasm linear memory 1,507,328 B and observed combined Wasm stack region 15,856 B. Half+selective and Packed have worst per-row median count ratio 1.0 in all four target/mode groups against Default. The descriptive nine-metric vector (memo capacity, Native object, Wasm file, linear memory, observed Wasm stack and four aggregate count ratios) favors Half+selective over all six alternatives. This excludes RSS, elapsed time and unmeasured resources; Packed has lower observed maximum RSS. This is not a formal frontier.
 
 Raw SHA-256: `9899c80bfb047083e1254da7a6f7cf6c9c675edca880385a17fab8361580dbe7`. Compressed SHA-256: `7d8094ba36c330604454da2a96a5918efd4855a73510f6c696a1efdd9617cf69`. Local replay reproduced the entire summary. Default remains 32 KiB; HOLD.
+
+## Native guarded-stack experiment
+
+The seven-layout extension of the existing alternate-stack probe verifies the
+same semantic corpus, fixed source revision, registered feature set, linked
+screen digest and source equivalence. Two paint values, a known assembly
+calibration and a deliberately undersized guard control are required for each
+layout. Both broad probes and every guarded capacity attempt are retained.
+Write extent is a lower bound, not an exact stack-pointer high-water mark;
+successful guarded capacity is not a proof of universal safe stack size.
+The parser object is outside this alternate stack. This is separate evidence,
+not a substitute for RSS uncertainty, engine stack or elapsed time.
+
+Run only after the timing experiment finishes, to avoid competing workloads:
+```sh
+p=benchmarks/memo-layouts-20261209
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_all_native_stack.py --revision HEAD --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report /tmp/all-native-stack.json
+gzip -n -9 -c /tmp/all-native-stack.json > /tmp/all-native-stack.json.gz
+python3 scripts/replay_all_native_stack.py /tmp/all-native-stack.json.gz "$p/exact-dcae4b1/timing.json.gz" "$p/post-pr62/screen-f367083.json.gz"
+```
