@@ -50,6 +50,12 @@ fn generate() -> Result<(), Box<dyn std::error::Error>> {
         return Err("the recognition experiment requires its default features".into());
     }
     let slots = selected.first().copied().unwrap_or(1024);
+    let high = env::var_os("CARGO_FEATURE_MEMO_HASH_HIGH").is_some();
+    let fold = env::var_os("CARGO_FEATURE_MEMO_HASH_FOLD").is_some();
+    if (high && fold) || ((high || fold) && slots != 128) {
+        return Err("experimental memo hash requires exactly one hash and memo-1536".into());
+    }
+
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").ok_or("missing manifest dir")?)
         .join("../../src")
         .canonicalize()?;
@@ -95,6 +101,18 @@ fn generate() -> Result<(), Box<dyn std::error::Error>> {
         start..tail_start + tail.len(),
         &format!("const MEMO_SLOTS: usize = {slots};"),
     );
+    // Direct-mapped full keys remain unchanged. Only the bucket mapping
+    // changes; these features are restricted to the 128-entry experiment.
+    if high || fold {
+        let old = "(((pos as u32).wrapping_mul(2654435761) ^ (rule_id.wrapping_mul(40503))) as usize)\n            & Self::CACHE_MASK";
+        exactly_once(&core, old)?;
+        let new = if high {
+            "(((pos as u32).wrapping_mul(2654435761) ^ rule_id.wrapping_mul(2246822519)) >> 25) as usize"
+        } else {
+            "let h = (pos as u32).wrapping_mul(2654435761) ^ rule_id.wrapping_mul(40503);\n        ((h ^ (h >> 8) ^ (h >> 16)) as usize) & Self::CACHE_MASK"
+        };
+        core = core.replacen(old, new, 1);
+    }
     if slots == 0 {
         // Zero entries: get/get_mut on an empty slice always miss; the
         // mask is zero instead of underflowing. Token and vowel-run

@@ -24,6 +24,8 @@ memo-6k = []
 memo-3k = []
 memo-1536 = []
 memo-768 = []
+memo-hash-high = []
+memo-hash-fold = []
 memo-zero = []
 audit-work = []
 

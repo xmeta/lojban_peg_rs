@@ -48,10 +48,18 @@ ZERO_CONFIGS = {"recognition-12k": CONFIGS["recognition-12k"],
                 "recognition-zero": ("memo-zero", 0)}
 
 
+HASH_CONFIGS = {
+    "recognition-12k": CONFIGS["recognition-12k"],
+    "recognition-1536": SMALL_CONFIGS["recognition-1536"],
+    "recognition-1536-high": ("memo-1536,memo-hash-high", 1536),
+    "recognition-1536-fold": ("memo-1536,memo-hash-fold", 1536),
+}
+
+
 def configurations(schema):
-    if type(schema) is not int or schema not in (1, 2, 3):
+    if type(schema) is not int or schema not in (1, 2, 3, 4):
         raise ValueError("unknown capacity screen schema")
-    return {1: CONFIGS, 2: SMALL_CONFIGS, 3: ZERO_CONFIGS}[schema]
+    return {1: CONFIGS, 2: SMALL_CONFIGS, 3: ZERO_CONFIGS, 4: HASH_CONFIGS}[schema]
 
 
 BUILD = ["cargo", "+stable", "build", "--release", "--locked", "--offline",
@@ -124,7 +132,7 @@ def aggregate(report, ref, rows, limits):
         # candidate. The zero-only diagnostic may record a rejected candidate,
         # never silently accept a semantic or resource-limit difference.
         differences = []
-        if report["schema"] == 3 and name == "recognition-zero":
+        if (report["schema"] == 3 and name == "recognition-zero") or (report["schema"] == 4 and name in ("recognition-1536-high", "recognition-1536-fold")):
             for got, expected, (i, (case, rule, mode, limit, raw)) in zip(
                     item["limits"], expected_limits, limits, strict=True):
                 if got["index"] != i or expected["index"] != i or len(got["results"]) != 2:
@@ -159,7 +167,7 @@ def aggregate(report, ref, rows, limits):
         out[name] = {"memo_bytes": capacity, "parser_bytes": size,
                      "binary_bytes": item["binary_bytes"], "rows": len(rows),
                      "limit_calls": 2 * len(limits)}
-        if report["schema"] == 3:
+        if report["schema"] in (3, 4):
             out[name]["limit_mismatch_count"] = len(differences)
             out[name]["limit_mismatch_kinds"] = dict(sorted(
                 (kind, sum(x["kind"] == kind for x in differences))
@@ -174,6 +182,11 @@ def aggregate(report, ref, rows, limits):
         out[name]["instructions_geomean_ratio"] = math.exp(statistics.mean(map(math.log, ratios)))
         out[name]["instructions_worst_ratio"] = max(ratios)
         out[name]["instructions_best_ratio"] = min(ratios)
+    if report["schema"] == 4:
+        for name in configs:
+            ratios = [a / b for a, b in zip(counts[name], counts["recognition-1536"], strict=True)]
+            out[name]["instructions_geomean_vs_1536"] = math.exp(statistics.mean(map(math.log, ratios)))
+            out[name]["instructions_worst_vs_1536"] = max(ratios)
     return {"configs": out, "formal_admission": "HOLD",
             "limitations": ["finite fixed corpus", "native Linux/x86_64 only",
                             "retired instructions, not latency",
@@ -286,7 +299,7 @@ def main():
     p.add_argument("--report", type=Path, required=True)
     p.add_argument("--cpu", type=int, default=2)
     p.add_argument("--replay", action="store_true")
-    p.add_argument("--schema", type=int, choices=(1, 2, 3), default=1)
+    p.add_argument("--schema", type=int, choices=(1, 2, 3, 4), default=1)
     a = p.parse_args()
     if a.replay:
         print(json.dumps(verify(json.loads(gzip.decompress(a.report.read_bytes()))), indent=2))

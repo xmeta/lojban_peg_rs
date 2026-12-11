@@ -50,10 +50,10 @@ def integer(x,lo,hi):
     if type(x) is not int or not lo<=x<=hi:raise ValueError("bad integer")
     return x
 
-def geometry(d,refs):
+def geometry(d,refs,*,configs=CONFIGS,modes=MODES):
     page=integer(d["page_bytes"],4096,65536)
     if page&(page-1) or BROAD%page:raise ValueError("bad page size")
-    if d.get("complete") is not True or d["rows"]!=refs or set(d["configs"])!=set(CONFIGS):
+    if d.get("complete") is not True or d["rows"]!=refs or set(d["configs"])!=set(configs):
         raise ValueError("incomplete fixed plan")
     successes=failures=0;out={}
     def check_probe(p,ref,active,paint):
@@ -63,7 +63,7 @@ def geometry(d,refs):
         check_semantic(p["semantic"],ref["semantic"],len(bytes.fromhex(ref["input_hex"])))
         return integer(p["write_extent_lower_bound_bytes"],1,active)
     for n,item in d["configs"].items():
-        ms=[m for m,ns in MODES.items() if n in ns]
+        ms=[m for m,ns in modes.items() if n in ns]
         if set(item)!=set(ms):raise ValueError("bad mode inventory")
         out[n]={}
         for m,v in item.items():
@@ -98,7 +98,7 @@ def geometry(d,refs):
             out[n][m]={"rows":len(rs),"max_write_extent_lower_bound_bytes":lower_max,
                        "max_successful_guarded_capacity_bytes":cap_max,"worst_write_row":worst}
     return {"configs":out,"successful_parser_calls":successes,"failed_guard_trials":failures,
-            "positive_calibrations":10,"negative_calibrations":10,"formal_admission":"hold",
+            "positive_calibrations":2*sum(len(ns) for ns in modes.values()),"negative_calibrations":2*sum(len(ns) for ns in modes.values()),"formal_admission":"hold",
             "limitations":["paint detects changed bytes only; not reads, exact peak SP or universal bound",
                            "parser object, constructor and input outside measured stack",
                            "finite fixed corpus, Linux x86_64 SysV; no engine stack or Wasm recognition",
