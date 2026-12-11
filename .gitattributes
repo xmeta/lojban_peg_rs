@@ -1,3 +1,4 @@
 benchmarks/external-results/** text eol=lf
 scripts/*.py text eol=lf
 src/*.rs text eol=lf
+scripts/*.rs text eol=lf

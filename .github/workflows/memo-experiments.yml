@@ -197,3 +197,7 @@ jobs:
         run: |
           python scripts/build_experimental_variants.py --revision HEAD --target "$TARGET" --output "$RUNNER_TEMP/experimental-cli-variants"
           python scripts/verify_experimental_variants.py "$RUNNER_TEMP/experimental-cli-variants/manifest.json" --files --run-smoke
+      - name: Verify Rust-only recognition generator and native CLI
+        shell: bash
+        run: |
+          python scripts/check_rust_recognition_codegen.py --target "$TARGET" --manifest "$RUNNER_TEMP/experimental-cli-variants/manifest.json"

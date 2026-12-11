@@ -93,3 +93,30 @@ can be replayed from Git; executable bytes were verified locally and are
 not committed or published. This does not establish a runtime or memory
 frontier. Other native targets require their own CI results; all new
 profiles remain HOLD and official release policy is unchanged.
+
+### Rust-only recognition staging experiment
+
+The dependency-free host tool in `scripts/recognition_codegen.rs` stages the
+same concrete recognition-only implementation as the v3 discovery generator
+without running Python. It reads the canonical full parser/grammar, requires
+unique transformation anchors, and writes a fresh Cargo project. Do not point
+it at a modified source snapshot. The existing full parser and default Cargo
+build are unchanged. This is an intermediate integration experiment, not an
+accepted public Cargo feature or product profile.
+
+On a native Linux/macOS host, from an exact clean checkout:
+
+```sh
+rustc +stable --edition 2021 -D warnings scripts/recognition_codegen.rs -o /tmp/recognition-codegen
+/tmp/recognition-codegen . /tmp/recognition-rust-stage
+cd /tmp/recognition-rust-stage
+cargo +stable build --release --locked --offline --bin lojban-parse --features compact-memo-half,selective-memo-rafsi
+```
+
+The output directory must not exist; use an external staging directory.
+On Windows use corresponding native paths and executable suffixes.
+The CI-only Python checker independently compares all staged Rust/Cargo
+inputs byte for byte with the Git snapshot and historical generator, checks
+refusal to overwrite, and executes the new and previous recognition CLI
+smoke suites. Python remains a test/oracle dependency only for this path.
+No generated source or executable is published. Formal adoption remains HOLD.
