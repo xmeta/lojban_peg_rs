@@ -666,3 +666,30 @@ python3 scripts/check_recognition_core_api.py 65e0978521dbcbbbeb640585d167e0b9c6
 
 Native/Wasm measurement at exact preregistered revision; API checker
 can run after measurement using the exact source revision.
+
+## Completed corrected recognition-core v2 screen
+
+Revision `65e0978521dbcbbbeb640585d167e0b9c65a2e42`, UTC 2026-12-11T13:52:07.056172+00:00 to 2026-12-11T13:54:08.488536+00:00. All 84 Native parse rows, 252 counter samples, 12,030 Native limit/reuse calls and 336 Wasm measured calls completed with zero semantic differences. Baseline limit outputs match all 4,812 preserved hosted outputs. No const_evaluatable_unchecked warning was observed in the corrected builds.
+
+| Native configuration | Parser B | Parse mean / worst | Observed peak process RSS B |
+|---|---:|---|---:|
+| baseline | 144792 | 1 / 1 | 2674688 |
+| generic_full | 144792 | 1.004111980 / 1.028562131 | 2695168 |
+| recognition | 13720 | 0.913019415 / 0.995935524 | 2502656 |
+
+| Wasm configuration | File B | Parse mean / worst | AST mean / worst |
+|---|---:|---|---|
+| baseline | 757713 | 1 / 1 | 1 / 1 |
+| generic_full | 758463 | 1.014321641 / 1.232026144 | 1.014514593 / 1.198324022 |
+
+Native recognition retains the 128 KiB object reduction and all 28 same-harness parse ratios below one (geomean reduction 8.698%, worst reduction 0.406%). Generic full increases Native mean count by 0.411%, Wasm means by about 1.43–1.45% and worst Wasm gismu word-valid parse by 23.20%, AST by 19.83%. Wasm file +750 B; linear memory 1,507,328 B and observed combined linear stack region 15,856 B unchanged. Export name/kind equality and both existing Wasm ABI/atomic AST suites passed, but do not establish comprehensive ABI equivalence. The generic-full replacement is not a nonregressing drop-in on this screen; a separate Native-only recognition type that leaves the original full implementation unchanged is a more promising design to investigate. No actual recognition Wasm, timing, repeated RSS, Native/engine stack, or formal admission evidence.
+
+External API positive cargo check passed and negative compile check produced E0599 for parse_bytes_ast on the recognition type. The fixed API record's source hashes match the measured corrected core. Selected source compatibility only, not arbitrary downstream API compatibility; generic type remains exposed. Nine regression controls passed.
+
+Raw SHA-256: `9fec35a6eb4a62d937d2ab9652a15b0039b39fed6434a6d02ff1235416ee2d67`. Gzip SHA-256: `589459e25c1f4de8a50c39f304c7dd46e38f320d4ccef939c7268f280dd71f60`. API report SHA-256: `439e7cea4db710dfd034f20196b791666584601fdabdccb7155718b2a750763c`. Replay:
+
+```sh
+p=benchmarks/memo-layouts-20261209
+python3 scripts/bench_recognition_core_v2.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-v2-65e0978.json.gz"
+python3 scripts/check_recognition_core_api.py 65e0978521dbcbbbeb640585d167e0b9c65a2e42
+```
