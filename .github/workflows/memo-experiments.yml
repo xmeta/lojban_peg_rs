@@ -25,6 +25,8 @@ jobs:
           gzip -cd "$p/hosted-e31b91a/rule-inventory.json.gz" | cmp - "$RUNNER_TEMP/rule-inventory.json"
           python3 scripts/test_replay_memo_ci_evidence.py
           python3 scripts/test_replay_half_memo.py
+          python3 scripts/test_replay_all_memo.py
+          python3 scripts/test_replay_all_memo_blocks.py
           python3 scripts/replay_memo_ci_evidence.py --revision e31b91a1b55993d28edc30f10abba97bcbf22542 --wasm "$p/hosted-e31b91a/half-wasm-screen.json.gz" --limits "$p/hosted-e31b91a/layout-limits.json.gz" --timing "$p/exact-dcae4b1/timing.json.gz"
           python3 scripts/replay_half_memo.py "$p/half-e31b91a/raw.json.gz" "$p/exact-dcae4b1/timing.json.gz"
       - uses: actions/upload-artifact@v4
