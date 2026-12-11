@@ -502,3 +502,37 @@ archive bytes were not changed.
 Implementation-side validation complete; independent re-review and
 exact new HEAD CI are still required. No production code/default change
 and no formal admission.
+
+## Isolated AST-success store policy experiment
+
+Exact preregistered measurement revision `68beff18a2c2a6e68cd03dc8347b93e06789143f`.
+Four packed full-key configurations: 12 KiB and 6 KiB, each with
+unchanged store policy and a conditional store suppression prototype.
+The prototype returns from memo_set only if ast_mode is true,
+the result is nonnegative, and the key belongs to one of 110
+explicit non-pure grammar-macro IDs resolved from the source inventory.
+Pure, dynamic selmao and direct phonology IDs are excluded.
+The fixed ID inventory is checked at the measurement revision.
+Both variants only change isolated git archive copies; all keys,
+lookup policies, note_max_pos calls and production sources remain intact.
+A non-pure rule's successful cache entry cannot be reused while AST mode
+is active, but it may be useful in later lookahead with AST temporarily
+disabled. Thus this is a hypothesis, not a proof that suppressing writes
+preserves performance or all diagnostics under resource limits.
+The branch and membership-test overhead are included in actual builds;
+no trace instrumentation in the measured binaries.
+
+Same 56 reference rows, three Native counter batches and three Wasm
+calls per row and configuration; semantic checks, source/binary
+identity, calibrated Native counters, Wasm file/linear memory and
+observed stack region, descriptive Native RSS. No elapsed-time,
+full limit/reuse, native guard-stack, pool or admission claims.
+Ten regression controls check inventory, exact patch, layout,
+capacity, counter and semantic validation. No new registered
+production features.
+
+```sh
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/bench_ast_memo_store.py --revision HEAD --timing benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report /tmp/ast-store.json
+```
+
+Run from the exact preregistered revision.
