@@ -21,7 +21,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(m["target"],"x86_64-unknown-linux-gnu")
         self.assertEqual(verify_metadata(m),m)
     def test_recognition_cli(self):
-        src=recognition_cli((ROOT/"src/main.rs").read_bytes())
+        src=recognition_cli(subprocess.check_output(["git","show","HEAD:src/main.rs"],cwd=ROOT))
         self.assertNotIn(b"parse_bytes_ast",src)
         self.assertIn(b"AST unsupported",src)
         self.assertIn(b"process::exit(2)",src)
