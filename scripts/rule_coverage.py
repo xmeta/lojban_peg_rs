@@ -73,12 +73,18 @@ def branch_points(grammar):
 
 
 def infallible(grammar):
-    """Rules whose body can never fail (least fixed point; predicates may fail)."""
+    """Rules whose body can never fail (least fixed point; predicates may fail).
+
+    A POP-EQ rule fails when its span differs from the stack top even if its
+    body cannot fail, so annotated rules of that kind are never infallible.
+    """
     known = set()
     changed = True
     while changed:
         changed = False
         for name, node in grammar.rules.items():
+            if grammar.annotations.get(name) == "POP-EQ":
+                continue
             if name not in known and never_fails_node(node, known):
                 known.add(name)
                 changed = True
@@ -117,8 +123,9 @@ def impossible_outcomes(node, total_rules):
         return {str(i) for i in range(first_total + 1, len(data))} | {"none"}
     if not never_fails_node(data, total_rules):
         return set()
-    # `*` is "skipped" whenever it consumes nothing, which a total child that
-    # matches zero bytes also does, so it gets no structural exclusion.
+    # `*` is counted "skipped" when it matches zero times. Its child failing
+    # immediately is the only way to stop, so no outcome of `*` is excluded
+    # (a child that succeeds without consuming makes the oracle raise).
     return {"&": {"unsatisfied"}, "!": {"satisfied"}, "?": {"skipped"},
             "+": {"skipped"}}.get(kind, set())
 
@@ -350,12 +357,17 @@ def candidates(grammar, rng):
 
 
 def find_cases(grammar, result, count, seed):
-    """Greedy: keep a candidate when it adds an outcome still unobserved."""
+    """Greedy: keep a candidate when it adds an outcome still unobserved.
+
+    Afterwards a case is dropped when every wanted outcome it reaches (not
+    only those it reached first) is reached by the other remaining cases.
+    """
     points = branch_points(grammar)
     by_name = {(rule, index): key for key, (rule, index, *_) in points.items()}
     wanted = {(by_name[(rule, b["index"])], outcome)
               for rule, entry in result["rules"].items()
               for b in entry["branches"] for outcome in b["missing"]}
+    initially_wanted = set(wanted)
     chosen = []
     generator = candidates(grammar, random.Random(seed))
     for _ in range(count):
@@ -367,17 +379,21 @@ def find_cases(grammar, result, count, seed):
             accepted = parser.rule_state("lojban_text", 0, ())[0] != FAIL
         except (Unsupported, RecursionError):
             continue
-        new = {(key, o) for key, c in branches.items() for o in c} & wanted
-        if new:
-            wanted -= new
-            chosen.append((text, accepted, new))
-    # Drop cases whose outcomes are all reached by later choices.
-    kept = []
-    for i, (text, accepted, new) in enumerate(chosen):
-        later = set().union(*(n for _, _, n in chosen[i + 1:]), *(n for _, _, n in kept))
-        if new - later:
-            kept.append((text, accepted, new))
-    return kept, len(wanted)
+        reached = {(key, o) for key, c in branches.items() for o in c}
+        if reached & wanted:
+            wanted -= reached
+            chosen.append((text, accepted, reached & initially_wanted))
+    return prune(chosen), len(wanted)
+
+
+def prune(chosen):
+    """Drop, in order, each case whose outcomes the other kept cases all reach."""
+    kept = list(chosen)
+    for case in chosen:
+        others = set().union(*(c[2] for c in kept if c is not case))
+        if case[2] <= others:
+            kept.remove(case)
+    return kept
 
 
 # Small fixed grammar for the counting controls: each branch kind with known
@@ -454,12 +470,25 @@ def fixture_self_test():
     expect("choice after a total alternative", found[("pick", 0)], {"2", "none"})
     expect("? of a fallible child", found[("fallible", 0)], set())
     expect("choice without a total alternative", found[("open", 0)], set())
+    expect("+ of a fallible child", found[("fplus", 0)], set())
+    expect("& of a fallible child", found[("fpos", 0)], set())
+    expect("! of a fallible child", found[("fneg", 0)], set())
+    expect("? of a ref to a fallible rule", found[("fref", 0)], set())
+    expect("? of a rule total by a two-step fixed point", found[("deep", 0)], {"skipped"})
+    expect("infallible rules", sorted(known),
+           ["deep", "fallible", "fref", "mid", "opt", "pick", "plus", "star", "top", "total"])
+    # A POP-EQ rule can fail on a stack mismatch even with a total body.
+    stateful = Grammar("s <- pushed popped\npushed <- [a]? #: PUSH\npopped <- [a]? #: POP-EQ\n")
+    expect("POP-EQ rule is fallible", sorted(infallible(stateful)), ["pushed"])
+    # The pruning keeps a case only for an outcome no other kept case reaches.
+    pruned = prune([("a", True, {1, 2}), ("b", True, {2}), ("c", True, {1, 3})])
+    expect("pruning", [case[0] for case in pruned], ["b", "c"])
     return failures
 
 
 # Each branch point applies to `total` (infallible) or a fallible child.
 IMPOSSIBLE_FIXTURE = """
-start <- opt plus star pos neg pick fallible open
+start <- opt plus star pos neg pick fallible open fplus fpos fneg fref deep
 total <- [a]?
 opt <- total?
 plus <- total+
@@ -469,6 +498,13 @@ neg <- !total [b]
 pick <- [c] / total / [d]
 fallible <- [e]?
 open <- [f] / [g]
+fplus <- [h]+
+fpos <- &open [h]
+fneg <- !open [h]
+fref <- open?
+mid <- total [i]*
+top <- mid
+deep <- top?
 """
 
 
