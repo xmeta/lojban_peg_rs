@@ -1,5 +1,13 @@
-#![cfg(any(feature = "memo-key-clear", feature = "memo-key-bitmap"))]
+#![cfg(any(
+    feature = "memo-key-clear",
+    feature = "memo-key-bitmap",
+    feature = "memo-key-epoch"
+))]
+#[cfg(not(feature = "memo-key-epoch"))]
 #[path = "../src/compact_key.rs"]
+mod compact_key;
+#[cfg(feature = "memo-key-epoch")]
+#[path = "../src/epoch_key.rs"]
 mod compact_key;
 use compact_key::Cache;
 
@@ -89,4 +97,24 @@ fn compare_full_key_model_across_generation_and_stale_writes() {
     }
     c.clear();
     assert_eq!(c.get(0, key(0, 0, g), g << 10), None);
+}
+
+#[test]
+fn epoch_rollover_and_large_position_migration() {
+    let mut c = Cache::new();
+    let a = key(42, 11, 1);
+    let b = key(0xffff_ffff, 17, 1);
+    assert_ne!(idx(a), idx(b));
+    c.set(idx(a), a, 72, 1 << 10);
+    c.set(idx(b), b, -1, 1 << 10);
+    assert_eq!(c.get(idx(a), a, 1 << 10), Some(72));
+    assert_eq!(c.get(idx(b), b, 1 << 10), Some(-1));
+    c.clear();
+    for g in 2..=8200 {
+        let k = key(42, 11, g);
+        assert_eq!(c.get(idx(k), k, g << 10), None);
+        c.set(idx(k), k, 72, g << 10);
+        assert_eq!(c.get(idx(k), k, g << 10), Some(72));
+        c.clear();
+    }
 }

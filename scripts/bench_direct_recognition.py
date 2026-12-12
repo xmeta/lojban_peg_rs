@@ -71,10 +71,13 @@ KEY_CONFIGS = {
 }
 
 
+EPOCH_CONFIGS = {**KEY_CONFIGS, "recognition-key-epoch": ("memo-key-epoch", 8196)}
+
+
 def configurations(schema):
-    if type(schema) is not int or schema not in (1, 2, 3, 4, 5, 6):
+    if type(schema) is not int or schema not in (1, 2, 3, 4, 5, 6, 7):
         raise ValueError("unknown capacity screen schema")
-    return {1: CONFIGS, 2: SMALL_CONFIGS, 3: ZERO_CONFIGS, 4: HASH_CONFIGS, 5: POLICY_CONFIGS, 6: KEY_CONFIGS}[schema]
+    return {1: CONFIGS, 2: SMALL_CONFIGS, 3: ZERO_CONFIGS, 4: HASH_CONFIGS, 5: POLICY_CONFIGS, 6: KEY_CONFIGS, 7: EPOCH_CONFIGS}[schema]
 
 
 BUILD = ["cargo", "+stable", "build", "--release", "--locked", "--offline",
@@ -147,7 +150,7 @@ def aggregate(report, ref, rows, limits):
         # diagnostic candidates may record rejected limit observations,
         # never silently accept a semantic or resource-limit difference.
         differences = []
-        if (report["schema"] == 3 and name == "recognition-zero") or (report["schema"] == 4 and name in ("recognition-1536-high", "recognition-1536-fold")) or (report["schema"] == 5 and name in ("recognition-1536-two", "recognition-1536-skip")) or (report["schema"] == 6 and name in ("recognition-key-clear", "recognition-key-bitmap")):
+        if (report["schema"] == 3 and name == "recognition-zero") or (report["schema"] == 4 and name in ("recognition-1536-high", "recognition-1536-fold")) or (report["schema"] == 5 and name in ("recognition-1536-two", "recognition-1536-skip")) or (report["schema"] in (6, 7) and name in ("recognition-key-clear", "recognition-key-bitmap", "recognition-key-epoch")):
             for got, expected, (i, (case, rule, mode, limit, raw)) in zip(
                     item["limits"], expected_limits, limits, strict=True):
                 if got["index"] != i or expected["index"] != i or len(got["results"]) != 2:
@@ -182,7 +185,7 @@ def aggregate(report, ref, rows, limits):
         out[name] = {"memo_bytes": capacity, "parser_bytes": size,
                      "binary_bytes": item["binary_bytes"], "rows": len(rows),
                      "limit_calls": 2 * len(limits)}
-        if report["schema"] in (3, 4, 5, 6):
+        if report["schema"] in (3, 4, 5, 6, 7):
             out[name]["limit_mismatch_count"] = len(differences)
             out[name]["limit_mismatch_kinds"] = dict(sorted(
                 (kind, sum(x["kind"] == kind for x in differences))
@@ -314,7 +317,7 @@ def main():
     p.add_argument("--report", type=Path, required=True)
     p.add_argument("--cpu", type=int, default=2)
     p.add_argument("--replay", action="store_true")
-    p.add_argument("--schema", type=int, choices=(1, 2, 3, 4, 5, 6), default=1)
+    p.add_argument("--schema", type=int, choices=(1, 2, 3, 4, 5, 6, 7), default=1)
     a = p.parse_args()
     if a.replay:
         print(json.dumps(verify(json.loads(gzip.decompress(a.report.read_bytes()))), indent=2))

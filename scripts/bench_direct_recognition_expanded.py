@@ -12,7 +12,7 @@ import re
 import subprocess
 import tempfile
 
-from bench_direct_recognition import ROOT, PKG, TARGET, SMALL_CONFIGS, KEY_CONFIGS, blob, inventory, references, sha
+from bench_direct_recognition import ROOT, PKG, TARGET, SMALL_CONFIGS, KEY_CONFIGS, EPOCH_CONFIGS, blob, inventory, references, sha
 from bench_parser import command
 from audit_memo_layout_limits import corpus as historical_limits
 from memo_measurement_provenance import capture, require_same, timestamp, validate_provenance
@@ -26,10 +26,13 @@ CONFIGS = {"standard": ("", 32768), **SMALL_CONFIGS}
 KEY_SCREEN = {"standard": CONFIGS["standard"], **KEY_CONFIGS}
 
 
+EPOCH_SCREEN = {"standard": CONFIGS["standard"], **EPOCH_CONFIGS}
+
+
 def configurations(schema):
-    if type(schema) is not int or schema not in (1,2):
+    if type(schema) is not int or schema not in (1,2,3):
         raise ValueError("wrong expanded schema")
-    return CONFIGS if schema == 1 else KEY_SCREEN
+    return {1: CONFIGS, 2: KEY_SCREEN, 3: EPOCH_SCREEN}[schema]
 
 
 BUILD = ["cargo", "+stable", "build", "--release", "--locked", "--offline",
@@ -301,7 +304,7 @@ def main():
     p.add_argument("--report",type=Path,required=True)
     p.add_argument("--cpu",type=int,default=2)
     p.add_argument("--replay",action="store_true")
-    p.add_argument("--schema",type=int,choices=(1,2),default=1)
+    p.add_argument("--schema",type=int,choices=(1,2,3),default=1)
     a=p.parse_args()
     if a.replay:
         print(json.dumps(compact(verify(json.loads(gzip.decompress(a.report.read_bytes())))),indent=2))

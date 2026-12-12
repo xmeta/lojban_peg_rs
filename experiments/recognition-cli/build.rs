@@ -57,8 +57,19 @@ fn generate() -> Result<(), Box<dyn std::error::Error>> {
     let trace = env::var_os("CARGO_FEATURE_MEMO_TRACE").is_some();
     let key_clear = env::var_os("CARGO_FEATURE_MEMO_KEY_CLEAR").is_some();
     let key_bitmap = env::var_os("CARGO_FEATURE_MEMO_KEY_BITMAP").is_some();
-    if (key_clear || key_bitmap)
-        && (slots != 1024 || high || fold || two || skip || trace || (key_clear && key_bitmap))
+    let key_epoch = env::var_os("CARGO_FEATURE_MEMO_KEY_EPOCH").is_some();
+    if (key_clear || key_bitmap || key_epoch)
+        && (slots != 1024
+            || high
+            || fold
+            || two
+            || skip
+            || trace
+            || ([key_clear, key_bitmap, key_epoch]
+                .into_iter()
+                .filter(|v| *v)
+                .count()
+                > 1))
     {
         return Err(
             "compact key requires 1024 slots and exactly one key policy without other diagnostics"
@@ -131,7 +142,7 @@ fn generate() -> Result<(), Box<dyn std::error::Error>> {
         };
         core = core.replacen(old, new, 1);
     }
-    if key_clear || key_bitmap {
+    if key_clear || key_bitmap || key_epoch {
         for (old, new) in [
             (
                 "cache: [Slot; MEMO_SLOTS]",

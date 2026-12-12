@@ -34,7 +34,9 @@ fn geometry_and_reused_differential() {
     };
     let mut p = RecognitionParser::new();
     let mut r = reference::LojbanParser::new();
-    let bytes = if cfg!(feature = "memo-key-bitmap") {
+    let bytes = if cfg!(feature = "memo-key-epoch") {
+        8196
+    } else if cfg!(feature = "memo-key-bitmap") {
         8320
     } else if cfg!(feature = "memo-key-clear") {
         8192
