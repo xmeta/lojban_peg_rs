@@ -1,8 +1,10 @@
 # Third-party notices
 
-This file is distributed with lojban_peg_rs source, CLI archives and Wasm
-release assets. It records the provenance of third-party material and
-reproduces the notices that its licenses require.
+This file is distributed with lojban_peg_rs source, the crate package, CLI
+archives and Wasm release assets, and is embedded verbatim in the standalone
+Playground HTML. It records the provenance of third-party material and
+reproduces the notices that its licenses require. Each verbatim license block
+is checked against its upstream git blob id by scripts/test_notices.py.
 
 ## ilmentufa / camxes.js grammar
 
@@ -76,6 +78,43 @@ THE SOFTWARE.
 
 ```
 
+## Tailwind CSS
+
+- Used in: `web/playground.css` (generated Tailwind CSS, including Preflight),
+  which `scripts/build_playground.py` embeds in the Playground HTML. Not part
+  of the Rust crate, the CLI or the Wasm module.
+- Upstream: https://github.com/tailwindlabs/tailwindcss, tag `v3.4.17`
+  (ref `4f9f603e12b51cc53b8a09c7739b8f88c8eb87eb`); version from the banner
+  `tailwindcss v3.4.17 | MIT License` in `web/playground.css`.
+- Upstream license file: `LICENSE`, blob `d6a82290738a9f78946cbcb4594535d6984086dd`,
+  reproduced verbatim below.
+
+Upstream `LICENSE` (verbatim):
+
+```text
+MIT License
+
+Copyright (c) Tailwind Labs, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Not covered here
 
 - The Complete Lojban Language (CLL) is cited only as a reference for rule
@@ -83,4 +122,4 @@ THE SOFTWARE.
   text is copied into this repository. This assessment is based on a repository
   search and is not a legal opinion.
 - The rights holder of lojban_peg_rs's own code is stated in `LICENSE` as "the
-  lojban_peg_rs contributors"; the owner may name a specific holder.
+  lojban_peg_rs contributors", as confirmed by the repository owner.

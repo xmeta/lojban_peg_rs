@@ -16,6 +16,8 @@ jobs:
           persist-credentials: false
       - name: Release policy negative controls (no publishing)
         run: python3 scripts/test_release_policy.py
+      - name: License notices are verbatim and embedded in the Playground
+        run: python3 scripts/test_notices.py
       - name: Check generated selma'o tables
         run: python3 scripts/generate_selmao.py --check
       - name: Check generated phonology tables and independent PEG membership
@@ -33,6 +35,12 @@ jobs:
           path: ${{ runner.temp }}/first-report.json
           if-no-files-found: ignore
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+      - name: Crate package contains LICENSE and THIRD_PARTY_NOTICES.md
+        run: |
+          set -euo pipefail
+          cargo +stable package --list --locked > "$RUNNER_TEMP/package-files.txt"
+          grep -qx LICENSE "$RUNNER_TEMP/package-files.txt"
+          grep -qx THIRD_PARTY_NOTICES.md "$RUNNER_TEMP/package-files.txt"
       - name: Experimental PEG AOT compiler differential tests
         run: python3 scripts/test_peg_aot.py
       - name: Recursive PEG AOT eligibility checks
