@@ -136,7 +136,7 @@ fn generate() -> Result<(), Box<dyn std::error::Error>> {
         ] {
             exactly_once(&core, signature)?;
             let replacement = format!(
-                "{signature}\\n        super::memo_trace::record({op}, idx & Self::CACHE_MASK, key, self.cache.get(idx & Self::CACHE_MASK).map_or(0, |slot| slot.key));"
+                "{signature}\n        super::memo_trace::record({op}, idx & Self::CACHE_MASK, key, self.cache.get(idx & Self::CACHE_MASK).map_or(0, |slot| slot.key));"
             );
             core = core.replacen(signature, &replacement, 1);
         }
