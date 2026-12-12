@@ -78,6 +78,11 @@ jobs:
         run: |
           python3 scripts/audit_text_peg.py
           python3 scripts/audit_text_peg.py --self-test
+      - name: Rule and branch coverage ledger of the PEG grammar (#42)
+        timeout-minutes: 10
+        run: |
+          python3 scripts/rule_coverage.py --check
+          python3 scripts/rule_coverage.py --self-test
       - name: Mutation result classifier negative controls
         run: python3 scripts/mutation_controls.py --self-test
       - name: Arbitrary-input audit of all start rules against the independent PEG interpreter

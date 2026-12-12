@@ -1,0 +1,8 @@
+{
+ "ybu": {
+  "gaps": [
+   "never_succeeds"
+  ],
+  "reason": "Only used as the third alternative of BY_clause <- pre_clause (bu_clause / BY / ybu). By inspection (not proved), bu_clause is tried first and its any_word accepts y+ &pause, so the inputs ybu matches, such as \"y bu\", are already consumed by bu_clause; ybu itself matches \"y bu\" when called directly. Observed: never succeeds on the coverage corpus. Removing it would be a grammar change outside #42."
+ }
+}
