@@ -23,10 +23,13 @@
 |---|---|---|---|
 | 消費位置 | `parse_bytes` / `parse_bytes_ast` の戻り値（失敗は -1） | `parse` / `parse_ast` の戻り値 | 完全一致なら `VALID (end/len)`、それ以外は `INVALID (max_pos=M/len)` |
 | 最遠到達位置 | `max_pos()` | `max_pos()` | `INVALID` 行の `M`（そのモードの解析のもの） |
-| 資源制限 | `limit_error()`：`None` / `InputTooLong` / `RecursionLimit` | `parse_error()`：0 / 1 / 2 | 終了コード 2、stdout は空、stderr に `Parse resource limit`。`--stdin` では `LIMIT` |
+| 資源制限 | `limit_error()`：`None` / `InputTooLong` / `RecursionLimit` / `WorkBudget` | `parse_error()`：0 / 1 / 2 / 4 | 終了コード 2、stdout は空、stderr に `Parse resource limit`。`--stdin` では `LIMIT` |
+| 作業量（#45） | `work_used()` | `work_used()`（`u64`） | 出力しない |
 | AST | `ast_slice()` の `u32` 列 | `ast_ptr()`・`ast_len()` の同じ列 | `--ast` の木表示（ノードごとに1行、`ast_len / 4` 行） |
 | AST 容量超過 | `ast_truncated()` が真、`ast_slice()` は空 | `ast_truncated()` が 1、`ast_len()` は 0 | 完全一致なら `VALID` 行の後に stderr へ容量超過、終了コード 2。部分一致・拒否では通常どおり `INVALID` 行で終了コード 1 |
 | 受理 | 消費位置が入力長に等しい | 同じ | 終了コード 0（`--stdin` では `OK`、部分一致と拒否は `FAIL`） |
+
+作業量は既定（予算なし）での値を `expected.tsv` の `work`・`ast_work` 列に記録し、Wasm でも一致することを確かめる。Wasm ではさらに先頭200件について、予算をその値にすると結果が変わらず、1少なくすると `parse_error() == 4` になることを確かめる（予算の意味は [RESOURCES.md](RESOURCES.md)）。
 
 AST なしの解析では AST の列は常に空で、`ast_truncated` は偽になる（Native と Wasm の両方で検査する）。
 

@@ -156,6 +156,10 @@ pub struct Expected {
     pub ast_len: usize,
     /// FNV-1a 64 over the AST buffer as little-endian `u32`s.
     pub ast_hash: u64,
+    /// `work_used()` after the plain parse.
+    pub work: u64,
+    /// `work_used()` after the AST parse.
+    pub ast_work: u64,
 }
 
 pub fn fnv1a64(words: &[u32]) -> u64 {
@@ -173,6 +177,7 @@ fn limit_name(limit: Option<ParseLimit>) -> &'static str {
         None => "-",
         Some(ParseLimit::InputTooLong) => "InputTooLong",
         Some(ParseLimit::RecursionLimit) => "RecursionLimit",
+        Some(ParseLimit::WorkBudget) => "WorkBudget",
     }
 }
 
@@ -181,11 +186,12 @@ fn parse_limit(name: &str) -> Option<ParseLimit> {
         "-" => None,
         "InputTooLong" => Some(ParseLimit::InputTooLong),
         "RecursionLimit" => Some(ParseLimit::RecursionLimit),
+        "WorkBudget" => Some(ParseLimit::WorkBudget),
         _ => panic!("unknown limit {name}"),
     }
 }
 
-pub const HEADER: &str = "line\trule\tinput_len\tend\tmax_pos\tlimit\tast_end\tast_max_pos\tast_limit\tast_truncated\tast_len\tast_hash";
+pub const HEADER: &str = "line\trule\tinput_len\tend\tmax_pos\tlimit\tast_end\tast_max_pos\tast_limit\tast_truncated\tast_len\tast_hash\twork\tast_work";
 
 pub fn render(cases: &[Case], expected: &[Expected]) -> String {
     let mut out =
@@ -195,7 +201,7 @@ pub fn render(cases: &[Case], expected: &[Expected]) -> String {
     for (case, e) in cases.iter().zip(expected) {
         writeln!(
             out,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:016x}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:016x}\t{}\t{}",
             case.line,
             case.rule_name,
             case.input.len(),
@@ -207,7 +213,9 @@ pub fn render(cases: &[Case], expected: &[Expected]) -> String {
             limit_name(e.ast_limit),
             u8::from(e.ast_truncated),
             e.ast_len,
-            e.ast_hash
+            e.ast_hash,
+            e.work,
+            e.ast_work
         )
         .unwrap();
     }
@@ -234,7 +242,7 @@ pub fn expected(cases: &[Case]) -> Vec<Expected> {
         .zip(cases)
         .map(|(row, case)| {
             let f: Vec<_> = row.split('\t').collect();
-            assert_eq!(f.len(), 12, "malformed row {row}");
+            assert_eq!(f.len(), 14, "malformed row {row}");
             let key = format!("{}\t{}\t{}", case.line, case.rule_name, case.input.len());
             assert_eq!(
                 f[..3].join("\t"),
@@ -251,6 +259,8 @@ pub fn expected(cases: &[Case]) -> Vec<Expected> {
                 ast_truncated: f[9] == "1",
                 ast_len: f[10].parse().unwrap(),
                 ast_hash: u64::from_str_radix(f[11], 16).unwrap(),
+                work: f[12].parse().unwrap(),
+                ast_work: f[13].parse().unwrap(),
             }
         })
         .collect()

@@ -152,7 +152,10 @@ pub const MAX_INPUT_LEN: usize = i32::MAX as usize - 64;
 pub enum ParseLimit {
     /// 入力が [`MAX_INPUT_LEN`] バイトを超える。
     InputTooLong,
+    /// 再帰循環ガード規則のネストが [`LojbanParser::set_recursion_limit`] の上限に達した。
     RecursionLimit,
+    /// 作業量が [`LojbanParser::set_work_budget`] の予算を超えた。
+    WorkBudget,
 }
 
 /// 固定容量メモ化キャッシュと AST バッファを備えたロジバン PEG パーサー。
@@ -180,6 +183,10 @@ pub struct LojbanParser {
     pub(crate) ast_len: usize,
     pub(crate) recursion_depth: usize,
     pub(crate) recursion_limit: usize,
+    /// 直前の解析で消費した作業単位（[`LojbanParser::work_used`]）。
+    pub(crate) work_used: u64,
+    /// 作業予算。`u64::MAX` は無制限（既定）。
+    pub(crate) work_budget: u64,
     /// テスト専用：ゲート・FIRST 集合の枝刈りを全位置で無効化し、素の PEG 経路と比較する。
     #[cfg(test)]
     pub(crate) no_pruning: bool,
@@ -217,6 +224,8 @@ impl LojbanParser {
             ast_len: 0,
             recursion_depth: 0,
             recursion_limit: DEFAULT_RECURSION_LIMIT,
+            work_used: 0,
+            work_budget: u64::MAX,
             #[cfg(test)]
             no_pruning: false,
             #[cfg(test)]
@@ -304,6 +313,9 @@ impl LojbanParser {
     ) -> (i32, i32) {
         let mut count = 0;
         loop {
+            if !self.charge_work() {
+                return (-1, count);
+            }
             let mark = self.ast_checkpoint();
             let next = e(self, s, pos);
             if next < 0 || next == pos {
@@ -372,9 +384,55 @@ impl LojbanParser {
         self.recursion_limit = limit.max(1);
     }
 
+    /// 作業予算を設定する。`None`（既定）は無制限。予算は解析1回ごとに数え直す。
+    ///
+    /// 作業単位は、メモ表が外れて規則本体を評価する回数、再帰ガード規則に入る回数、
+    /// `*`/`+` の繰り返し1回の和である。予算を超えると解析は中断し、
+    /// [`limit_error`](Self::limit_error) が [`ParseLimit::WorkBudget`] を返す（文法拒否とは区別される）。
+    pub fn set_work_budget(&mut self, budget: Option<u64>) {
+        self.work_budget = budget.unwrap_or(u64::MAX);
+    }
+
+    /// 現在の作業予算（`None` は無制限）。
+    pub const fn work_budget(&self) -> Option<u64> {
+        if self.work_budget == u64::MAX {
+            None
+        } else {
+            Some(self.work_budget)
+        }
+    }
+
+    /// 直前の解析で消費した作業単位の数。予算切れのときは予算 + 1 になる。
+    /// 同じ入力・開始規則・AST 指定なら、Native と Wasm で同じ値になる。
+    pub const fn work_used(&self) -> u64 {
+        self.work_used
+    }
+
+    /// 作業単位を1つ消費する。予算を超えたら `WorkBudget` を記録して `false` を返す。
+    #[inline(always)]
+    pub(crate) fn charge_work(&mut self) -> bool {
+        self.work_used += 1;
+        if self.work_used > self.work_budget {
+            self.exhaust_work_budget();
+            return false;
+        }
+        true
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn exhaust_work_budget(&mut self) {
+        // 予算切れの後に失敗が巻き戻る間の消費は数えない（値は常に予算 + 1）。
+        self.work_used = self.work_budget + 1;
+        // 先に記録された上限（再帰上限など）を上書きしない。
+        if self.limit_error.is_none() {
+            self.limit_error = Some(ParseLimit::WorkBudget);
+        }
+    }
+
     #[inline]
     pub(crate) fn enter_recursive_rule(&mut self) -> bool {
-        if self.limit_error.is_some() {
+        if self.limit_error.is_some() || !self.charge_work() {
             return false;
         }
         if self.recursion_depth >= self.recursion_limit {
@@ -553,6 +611,11 @@ impl LojbanParser {
     }
 
     fn keep_gate_probe(&mut self, end: i32) -> bool {
+        // 作業予算は解析全体で共有するので、プローブで切れても消さない（本解析が直ちに中断する）。
+        if self.work_used > self.work_budget {
+            self.limit_error = Some(ParseLimit::WorkBudget);
+            return true;
+        }
         if self.limit_error.take().is_some() {
             self.begin_generation();
             return true;
@@ -657,6 +720,7 @@ impl LojbanParser {
         self.last_guard = -1;
         self.last_zohu = -1;
         self.recursion_depth = 0;
+        self.work_used = 0;
         self.limit_error = None;
         if s.len() > MAX_INPUT_LEN {
             self.limit_error = Some(ParseLimit::InputTooLong);

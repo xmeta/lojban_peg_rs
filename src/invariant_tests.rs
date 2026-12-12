@@ -270,6 +270,9 @@ fn inv7_cache_entries_never_carry_a_future_generation() {
     for step in 0..400 {
         let s = gen.text(&mut rng, 8);
         let rule = *rng.pick(&rules);
+        // 作業予算切れ（投機中の中断を含む）の後も同じ不変条件が成り立つ。
+        let budget = rng.range(1, 400) as u64;
+        p.set_work_budget(rng.chance(50).then_some(budget));
         if rng.chance(50) {
             p.parse_bytes(&s, rule);
         } else {

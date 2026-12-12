@@ -6,9 +6,10 @@ use std::process;
 use std::time::Instant;
 
 const NARRATIVE: &str = "ca lo pu zi nicte lo nixli poi se cmene zoi gy. Alice .gy. cu sanli vi lo rirxe .i lo ractu poi blabi cu bajra klama .i ri cusku lu .oi mi lerci li'u .i la .alis. cu jundi lo nu lo ractu cu nenri lo kevna kei .ije ri klama lo kevna mu'i lo nu facki lo du'u ma fasnu";
-const USAGE: &str = "Usage: lojban-parse [--ast] <lojban_text> [rule] | --stdin [rule] | --bench
+const USAGE: &str = "Usage: lojban-parse [--work-budget N] [--ast] <lojban_text> [rule] | [--work-budget N] --stdin [rule] | --bench
   rule: lojban_text (default) | lujvo | fuhivla | gismu | brivla | cmevla | cmavo
-  --ast: print the parse tree (rule name, byte span, source text) on success";
+  --ast: print the parse tree (rule name, byte span, source text) on success
+  --work-budget N: stop with a resource limit after N work units (default: unlimited)";
 
 /// AST イベント列を前順のインデント付き木として書き出す。
 fn write_ast_tree(out: &mut impl Write, input: &[u8], events: &[AstEvent]) -> io::Result<()> {
@@ -127,7 +128,23 @@ fn run_stdin(parser: &mut LojbanParser, rule: StartRule) {
 
 fn main() {
     let mut parser = Box::new(LojbanParser::new());
-    let args: Vec<String> = env::args().collect();
+    let mut args: Vec<String> = env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--work-budget") {
+        let Some(budget) = args
+            .get(2)
+            .and_then(|n| n.parse::<u64>().ok())
+            .filter(|&n| n > 0)
+        else {
+            eprintln!("--work-budget needs a positive integer");
+            process::exit(2);
+        };
+        parser.set_work_budget(Some(budget));
+        args.drain(1..3);
+        if args.len() == 1 {
+            eprintln!("{USAGE}");
+            process::exit(2);
+        }
+    }
     if args.len() == 1 || (args.len() == 2 && matches!(args[1].as_str(), "--help" | "-h")) {
         println!("{USAGE}");
         return;
