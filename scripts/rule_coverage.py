@@ -7,8 +7,10 @@ often an evaluation was attempted, succeeded and failed, and for every branch
 point which outcomes were observed:
 
 - ordered choice: each alternative that succeeded (and "none" if all failed),
-- `?` `*` `+`: taken (at least one match) or skipped (zero matches),
-- `&` `!`: predicate satisfied or not.
+- `?`: taken (the child matched, possibly consuming nothing) or skipped
+  (the child failed),
+- `*` `+`: taken (at least one match) or skipped (zero matches),
+- `&` `!`: satisfied (the predicate itself succeeded) or unsatisfied.
 
 Counts are memo misses of one interpreter per (case, start rule), so they are
 deterministic. The corpora are the `lojban_text` corpus of
@@ -135,12 +137,19 @@ class CoverageParser(Parser):
             return FAIL, stack
         if kind in ("&", "!"):
             matched = self.eval(data, pos, stack)[0] != FAIL
-            counts["matched" if matched else "unmatched"] += 1
-            return (pos if matched == (kind == "&") else FAIL), stack
+            satisfied = matched == (kind == "&")
+            counts["satisfied" if satisfied else "unsatisfied"] += 1
+            return (pos if satisfied else FAIL), stack
+        if kind == "?":
+            # Classify by the child's own result: a child that succeeds
+            # without consuming input is still taken.
+            end, state = self.eval(data, pos, stack)
+            counts["skipped" if end == FAIL else "taken"] += 1
+            return (pos, stack) if end == FAIL else (end, state)
         end, state = super().eval(node, pos, stack)
         if kind == "+":
             counts["skipped" if end == FAIL else "taken"] += 1
-        else:
+        else:  # "*": non-progressing repetition raises, so end == pos means zero matches
             counts["skipped" if end == pos else "taken"] += 1
         return end, state
 
@@ -149,7 +158,7 @@ def outcomes(kind, alternatives):
     if kind == "choice":
         return [str(i) for i in range(alternatives)] + ["none"]
     if kind in ("&", "!"):
-        return ["matched", "unmatched"]
+        return ["satisfied", "unsatisfied"]
     return ["taken", "skipped"]
 
 
@@ -243,11 +252,75 @@ def render(result):
     return json.dumps(result, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+# Small fixed grammar for the counting controls: each branch kind with known
+# outcomes on known inputs, so a miscount fails directly (not via the corpus).
+FIXTURE = """
+start <- opt star plus pos neg pick
+opt <- inner?
+inner <- [a]?
+star <- [b]*
+plus <- [c]+
+pos <- &[d] [d]
+neg <- ![e] [d]?
+pick <- [f] / [g] / [h]
+"""
+
+
+def fixture_counts(grammar, cases):
+    points, rules, branches, unsupported = measure(grammar, [("start", c) for c in cases])
+    assert not unsupported, unsupported
+    named = {}
+    for key, (rule, index, kind, _) in points.items():
+        named[(rule, index)] = dict(branches[key])
+    return named, rules
+
+
+def fixture_self_test():
+    """Direct assertions on the counters; returns a list of failures."""
+    failures = []
+    grammar = Grammar(FIXTURE)
+
+    def expect(label, got, want):
+        if got != want:
+            failures.append(f"{label}: expected {want}, got {got}")
+
+    # Empty input: opt's child `inner` succeeds with zero bytes, so the outer
+    # `?` is taken and only the inner `?` is skipped.
+    named, _ = fixture_counts(grammar, [b"cdf"])
+    expect("outer ? on empty", named[("opt", 0)], {"taken": 1})
+    expect("inner ? on empty", named[("inner", 0)], {"skipped": 1})
+    expect("* with zero matches", named[("star", 0)], {"skipped": 1})
+    expect("+ with one match", named[("plus", 0)], {"taken": 1})
+    expect("& satisfied", named[("pos", 0)], {"satisfied": 1})
+    expect("! satisfied", named[("neg", 0)], {"satisfied": 1})
+    expect("choice first alternative", named[("pick", 0)], {"0": 1})
+    named, _ = fixture_counts(grammar, [b"abbcdg"])
+    expect("inner ? on a", named[("inner", 0)], {"taken": 1})
+    expect("* with matches", named[("star", 0)], {"taken": 1})
+    expect("choice second alternative", named[("pick", 0)], {"1": 1})
+    # `!` unsatisfied and `&` unsatisfied on otherwise identical inputs.
+    named, _ = fixture_counts(Grammar(FIXTURE.replace("neg <- ![e] [d]?", "neg <- ![f] [d]?")),
+                              [b"cdf"])
+    expect("! unsatisfied", named[("neg", 0)], {"unsatisfied": 1})
+    named, _ = fixture_counts(grammar, [b"cef"])
+    expect("& unsatisfied", named[("pos", 0)], {"unsatisfied": 1})
+    expect("+ with no match", fixture_counts(grammar, [b"df"])[0][("plus", 0)], {"skipped": 1})
+    # Single-factor mutation on the same input: making `pick` unmatchable is
+    # the only change, and it alone must turn a success into a gap.
+    base_rules = fixture_counts(grammar, [b"cdf"])[1]
+    mutated = Grammar(FIXTURE)
+    mutated.rules["pick"] = ("class", frozenset())
+    mutated_rules = fixture_counts(mutated, [b"cdf"])[1]
+    expect("baseline pick", dict(base_rules["pick"]), {"success": 1})
+    expect("mutated pick", dict(mutated_rules["pick"]), {"failure": 1})
+    return failures
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--self-test", action="store_true",
-                    help="negative controls: a mutated grammar or a removed note must fail")
+                    help="counting controls on a fixture grammar, and a removed note must fail")
     args = ap.parse_args()
     sys.setrecursionlimit(100000)
     source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
@@ -256,26 +329,20 @@ def main():
     result = ledger(grammar, source, work)
     notes = json.loads(NOTES.read_text(encoding="utf-8")) if NOTES.exists() else {}
     if args.self_test:
-        failed = False
-        # A rule that can never match must surface as a new gap without a note.
-        mutated = Grammar(source)
-        mutated.rules["CU_clause"] = ("class", frozenset())
-        problems = check_notes(ledger(mutated, source, work[: len(work) // 4]), notes)
-        if not any(p.startswith("missing note: CU_clause") for p in problems):
-            print("negative control failed: CU_clause mutation not detected")
-            failed = True
+        failures = fixture_self_test()
+        for failure in failures:
+            print(f"counting control failed: {failure}")
+        failed = bool(failures)
+        # A gap without a note must be reported (note completeness, not counting).
         if notes:
             dropped = dict(notes)
             dropped.pop(next(iter(dropped)))
             if not check_notes(result, dropped):
                 print("negative control failed: removed note not detected")
                 failed = True
-        if render(result) == render(ledger(grammar, source, work[: len(work) // 2])):
-            print("negative control failed: halving the corpus changed nothing")
-            failed = True
         if failed:
             return 1
-        print("negative controls detected the mutated grammar, removed note and reduced corpus")
+        print("counting controls on the fixture grammar and the removed-note control passed")
         return 0
     s = result["summary"]
     print(f"{s['rules']} rules ({s['ast_rules']} AST); without gaps "
