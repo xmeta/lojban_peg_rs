@@ -113,6 +113,34 @@ fn generate() -> Result<(), Box<dyn std::error::Error>> {
         };
         core = core.replacen(old, new, 1);
     }
+    if env::var_os("CARGO_FEATURE_MEMO_TRACE").is_some() {
+        if slots == 0 {
+            return Err("memo trace requires a nonzero direct-mapped cache".into());
+        }
+        // Diagnostic-only instrumentation. Log the actual resident full
+        // key immediately before each lookup or store. No parser field
+        // or normal-build code is changed.
+        for (signature, op) in [
+            (
+                "pub(crate) fn memo_get(&self, idx: usize, key: u64) -> Option<i32> {",
+                0,
+            ),
+            (
+                "pub(crate) fn memo_get_pure(&self, idx: usize, key: u64) -> Option<i32> {",
+                1,
+            ),
+            (
+                "pub(crate) fn memo_set(&mut self, idx: usize, key: u64, val: i32) {",
+                2,
+            ),
+        ] {
+            exactly_once(&core, signature)?;
+            let replacement = format!(
+                "{signature}\\n        super::memo_trace::record({op}, idx & Self::CACHE_MASK, key, self.cache.get(idx & Self::CACHE_MASK).map_or(0, |slot| slot.key));"
+            );
+            core = core.replacen(signature, &replacement, 1);
+        }
+    }
     if slots == 0 {
         // Zero entries: get/get_mut on an empty slice always miss; the
         // mask is zero instead of underflowing. Token and vowel-run
