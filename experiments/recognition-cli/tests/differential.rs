@@ -34,7 +34,14 @@ fn geometry_and_reused_differential() {
     };
     let mut p = RecognitionParser::new();
     let mut r = reference::LojbanParser::new();
-    assert_eq!(p.memo_bytes(), slots * 12);
+    let bytes = if cfg!(feature = "memo-key-bitmap") {
+        8320
+    } else if cfg!(feature = "memo-key-clear") {
+        8192
+    } else {
+        slots * 12
+    };
+    assert_eq!(p.memo_bytes(), bytes);
     assert_eq!(RecognitionParser::CACHE_SLOTS, slots);
     let corpus: &[&[u8]] = &[
         b"",

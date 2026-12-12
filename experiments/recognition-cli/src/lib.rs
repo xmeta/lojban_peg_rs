@@ -42,3 +42,6 @@ mod memo_trace {
 
 #[cfg(feature = "memo-trace")]
 pub use memo_trace::take as take_memo_trace;
+
+#[cfg(any(feature = "memo-key-clear", feature = "memo-key-bitmap"))]
+mod compact_key;

@@ -55,6 +55,16 @@ fn generate() -> Result<(), Box<dyn std::error::Error>> {
     let two = env::var_os("CARGO_FEATURE_MEMO_TWO_CHOICE").is_some();
     let skip = env::var_os("CARGO_FEATURE_MEMO_SKIP_STREAM").is_some();
     let trace = env::var_os("CARGO_FEATURE_MEMO_TRACE").is_some();
+    let key_clear = env::var_os("CARGO_FEATURE_MEMO_KEY_CLEAR").is_some();
+    let key_bitmap = env::var_os("CARGO_FEATURE_MEMO_KEY_BITMAP").is_some();
+    if (key_clear || key_bitmap)
+        && (slots != 1024 || high || fold || two || skip || trace || (key_clear && key_bitmap))
+    {
+        return Err(
+            "compact key requires 1024 slots and exactly one key policy without other diagnostics"
+                .into(),
+        );
+    }
     if (two || skip) && (slots != 128 || high || fold || trace || (two && skip)) {
         return Err(
             "experimental memo policy requires memo-1536 and no other policy or trace".into(),
@@ -120,6 +130,70 @@ fn generate() -> Result<(), Box<dyn std::error::Error>> {
             "let h = (pos as u32).wrapping_mul(2654435761) ^ rule_id.wrapping_mul(40503);\n        ((h ^ (h >> 8) ^ (h >> 16)) as usize) & Self::CACHE_MASK"
         };
         core = core.replacen(old, new, 1);
+    }
+    if key_clear || key_bitmap {
+        for (old, new) in [
+            (
+                "cache: [Slot; MEMO_SLOTS]",
+                "cache: super::compact_key::Cache",
+            ),
+            (
+                "cache: [Slot::ZERO; MEMO_SLOTS]",
+                "cache: super::compact_key::Cache::new()",
+            ),
+            (
+                "Self::CACHE_SLOTS * core::mem::size_of::<Slot>()",
+                "core::mem::size_of::<super::compact_key::Cache>()",
+            ),
+            (
+                "for slot in self.cache.iter_mut() {\n                slot.key = 0;\n            }",
+                "{}",
+            ),
+            (
+                "self.gen_base = self.gen << 10;",
+                "self.gen_base = self.gen << 10;\n        self.cache.clear();",
+            ),
+        ] {
+            exactly_once(&core, old)?;
+            core = core.replacen(old, new, 1);
+        }
+        let start = "    #[inline(always)]\n    pub(crate) fn memo_get(&self, idx: usize, key: u64) -> Option<i32> {";
+        let end = "    /// 最遠成功位置を更新する。";
+        let a = exactly_once(&core, start)?;
+        let b = exactly_once(&core, end)?;
+        if a >= b {
+            return Err("invalid compact key boundary".into());
+        }
+        core.replace_range(
+            a..b,
+            r#"    #[inline(always)]
+    pub(crate) fn memo_get(&self, idx: usize, key: u64) -> Option<i32> {
+        self.memo_get_pure(idx, key).filter(|&val| !self.ast_mode || val < 0)
+    }
+
+    #[inline(always)]
+    pub(crate) fn memo_get_pure(&self, idx: usize, key: u64) -> Option<i32> {
+        self.cache.get(idx & Self::CACHE_MASK, key, self.gen_base)
+    }
+
+    #[inline(always)]
+    pub(crate) fn memo_set(&mut self, idx: usize, key: u64, val: i32) {
+        self.cache.set(idx & Self::CACHE_MASK, key, val, self.gen_base);
+    }
+
+"#,
+        );
+        // The canonical generation introspection is test-only; this
+        // package's independent model tests live in tests/compact_key.rs.
+        let a = exactly_once(
+            &core,
+            "    #[cfg(test)]\n    fn memo_generations_valid(&self) -> bool {",
+        )?;
+        let b = exactly_once(&core, "    /// 固定メモ化キャッシュのバイト容量を返す")?;
+        if a >= b {
+            return Err("invalid introspection boundary".into());
+        }
+        core.replace_range(a..b, "");
     }
     if two {
         // Pair the primary direct-map index with its opposite half.

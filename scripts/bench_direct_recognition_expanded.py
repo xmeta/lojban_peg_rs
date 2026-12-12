@@ -12,7 +12,7 @@ import re
 import subprocess
 import tempfile
 
-from bench_direct_recognition import ROOT, PKG, TARGET, SMALL_CONFIGS, blob, inventory, references, sha
+from bench_direct_recognition import ROOT, PKG, TARGET, SMALL_CONFIGS, KEY_CONFIGS, blob, inventory, references, sha
 from bench_parser import command
 from audit_memo_layout_limits import corpus as historical_limits
 from memo_measurement_provenance import capture, require_same, timestamp, validate_provenance
@@ -23,6 +23,15 @@ GRAMMAR = "grammar/lojban.peg"
 LIMITS = (1, 2, 4, 6, 8, 12, 16, 24, 32, 64, 128)
 SEED = 202612120939
 CONFIGS = {"standard": ("", 32768), **SMALL_CONFIGS}
+KEY_SCREEN = {"standard": CONFIGS["standard"], **KEY_CONFIGS}
+
+
+def configurations(schema):
+    if type(schema) is not int or schema not in (1,2):
+        raise ValueError("wrong expanded schema")
+    return CONFIGS if schema == 1 else KEY_SCREEN
+
+
 BUILD = ["cargo", "+stable", "build", "--release", "--locked", "--offline",
          "--target", TARGET, "--target-dir", "target", "--example", "expanded_probe"]
 
@@ -122,8 +131,8 @@ def plan(cases):
             for limit in LIMITS[i % len(LIMITS):] + LIMITS[:i % len(LIMITS)]]
 
 
-def recipe(n):
-    feature, _ = CONFIGS[n]
+def recipe(n, schema=1):
+    feature, _ = configurations(schema)[n]
     return BUILD + (["--features", feature] if feature else [])
 
 
@@ -155,15 +164,16 @@ def classify(a,b):
 
 
 def summary(d):
+    configs = configurations(d["schema"])
     cases = corpus(d["revision"])
     rows = plan(cases)
-    if d["complete"] is not True or d["cases"] != cases or d["limits"] != list(LIMITS) or set(d["configs"]) != set(CONFIGS):
+    if d["complete"] is not True or d["cases"] != cases or d["limits"] != list(LIMITS) or set(d["configs"]) != set(configs):
         raise ValueError("wrong expanded coverage")
     out = {}
     ref = d["configs"]["standard"]["results"]
-    for n, (_, capacity) in CONFIGS.items():
+    for n, (_, capacity) in configs.items():
         item = d["configs"][n]
-        if item["build"] != recipe(n) or item["memo_bytes"] != capacity or len(item["results"]) != len(rows):
+        if item["build"] != recipe(n,d["schema"]) or item["memo_bytes"] != capacity or len(item["results"]) != len(rows):
             raise ValueError("wrong recipe, geometry or results count")
         if type(item["parser_bytes"]) is not int or item["parser_bytes"] < capacity:
             raise ValueError("wrong object geometry")
@@ -212,7 +222,8 @@ def summary(d):
 
 def verify(d):
     rev = d["revision"]
-    if d["schema"] != 1 or d["target"] != TARGET or not re.fullmatch(r"[0-9a-f]{40}",rev):
+    configurations(d["schema"])
+    if d["target"] != TARGET or not re.fullmatch(r"[0-9a-f]{40}",rev):
         raise ValueError("wrong expanded experiment identity")
     if d["source_sha256"] != source_inventory(rev):
         raise ValueError("wrong source inventory")
@@ -240,11 +251,11 @@ def run(args):
     cases = corpus(rev)
     rows = plan(cases)
     payload = "".join(f"{cases[i]['rule']}\t{lim}\t{cases[i]['input_hex']}\n" for i,lim in rows).encode()
-    d = {"schema":1,"revision":rev,"target":TARGET,"source_sha256":hashes,"provenance":p,
+    d = {"schema":args.schema,"revision":rev,"target":TARGET,"source_sha256":hashes,"provenance":p,
          "started_at":timestamp(),"cases":cases,"limits":list(LIMITS),"configs":{},"complete":False}
     print("Expanded inputs",len(cases),"calls per config",len(rows)*2,flush=True)
     with tempfile.TemporaryDirectory() as tmp:
-        for n,(_,cap) in CONFIGS.items():
+        for n,(_,cap) in configurations(args.schema).items():
             stage = Path(tmp,n)
             stage.mkdir()
             archive = stage/"source.tar"
@@ -254,7 +265,7 @@ def run(args):
             (folder/"examples").mkdir(exist_ok=True)
             h = source(rev,n)
             (folder/"examples/expanded_probe.rs").write_bytes(h)
-            subprocess.run(recipe(n),cwd=folder,check=True)
+            subprocess.run(recipe(n,args.schema),cwd=folder,check=True)
             exe = folder/"target"/TARGET/"release/examples/expanded_probe"
             affinity=os.sched_getaffinity(0)
             try:
@@ -266,7 +277,7 @@ def run(args):
             if geo["memo_bytes"] != cap or len(lines)!=len(rows)+1:
                 raise ValueError("wrong result coverage")
             results = [json.loads(x) for x in lines[1:]]
-            d["configs"][n] = {"build":recipe(n),"harness_sha256":sha(h),
+            d["configs"][n] = {"build":recipe(n,args.schema),"harness_sha256":sha(h),
                               "binary_sha256":sha(exe.read_bytes()),**geo,"results":results}
             diffs=sum(a!=b for ar,br in zip(results,d["configs"]["standard"]["results"],strict=True) for a,b in zip(ar,br,strict=True))
             print("Measured",n,"calls",2*len(results),"mismatches",diffs,flush=True)
@@ -290,6 +301,7 @@ def main():
     p.add_argument("--report",type=Path,required=True)
     p.add_argument("--cpu",type=int,default=2)
     p.add_argument("--replay",action="store_true")
+    p.add_argument("--schema",type=int,choices=(1,2),default=1)
     a=p.parse_args()
     if a.replay:
         print(json.dumps(compact(verify(json.loads(gzip.decompress(a.report.read_bytes())))),indent=2))
