@@ -777,3 +777,50 @@ coverage, not cross-host performance replication.
 The reuse and memory/fresh roles are provisional, not public build APIs.
 Numerical regression tolerance and resource limits remain explicitly
 unapproved; no default change is authorized by this document.
+
+### Real public-API generation wrap and input boundaries
+
+Local exact test revision 015df00ef8ee88cae8923d3af4429bd05cc2c57a,
+WSL2 Linux x86_64. The new boundaries integration tests change no
+production parser source. They run in the native CI matrix for 12k,
+bitmap and epoch (the latter remains a lower-priority diagnostic).
+
+- Absolute generation wrap: start with a fresh parser, seed a successful
+  cmavo parse, perform 4194302 empty lujvo lexical parses and compare
+  every result with the standard parser, then parse a changed input
+  under the original start rule at the reused generation number.
+  Lexical starts advance generation exactly once. Compare end, max_pos,
+  resource error and the fresh parser's result, then check subsequent
+  text/erasure and lexical recovery. This uses the public API rather
+  than modifying private generation fields. It is a finite reachable
+  sequence, not exhaustive wrap correctness.
+- Actual large positions: place a predicate at offsets 1048575, 1048576
+  and 1048577, parse the entire input, replace its five-byte suffix with
+  six different same-length mutations, compare with standard and fresh
+  recognition, and require an observable mutation difference. Parse a
+  dense 1080008-byte repeated-sentence text and verify subsequent
+  recovery. This exercises real long input, not synthetic cache keys.
+  The initial test wrongly assumed that punctuation alone must be
+  rejected; the standard grammar accepts the punctuation case. The
+  revised test requires a genuine observable difference without
+  asserting an unsupported rejection.
+- Actual input-length boundary: allocate a valid zero-initialized
+  MAX_INPUT_LEN+1 byte vector (2147483584 bytes) and place a lexical
+  prefix at its start. Test lengths 2147483582, 2147483583 and
+  2147483584, compare standard and recognition, assert the over-limit
+  error and normal recovery. This intentionally uses a lexical start
+  and does not scan or physically touch the whole allocation; it is
+  not a 2 GiB dense-input throughput or RSS measurement. No fake
+  oversized slice or unsafe code. The test is ignored by default to
+  avoid memory pressure on ordinary CI runners; locally it was run
+  sequentially after a memory preflight (4443428 KiB available).
+
+All three configurations passed both ordinary boundary tests (6/6)
+and the explicitly enabled allocation test (3/3). The record
+[recognition-boundaries-015df00.json](../benchmarks/memo-layouts-20261209/post-pr62/recognition-boundaries-015df00.json)
+binds revision, test source, production inventory, commands and
+observed test-output extracts with original local log hashes.
+Full original command logs remain local. This record is not an
+attestation or independently reproduced acceptance. Previous
+measurement-source identity is unchanged. No formal admission,
+default, release or performance result changes.
