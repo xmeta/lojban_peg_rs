@@ -113,6 +113,9 @@ cargo build --release --lib --target wasm32-unknown-unknown --locked
 node scripts/test_wasm.mjs
 cargo build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
 node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
+# Native・CLI と同じ共通コーパスで照合（docs/CONFORMANCE.md）
+node scripts/test_conformance_wasm.mjs
+node scripts/test_conformance_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
 python3 -m http.server 8000
 # http://localhost:8000/web/index.html
 # http://localhost:8000/web/playground.html
