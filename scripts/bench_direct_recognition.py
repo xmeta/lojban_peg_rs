@@ -193,7 +193,13 @@ def aggregate(report, ref, rows, limits):
             out[name]["first_limit_mismatches"] = differences[:5]
             out[name]["semantic_gate"] = "FAIL" if differences else "PASS"
 
-    if len({v["parser_bytes"] - v["memo_bytes"] for v in out.values()}) != 1:
+    if report["schema"] == 7:
+        # Cache is 8196 B; the enclosing 8-aligned x86_64 parser adds
+        # four bytes of tail padding relative to the full-key control.
+        expected = {"recognition-12k": 13720, "recognition-key-epoch": 9632}
+        if {n: v["parser_bytes"] for n, v in out.items()} != expected:
+            raise ValueError("wrong epoch object geometry")
+    elif len({v["parser_bytes"] - v["memo_bytes"] for v in out.values()}) != 1:
         raise ValueError("inconsistent non-memo object geometry")
     for name in configs:
         ratios = [a / b for a, b in zip(counts[name], counts["recognition-12k"], strict=True)]
