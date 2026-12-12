@@ -128,8 +128,8 @@ def aggregate(report, ref, rows, limits):
             counts[name].append(statistics.median(counter(v) for v in got["counts"]))
         if len(sizes) != 1:
             raise ValueError("inconsistent geometry")
-        # Keep the historical acceptance rule unchanged for every nonzero
-        # candidate. The zero-only diagnostic may record a rejected candidate,
+        # Preserve historical schema 1/2 and both control gates. New
+        # diagnostic candidates may record rejected limit observations,
         # never silently accept a semantic or resource-limit difference.
         differences = []
         if (report["schema"] == 3 and name == "recognition-zero") or (report["schema"] == 4 and name in ("recognition-1536-high", "recognition-1536-fold")):

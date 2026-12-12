@@ -290,3 +290,67 @@ controls, not a new performance run. Native guarded stack measurements,
 constructor/CLI end-to-end timing, broader workload and cross-host
 replication remain outstanding. All candidates remain HOLD; zero remains
 rejected. No official default or release change.
+
+### Direct recognition guarded stack and equal-capacity hash screen
+
+Both measurements use revision
+203e45c5444a1495568c60f7b2f90920501c6e50 on WSL2 Linux x86_64,
+Ryzen 7 3700X CPU 2, with isolated locked offline Cargo builds.
+
+All five existing nonzero direct-recognition capacities returned the
+reference semantics on all 28 parse rows, with two broad paint probes
+and one successful guarded trial per row (420 successful parser calls).
+Ten positive/negative calibration pairs passed; no parser guard trial
+failed. The largest observed changed-byte extent was 16096 B (nested
+input) and the largest first successful capacity was 16384 B for every
+capacity. This measures parse-only stack writes with parser object,
+constructor and input outside the alternate stack; it is not an exact
+stack pointer measurement, proof of a minimum or arbitrary-input bound.
+The raw stack evidence is
+[direct-recognition-stack-203e45c.json.gz](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-stack-203e45c.json.gz)
+(SHA256 4ec80ff80ff2b635ae7173dba8a9508b7c671a8ace7b2fb8d88bb7fa060c48c0).
+
+The current direct-mapped 128-slot index uses the low seven bits of
+wrapping position/rule products combined by XOR. For fixed rule (position),
+positions (rule IDs) differing by a multiple of 128 necessarily alias.
+This algebraic aliasing property motivates, but does not prove, a
+workload-specific collision problem. Two diagnostic variants preserve
+the full key match, entry count, grammar and replacement policy:
+
+- High: use bits 25..31 of the XOR of position*2654435761 and
+  rule*2246822519 (wrapping u32 arithmetic).
+- Fold: XOR the original mixed value with its shifts by 8 and 16,
+  then retain its low seven bits.
+
+Both are opt-in features restricted to memo-1536 and are mutually
+exclusive. They are not release profiles or new defaults. The normal
+native experiment CI also builds and differential-tests both diagnostic
+variants to prevent bit rot, and refuses invalid feature combinations.
+
+| Index | Object B | CLI B | Geomean retired instructions vs existing 1536 | Worst row vs existing 1536 | Limit mismatches |
+|---|---:|---:|---:|---:|---:|
+| Existing | 2968 | 724224 | 1.000000 | 1.000000 | 0 |
+| High | 2968 | 724720 | 0.998225 | 1.015815 | 0 |
+| Fold | 2968 | 727600 | 1.041500 | 1.155705 | 0 |
+
+All four configurations (including the separate 12k control) passed
+28 normal rows and 2406 fresh/reused limit calls per configuration.
+High lowers the geometric mean by 0.1775% but increases code size
+and some per-row instruction counts; it is HOLD, not a validated
+improvement across objectives. Fold is dominated by the existing
+1536 candidate for the observed object size, CLI size, geomean and
+worst relative instructions; exclude Fold from adoption. Neither is
+a measured elapsed-time or cache hit-rate improvement. Actual hit,
+same-generation eviction, and reuse-distance measurements are still
+outstanding; the aliasing proof is not a trace or causal attribution.
+Further exploration should prioritize access-trace-guided placement,
+replacement/associativity and selective memoization, with exact
+limit-gate preservation and a fresh paired timing run for survivors.
+
+Raw hash evidence:
+[direct-recognition-hash-203e45c.json.gz](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-hash-203e45c.json.gz)
+(SHA256 0488e563017f9e46851c2a6779da82818cfe2eb08bdd5d230cc3eba33d504447).
+Historical schema 1–3 summaries remain unchanged; schema 4 reports
+explicit semantic gate and relative-to-1536 instruction ratios.
+Both reports are replayed by CI with tamper controls. No changes to
+canonical parser, official default, release or formal admission.
