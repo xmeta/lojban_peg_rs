@@ -52,6 +52,10 @@ def main():
             (["--features", "memo-768,memo-zero"], "recognition memo capacity features are mutually exclusive"),
             (["--features", "memo-hash-high"], "experimental memo hash requires exactly one hash and memo-1536"),
             (["--features", "memo-1536,memo-hash-high,memo-hash-fold"], "experimental memo hash requires exactly one hash and memo-1536"),
+            (["--features", "memo-zero,memo-trace"], "memo trace requires a nonzero direct-mapped cache"),
+            (["--features", "memo-two-choice"], "experimental memo policy requires memo-1536 and no other policy or trace"),
+            (["--features", "memo-1536,memo-two-choice,memo-skip-stream"], "experimental memo policy requires memo-1536 and no other policy or trace"),
+            (["--features", "memo-1536,memo-skip-stream,memo-trace"], "experimental memo policy requires memo-1536 and no other policy or trace"),
             (["--no-default-features"], "the recognition experiment requires its default features"),
         ]:
             bad = subprocess.run(recipe("check", folder / "negative") + features,

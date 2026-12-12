@@ -354,3 +354,80 @@ Historical schema 1–3 summaries remain unchanged; schema 4 reports
 explicit semantic gate and relative-to-1536 instruction ratios.
 Both reports are replayed by CI with tamper controls. No changes to
 canonical parser, official default, release or formal admission.
+
+### Direct recognition memo access trace and trace-guided policies
+
+The opt-in memo-trace instrumentation records one event per actual packed
+direct-map lookup or store: operation (ordinary lookup / pure lookup /
+store), slot index, requested full 64-bit key, and resident key before
+the operation. Each of the 28 parse rows starts in a fresh process with
+a new parser. The bounded diagnostic fails instead of truncating at
+2,000,000 events per invocation. No trace field or hook is present in
+ordinary builds. The verifier independently replays the actual slot
+contents, hash mapping, generations and counts. It also retains per-rule
+counts, evicted rule IDs, and repeated-key lookup intervals per trace.
+A same-generation conflict miss may be a first access to the key; it
+must not be equated to a capacity-induced repeated miss.
+
+Measured revision bd243a32cc4ccae8033087e7f4937a31956ee7f0, Linux x86_64
+WSL2, Ryzen 7 3700X CPU 2. All 112 ordinary parse results matched the
+fixed reference; 207090 actual lookup/store events were captured.
+
+| Configuration | Lookups | Hits | Same-generation conflict misses | Repeated-key misses |
+|---|---:|---:|---:|---:|
+| 12k | 26179 | 704 | 21311 | 4 |
+| 1536 | 26295 | 755 | 23883 | 69 |
+| 1536-high | 26253 | 719 | 23787 | 63 |
+| 1536-fold | 26265 | 716 | 23861 | 78 |
+
+The long-text row alone had 21517 lookups and one hit in 1536. Rules
+11 (r_BRIVLA_clause), 227 (r_selbri_impl), 262 (r_sumti_impl),
+268 (r_sumti_6_impl), 276 (r_tanru_unit_2_impl), 278 (r_term_impl)
+accounted for 13848 lookups and 13848 stores but zero hits in the
+discovery trace. This motivates an experiment, not a general
+proof that the rules can be left unmemoized. For the fixed observed
+1536 stream, the two-choice shadow simulated 780 hits rather than
+755 actual hits. This counterfactual is explicitly not a measured
+alternative-parser hit rate: the event stream changes with the policy.
+
+At revision b60ad77b90abda914faaf3d71b37aa7f28031aeb, two diagnostic
+features were evaluated with uninstrumented instruction probes.
+memo-two-choice pairs the original primary slot with idx XOR 64,
+checks both full keys, updates a matching slot, otherwise prefers a
+different-generation/empty slot, otherwise overwrites the primary.
+memo-skip-stream skips lookups and stores of the six above rule IDs.
+Both retain 128 packed slots and are restricted to memo-1536, with
+other experimental policies and tracing refused.
+
+| Policy | Object B | CLI B | Geomean instructions vs 1536 | Worst row vs 1536 | Limit mismatches |
+|---|---:|---:|---:|---:|---:|
+| Existing | 2968 | 724224 | 1.000000 | 1.000000 | 0 |
+| Two-choice | 2968 | 744384 | 1.157880 | 1.393563 | 0 |
+| Skip-stream | 2968 | 729248 | 1.010400 | 1.088825 | 2 |
+
+All four configurations (including the 12k control) matched the 28
+normal parse rows. Each was measured on 2406 fresh/reused limit calls.
+Two-choice matched the fixed limit reference but increased instruction
+cost and binary size, hence is excluded from adoption on these observed
+objectives. Skip-stream failed the unchanged semantic gate: row 809
+(input coi, text rule 0, recursion limit 8) returned RecursionLimit
+instead of success, for both fresh and reused parsers. It also increased
+the geometric-mean instruction count. It is excluded from adoption.
+These are research diagnostics, not release variants. No new runtime
+or retained-pool comparison is claimed for them. In particular, a
+discovery trace with zero hits at the normal recursion limit does not
+authorize removing memoization at other limits.
+
+Raw traces and policy measurements:
+[trace](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-trace-bd243a3.json.gz)
+(SHA256 c20ae5e94425cd1d426547eaeaf7630a646aad26a12a2ac4c49e0c64298cbcfb)
+and
+[policy](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-policy-b60ad77.json.gz)
+(SHA256 625615150188d2a2a2da02b1131ca9c49b05830a412e8d1263a7520c2f9f926e).
+Schema 5 explicitly records rejected diagnostic limit observations;
+schemas 1–4 are replayed with their historical results. A replay of
+negative evidence does not turn the semantic gate into a pass.
+Further work should first assess expanded held-out structured inputs
+and resource-limit equivalence of the existing 3k/1536 candidates,
+rather than repeatedly tuning policies on the discovery corpus.
+The canonical parser, normal default, release and admission remain unchanged.
