@@ -52,6 +52,14 @@ fn generate() -> Result<(), Box<dyn std::error::Error>> {
     let slots = selected.first().copied().unwrap_or(1024);
     let high = env::var_os("CARGO_FEATURE_MEMO_HASH_HIGH").is_some();
     let fold = env::var_os("CARGO_FEATURE_MEMO_HASH_FOLD").is_some();
+    let two = env::var_os("CARGO_FEATURE_MEMO_TWO_CHOICE").is_some();
+    let skip = env::var_os("CARGO_FEATURE_MEMO_SKIP_STREAM").is_some();
+    let trace = env::var_os("CARGO_FEATURE_MEMO_TRACE").is_some();
+    if (two || skip) && (slots != 128 || high || fold || trace || (two && skip)) {
+        return Err(
+            "experimental memo policy requires memo-1536 and no other policy or trace".into(),
+        );
+    }
     if (high && fold) || ((high || fold) && slots != 128) {
         return Err("experimental memo hash requires exactly one hash and memo-1536".into());
     }
@@ -113,7 +121,90 @@ fn generate() -> Result<(), Box<dyn std::error::Error>> {
         };
         core = core.replacen(old, new, 1);
     }
-    if env::var_os("CARGO_FEATURE_MEMO_TRACE").is_some() {
+    if two {
+        // Pair the primary direct-map index with its opposite half.
+        // Full-key hits and generation-aware empty/stale preference;
+        // no recency bits or parser object growth.
+        let start = "    #[inline(always)]\n    pub(crate) fn memo_get(&self, idx: usize, key: u64) -> Option<i32> {";
+        let end = "    /// 最遠成功位置を更新する。";
+        let a = exactly_once(&core, start)?;
+        let b = exactly_once(&core, end)?;
+        if a >= b {
+            return Err("invalid memo policy boundary".into());
+        }
+        core.replace_range(
+            a..b,
+            r#"    #[inline(always)]
+    pub(crate) fn memo_get(&self, idx: usize, key: u64) -> Option<i32> {
+        self.memo_get_pure(idx, key).filter(|&val| !self.ast_mode || val < 0)
+    }
+
+    #[inline(always)]
+    pub(crate) fn memo_get_pure(&self, idx: usize, key: u64) -> Option<i32> {
+        let a = idx & Self::CACHE_MASK;
+        let b = a ^ 64;
+        for i in [a, b] {
+            if let Some(slot) = self.cache.get(i).copied() {
+                if slot.key == key {
+                    return Some(slot.val);
+                }
+            }
+        }
+        None
+    }
+
+    #[inline(always)]
+    pub(crate) fn memo_set(&mut self, idx: usize, key: u64, val: i32) {
+        let a = idx & Self::CACHE_MASK;
+        let b = a ^ 64;
+        let ka = self.cache.get(a).map_or(0, |slot| slot.key);
+        let kb = self.cache.get(b).map_or(0, |slot| slot.key);
+        let same_generation = |old: u64| old != 0 && (old as u32 >> 10) == (key as u32 >> 10);
+        let dest = if ka == key {
+            a
+        } else if kb == key {
+            b
+        } else if !same_generation(ka) {
+            a
+        } else if !same_generation(kb) {
+            b
+        } else {
+            a
+        };
+        if let Some(slot) = self.cache.get_mut(dest) {
+            *slot = Slot { key, val };
+        }
+    }
+
+"#,
+        );
+    }
+    if skip {
+        // Prospective experiment chosen after inspecting the fixed
+        // discovery trace. These six high-volume rules had zero hits.
+        // A separate held-out experiment is required for admission.
+        for (signature, result) in [
+            (
+                "pub(crate) fn memo_get(&self, idx: usize, key: u64) -> Option<i32> {",
+                "None",
+            ),
+            (
+                "pub(crate) fn memo_get_pure(&self, idx: usize, key: u64) -> Option<i32> {",
+                "None",
+            ),
+            (
+                "pub(crate) fn memo_set(&mut self, idx: usize, key: u64, val: i32) {",
+                "()",
+            ),
+        ] {
+            exactly_once(&core, signature)?;
+            let replacement = format!(
+                "{signature}\n        if matches!(key as u32 & 1023, 11 | 227 | 262 | 268 | 276 | 278) {{ return {result}; }}"
+            );
+            core = core.replacen(signature, &replacement, 1);
+        }
+    }
+    if trace {
         if slots == 0 {
             return Err("memo trace requires a nonzero direct-mapped cache".into());
         }
