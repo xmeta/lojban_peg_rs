@@ -691,3 +691,89 @@ candidate, and bitmap as a separate memory-oriented candidate;
 neither is an official release profile. The exact use-case
 guardrails, independent replication/approval and formal Pareto
 admission remain outstanding. No standard/default changes.
+
+### Recognition-only evidence registry and local candidate packaging
+
+The current_recognition_status.py report is a separate read-only registry
+for the direct native recognition capability class. It is not the
+historical three-layout or current seven-layout full-parser admission
+protocol. Nine fixed compressed reports are hash-checked and replayed.
+The current production source inventory must equal the practical
+measurement revision's inventory; a changed implementation fails closed.
+Historical observations are tied to their measured revisions, not
+automatically treated as fresh measurements on the current HEAD.
+The registry has thirteen candidates: six rejected on observed semantic
+failures and seven HOLD. Only recognition-12k and recognition-key-bitmap
+are allowlisted for this local packaging experiment. Other HOLD
+diagnostics do not acquire an admission decision merely because the
+selected pilot is smaller. Prior performance exclusions from exploration
+are distinct from formal Pareto domination. All formal release and
+admission flags remain false.
+
+From an exact clean checkout, on a supported native host with Python 3.12+
+and stable Rust:
+
+    python3 scripts/current_recognition_status.py
+    CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=2 python3 scripts/build_recognition_candidates.py --output /tmp/recognition-candidates
+    python3 scripts/build_recognition_candidates.py --verify /tmp/recognition-candidates/manifest.json --run-smoke
+
+Use a new directory outside the repository; on Windows use equivalent
+paths and the native Python command. The two direct Cargo builds use
+separate exact Git archives and separate target directories. Names include
+capability/profile, experimental status and native target; the Windows
+suffix is .exe. The manifest binds revision, toolchain, source inventory,
+fixed evidence IDs, Cargo recipes, configured memo capacity, byte length,
+SHA256 and valid/invalid/stdin/AST-refusal smoke observations. Verification
+checks directory membership, artifact digests and, when explicitly
+requested on a matching native host, executes trusted locally built
+binaries. Verification currently requires the exact manifest revision
+checked out, even for a documentation-only successor. This is local
+integrity evidence, not external attestation or binary reproducibility
+across machines. Existing output, mismatched source, unexpected profiles,
+features, paths, bytes or official-release claims are rejected.
+No automatic publication or release changes are introduced.
+
+Local exact-revision 0f5596a7f1960597a765e405436ba10e77df634d
+Linux x86_64 pilot:
+
+| Artifact | Bytes | SHA256 |
+|---|---:|---|
+| lojban-parse-recognition-12k-experimental-linux-x86_64 | 725888 | 2a9fc9c671a8c2e236eba69e862cd1a859269165189a4414fcf02c2ba6b10673 |
+| lojban-parse-recognition-key-bitmap-experimental-linux-x86_64 | 730400 | 23bc733bf39d2434b6774881ba5a2923d6f79657e0714bc00c32b0e6bb50ef01 |
+
+Both local builds and separate manifest/file/smoke verification passed;
+the existing-output refusal passed. The manifest is archived as
+[recognition-candidates-0f5596a.json](../benchmarks/memo-layouts-20261209/post-pr62/recognition-candidates-0f5596a.json).
+Binary files are not committed or released. The registry and manifest
+tests passed 13/13. CI adds replay/negative controls and a Linux-only
+package build and verification; the existing four-native-platform direct
+build and differential matrix is retained. The preceding exact HEAD
+aa962b8a423e7669f60b2c469601f830e88deaa4 passed all six workflows and
+the four direct native profile jobs. That is cross-platform functional
+coverage, not cross-host performance replication.
+
+#### Proposed acceptance sequence (not owner-approved numerical policy)
+
+1. Hard correctness: retain exact output and resource-limit semantics,
+   complete independent grammar-oracle and large-input/rollover coverage,
+   and ensure AST requests are refused by recognition profiles.
+2. Compare within the same capability, ABI, target and declared workload.
+   For reuse-oriented work measure per-workload elapsed and tail cost,
+   memory and code size; for fresh-oriented work include construction
+   and disposal; for retained pools measure memory separately.
+3. Before a new measurement, obtain owner-approved guard thresholds,
+   workload definitions/weights and default-selection rules. Do not
+   derive a threshold retrospectively from observed candidate results.
+   Require independent replication and justified simultaneous bounds.
+4. Formal Pareto membership requires resolved hard gates and evidence
+   excluding domination by the other eligible candidates, including
+   unresolved diagnostics where relevant. Unknown metrics are not zero
+   and conditional bounds are not verified intervals. The current
+   registry intentionally cannot certify a frontier or choose a default.
+5. Require exact HEAD CI and independent review; preserve the existing
+   default and release until formally authorized. After integration,
+   verify main regression separately.
+
+The reuse and memory/fresh roles are provisional, not public build APIs.
+Numerical regression tolerance and resource limits remain explicitly
+unapproved; no default change is authorized by this document.
