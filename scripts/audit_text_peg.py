@@ -103,6 +103,28 @@ FIXED_CASES = (
 )
 
 
+def load_cases(path):
+    """(text, accepted) pairs from a tab-separated file: `1` or `0`, a tab, the text.
+
+    Blank lines and lines starting with `#` are ignored; the text is taken
+    verbatim (UTF-8, no escapes), so a case cannot contain a tab or newline.
+    """
+    cases = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        verdict, sep, text = line.partition("\t")
+        if not sep or verdict not in ("0", "1"):
+            raise ValueError(f"{path.name}:{number}: expected '0|1<TAB>text'")
+        cases.append((text, verdict == "1"))
+    return tuple(cases)
+
+
+# Inputs that reach branch outcomes the seeded corpus does not; selected by
+# scripts/rule_coverage.py --find-cases (#42).
+FIXED_CASES += load_cases(ROOT / "tests/corpus/rule_coverage_cases.tsv")
+
+
 def vocabulary(grammar):
     words = sorted({word.decode() for word, _ in lexical_words(grammar)})
     if len(words) < 500:
