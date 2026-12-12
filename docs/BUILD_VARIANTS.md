@@ -975,3 +975,55 @@ Reproduce the comparison after obtaining a raw report:
 
 The test suite's fabricated second report is solely a negative/positive
 verification control, not a measured replica. Formal admission remains HOLD.
+
+#### Hosted replication result — run 48945448805
+
+The exact-practical-replication job 150540077422 completed successfully
+on 2026-12-12 (attempt 1, workflow HEAD d1c4d3d633eb7e77978175cb8006ca999d4b8c5b).
+The measured revision remains 005db44d9da995742c60477eaff8337c032db863.
+The runner reported AMD EPYC 9V74, Linux 7.0.0-1020-azure, versus the
+local Ryzen 7 3700X/WSL2. Rust 1.100.1 and Cargo 1.100.1 identities
+match; the three harness binary hashes differ. The compared builds
+therefore have the same source/recipe and reported toolchain, not
+bit-identical binaries. Both runs have 3024 measured timing batches
+and 49152 successful retained-pool reuse checks. The fixed input
+set, schedule and standard reference observations match.
+
+| Metric | Local bitmap/12k median | Hosted bitmap/12k median |
+|---|---:|---:|
+| Construct/drop | 0.1141 | 0.1741 |
+| Short composition, reuse | 1.2730 | 1.2720 |
+| Short composition, fresh | 1.0236 | 1.0203 |
+| Morphology, reuse | 1.1276 | 1.3007 |
+| Morphology, fresh | 0.3979 | 0.4480 |
+| Long text, reuse | 1.0930 | 1.1545 |
+| Long text, fresh | 1.0892 | 1.1324 |
+| Editor edits, reuse | 1.0589 | 1.2342 |
+| Editor edits, fresh | 0.5234 | 0.6008 |
+
+All nine median directions agree; all seven locally resolved
+conditional interval directions also agree. The hosted intervals
+for short fresh composition and reused editor edits exclude one,
+unlike the local intervals. This is a descriptive comparison under
+the pre-existing conditional IID assumption, not verified joint
+confidence across environments. Equal-group geometric means
+(reuse) 1.1353 and 1.2391, (fresh) 0.6942 and 0.7468.
+Both runs report median anonymous increments at 1024 retained
+objects of 14065664 and 10006528 bytes respectively (bitmap/12k
+paired median 0.711415). This is retained process memory, not peak RSS.
+The comparison JSON also preserves p95/max of batch averages, not
+single-call tails.
+
+The downloaded original ZIP and all four members are archived in
+[hosted-practical-48945448805](../benchmarks/memo-layouts-20261209/post-pr62/hosted-practical-48945448805/).
+[Actions run](https://github.com/xmeta/lojban_peg_rs/actions/runs/48945448805),
+[artifact 16604399013](https://github.com/xmeta/lojban_peg_rs/actions/runs/48945448805/artifacts/16604399013).
+Actions reported ZIP SHA256 c5c7f58ba73a9cc139f47fd99fad212b0b60c3ec514f6331f540a4f2fed3bcd8,
+matching the download. All internal checksums and run identifiers
+were verified locally, and recomputed comparison JSON was byte-for-byte
+equal to the hosted result. The fixed archive verifier and three replay/
+tampering tests are included in memo CI. No original evidence replaced.
+The observed trade-off supports separate provisional use cases, but
+does not establish a complete formal frontier. Owner-approved guards,
+per-call latency tails, peak RSS and stack comparison, and independent
+review remain outstanding. No production/default/release changes.
