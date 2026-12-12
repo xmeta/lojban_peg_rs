@@ -4,7 +4,7 @@
 
 本リポジトリの目的は、正確、安全、高性能で長期保守可能なロジバンPEGパーサーを提供すること。利用者価値と全体最適を優先し、コード量、実験数、テスト数、コミット数、ベンチマーク指標の改善を目的化しない。
 
-作業前に最新の対象Issue、PR、main、既存証拠を確認する。製品の優先順位は [#37](https://github.com/xmeta/lojban_peg_rs/issues/37)、開発手順は [#54](https://github.com/xmeta/lojban_peg_rs/issues/54)、性能採用基準は [#51](https://github.com/xmeta/lojban_peg_rs/issues/51)、実行時資源制約は [#45](https://github.com/xmeta/lojban_peg_rs/issues/45) を参照する。最適化の探索・停止・実用性審査は [docs/OPTIMIZATION_POLICY.md](docs/OPTIMIZATION_POLICY.md) に従う。既存の受入条件と矛盾する場合は勝手に緩和せず、所有者の判断を求める。
+作業前に対象ブランチと未コミット差分を確認し、関連するIssue・PR・mainとの差分・既存証拠を必要な範囲で読む。製品の優先順位は [#37](https://github.com/xmeta/lojban_peg_rs/issues/37)、開発手順は [#54](https://github.com/xmeta/lojban_peg_rs/issues/54)、性能採用基準は [#51](https://github.com/xmeta/lojban_peg_rs/issues/51)、実行時資源制約は [#45](https://github.com/xmeta/lojban_peg_rs/issues/45) を参照する。最適化の探索・停止・実用性審査は [docs/OPTIMIZATION_POLICY.md](docs/OPTIMIZATION_POLICY.md) に従う。既存の受入条件と矛盾する場合は勝手に緩和せず、所有者の判断を求める。
 
 ## 必須制約
 
@@ -14,9 +14,16 @@
 - 正式統合前に対象HEADの必須CI、独立査読、未解決指摘、ベースとの整合を確認する。統合後はmain回帰を別途確認し、検証済みの状態だけをIssueへ反映する。レビュー未取得やCI未完了を成功扱いしない。
 - 権限・安全性・証拠保持・リリース規則は、予算や性能を理由に緩和しない。
 
+## 変更に応じた検証
+
+- 不具合修正では、可能なら修正前に失敗を再現し、修正後に同じ条件で確認する。
+- Rust変更の基本確認は `cargo +stable fmt --check` と `cargo +stable test --release --locked`。生成物は生成元から更新し、該当する生成スクリプトの `--check` を実行する。
+- 文書・テンプレートのみなら、参照先と記述の整合性を確認する。テンプレートはIssue・PR本文に展開した状態でも確認する。
+- 以上はローカル確認の目安。Wasm等を含む必須CIは [ci.yml](.github/workflows/ci.yml) 等の対象HEADの設定に従う。HEAD更新後は以前のCI成功・査読承認を引き継がない。
+
 ## 作業の開始と終了
 
-非自明な作業は、Issue/PR等に目的、非対象、対象利用者・負荷、現状、期待効果、受入条件、作業予算、終了条件、優先順位を簡潔に記録して始める。軽微な修正に過剰な手続を課さない。
+非自明な作業では、目的・非対象・受入条件・優先順位・予算・終了条件を簡潔に記録する。既存のIssue/PRにあれば参照でよい。最適化では対象利用者・負荷・現状・期待効果も明記する。軽微な修正に新たな計画書は不要。
 
 実装・研究・検証・査読・将来保守・機会費用を含め、次の行動の期待利益を評価する。過去の投資量は追加投資の根拠にしない。実装できることと実装すべきことを区別する。
 
