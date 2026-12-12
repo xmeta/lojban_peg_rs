@@ -13,6 +13,8 @@ on:
       - 'Cargo.lock'
       - 'src/**'
       - 'README.md'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES.md'
   workflow_dispatch:
     inputs:
       tag:
@@ -70,6 +72,7 @@ jobs:
           node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
           cp target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm "dist-wasm/lojban_peg_rs-${TAG}-wasm32-release.wasm"
           cp target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm "dist-wasm/lojban_peg_rs-${TAG}-wasm32-size.wasm"
+          cp LICENSE THIRD_PARTY_NOTICES.md dist-wasm/
       - uses: actions/upload-artifact@v4
         with:
           name: wasm-artifacts

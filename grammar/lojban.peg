@@ -5,6 +5,11 @@
 # CLL (The Complete Lojban Language) および camxes / ilmentufa に準拠した
 # 構文解析 (Syntax) と形態素解析 (Morphology) を1つの文法として記述しています。
 #
+# 出典: ilmentufa camxes.peg (https://github.com/lojban/ilmentufa) からの派生。
+# Copyright (c) 2013, 2014 Masato Hagiwara; Copyright (c) 2014 lagleki, ilmen,
+# and other contributors. MIT License. 確認済み revision と通知全文は
+# THIRD_PARTY_NOTICES.md を参照。
+#
 # 記法:
 #   <-   規則の定義
 #   /    順序付き選択 (Ordered Choice)

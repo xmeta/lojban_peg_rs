@@ -12,6 +12,7 @@ over HTTP.
 """
 import argparse
 import base64
+import html as html_escape
 import json
 import pathlib
 
@@ -19,6 +20,25 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 PLACEHOLDER = '"__LOJBAN_WASM_B64__"'
 WORKER_PLACEHOLDER = '"__LOJBAN_WORKER_SRC__"'
 CSS_LINK = '<link rel="stylesheet" href="playground.css" />'
+NOTICES_PLACEHOLDER = "<!--__LOJBAN_NOTICES__-->"
+NOTICE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
+
+
+def notices_html(root=ROOT):
+    """LICENSE and THIRD_PARTY_NOTICES.md verbatim, escaped, one <pre> each."""
+    return "".join(
+        f'<pre class="mt-2 whitespace-pre-wrap" data-notice="{name}">'
+        f"{html_escape.escape((root / name).read_text(encoding='utf-8'), quote=False)}</pre>"
+        for name in NOTICE_FILES)
+
+
+def inject_notices(template, notices):
+    """Replace the template's notice placeholder (and the fallback after it)."""
+    if template.count(NOTICES_PLACEHOLDER) != 1:
+        raise SystemExit(f"template must contain {NOTICES_PLACEHOLDER} exactly once")
+    start = template.index(NOTICES_PLACEHOLDER)
+    end = template.index("\n", start)
+    return template[:start] + notices + template[end:]
 
 
 def main() -> None:
@@ -47,7 +67,8 @@ def main() -> None:
         raise SystemExit(f"{args.css} must not contain </style>")
     # A JSON string is a valid JS string literal; "<\/" keeps "</script>" out of the page.
     worker = json.dumps(args.worker.read_text(encoding="utf-8")).replace("</", "<\\/")
-    html = template.replace(WORKER_PLACEHOLDER, worker)
+    html = inject_notices(template, notices_html())
+    html = html.replace(WORKER_PLACEHOLDER, worker)
     html = html.replace(PLACEHOLDER, '"' + base64.b64encode(wasm).decode("ascii") + '"')
     html = html.replace(CSS_LINK, "<style>\n" + css + "\n</style>")
     args.out.parent.mkdir(parents=True, exist_ok=True)

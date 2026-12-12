@@ -97,6 +97,8 @@ def expected_groups(tag):
     groups["wasm-artifacts"] = {
         f"lojban_peg_rs-{tag}-wasm32-release.wasm",
         f"lojban_peg_rs-{tag}-wasm32-size.wasm",
+        "LICENSE",
+        "THIRD_PARTY_NOTICES.md",
     }
     return groups
 
@@ -117,7 +119,9 @@ def package():
     stem = name.removesuffix(".zip" if win else ".tar.gz")
     exe = "lojban-parse.exe" if win else "lojban-parse"
     paths = {exe: Path("target") / target / "release" / exe,
-             "README.md": Path("README.md")}
+             "README.md": Path("README.md"),
+             "LICENSE": Path("LICENSE"),
+             "THIRD_PARTY_NOTICES.md": Path("THIRD_PARTY_NOTICES.md")}
     out = Path("dist-cli")
     out.mkdir()
     archive = out / name
