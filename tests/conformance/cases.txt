@@ -1,0 +1,107 @@
+# Shared conformance corpus for the Native library, the Wasm ABI and the CLI
+# (#46; format and per-interface contract: docs/CONFORMANCE.md).
+#
+# Each line: start rules (comma-separated names, or * for all seven), a tab,
+# and the input. Input escapes: \\ \t \n \r \xHH, and \( unit \)*N for N
+# copies of unit. @file:PATH takes the cases of a regression corpus file
+# (separated by the byte 0x1e). Expected results: expected.tsv, generated
+# from the Native library by
+#   CONFORMANCE_BLESS=1 cargo test --release --test conformance_tests native_
+
+# Empty input, separators only.
+*	
+*	 
+*	,
+*	\n
+*	@file:tests/corpus/regression/separators_only.bin
+
+# lojban_text: accepted, partial and rejected texts.
+lojban_text	mi klama
+lojban_text	mi klama .i do cadzu
+lojban_text	lo gerku cu blanu
+lojban_text	lo gerku cu
+lojban_text	lo gerku klama cu
+lojban_text	.i
+lojban_text	mi klama si
+lojban_text	mi klama sa do
+lojban_text	mi klama su do cadzu
+lojban_text	si
+lojban_text	zo si cu valsi
+lojban_text	lu mi klama li'u cu valsi
+lojban_text	lo'u mi le'u cu valsi
+lojban_text	lo'u mi cu valsi
+lojban_text	mi viska lo blanu zei gerku
+lojban_text	mi a bu klama
+lojban_text	mi ba'e klama
+lojban_text	ro da zo'u da klama
+lojban_text	zoi gy hello gy
+lojban_text	zoi gy hello GY
+lojban_text	zoi gy hello xy
+lojban_text	la'o djan. Jon. djan.
+lojban_text	zoi gy 日本語 gy
+lojban_text	mi siklama
+lojban_text	MI KLAMA
+lojban_text	mi,klama
+lojban_text	mi klama\r\ndo cadzu
+lojban_text	mi\tklama
+lojban_text	mi klama fa'o anything after
+lojban_text	klama
+lojban_text	djan.
+lojban_text	mi klama.
+lojban_text	mi klama --ast
+lojban_text	--ast
+lojban_text	--stdin
+lojban_text	-h
+lojban_text	mi klama \xff
+lojban_text	\xe6\x97
+lojban_text	mi\x00klama
+lojban_text	y y y y
+lojban_text	\(y\)*200
+lojban_text	\(.y'y\)*100
+
+# Word start rules on words of every class, partial matches and rejections.
+*	klama
+*	blanygerku
+*	cidjrspageti
+*	nuntavla
+*	djan.
+*	.alis.
+*	meris
+*	mi
+*	coi
+*	be'o
+*	y
+*	klamas
+*	klama mi
+*	mi klama
+*	kla
+*	xyz
+*	KLAMA
+*	ki'a
+*	brod,a
+*	ba'e'e
+*	@file:tests/corpus/regression/word_rules.bin
+
+# Regression corpus files: erasure, quotes, vowel runs, invalid UTF-8.
+*	@file:tests/corpus/regression/erasure_si_sa_su.bin
+*	@file:tests/corpus/regression/fuzz_si_then_y_history.bin
+*	@file:tests/corpus/regression/zei_bu_lohu.bin
+*	@file:tests/corpus/regression/zoi_lao_quotes.bin
+*	@file:tests/corpus/regression/invalid_utf8.bin
+*	@file:tests/corpus/regression/vy_runs_issue3.bin
+
+# Resource limits: recursion limit, AST capacity, then small inputs again
+# (checks that a long-lived parser recovers).
+*	@file:tests/corpus/regression/deep_quotes_recursion_limit.bin
+lojban_text	\(lu \)*200mi klama
+lojban_text	\(lo nu \)*150mi klama
+lojban_text	mi klama\( .i mi klama\)*600
+lojban_text	mi klama\( ni'o mi klama\)*399
+*	@file:tests/corpus/regression/ast_overflow_then_small.bin
+lojban_text	mi klama
+
+# Wasm input buffer boundary (256 KiB): last fitting length and one more.
+lojban_text	\(mi klama \)*29127y
+lojban_text	\(mi klama \)*29127yy
+cmavo	\(y\)*262144
+cmavo	\(y\)*262145

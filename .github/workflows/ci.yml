@@ -60,6 +60,10 @@ jobs:
       - run: node scripts/test_wasm.mjs
       - run: cargo +stable build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
       - run: node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
+      - name: Wasm conformance with the Native results on the shared corpus (#46)
+        run: |
+          node scripts/test_conformance_wasm.mjs
+          node scripts/test_conformance_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
       - name: Independent PEG interpreter semantics
         run: python3 scripts/test_peg_oracle.py
       - name: PEG preprocessing properties (#6)
