@@ -881,3 +881,64 @@ Local replay tests 8/8 and registry/packaging tests 13/13 passed.
 No production sources, default, releases or numerical guards changed.
 External specification conformance, independent review and performance
 replication remain outstanding; no formal admission is granted.
+
+### External CLL prose-rule screen (gismu shapes and quotations)
+
+Measured revision 6f418c5c6850a3b7d9fa6f866f33d398e1221512.
+Unlike the shared-specification PEG interpreter, this prospective
+screen generates expectations from external prose rules, without
+reading generated parser tables or parser outputs. References:
+[CLL 3.6](https://lojban.github.io/cll/3/6/) (medial consonant pairs),
+[3.7](https://lojban.github.io/cll/3/7/) (48 initial pairs),
+[4.4](https://lojban.github.io/cll/4/4/) (gismu shapes),
+[19.9](https://lojban.github.io/cll/19/9/) and
+[19.10](https://lojban.github.io/cll/19/10/) (quotation).
+Reference pages rechecked 2026-12-12. The cases are project-authored
+rule instantiations, not copied third-party corpora or independently
+adjudicated gold data.
+
+All 17^3 consonant triples are instantiated in each of CCVCV and
+CVCCV with fixed vowels a/e. Initial-pair membership is taken from
+CLL; medial legality excludes doubling, mixed voiced/unvoiced pairs
+(with the four sonorants exempt), sibilant pairs and the five
+explicitly prohibited pairs. There are 48 initial and 179 medial
+ordered allowed pairs. The 23 quotation cases include ZO with and
+without a word, LU with explicit or end-of-text elided terminator,
+LOhU with and without LEhU, and matching/mismatching ZOI delimiters.
+
+| Group | Positive rows | Negative rows | Matches per build (fresh + reuse) |
+|---|---:|---:|---:|
+| CCVCV | 816 | 4097 | 9826 |
+| CVCCV | 3043 | 1870 | 9826 |
+| ZO | 4 | 1 | 10 |
+| LU | 6 | 0 | 12 |
+| LOhU | 3 | 3 | 12 |
+| ZOI | 3 | 3 | 12 |
+| Total | 3875 | 5974 | 19698 |
+
+Standard, 12k and bitmap each match all 19698 calls (59094 total)
+at recursion limit 128, with zero resource errors, zero standard
+differences and zero fresh/reuse differences. The experiment used
+locked offline exact-archive builds on WSL2 Linux x86_64. The
+measurement took 355.16 s; this includes builds and host contention,
+not a performance comparison. This is a scoped rule screen PASS
+and formal admission HOLD. In particular it establishes neither
+dictionary membership nor stress/vowel-combination/semantic/AST
+conformance, nor exhaustive CLL/BPFK conformance. No independent
+review of the derived expectations has yet been obtained.
+The verifier preserves discrepancies as HOLD rather than silently
+adjudicating dialect differences or counting limit errors as valid
+negative results.
+
+[Raw report](../benchmarks/memo-layouts-20261209/post-pr62/recognition-cll-6f418c5.json.gz),
+SHA256 2cd91ecc1b33130c18f1656c203411dadddf1290ab98cb3c3c7553bf5a7f903a.
+Replay tests 10/10 and registry tests 13/13 passed locally. CI checks
+the fixed report hash, regenerated rule-derived case inventory,
+raw observations, and negative controls. The registry adds the
+eleventh report under external_rule_observations, without changing
+its formal admission flags or outstanding gates.
+Production sources and the official default/release remain unchanged.
+Cross-host performance, tail/peak resource evidence, owner-approved
+guards and independent review are still needed. The CLL rule screen
+does not resolve the earlier unbounded PEG oracle recursion-limit
+witness; that record is retained.

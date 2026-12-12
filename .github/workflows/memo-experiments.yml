@@ -96,6 +96,9 @@ jobs:
           echo "64e494fc790872f3d1dc22b1a934b3aee3988416ddb188bc08bbaf6791a9daa7  $p/post-pr62/recognition-peg-oracle-7fb2cc9.json.gz" | sha256sum -c -
           python3 scripts/bench_recognition_peg_oracle.py --replay --report "$p/post-pr62/recognition-peg-oracle-7fb2cc9.json.gz"
           python3 scripts/test_recognition_peg_oracle.py
+          echo "2cd91ecc1b33130c18f1656c203411dadddf1290ab98cb3c3c7553bf5a7f903a  $p/post-pr62/recognition-cll-6f418c5.json.gz" | sha256sum -c -
+          python3 scripts/bench_recognition_cll.py --replay --report "$p/post-pr62/recognition-cll-6f418c5.json.gz"
+          python3 scripts/test_recognition_cll.py
           python3 scripts/test_current_recognition_status.py
           echo "36b424d1671114b260cd508601c446299c4cca40fcb2a4655ddadca761c02f2a  $p/post-pr62/recognition-stack-76afad8.json.gz" | sha256sum -c -
           python3 scripts/bench_recognition_stack.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-stack-76afad8.json.gz"
