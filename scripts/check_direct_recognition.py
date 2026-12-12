@@ -49,6 +49,9 @@ def main():
             if name in ("key-clear-diagnostic", "key-bitmap-diagnostic", "key-epoch-diagnostic"):
                 subprocess.run(recipe("test", target_dir) + ["--release", "--test", "compact_key", *features],
                                cwd=ROOT, check=True)
+            if name in ("12k", "key-bitmap-diagnostic", "key-epoch-diagnostic"):
+                subprocess.run(recipe("test", target_dir) + ["--release", "--test", "boundaries", *features, "--", "--test-threads=1"],
+                               cwd=ROOT, check=True)
             exe = target_dir / a.target / "release" / ("lojban-parse-recognition" + suffix)
             if smoke(exe, True) != expected:
                 raise ValueError("CLI smoke differs: " + name)
