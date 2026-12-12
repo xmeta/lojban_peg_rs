@@ -71,7 +71,7 @@ KEY_CONFIGS = {
 }
 
 
-EPOCH_CONFIGS = {**KEY_CONFIGS, "recognition-key-epoch": ("memo-key-epoch", 8196)}
+EPOCH_CONFIGS = {"recognition-12k": KEY_CONFIGS["recognition-12k"], "recognition-key-epoch": ("memo-key-epoch", 8196)}
 
 
 def configurations(schema):
