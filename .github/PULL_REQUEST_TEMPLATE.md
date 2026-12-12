@@ -26,4 +26,4 @@
 - [ ] 独立査読（metasquare-jp）が対象HEADを承認（実装者はチェックしない）
 - [ ] 統合後のmain回帰確認（マージ後に記録）
 
-方針: [AGENTS.md](../AGENTS.md) / [最適化ポリシー](../docs/OPTIMIZATION_POLICY.md)。
+方針: [AGENTS.md](https://github.com/xmeta/lojban_peg_rs/blob/main/AGENTS.md) / [最適化ポリシー](https://github.com/xmeta/lojban_peg_rs/blob/main/docs/OPTIMIZATION_POLICY.md)。
