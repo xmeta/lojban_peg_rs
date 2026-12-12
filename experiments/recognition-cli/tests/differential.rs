@@ -91,3 +91,42 @@ fn resource_limits_and_recovery() {
     check(&mut p, &mut r, b"mi klama", 0);
     assert_eq!(p.limit_error(), None::<ParseLimit>);
 }
+
+// Expanded screen 6612b95 found real limit transitions in *all* capacities
+// below 12 KiB. Exercise witnesses in the surviving capacity, not as a
+// weakened gate for the rejected diagnostics. The complete negative evidence
+// remains archived and is replayed separately.
+#[cfg(not(any(
+    feature = "memo-6k",
+    feature = "memo-3k",
+    feature = "memo-1536",
+    feature = "memo-768",
+    feature = "memo-zero"
+)))]
+#[test]
+fn expanded_limit_witnesses_at_twelve_kib() {
+    let mut reused = RecognitionParser::new();
+    let mut reused_reference = reference::LojbanParser::new();
+    for data in [
+        &b"zo le cu valsi"[..],
+        b"zo o cu valsi",
+        b"mi si cadzu",
+        b"sauy",
+        b"cidjrspageti",
+        b"BA'E",
+        b"mi klama",
+    ] {
+        for limit in [1, 2, 4, 6, 8, 12, 16, 24, 32, 64, 128] {
+            reused.set_recursion_limit(limit);
+            reused_reference.set_recursion_limit(limit);
+            check(&mut reused, &mut reused_reference, data, 0);
+            let mut fresh = RecognitionParser::new();
+            let mut fresh_reference = reference::LojbanParser::new();
+            fresh.set_recursion_limit(limit);
+            fresh_reference.set_recursion_limit(limit);
+            check(&mut fresh, &mut fresh_reference, data, 0);
+            assert_eq!(fresh.limit_error(), reused.limit_error());
+            assert_eq!(fresh.max_pos(), reused.max_pos());
+        }
+    }
+}

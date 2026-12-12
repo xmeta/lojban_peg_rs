@@ -431,3 +431,71 @@ Further work should first assess expanded held-out structured inputs
 and resource-limit equivalence of the existing 3k/1536 candidates,
 rather than repeatedly tuning policies on the discovery corpus.
 The canonical parser, normal default, release and admission remain unchanged.
+
+### Expanded differential gate supersedes the small-capacity HOLD screen
+
+**Admission update (2026-12-12 JST):** the previous HOLD statements for
+6 KiB, 3 KiB, 1536 B and 768 B recognition capacities are superseded
+by FAIL on the expanded semantic gate. Do not select or publish any
+of these capacities as equivalent-capability release profiles. They
+remain experimental diagnostics only. 12 KiB is the sole surviving
+direct-recognition capacity in this expanded screen, still HOLD for
+formal admission. The official standard parser/default is unchanged.
+
+The prospective measured revision is
+6612b95af5cae8320befae866dfdb7d31653e5cc. The exact same-revision standard
+32 KiB full parser is the regression reference, not an independent
+grammar oracle. The corpus generator fixes seed 202612120939, extracts
+597 cmavo from the committed grammar and uses generated lexical,
+context, pair, morphology, mutation, composition, nesting and position
+boundary inputs plus committed public regression fixtures. Exact
+(rule,input) pairs from the historical 28-row and limit benchmark are
+excluded, and the resulting 5615 pairs are deduplicated. This is an
+expanded prospective corpus, not a claim of independently held-out data.
+Each pair receives all eleven recursion limits (1,2,4,6,8,12,16,24,32,64,128)
+with rotated ordering, reused and fresh parser calls, exact comparison
+of end, error and max_pos, and empty/nontruncated AST assertions.
+Each configuration runs 61765 rows/123530 calls; 741180 total calls,
+including the standard reference. The separate harness uses an ample
+test thread stack and does not alter the configured parser limit.
+
+| Recognition memo | Object B | Calls differing from standard | Distinct affected inputs | Limits with differences | Expanded gate |
+|---|---:|---:|---:|---|---|
+| 12288 | 13720 | 0 | 0 | none | PASS |
+| 6144 | 7576 | 234 | 117 | 12 | FAIL |
+| 3072 | 4504 | 244 | 122 | 12 | FAIL |
+| 1536 | 2968 | 1222 | 611 | 12,16,24 | FAIL |
+| 768 | 2200 | 1274 | 637 | 4,8,12,16,24 | FAIL |
+
+Every difference is a transition from no resource error in the
+standard to RecursionLimit in the candidate. Among those calls,
+234/244/1216/1236 respectively were accepted by standard but not the
+smaller candidate. No differences at limit 128 or between fresh and
+reused results were observed. This does not waive the failures at
+other limits. Examples (text start rule, limit 12):
+
+- 6 KiB: zo le cu valsi
+- 3 KiB: zo o cu valsi
+- 1536 B: mi si cadzu
+- 768 B: sauy (standard rejects without resource error)
+
+The low-limit outcome may depend on retained memo hits and
+reevaluation, but the causal mechanism requires targeted traces.
+Do not redefine the recursion-limit contract or interpret default
+limit equivalence as universal equivalence. Next investigate smaller
+exact-key storage with the same effective 1024-entry placement and
+generation semantics, rather than further reducing capacity; test
+any replacement against all previous and expanded witnesses.
+No performance result is claimed for the new corpus. All hash and
+policy diagnostics are outside admission pending their own expanded
+gate; prior rejected diagnostics remain rejected.
+
+Raw evidence:
+[direct-recognition-expanded-6612b95.json.gz](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-expanded-6612b95.json.gz)
+(SHA256 f348977f76fc960b82c269f44b67bbf7619cf5e096ede43f33dde0bc64c306ec).
+The verifier reconstructs the corpus and exact source identity and
+rederives all mismatch counts. CI replays the evidence and runs
+positive/negative verifier tests; it additionally executes the
+new witness regression at 12 KiB on the native matrix. Replay
+success is not evidence that any rejected capacity passed, nor is
+the witness subset a fresh full expanded run on other targets.
