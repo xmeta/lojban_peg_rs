@@ -15,7 +15,7 @@
 - 1行1件：開始規則（カンマ区切りの名前、または全7規則を表す `*`）、タブ、入力。空行と `#` で始まる行は無視する。
 - 入力のエスケープ：`\\` `\t` `\n` `\r` `\xHH`。`\(単位\)*N` は単位を N 回繰り返す（入れ子は不可）。
 - `@file:パス` は回帰コーパス（`tests/corpus/regression/*.bin`、区切りバイト `0x1e`）の各ケースを取り込む。
-- 開始規則名は大小文字を区別しない（CLI と同じ名前）。
+- コーパスの開始規則名は大小文字を区別しない。CLI に渡すのは正規の名前（`lojban_text` `lujvo` `fuhivla` `gismu` `BRIVLA` `CMEVLA` `CMAVO`）で、CLI 自身は `StartRule::from_name` の綴り（この7つと `brivla` `cmevla` `cmavo`）だけを受け付ける。
 
 ## 観測値の対応
 
@@ -25,10 +25,12 @@
 | 最遠到達位置 | `max_pos()` | `max_pos()` | `INVALID` 行の `M`（そのモードの解析のもの） |
 | 資源制限 | `limit_error()`：`None` / `InputTooLong` / `RecursionLimit` | `parse_error()`：0 / 1 / 2 | 終了コード 2、stdout は空、stderr に `Parse resource limit`。`--stdin` では `LIMIT` |
 | AST | `ast_slice()` の `u32` 列 | `ast_ptr()`・`ast_len()` の同じ列 | `--ast` の木表示（ノードごとに1行、`ast_len / 4` 行） |
-| AST 容量超過 | `ast_truncated()` が真、`ast_slice()` は空 | `ast_truncated()` が 1、`ast_len()` は 0 | `VALID` 行の後に stderr へ容量超過、終了コード 2 |
+| AST 容量超過 | `ast_truncated()` が真、`ast_slice()` は空 | `ast_truncated()` が 1、`ast_len()` は 0 | 完全一致なら `VALID` 行の後に stderr へ容量超過、終了コード 2。部分一致・拒否では通常どおり `INVALID` 行で終了コード 1 |
 | 受理 | 消費位置が入力長に等しい | 同じ | 終了コード 0（`--stdin` では `OK`、部分一致と拒否は `FAIL`） |
 
-AST なしの解析では AST の列は常に空で、`ast_truncated` は偽になる。
+AST なしの解析では AST の列は常に空で、`ast_truncated` は偽になる（Native と Wasm の両方で検査する）。
+
+`lojban_text` は `text EOF` なので、完全一致か拒否のどちらかで部分一致はない。現在のコーパスで資源制限（再帰上限）に達するのは `lojban_text` の入力だけである（観測）。
 
 ## 経路ごとに扱えない入力（仕様）
 

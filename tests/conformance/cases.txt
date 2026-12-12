@@ -78,6 +78,8 @@ lojban_text	\(.y'y\)*100
 *	xyz
 *	KLAMA
 *	ki'a
+*	blanygerku mi
+*	cidjrspageti mi
 *	brod,a
 *	ba'e'e
 *	@file:tests/corpus/regression/word_rules.bin

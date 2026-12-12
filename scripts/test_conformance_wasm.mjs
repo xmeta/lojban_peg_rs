@@ -6,6 +6,10 @@
 //   node scripts/test_conformance_wasm.mjs [path/to/lojban_peg_rs.wasm]
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// Corpus paths are relative to the repository root, wherever this runs from.
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 const path = process.argv[2] ?? 'target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm';
 const { instance } = await WebAssembly.instantiate(readFileSync(path));
@@ -44,7 +48,9 @@ function unescape(text, line) {
 
 function cases() {
   const result = [];
-  readFileSync('tests/conformance/cases.txt', 'utf8').split('\n').forEach((raw, index) => {
+  readFileSync(ROOT + 'tests/conformance/cases.txt', 'utf8').split('\n').forEach((line0, index) => {
+    // Like Rust's str::lines(): a CR before the newline is not part of the line.
+    const raw = line0.endsWith('\r') ? line0.slice(0, -1) : line0;
     const line = index + 1;
     if (raw === '' || raw.startsWith('#')) return;
     const tab = raw.indexOf('\t');
@@ -58,7 +64,7 @@ function cases() {
     const input = raw.slice(tab + 1);
     let inputs;
     if (input.startsWith('@file:')) {
-      const data = readFileSync(input.slice(6));
+      const data = readFileSync(ROOT + input.slice(6));
       inputs = [];
       let start = 0;
       for (let i = 0; i <= data.length; i++) {
@@ -78,7 +84,7 @@ function fnv1a64(words) {
 }
 
 const all = cases();
-const rows = readFileSync('tests/conformance/expected.tsv', 'utf8').split('\n')
+const rows = readFileSync(ROOT + 'tests/conformance/expected.tsv', 'utf8').split('\n')
   .filter((l) => l && !l.startsWith('#') && !l.startsWith('line\t'));
 assert.equal(rows.length, all.length, 'expected.tsv is out of date; regenerate it');
 const cap = e.input_cap();
