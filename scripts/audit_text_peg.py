@@ -85,6 +85,21 @@ FIXED_CASES = (
     ("zoi gy x gy si zoi by y by", True),
     ("li vei pa ve'o", True), ("ve'o", False), ("kei", False), ("ku", False),
     ("mi ku'o", False), ("mi klama vau vau", False),
+    # Explicit terminators and rare selma'o that the random corpus never
+    # completes; found by scripts/rule_coverage.py (#42).
+    ("mi klama be do be'o", True), ("mi klama be do bei la djan. be'o", True),
+    ("li pa bi'e su'i re du li ci", True), ("mi klama fi'o zarci fe'u do", True),
+    ("li tei by cy foi du li pa", True), ("li fu'a pa boi re boi su'i", True),
+    ("li fu'a pa re su'i du li ci", False),
+    ("lo gerku goi ko'a ge'u cu klama", True), ("mi ke blanu gerku ke'e", True),
+    ("mi klama ke lo zarci ke'e", False), ("li jo'i pa re te'u du li pa", True), ("li jo'i pa re du li pa", True),
+    ("li pe'o su'i pa re ku'e du li ci", True), ("li pa lo'o du li pa", True),
+    ("li pa ma'o fy te'u re du li ci", True), ("mi me la djan. me'u", True),
+    ("li mo'e lo gerku te'u du li pa", True), ("mi klama nu'i do nu'u", True),
+    ("mi klama pa roi", True), ("mi klama lo zarci poi xamgu zi'e noi barda", True),
+    ("tu'e mi klama tu'u", True), ("mi klama sei do cadzu se'u", True),
+    ("mi klama ve'a fe'e di'i", True), ("mi klama lo zaircalci", True),
+    ("mi klama lo pairsoi", True), ("mi klama lo nunrmatma", True),
 )
 
 
