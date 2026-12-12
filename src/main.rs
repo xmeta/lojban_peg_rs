@@ -140,7 +140,7 @@ fn main() {
         };
         parser.set_work_budget(Some(budget));
         args.drain(1..3);
-        if args.len() == 1 {
+        if args.len() == 1 || args[1] == "--bench" {
             eprintln!("{USAGE}");
             process::exit(2);
         }

@@ -204,6 +204,10 @@ fn adversarial_inputs_stop_at_the_budget() {
         "mi .e do .a ",
         "zoi gy broda gy ",
         "sa si su ",
+        // No spaces: every word start rescans to the end of the input (quadratic
+        // time without a budget); the scanned bytes are charged, so it stops.
+        "sa'a",
+        "la",
     ];
     let mut parser = Box::new(LojbanParser::new());
     parser.set_work_budget(Some(5_000));
