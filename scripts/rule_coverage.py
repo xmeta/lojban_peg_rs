@@ -31,14 +31,16 @@ import argparse
 import collections
 import json
 import pathlib
+import random
 import sys
 
 import audit_arbitrary_peg
 import audit_text_peg
 from audit_text_peg import AstSpec
-from peg_oracle import FAIL, Grammar, Parser, Unsupported, refs
+from peg_oracle import FAIL, Grammar, Parser, Unsupported, lexical_words, refs
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+CASES = ROOT / "tests/corpus/rule_coverage_cases.tsv"
 LEDGER = ROOT / "grammar/rule_coverage.json"
 NOTES = ROOT / "grammar/rule_coverage_notes.json"
 TEXT_CASES, TEXT_SEED = 6000, 20261208
@@ -50,14 +52,14 @@ GAPS = ("unreached", "never_succeeds", "never_fails")
 
 
 def branch_points(grammar):
-    """{id(node): (rule, index, kind, alternatives)} in pre-order per rule."""
+    """{id(node): (rule, index, kind, alternatives, node)} in pre-order per rule."""
     points = {}
 
     def walk(rule, node, counter):
         kind, data = node
         if kind in BRANCH_KINDS:
             alternatives = len(data) if kind == "choice" else 0
-            points[id(node)] = (rule, counter[0], kind, alternatives)
+            points[id(node)] = (rule, counter[0], kind, alternatives, node)
             counter[0] += 1
         if kind in ("seq", "choice"):
             for child in data:
@@ -73,29 +75,52 @@ def branch_points(grammar):
 def infallible(grammar):
     """Rules whose body can never fail (least fixed point; predicates may fail)."""
     known = set()
-
-    def never_fails(node):
-        kind, data = node
-        if kind in ("?", "*"):
-            return True
-        if kind == "+":
-            return never_fails(data)
-        if kind == "seq":
-            return all(never_fails(child) for child in data)
-        if kind == "choice":
-            return any(never_fails(child) for child in data)
-        if kind == "ref":
-            return data in known
-        return False  # class, any, & and !
-
     changed = True
     while changed:
         changed = False
         for name, node in grammar.rules.items():
-            if name not in known and never_fails(node):
+            if name not in known and never_fails_node(node, known):
                 known.add(name)
                 changed = True
     return known
+
+
+def never_fails_node(node, total_rules):
+    """True when `node` cannot fail, given the infallible rules `total_rules`."""
+    kind, data = node
+    if kind in ("?", "*"):
+        return True
+    if kind == "+":
+        return never_fails_node(data, total_rules)
+    if kind == "seq":
+        return all(never_fails_node(child, total_rules) for child in data)
+    if kind == "choice":
+        return any(never_fails_node(child, total_rules) for child in data)
+    if kind == "ref":
+        return data in total_rules
+    return False
+
+
+def impossible_outcomes(node, total_rules):
+    """Branch outcomes that no input can produce, from the structure alone.
+
+    Sound but incomplete: an outcome is listed only when the child (or an
+    earlier alternative) can never fail. Context that rules an outcome out,
+    such as a preceding predicate, is not used.
+    """
+    kind, data = node
+    if kind == "choice":
+        first_total = next((i for i, child in enumerate(data)
+                            if never_fails_node(child, total_rules)), None)
+        if first_total is None:
+            return set()
+        return {str(i) for i in range(first_total + 1, len(data))} | {"none"}
+    if not never_fails_node(data, total_rules):
+        return set()
+    # `*` is "skipped" whenever it consumes nothing, which a total child that
+    # matches zero bytes also does, so it gets no structural exclusion.
+    return {"&": {"unsatisfied"}, "!": {"satisfied"}, "?": {"skipped"},
+            "+": {"skipped"}}.get(kind, set())
 
 
 def reachable(grammar, starts):
@@ -202,19 +227,29 @@ def ledger(grammar, source, work):
                           "infallible": name in total_rules,
                           "success": counts["success"], "failure": counts["failure"],
                           "gaps": gaps, "branches": []}
-    observed = total = 0
-    for key, (rule, index, kind, alternatives) in sorted(
+    observed = excluded = total = 0
+    contradictions = []
+    for key, (rule, index, kind, alternatives, node) in sorted(
             points.items(), key=lambda item: (item[1][0], item[1][1])):
         names = outcomes(kind, alternatives)
+        never = impossible_outcomes(node, total_rules)
         seen = [o for o in names if branches[key][o]]
-        missing = [o for o in names if not branches[key][o]]
+        contradictions += [f"{rule}#{index}:{o}" for o in seen if o in never]
+        impossible = [o for o in names if not branches[key][o] and o in never]
+        missing = [o for o in names if not branches[key][o] and o not in never]
         observed += len(seen)
+        excluded += len(impossible)
         total += len(names)
         entry = per_rule[rule]
         entry["branch_outcomes"] = [entry.get("branch_outcomes", [0, 0])[0] + len(seen),
                                     entry.get("branch_outcomes", [0, 0])[1] + len(names)]
-        if missing:  # only unobserved outcomes are listed, by pre-order index
-            entry["branches"].append({"index": index, "kind": kind, "missing": missing})
+        if missing or impossible:  # only unobserved outcomes are listed, by pre-order index
+            branch = {"index": index, "kind": kind, "missing": missing}
+            if impossible:
+                branch["impossible"] = impossible
+            entry["branches"].append(branch)
+    if contradictions:
+        raise RuntimeError(f"outcomes classified impossible were observed: {contradictions[:5]}")
     summary = {
         "corpus": {"lojban_text": [TEXT_CASES, TEXT_SEED],
                    "seven_start_rules": [ARBITRARY_CASES, ARBITRARY_SEED],
@@ -228,7 +263,8 @@ def ledger(grammar, source, work):
         "ast_rules_with_success": sum(r["ast"] and r["success"] > 0
                                       for r in per_rule.values()),
         "gaps": {gap: sum(gap in r["gaps"] for r in per_rule.values()) for gap in GAPS},
-        "branch_outcomes": {"observed": observed, "total": total},
+        "branch_outcomes": {"observed": observed, "structurally_impossible": excluded,
+                            "unobserved": total - observed - excluded, "total": total},
     }
     return {"summary": summary, "rules": per_rule}
 
@@ -252,6 +288,98 @@ def render(result):
     return json.dumps(result, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+# --find-cases: candidate inputs from a random top-down expansion of the
+# grammar down to words, plus SA erasures between words of one selma'o.
+# Erasure and quotation rules are not expanded (they would dominate the
+# output); predicates are ignored, so most candidates are rejected texts,
+# which is fine: they only need to reach a branch outcome.
+NOT_EXPANDED = {"si_clause", "su_clause", "sa_clause", "zei_clause", "bu_clause",
+                "ZEI_clause", "BU_clause", "SI_clause", "SU_clause", "erasable_clause",
+                "spaces", "EOF", "post_clause", "pre_clause", "indicators", "free",
+                "faho_clause"}
+SA_KINDS = ("BRIVLA", "CMEVLA", "LE", "LA", "KOhA", "I", "NIhO", "NU", "NOI", "GOI", "FA",
+            "PU", "BAI", "A", "JA", "GIhA", "JOI", "GA", "KE", "TO", "SEI", "LU", "ZO",
+            "ZOI", "LOhU", "COI", "PA", "LI", "PEhO", "VEI", "NUhI", "FIhO", "TUhE")
+
+
+def candidates(grammar, rng):
+    words = collections.defaultdict(list)
+    for word, name in lexical_words(grammar):
+        words[name].append(word.decode())
+    words["BRIVLA"] = list(audit_text_peg.BRIVLA)
+    words["CMEVLA"] = list(audit_text_peg.CMEVLA)
+
+    def expand(node, depth, out):
+        kind, data = node
+        if kind == "ref":
+            word_rule = data[:-7] if data.endswith("_clause") else data
+            if word_rule in words:
+                out.append(rng.choice(words[word_rule]))
+            elif data not in NOT_EXPANDED and depth <= 14:
+                expand(grammar.rules[data], depth + 1, out)
+        elif kind == "seq":
+            for child in data:
+                expand(child, depth, out)
+        elif kind == "choice":
+            expand(rng.choice(data), depth, out)
+        elif kind == "?" and rng.random() < 0.5:
+            expand(data, depth, out)
+        elif kind in ("*", "+"):
+            for _ in range(rng.choice((0, 1, 1, 2) if kind == "*" else (1, 1, 2))):
+                expand(data, depth, out)
+
+    def sentence():
+        out = []
+        expand(("ref", "text"), 0, out)
+        return " ".join(out)
+
+    while True:
+        if rng.random() < 0.25:
+            kind = rng.choice(SA_KINDS)
+            middle = " ".join(rng.choice(words[rng.choice(SA_KINDS)])
+                              for _ in range(rng.randint(0, 2)))
+            text = (f"{sentence()} {rng.choice(words[kind])} {middle} sa "
+                    f"{rng.choice(words[kind])} {sentence()}")
+        else:
+            text = sentence()
+        text = " ".join(text.split())
+        if rng.random() < 0.1:
+            text = text.replace(" ", rng.choice(("", ", ", "  ")), 1)
+        if len(text) <= 400:
+            yield text
+
+
+def find_cases(grammar, result, count, seed):
+    """Greedy: keep a candidate when it adds an outcome still unobserved."""
+    points = branch_points(grammar)
+    by_name = {(rule, index): key for key, (rule, index, *_) in points.items()}
+    wanted = {(by_name[(rule, b["index"])], outcome)
+              for rule, entry in result["rules"].items()
+              for b in entry["branches"] for outcome in b["missing"]}
+    chosen = []
+    generator = candidates(grammar, random.Random(seed))
+    for _ in range(count):
+        text = next(generator)
+        rules = collections.defaultdict(collections.Counter)
+        branches = collections.defaultdict(collections.Counter)
+        parser = CoverageParser(grammar, text.encode(), points, rules, branches)
+        try:
+            accepted = parser.rule_state("lojban_text", 0, ())[0] != FAIL
+        except (Unsupported, RecursionError):
+            continue
+        new = {(key, o) for key, c in branches.items() for o in c} & wanted
+        if new:
+            wanted -= new
+            chosen.append((text, accepted, new))
+    # Drop cases whose outcomes are all reached by later choices.
+    kept = []
+    for i, (text, accepted, new) in enumerate(chosen):
+        later = set().union(*(n for _, _, n in chosen[i + 1:]), *(n for _, _, n in kept))
+        if new - later:
+            kept.append((text, accepted, new))
+    return kept, len(wanted)
+
+
 # Small fixed grammar for the counting controls: each branch kind with known
 # outcomes on known inputs, so a miscount fails directly (not via the corpus).
 FIXTURE = """
@@ -270,7 +398,7 @@ def fixture_counts(grammar, cases):
     points, rules, branches, unsupported = measure(grammar, [("start", c) for c in cases])
     assert not unsupported, unsupported
     named = {}
-    for key, (rule, index, kind, _) in points.items():
+    for key, (rule, index, kind, _, _) in points.items():
         named[(rule, index)] = dict(branches[key])
     return named, rules
 
@@ -313,7 +441,35 @@ def fixture_self_test():
     mutated_rules = fixture_counts(mutated, [b"cdf"])[1]
     expect("baseline pick", dict(base_rules["pick"]), {"success": 1})
     expect("mutated pick", dict(mutated_rules["pick"]), {"failure": 1})
+    # Structural exclusions: only outcomes no input can produce are excluded.
+    total = Grammar(IMPOSSIBLE_FIXTURE)
+    known = infallible(total)
+    found = {(rule, index): impossible_outcomes(node, known)
+             for rule, index, _, _, node in branch_points(total).values()}
+    expect("? of a total child", found[("opt", 0)], {"skipped"})
+    expect("+ of a total child", found[("plus", 0)], {"skipped"})
+    expect("* of a total child", found[("star", 0)], set())
+    expect("& of a total child", found[("pos", 0)], {"unsatisfied"})
+    expect("! of a total child", found[("neg", 0)], {"satisfied"})
+    expect("choice after a total alternative", found[("pick", 0)], {"2", "none"})
+    expect("? of a fallible child", found[("fallible", 0)], set())
+    expect("choice without a total alternative", found[("open", 0)], set())
     return failures
+
+
+# Each branch point applies to `total` (infallible) or a fallible child.
+IMPOSSIBLE_FIXTURE = """
+start <- opt plus star pos neg pick fallible open
+total <- [a]?
+opt <- total?
+plus <- total+
+star <- total*
+pos <- &total [b]
+neg <- !total [b]
+pick <- [c] / total / [d]
+fallible <- [e]?
+open <- [f] / [g]
+"""
 
 
 def main():
@@ -321,6 +477,8 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--self-test", action="store_true",
                     help="counting controls on a fixture grammar, and a removed note must fail")
+    ap.add_argument("--find-cases", nargs=2, type=int, metavar=("COUNT", "SEED"),
+                    help="print TSV lines for candidates that reach unobserved outcomes")
     args = ap.parse_args()
     sys.setrecursionlimit(100000)
     source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
@@ -328,6 +486,14 @@ def main():
     work = workload(grammar)
     result = ledger(grammar, source, work)
     notes = json.loads(NOTES.read_text(encoding="utf-8")) if NOTES.exists() else {}
+    if args.find_cases:
+        kept, left = find_cases(grammar, result, *args.find_cases)
+        points = branch_points(grammar)
+        for text, accepted, new in kept:
+            reached = " ".join(sorted(f"{points[k][0]}#{points[k][1]}:{o}" for k, o in new))
+            print(f"# {reached}\n{int(accepted)}\t{text}")
+        print(f"# {len(kept)} cases; {left} outcomes still unobserved", file=sys.stderr)
+        return 0
     if args.self_test:
         failures = fixture_self_test()
         for failure in failures:
@@ -347,7 +513,8 @@ def main():
     s = result["summary"]
     print(f"{s['rules']} rules ({s['ast_rules']} AST); without gaps "
           f"{s['rules_without_gaps']}; gaps {s['gaps']}; "
-          f"branch outcomes {s['branch_outcomes']['observed']}/{s['branch_outcomes']['total']}; "
+          f"branch outcomes {s['branch_outcomes']['observed']}/{s['branch_outcomes']['total']} "
+          f"observed, {s['branch_outcomes']['structurally_impossible']} structurally impossible; "
           f"statically unreachable {len(s['statically_unreachable'])}")
     problems = check_notes(result, notes)
     if args.check:
