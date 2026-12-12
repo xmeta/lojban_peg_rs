@@ -74,7 +74,8 @@ class ReleasePolicyTests(unittest.TestCase):
     def test_exact_artifact_set_and_checksum(self):
         groups = expected_groups("v1.1.0")
         self.assertEqual(len(groups), 5)
-        self.assertEqual(len(set().union(*groups.values())), 6)
+        self.assertEqual(len(set().union(*groups.values())), 8)
+        self.assertLessEqual({"LICENSE", "THIRD_PARTY_NOTICES.md"}, groups["wasm-artifacts"])
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
             (root / "a").write_bytes(b"abc")

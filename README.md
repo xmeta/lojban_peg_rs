@@ -146,6 +146,10 @@ main への push または Actions の **Publish playground** の main での手
 
 入力コピー前に必ず `input_cap()`（256 KiB）を確認してください。Wasm側は単一インスタンス・同期呼び出しを前提とし、解析中の入力書き換えや並行実行は非対応です。
 
+## ライセンスと出典
+
+本リポジトリ独自のコードは [MIT License](LICENSE)（権利者表記: the lojban_peg_rs contributors）。`grammar/lojban.peg` とそこから生成した構文解析コードは [ilmentufa](https://github.com/lojban/ilmentufa) の `camxes.peg`（MIT、Copyright (c) 2013, 2014 Masato Hagiwara / (c) 2014 lagleki, ilmen, and other contributors）からの派生物であり、確認したrevision・blob・通知全文を [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に記録する。CLI配布アーカイブとリリースのWasm資産には `LICENSE` と `THIRD_PARTY_NOTICES.md` を同梱し、Playgroundは画面下部に同じ通知を表示する。CLLは挙動・診断の参照先であり本文は複製していない。
+
 ## 検証状況と保守上の注意
 
 詳細は `VALIDATION.md` を参照してください。提供ZIPに元のコード生成器は含まれていないため、今回の修正は生成済み `src/lib.rs` に適用しています。v1.0.2 では `grammar/lojban.peg` も修正しました。将来の再生成時には、変更を生成器へ移植して回帰試験を実施してください。
