@@ -499,3 +499,51 @@ positive/negative verifier tests; it additionally executes the
 new witness regression at 12 KiB on the native matrix. Replay
 success is not evidence that any rejected capacity passed, nor is
 the witness subset a fresh full expanded run on other targets.
+
+### Exact 1024-entry compressed-key screen
+
+Measured revision 767c38ad725c5b5dd0ea29e2cd6f269f94190c64.
+The existing 1024-slot index is unchanged. For a fixed 10-bit rule ID,
+the low ten position bits are determined by the slot, because the
+position multiplier is odd and hence invertible modulo 1024. The
+remaining 22 position bits and ten rule bits form an exact u32 tag
+within a bucket. Each new policy keeps full generation information in
+the temporary u64 key and clears validity on every generation change.
+A stale-generation store must invalidate its target bucket, not leave
+a current resident there. This preserves the observable current-key
+cache transitions under the stated generation/key invariants.
+The clear policy reserves i32::MIN as the empty value (grammar results
+are -1 or nonnegative positions). The bitmap policy uses 128 bytes of
+validity bits instead of clearing all 8192 bytes of entries.
+
+| Policy | Memo B | Object B | CLI B | Instruction geomean vs 12k | Worst ratio |
+|---|---:|---:|---:|---:|---:|
+| Full-key 12k | 12288 | 13720 | 725888 | 1 | 1 |
+| Key clear | 8192 | 9624 | 751064 | 1.853104 | 9.897979 |
+| Key bitmap | 8320 | 9752 | 730400 | 1.182566 | 1.440410 |
+
+All three configurations matched 28 normal rows and 2406 limit calls.
+The expanded screen (schema 2) reran all 5615 rule/input pairs at
+eleven recursion limits with both fresh and reused parsers, against
+the same-revision standard full parser. All four configurations
+including standard matched all 123530 calls each (494120 total).
+No fresh/reused discrepancy was observed. The prior smaller-slot
+failures remain failures; neither new policy reduces slot count.
+The two new policies are diagnostic features, not released variants.
+Key bitmap saves 28.9% of object bytes but costs 18.3% more retired
+instructions on the geometric mean; key clear saves another 128 bytes
+but is much costlier. Both remain HOLD; no elapsed-time, RSS or stack
+measurement has been made for them.
+
+Raw evidence:
+[expanded](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-key-expanded-767c38a.json.gz)
+(SHA256 500192ce48444c371960371a45ea5a643860a2dcb05e933ace1ee9bc5d064fbe)
+and [instructions](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-key-instructions-767c38a.json.gz)
+(SHA256 1b8d97ad9d03e81cd2fa92f2d4cf79bc0ac13836132cadfafeb907396f352d8b).
+The original schema 1 expanded screen and schemas 1-5 instruction
+screens remain replayable. Native CI also checks both new diagnostic
+features, the full-key cache model, key reconstruction and rejected
+feature combinations. The model test retains stale entries between
+ordinary generations and clears on wrap, as in the full-key layout.
+The two compact builds emit an unused legacy Slot::ZERO warning;
+it is not a correctness failure. No canonical parser or release change.

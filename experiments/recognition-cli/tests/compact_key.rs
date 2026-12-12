@@ -45,7 +45,8 @@ fn compare_full_key_model_across_generation_and_stale_writes() {
     let mut rng = 0xa321_84ff_33d1_61a2u64;
     for i in 0..200_000 {
         if i % 997 == 0 {
-            g = if g == 0x3fffff {
+            let wrapped = g == 0x3fffff;
+            g = if wrapped {
                 1
             } else if i % 2991 == 0 {
                 0x3fffff
@@ -53,7 +54,10 @@ fn compare_full_key_model_across_generation_and_stale_writes() {
                 g + 1
             };
             c.clear();
-            full.fill((0, 0));
+            // Canonical full-key table clears only on absolute wrap.
+            if wrapped {
+                full.fill((0, 0));
+            }
         }
         rng ^= rng << 13;
         rng ^= rng >> 7;
