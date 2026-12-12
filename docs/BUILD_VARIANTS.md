@@ -612,3 +612,82 @@ boundary and in-place fallback. This does not establish full parser
 generation-wrap equivalence for arbitrary input sequences. Native
 CI includes the epoch diagnostic and two new rejected feature
 combinations; replay validates both new reports and negative controls.
+
+### Paired practical recognition workloads: twelve-KiB versus bitmap
+
+Measured revision 005db44d9da995742c60477eaff8337c032db863.
+The fixed plan compares the same 1024-bucket 12 KiB full-key and
+8320 B bitmap-key recognition policies, with the same-revision
+standard full parser as a correctness reference. The 243 synthetic
+rows comprise 48 short compositions and 48 morphology inputs sampled
+from the existing expanded corpus, 12 generated long texts (up to
+7036 bytes), and 135 simulated editing steps (prefixes, deletions
+and replacements). These are not usage telemetry or independently
+held-out examples. Editing performs a full parse, not incremental
+parsing. The standard parser's accepted row counts are 41, 5, 12
+and 55 respectively; none returned a resource error at the default
+recursion limit of 128. Overlapping historical reference rows are
+also checked against their archived limit-128 semantics.
+
+The prospectively fixed 24 blocks use 12 orders of each orientation,
+on WSL2 Linux x86_64 CPU 2. Each configuration has a fresh timing
+process and a separate pool process per block. Each timing process
+records seven measured batches after three warmup batches for each
+of nine metrics. Constructor/drop batches contain 1024 heap-boxed
+construct/drop operations with black_box; parse batches repeat their
+group four times, checking end, error, max_pos and empty AST.
+The fresh parse mode includes heap construction and destruction;
+reuse retains the parser across rows and batches. All timed parse
+calls are checked against the process's warmup semantics, which in
+turn match standard. The timed work includes semantic checks, not
+process startup or actual editor integration.
+
+| Metric | Bitmap/12k paired median time ratio | Conditional simultaneous 95% interval |
+|---|---:|---:|
+| Construct/drop | 0.1141 | [0.1095, 0.1163] |
+| Short composition, reuse | 1.2730 | [1.1889, 1.3836] |
+| Short composition, fresh | 1.0236 | [0.9418, 1.1171] |
+| Morphology, reuse | 1.1276 | [1.1066, 1.2239] |
+| Morphology, fresh | 0.3979 | [0.3678, 0.5612] |
+| Long text, reuse | 1.0930 | [1.0258, 1.1709] |
+| Long text, fresh | 1.0892 | [1.0474, 1.1234] |
+| Editor edits, reuse | 1.0589 | [0.9744, 1.1084] |
+| Editor edits, fresh | 0.5234 | [0.5071, 0.5824] |
+
+Four equal-weight groups give a reuse geometric-mean ratio
+1.135322 [1.070872, 1.217585] and fresh ratio
+0.694180 [0.654920, 0.800275]. The fixed family is nine paired
+metrics; the intervals require IID blocks, not established here.
+The construction-only median-of-block-medians per operation is
+913.70 ns for 12k and 103.63 ns for bitmap. This large difference
+is specific to the compiled construct/drop harness (allocation,
+initialization and optimizer effects not separately isolated).
+It is not a constructor speed guarantee across builds or hardware.
+
+| Retained count | 12k median anonymous increment B | Bitmap median anonymous increment B |
+|---:|---:|---:|
+| 64 | 884736 | 630784 |
+| 256 | 3522560 | 2510848 |
+| 1024 | 14065664 | 10006528 |
+
+Pool snapshots retain all heap objects and reparse every object
+with the next input in the mixed sequence after the final snapshot.
+All 49152 reuse checks match the reference. At 1024 objects the
+paired median anonymous-increment ratio is 0.711415. RSS, Anonymous
+and PSS increments are retained in the raw evidence; these are
+descriptive process-level increments, not peak or parser-exclusive.
+The 3024 measured timing batch observations and all pool snapshots
+are archived in
+[practical](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-practical-005db44.json.gz)
+(SHA256 58c12e6182f8a9e2333c7e246145611a5e0c05809604e86287de0f4a0ff9ff6b).
+CI replays the evidence and negative controls.
+
+This is evidence for a workload trade-off, not a formal adoption:
+12k is the stronger reuse-speed candidate, bitmap is the smaller
+retained-memory candidate and may benefit short fresh parses.
+There is no universal speed claim for bitmap (long fresh parses
+were slower). Prefer 12k as the provisional general recognition
+candidate, and bitmap as a separate memory-oriented candidate;
+neither is an official release profile. The exact use-case
+guardrails, independent replication/approval and formal Pareto
+admission remain outstanding. No standard/default changes.

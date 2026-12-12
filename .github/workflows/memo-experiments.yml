@@ -90,6 +90,9 @@ jobs:
           echo "6976d7e57baf6167ec8d79adeba76a66a55638530361440af9d83cbc386cde03  $p/post-pr62/direct-recognition-epoch-instructions-388c439.json.gz" | sha256sum -c -
           python3 scripts/bench_direct_recognition.py --replay --report "$p/post-pr62/direct-recognition-epoch-instructions-388c439.json.gz"
           python3 scripts/test_direct_recognition_epoch.py
+          echo "58c12e6182f8a9e2333c7e246145611a5e0c05809604e86287de0f4a0ff9ff6b  $p/post-pr62/direct-recognition-practical-005db44.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition_practical.py --replay --report "$p/post-pr62/direct-recognition-practical-005db44.json.gz"
+          python3 scripts/test_direct_recognition_practical.py
           echo "36b424d1671114b260cd508601c446299c4cca40fcb2a4655ddadca761c02f2a  $p/post-pr62/recognition-stack-76afad8.json.gz" | sha256sum -c -
           python3 scripts/bench_recognition_stack.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-stack-76afad8.json.gz"
           echo "0a7b9d9d664a4d047ff685f1677926e1595366075cf1b71e35847a5e332143f5  $p/post-pr62/recognition-timing-1fa1306.json.gz" | sha256sum -c -
