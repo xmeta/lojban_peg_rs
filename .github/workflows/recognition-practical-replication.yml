@@ -1,0 +1,65 @@
+name: Recognition practical replication
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - experiment/compact-memo-soa-20261209
+    paths:
+      - '.github/workflows/recognition-practical-replication.yml'
+      - 'scripts/compare_recognition_hosts.py'
+      - 'scripts/test_compare_recognition_hosts.py'
+
+permissions:
+  contents: read
+
+jobs:
+  exact-practical-replication:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CARGO_NET_OFFLINE: 'true'
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: rustup toolchain install stable --profile minimal --target x86_64-unknown-linux-gnu
+      - name: Test comparison and replay baseline
+        run: |
+          python3 scripts/test_compare_recognition_hosts.py
+          python3 scripts/bench_direct_recognition_practical.py --replay --report benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-practical-005db44.json.gz
+      - name: Measure exact original revision on hosted runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          rev=005db44d9da995742c60477eaff8337c032db863
+          git worktree add --detach "$RUNNER_TEMP/practical-source" "$rev"
+          mkdir "$RUNNER_TEMP/practical-replication"
+          cpu="$(python3 -c 'import os; a=sorted(os.sched_getaffinity(0)); print(2 if 2 in a else a[0])')"
+          cd "$RUNNER_TEMP/practical-source"
+          test "$(git rev-parse HEAD)" = "$rev"
+          env -u RUSTUP_TOOLCHAIN -u TMPDIR python3 scripts/bench_direct_recognition_practical.py --cpu "$cpu" --report "$RUNNER_TEMP/practical-replication/replica.json.gz"
+      - name: Verify and compare distinct measurement
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/compare_recognition_hosts.py --replica "$RUNNER_TEMP/practical-replication/replica.json.gz" --output "$RUNNER_TEMP/practical-replication/comparison.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])/"practical-replication"
+          (p/"run.json").write_text(json.dumps({k:os.environ[k] for k in ("GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT","GITHUB_SHA","GITHUB_EVENT_NAME","RUNNER_OS","RUNNER_ARCH")},indent=2)+"\n")
+          PY
+          cd "$RUNNER_TEMP/practical-replication"
+          sha256sum replica.json.gz comparison.json run.json > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recognition-practical-replication
+          path: ${{ runner.temp }}/practical-replication
+          if-no-files-found: error
+          retention-days: 30

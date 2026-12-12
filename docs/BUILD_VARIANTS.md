@@ -942,3 +942,36 @@ Cross-host performance, tail/peak resource evidence, owner-approved
 guards and independent review are still needed. The CLL rule screen
 does not resolve the earlier unbounded PEG oracle recursion-limit
 witness; that record is retained.
+
+### Hosted exact-revision replication (experimental, no admission)
+
+The dedicated Recognition practical replication workflow repeats the
+original 005db44d9da995742c60477eaff8337c032db863 practical experiment
+on Ubuntu 24.04 x86_64 using a detached worktree at that exact measured
+revision, not the new workflow commit. It uses the original fixed
+24-block schedule, input set, locked offline recipes and semantic checks.
+The job has read-only repository permissions and does not publish binaries.
+The replica report, comparison and run metadata with SHA256SUMS are the
+only uploaded experiment files. Retrieve the artifact before its 30-day
+expiry and archive verified raw evidence separately.
+
+The comparison script replays both reports, checks fixed baseline SHA256,
+exact revision, source inventory, input/standard semantic equality and
+distinct measurement data. CPU model/flags, toolchain and binary identity
+are reported separately; differing salted host bindings alone are not
+evidence of physically distinct machines. A hosted virtual CPU is not an
+independent reviewer. No cross-host pooling or causal hardware-only claim
+is made, and unresolved conditional intervals stay unresolved.
+The script also reports descriptive p95 and maximum of normalized batch
+averages for each metric on each host. These are **not** individual parse
+latency percentiles, worst-case bounds, peak RSS or stack measurements.
+Those require separate measurements. No approved guard or official
+default/release change is introduced.
+
+Reproduce the comparison after obtaining a raw report:
+
+    python3 scripts/test_compare_recognition_hosts.py
+    python3 scripts/compare_recognition_hosts.py --replica /tmp/replica.json.gz --output /tmp/comparison.json
+
+The test suite's fabricated second report is solely a negative/positive
+verification control, not a measured replica. Formal admission remains HOLD.
