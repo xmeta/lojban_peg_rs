@@ -824,3 +824,60 @@ Full original command logs remain local. This record is not an
 attestation or independently reproduced acceptance. Previous
 measurement-source identity is unchanged. No formal admission,
 default, release or performance result changes.
+
+### Recognition candidate comparison to the independent PEG interpreter
+
+Measured revision 7fb2cc9c957566e848da3aedb9eb32aa72a9230e.
+The existing Python byte PEG interpreter directly evaluates the committed
+grammar, with stateful quotation annotations enabled and an exact memo
+table per input. It does not call Rust recognition code or depend on
+the generated Rust lookup tables. It is an independent implementation
+of a **shared specification**, not a separate CLL/BPFK dialect oracle
+or an independently administered gold corpus. The existing external
+jbotci/gencmu comparison remains unadjudicated; its input strings are
+used here only as additional seeds, not imported expectations.
+
+The fixed prospective plan deduplicates 589 inputs, checks all seven
+public starts (4123 rule/input pairs), and uses a fresh interpreter
+per pair. It includes 434 fixed pairs, 119 short external-pilot pairs
+and 3570 new-seed arbitrary-byte/generated pairs. All 4123 oracle
+evaluations completed. The native builds use exact Git archives,
+locked/offline Cargo, the same expanded harness, and recursion limit
+128; each pair is parsed with fresh and reused objects. The standard
+full parser is the reference for max_pos and resource limits (the
+interpreter does not define these diagnostics). Consumed prefix,
+not just boolean acceptance, is compared with the interpreter.
+
+| Config | Calls | Oracle matches | Complete-input matches | Oracle mismatches | Resource limits |
+|---|---:|---:|---:|---:|---:|
+| Standard | 8246 | 8244 | 374 | 0 | 2 |
+| Recognition 12k | 8246 | 8244 | 374 | 0 | 2 |
+| Recognition bitmap | 8246 | 8244 | 374 | 0 | 2 |
+
+All 24738 native observations match the standard reference, with
+no fresh/reused differences. The two limit calls in each config are
+the reused and fresh invocations of the same 236-byte nested text
+from the external pilot. The interpreter consumes all 236 bytes;
+Rust returns -1, RecursionLimit, max_pos 132. These are neither
+grammar-rejection verdicts nor matches to the unbounded interpreter.
+They remain explicitly unresolved by that comparison, and the
+oracle gate is HOLD. This screen does not change resource limits.
+
+Three mutation controls demonstrate sensitivity: removing the a
+vowel class rejects klama under gismu; removing CU_clause rejects
+mi cu klama; removing the closing quote equality annotation accepts
+the otherwise rejected zoi gy hello xy. These mutate only the
+reference grammar in memory, not product code.
+The report contains all expected prefixes, native raw observations,
+full findings, source/harness/binary hashes and measurement provenance.
+CI replays the actual independent interpreter, recomputes the summary,
+and tests negative controls including a consistently forged oracle
+and summary. The evidence registry adds this tenth fixed report
+as shared_specification_oracle_observations, not as authorization.
+
+[Raw report](../benchmarks/memo-layouts-20261209/post-pr62/recognition-peg-oracle-7fb2cc9.json.gz)
+SHA256 64e494fc790872f3d1dc22b1a934b3aee3988416ddb188bc08bbaf6791a9daa7.
+Local replay tests 8/8 and registry/packaging tests 13/13 passed.
+No production sources, default, releases or numerical guards changed.
+External specification conformance, independent review and performance
+replication remain outstanding; no formal admission is granted.

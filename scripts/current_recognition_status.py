@@ -8,6 +8,7 @@ from pathlib import Path
 from bench_direct_recognition import ROOT, blob, sha, verify as verify_instructions
 from bench_direct_recognition_expanded import verify as verify_expanded
 from bench_direct_recognition_practical import verify as verify_practical
+from bench_recognition_peg_oracle import verify as verify_peg_oracle
 from bench_parser import command
 
 ARCHIVE = ROOT / "benchmarks/memo-layouts-20261209/post-pr62"
@@ -20,6 +21,7 @@ EVIDENCE = {
     "policy": ("direct-recognition-policy-b60ad77.json.gz", "625615150188d2a2a2da02b1131ca9c49b05830a412e8d1263a7520c2f9f926e", verify_instructions),
     "key-instructions": ("direct-recognition-key-instructions-767c38a.json.gz", "1b8d97ad9d03e81cd2fa92f2d4cf79bc0ac13836132cadfafeb907396f352d8b", verify_instructions),
     "epoch-instructions": ("direct-recognition-epoch-instructions-388c439.json.gz", "6976d7e57baf6167ec8d79adeba76a66a55638530361440af9d83cbc386cde03", verify_instructions),
+    "peg-oracle": ("recognition-peg-oracle-7fb2cc9.json.gz", "64e494fc790872f3d1dc22b1a934b3aee3988416ddb188bc08bbaf6791a9daa7", verify_peg_oracle),
     "practical": ("direct-recognition-practical-005db44.json.gz", "58c12e6182f8a9e2333c7e246145611a5e0c05809604e86287de0f4a0ff9ff6b", verify_practical),
 }
 # Include inputs to the actual generated parser, not historical measurement
@@ -108,6 +110,7 @@ def status(root=ARCHIVE):
             "candidates":candidates,"pilot_profiles":list(PILOT),
             "provisional_roles":{"reuse":"recognition-12k","memory_and_frequent_fresh_short":"recognition-key-bitmap"},
             "practical_observations":p,
+            "shared_specification_oracle_observations":results["peg-oracle"],
             "confirmed_frontier":[],"selected_default":None,
             "current_default":"standard","formal_admission":False,
             "official_release_allowed":False,"owner_guard":None,
