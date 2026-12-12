@@ -1,0 +1,16 @@
+{
+  "revision": "65e0978521dbcbbbeb640585d167e0b9c65a2e42",
+  "features": "compact-memo-half,selective-memo-rafsi",
+  "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5",
+  "sources": {
+    "src/lib.rs": "c48c695a4b197e5ae2b73d2866281673bcc3d62d3fbadb79cd2ea158f45f46e7",
+    "src/grammar.rs": "446b328be4b6927fd6f88d8b927651f1f8303959c11039ac6cbb9f026fa717d7",
+    "src/phonology.rs": "90cabba01c87b0f1633ca7fb69275c817f9048d3ef68fd584d35ddd66c2e470b"
+  },
+  "positive_sha256": "de3fbf2adbd967c8a29a618a3cafc783254ac9500e18f100efcc87046a23afa6",
+  "negative_sha256": "dec10e9ee9b777a2116474c08404760bce48fab4fdd28e0b48f1526c128ce6b4",
+  "positive": "passed",
+  "negative": "E0599 parse_bytes_ast unavailable",
+  "scope": "selected public Rust API controls, not a complete compatibility audit",
+  "formal_admission": "hold"
+}

@@ -1,0 +1,168 @@
+{
+  "artifacts": {
+    "compact": {
+      "build": [
+        "cargo",
+        "+stable",
+        "build",
+        "--release",
+        "--locked",
+        "--offline",
+        "--bin",
+        "lojban-parse",
+        "--target-dir",
+        "target",
+        "--features",
+        "compact-memo-half,selective-memo-rafsi"
+      ],
+      "bytes": 797328,
+      "capability": "full",
+      "configured_memo_bytes": 12288,
+      "features": "compact-memo-half,selective-memo-rafsi",
+      "filename": "lojban-parse-compact-experimental-linux-x86_64",
+      "sha256": "2bbbe2f182acc579277818ae184e8d64cbebbe8bf0a69178d4d58882391cb08c",
+      "smoke": {
+        "ast": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "VALID (5/5)\ngismu [0..5] \"klama\"\n"
+        },
+        "invalid": {
+          "exit": 1,
+          "stderr": "",
+          "stdout": "INVALID (max_pos=0/3)\n"
+        },
+        "stdin": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "OK\nFAIL\n"
+        },
+        "valid": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "VALID (5/5)\n"
+        }
+      },
+      "source_sha256": {
+        "src/grammar.rs": "ac50a67c51e7c4f54a61c9a9f79eb626768016341acde61d216a1d2c1075efc7",
+        "src/lib.rs": "c116997276dae0cdea88df11e14daafe74ab59f7048c6ec0b61fad36f8bbb825",
+        "src/main.rs": "6da97eb20ec698189c9c41f12674a19f032603fbfd44e525a689be62db924ad6",
+        "src/phonology.rs": "9f95a356c38909b7773d258814c0fde3aa184fb46d7efe38c23b36930defb403"
+      }
+    },
+    "recognition": {
+      "build": [
+        "cargo",
+        "+stable",
+        "build",
+        "--release",
+        "--locked",
+        "--offline",
+        "--bin",
+        "lojban-parse",
+        "--target-dir",
+        "target",
+        "--features",
+        "compact-memo-half,selective-memo-rafsi"
+      ],
+      "bytes": 725744,
+      "capability": "recognition",
+      "configured_memo_bytes": 12288,
+      "features": "compact-memo-half,selective-memo-rafsi",
+      "filename": "lojban-parse-recognition-experimental-linux-x86_64",
+      "sha256": "1d26c3dff7e9430c10614a84312509d8aceb92042cac683ff89817453c546529",
+      "smoke": {
+        "ast": {
+          "exit": 2,
+          "stderr": "AST unsupported by recognition-only build\n",
+          "stdout": ""
+        },
+        "invalid": {
+          "exit": 1,
+          "stderr": "",
+          "stdout": "INVALID (max_pos=0/3)\n"
+        },
+        "stdin": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "OK\nFAIL\n"
+        },
+        "valid": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "VALID (5/5)\n"
+        }
+      },
+      "source_sha256": {
+        "src/grammar.rs": "ac50a67c51e7c4f54a61c9a9f79eb626768016341acde61d216a1d2c1075efc7",
+        "src/lib.rs": "8b747bb6b83174731b3b12e3856b246e3a6b98bfdc8760a18bece0e864e691a1",
+        "src/main.rs": "ccc1a5b6d6eb29ee88ec0d99e402a5097b9e65cc267067b25eae360764fedfb9",
+        "src/phonology.rs": "9f95a356c38909b7773d258814c0fde3aa184fb46d7efe38c23b36930defb403",
+        "src/recognition/grammar.rs": "fa654a4104b38cd602ceedcf9c67f013aa61f825fd8430b802168a35fbbbd8c1",
+        "src/recognition/mod.rs": "582e4e662ac04f36710f28ae335479934f08de4f8efc93b57520eca0c542911d",
+        "src/recognition/phonology.rs": "84922028a41023ea951289ab95ea6ad3c2110a3bb9365c32fcf7734c034cb9e3"
+      }
+    },
+    "standard": {
+      "build": [
+        "cargo",
+        "+stable",
+        "build",
+        "--release",
+        "--locked",
+        "--offline",
+        "--bin",
+        "lojban-parse",
+        "--target-dir",
+        "target"
+      ],
+      "bytes": 798368,
+      "capability": "full",
+      "configured_memo_bytes": 32768,
+      "features": "",
+      "filename": "lojban-parse-standard-experimental-linux-x86_64",
+      "sha256": "03981ae7ba8bbf635c15f7ccf150123419397995ef6e288dcc1ca04838257611",
+      "smoke": {
+        "ast": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "VALID (5/5)\ngismu [0..5] \"klama\"\n"
+        },
+        "invalid": {
+          "exit": 1,
+          "stderr": "",
+          "stdout": "INVALID (max_pos=0/3)\n"
+        },
+        "stdin": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "OK\nFAIL\n"
+        },
+        "valid": {
+          "exit": 0,
+          "stderr": "",
+          "stdout": "VALID (5/5)\n"
+        }
+      },
+      "source_sha256": {
+        "src/grammar.rs": "ac50a67c51e7c4f54a61c9a9f79eb626768016341acde61d216a1d2c1075efc7",
+        "src/lib.rs": "c116997276dae0cdea88df11e14daafe74ab59f7048c6ec0b61fad36f8bbb825",
+        "src/main.rs": "6da97eb20ec698189c9c41f12674a19f032603fbfd44e525a689be62db924ad6",
+        "src/phonology.rs": "9f95a356c38909b7773d258814c0fde3aa184fb46d7efe38c23b36930defb403"
+      }
+    }
+  },
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "drivers": {
+    "scripts/bench_recognition_core.py": "869919f60738ef9be4f8f23d431b569c9ed04c6270914bc63869881e3ed59fad",
+    "scripts/bench_recognition_core_v2.py": "e8bed1e6ab8563e349f4e569bfdcee6ead113b21fdb81711e473ff85c972026e",
+    "scripts/bench_recognition_core_v3.py": "ed19ecc0af8df261f0c56cee6ca117a44145970786fc07818e29abc18f920d2f",
+    "scripts/build_experimental_variants.py": "0482337173c21c526794a8ee33f5c81fd5d531a1ffd479429e07a6e284559faf"
+  },
+  "official_release": false,
+  "platform": "linux-x86_64",
+  "revision": "f6847055f55d1827cd5129d8e3e7f506af862bca",
+  "schema": 1,
+  "status": "HOLD",
+  "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5"
+}

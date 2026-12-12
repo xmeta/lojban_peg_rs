@@ -5318,13 +5318,22 @@ impl LojbanParser {
         self.memo_finish(memo_idx, memo_key, res)
     }
     pub(crate) fn r_stressed_CCV_rafsi(&mut self, s: &[u8], pos: i32) -> i32 {
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 250);
         seq_start!(self, q4651 = pos, sv4652);
         q4651 = self.r_initial_pair(s, q4651);
         step!(q4651 = self.r_stressed_vowel(s, q4651));
         restore_if_failed!(self, q4651, sv4652);
         let res = q4651;
-        self.memo_finish(memo_idx, memo_key, res)
+        #[cfg(not(feature = "selective-memo-rafsi"))]
+        {
+            self.memo_finish(memo_idx, memo_key, res)
+        }
+        #[cfg(feature = "selective-memo-rafsi")]
+        {
+            self.note_max_pos(res);
+            res
+        }
     }
     pub(crate) fn r_stressed_CVV_rafsi(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 252);
@@ -5433,13 +5442,22 @@ impl LojbanParser {
         self.memo_finish(memo_idx, memo_key, res)
     }
     pub(crate) fn r_CCV_rafsi(&mut self, s: &[u8], pos: i32) -> i32 {
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 17);
         seq_start!(self, q4727 = pos, sv4728);
         q4727 = self.r_initial_pair(s, q4727);
         step!(q4727 = self.r_unstressed_vowel(s, q4727));
         restore_if_failed!(self, q4727, sv4728);
         let res = q4727;
-        self.memo_finish(memo_idx, memo_key, res)
+        #[cfg(not(feature = "selective-memo-rafsi"))]
+        {
+            self.memo_finish(memo_idx, memo_key, res)
+        }
+        #[cfg(feature = "selective-memo-rafsi")]
+        {
+            self.note_max_pos(res);
+            res
+        }
     }
     pub(crate) fn r_CVV_rafsi(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 31);
@@ -5492,6 +5510,7 @@ impl LojbanParser {
         self.memo_finish(memo_idx, memo_key, res)
     }
     pub(crate) fn r_r_hyphen(&mut self, s: &[u8], pos: i32) -> i32 {
+        #[cfg(not(feature = "selective-memo-rafsi"))]
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 219);
         let mut res: i32 = -1;
         seq_start!(self, q4768 = pos, sv4769);
@@ -5541,7 +5560,15 @@ impl LojbanParser {
             restore_if_failed!(self, q4781, sv4782);
             res = q4781;
         }
-        self.memo_finish(memo_idx, memo_key, res)
+        #[cfg(not(feature = "selective-memo-rafsi"))]
+        {
+            self.memo_finish(memo_idx, memo_key, res)
+        }
+        #[cfg(feature = "selective-memo-rafsi")]
+        {
+            self.note_max_pos(res);
+            res
+        }
     }
     #[inline]
     pub(crate) fn r_CMAVO(&mut self, s: &[u8], pos: i32) -> i32 {

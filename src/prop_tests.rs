@@ -1829,12 +1829,7 @@ fn exhaustive_parse_invariants_on_short_inputs() {
                         "{ctx:?} {rule:?} determinism"
                     );
                     // INV-8
-                    assert!(
-                        p.cache
-                            .iter()
-                            .all(|slot| ((slot.key & 0xffff_ffff) >> 10) as u32 <= p.gen),
-                        "{ctx:?} memo generation"
-                    );
+                    assert!(p.memo_generations_valid(), "{ctx:?} memo generation");
                     assert!(
                         p.tok.iter().all(|&(g, ..)| g <= p.gen),
                         "{ctx:?} token generation"

@@ -1,0 +1,49 @@
+[package]
+name = "lojban-recognition-experiment"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "lojban_peg_rs"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "lojban-parse-recognition"
+path = "src/main.rs"
+test = false
+
+[features]
+default = ["compact-memo-half", "selective-memo-rafsi"]
+compact-memo-half = ["compact-memo-packed"]
+compact-memo-packed = []
+selective-memo-rafsi = []
+memo-6k = []
+memo-3k = []
+memo-1536 = []
+memo-768 = []
+memo-hash-high = []
+memo-hash-fold = []
+memo-trace = []
+memo-key-clear = []
+memo-key-bitmap = []
+memo-key-epoch = []
+memo-two-choice = []
+memo-skip-stream = []
+memo-zero = []
+audit-work = []
+
+[lints.rust]
+# Disabled alternatives appear in the shared canonical source.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)', 'cfg(feature, values("compact-memo", "compact-memo-tag", "compact-memo-tag-precomputed"))'] }
+
+[dev-dependencies]
+reference = { package = "lojban_peg_rs", path = "../.." }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

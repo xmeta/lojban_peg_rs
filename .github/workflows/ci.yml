@@ -16,6 +16,45 @@ jobs:
           persist-credentials: false
       - name: Release policy negative controls (no publishing)
         run: python3 scripts/test_release_policy.py
+      - name: Pareto admission decision tests
+        run: |
+          python3 scripts/test_pareto_admission.py
+          python3 scripts/test_summarize_memo_frontier.py
+          python3 scripts/test_memo_measurement_provenance.py
+          echo "64fd226222cf168ba743b464e6baecea69e1bb63f5204c1131bd4d3b6dd64fe7  benchmarks/memo-layouts-20261209/exact-ae77d88/raw.json.gz" | sha256sum -c -
+          python3 scripts/summarize_memo_frontier.py benchmarks/memo-layouts-20261209/exact-ae77d88/raw.json.gz --output "$RUNNER_TEMP/memo-legacy-summary.json"
+          cmp "$RUNNER_TEMP/memo-legacy-summary.json" benchmarks/memo-layouts-20261209/exact-ae77d88/summary.json
+          python3 scripts/test_summarize_memo_instructions.py
+          python3 scripts/test_pareto_median_bounds.py
+          python3 scripts/test_wasm_resource_probe.py
+          python3 scripts/test_wasm_stack_access_probe.py
+          python3 scripts/test_replay_native_stack.py
+          python3 scripts/test_bench_memo_blocks.py
+          python3 scripts/test_replay_memo_blocks.py
+          python3 scripts/test_replay_tag_pilot.py
+          python3 scripts/test_replay_precomputed_tag.py
+          echo "4613535ff2e1565d7cd3d2c496beb65db05171f26d857d2dc3bc8752d8667039  benchmarks/memo-layouts-20261209/profile-1d09c4b/raw.json.gz" | sha256sum -c -
+          python3 scripts/replay_memo_rule_profile.py benchmarks/memo-layouts-20261209/profile-1d09c4b/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz
+          echo "b8138a25c7905783d36443f0bc63e6e91fe0c1f73aada64243254e374a399386  benchmarks/memo-layouts-20261209/precomputed-4ac9047/raw.json.gz" | sha256sum -c -
+          python3 scripts/replay_precomputed_tag.py benchmarks/memo-layouts-20261209/precomputed-4ac9047/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz
+          echo "393b0001d46962e445664e9f88382c0fb711c621bbc77af31bddc549d7f08160  benchmarks/memo-layouts-20261209/tag-96f0a2b/raw.json.gz" | sha256sum -c -
+          python3 scripts/replay_tag_pilot.py benchmarks/memo-layouts-20261209/tag-96f0a2b/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz
+          echo "ba47061bc485159475eecec801700461ea579332c6fd537059c9e562a4477df5  benchmarks/memo-layouts-20261209/blocks-b5d7f5b/raw.json.gz" | sha256sum -c -
+          python3 scripts/replay_memo_blocks.py benchmarks/memo-layouts-20261209/blocks-b5d7f5b/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz
+          echo "d13a8f3f5e159ec781943005da67dc040cdfefec8c396178afe5cb470e57eeab  benchmarks/memo-layouts-20261209/native-stack-f2dc794/raw.json.gz" | sha256sum -c -
+          python3 scripts/replay_native_stack.py benchmarks/memo-layouts-20261209/native-stack-f2dc794/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz
+          echo "9e2373bcf35cc6630a2e5448e89057aa1d4e5db6bf36bf38d1c33d9b6237343f  benchmarks/memo-layouts-20261209/wasm-stack-10eac5c/raw.json.gz" | sha256sum -c -
+          python3 scripts/replay_wasm_stack_access.py benchmarks/memo-layouts-20261209/wasm-stack-10eac5c/raw.json.gz benchmarks/memo-layouts-20261209/wasm-810037d/raw.json.gz
+          echo "87de0f722c18ba0d654abc2267ddc36053e8f433e3749ede412461966f9b091b  benchmarks/memo-layouts-20261209/wasm-810037d/raw.json.gz" | sha256sum -c -
+          python3 scripts/replay_wasm_resources.py benchmarks/memo-layouts-20261209/wasm-810037d/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz
+          echo "1c234510ced33aa7e5f2151dbb48a29612737f4ff7e4287540c0dbd5b8467287  benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz" | sha256sum -c -
+          echo "a8191571dc41dd372a138badab441c525397ce60c7b5c67763020feb7add32cb  benchmarks/memo-layouts-20261209/exact-dcae4b1/instructions.json.gz" | sha256sum -c -
+          python3 scripts/summarize_memo_frontier.py benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --output "$RUNNER_TEMP/memo-v2-summary.json"
+          cmp "$RUNNER_TEMP/memo-v2-summary.json" benchmarks/memo-layouts-20261209/exact-dcae4b1/timing-summary.json
+          python3 scripts/summarize_memo_instructions.py benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/instructions.json.gz --output "$RUNNER_TEMP/memo-v2-instructions.json"
+          cmp "$RUNNER_TEMP/memo-v2-instructions.json" benchmarks/memo-layouts-20261209/exact-dcae4b1/instructions-summary.json
+      - name: Native guarded stack harness smoke
+        run: python3 scripts/test_native_stack_smoke.py
       - name: Check generated selma'o tables
         run: python3 scripts/generate_selmao.py --check
       - name: Check generated phonology tables and independent PEG membership
@@ -136,6 +175,119 @@ jobs:
           name: fuzz-artifacts
           path: fuzz/artifacts
           if-no-files-found: ignore
+  compact-memo-experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [compact-memo, compact-memo-packed]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
+      - name: Compact native tests and lint
+        run: |
+          cargo +stable test --release --locked --features ${{ matrix.layout }}
+          cargo +stable clippy --release --all-targets --locked --features ${{ matrix.layout }} -- -D warnings
+      - name: Native guarded stack harness smoke (compact layout)
+        run: python3 scripts/test_native_stack_smoke.py --feature ${{ matrix.layout }}
+      - name: Independent all-start-rule oracle (compact layout)
+        timeout-minutes: 10
+        run: |
+          python3 scripts/audit_arbitrary_peg.py --feature ${{ matrix.layout }}
+          python3 scripts/audit_arbitrary_peg.py --feature ${{ matrix.layout }} --self-test --cases 1000
+      - name: Combined feature configuration
+        if: matrix.layout == 'compact-memo'
+        run: |
+          cargo +stable test --release --locked --all-features
+          cargo +stable build --release --lib --locked --target wasm32-unknown-unknown --all-features
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 16384
+      - name: Compact Wasm tests (both profiles)
+        run: |
+          cargo +stable clippy --release --lib --locked --target wasm32-unknown-unknown --features ${{ matrix.layout }} -- -D warnings
+          cargo +stable build --release --lib --locked --target wasm32-unknown-unknown --features ${{ matrix.layout }}
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 24576
+          cargo +stable build --profile wasm-size --lib --locked --target wasm32-unknown-unknown --features ${{ matrix.layout }}
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm 24576
+      - name: Same-revision default vs compact memory and timing (timings informational)
+        run: |
+          python3 scripts/bench_parser.py --baseline HEAD --candidate HEAD --candidate-features ${{ matrix.layout }} --require-identical --report "$RUNNER_TEMP/compact-memo.json"
+          python3 - <<'PY'
+          import json, os, pathlib
+          report = json.loads((pathlib.Path(os.environ["RUNNER_TEMP"]) / "compact-memo.json").read_text())
+          assert report["cases"]
+          for case in report["cases"]:
+              for target in ("native", "wasm"):
+                  assert case["runs"]["baseline"][target]["memo_bytes"] == 32768
+                  assert case["runs"]["candidate"][target]["memo_bytes"] == 24576
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-memo-comparison-${{ matrix.layout }}
+          path: ${{ runner.temp }}/compact-memo.json
+          if-no-files-found: ignore
+
+  compact-memo-tag-experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [compact-memo-tag, compact-memo-tag-precomputed]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
+      - name: Tagged layout regression and lint
+        run: |
+          cargo +stable test --release --locked --features ${{ matrix.layout }}
+          cargo +stable clippy --release --all-targets --locked --features ${{ matrix.layout }} -- -D warnings
+          cargo +stable test --release --locked --all-features --lib
+      - name: All seven start rules against independent PEG interpreter
+        run: |
+          python3 scripts/audit_arbitrary_peg.py --feature ${{ matrix.layout }}
+          python3 scripts/audit_arbitrary_peg.py --feature ${{ matrix.layout }} --self-test --cases 1000
+      - name: Tagged layout Wasm build
+        run: |
+          cargo +stable build --release --locked --target wasm32-unknown-unknown --lib --features ${{ matrix.layout }}
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 16384
+          cargo +stable build --profile wasm-size --locked --target wasm32-unknown-unknown --lib --features ${{ matrix.layout }}
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm 16384
+
+  compact-memo-half-experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [compact-memo-half, "compact-memo-half,selective-memo-rafsi"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
+      - name: Half layout regression and lint
+        run: |
+          cargo +stable test --release --locked --features ${{ matrix.layout }}
+          cargo +stable clippy --release --all-targets --locked --features ${{ matrix.layout }} -- -D warnings
+      - name: All seven start rules against independent PEG interpreter
+        run: |
+          python3 scripts/audit_arbitrary_peg.py --feature ${{ matrix.layout }}
+          python3 scripts/audit_arbitrary_peg.py --feature ${{ matrix.layout }} --self-test --cases 1000
+      - name: Half layout Wasm ABI checks
+        run: |
+          cargo +stable build --release --locked --target wasm32-unknown-unknown --lib --features ${{ matrix.layout }}
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm 12288
+          cargo +stable build --profile wasm-size --locked --target wasm32-unknown-unknown --lib --features ${{ matrix.layout }}
+          node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm 12288
+
   mutation-controls:
     runs-on: ubuntu-24.04
     timeout-minutes: 60

@@ -1,0 +1,226 @@
+{
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "formal_admission": "HOLD",
+  "limitations": [
+    "local single host execution, not independent review",
+    "actual public API wrap from fresh parser, finite sequence",
+    "max-length test allocates a valid zeroed buffer but lexical start does not read every page",
+    "ordinary CI skips maximum-allocation test by default",
+    "does not prove arbitrary full parser generation/position equivalence"
+  ],
+  "memory_preflight_reported_kib": 4443428,
+  "production_sha256": {
+    ".gitattributes": "54966da2c2679e775ba56f70160299e289d0db9190686e2bd5bc3084de9375ca",
+    "Cargo.lock": "fab840d6149a4b7035238c64d7936c9ae9c433c6fea96b76fce38819bb91f566",
+    "Cargo.toml": "4d0564833079782d60168ed6391259c4c99df41711616cc846fa448caf15c5f9",
+    "experiments/recognition-cli/Cargo.lock": "373f2fdf9146e7af455a82a23245221a65b95ec9c207b59c9f602b27fd440027",
+    "experiments/recognition-cli/Cargo.toml": "d0defdadb2745991cde4d820ee1e7da39a2b5a74604b50f478e48b43fd2572be",
+    "experiments/recognition-cli/build.rs": "e65b3bbc649a2a19fbb18d4ee4c4a0b3e93d5d9199749126186cbef3194b7df9",
+    "experiments/recognition-cli/src/compact_key.rs": "690fe711c850132c455ec04391b28d22621dd640e2c3ef2fdc5aa2b000fa603e",
+    "experiments/recognition-cli/src/epoch_key.rs": "5c87a3d7e16d7975f8826d541d6d50d613ddc6a1c3627c3ff565bd738ff4f907",
+    "experiments/recognition-cli/src/lib.rs": "a3637ba38626238972353582769bc5d17df2a452f714a345796fde477f2179ae",
+    "experiments/recognition-cli/src/main.rs": "de18a36bfc74147e70be3e63b53dea795611e6bfa4c0736f114402649e517692",
+    "grammar/AOT_PILOT.md": "01b37a424f1baf688ffcbac5b47125fddc68abf952f63e82fb23c640183d7d92",
+    "grammar/AOT_RECURSION.md": "38bd6115197fdcfe8f4faea74647b910cb395e3571336a7eaaaccf52e83bd69a",
+    "grammar/first_contract.json": "29f1cac0c657c93339b99733547c4d637d283c9e93bb69052bc7358e64d00b3c",
+    "grammar/lojban.peg": "304e163fe1b14433eb48092ac37defd2bd0d911b4ed564a2b4088de8abd4ba26",
+    "grammar/selmao_layout.json": "cc861bd5f883e4bdb02fb5d7fe7cf37fbe15db7748816c25b0e093aed4713f56",
+    "scripts/recognition_codegen.rs": "13b01b25344b41b4a723e34785181c0e5ffe55ec3b202302fd91c2b4fac082fc",
+    "src/ast_names.rs": "3fc0d63e6d3a81135c32ff5eee42975dd72c42d4ade461005d3cd05abd9352ad",
+    "src/first_generated.rs": "984680a746eae8f63eead65a7fd89d2a67badd158ded320eed882f9d3f31946e",
+    "src/grammar.rs": "ac50a67c51e7c4f54a61c9a9f79eb626768016341acde61d216a1d2c1075efc7",
+    "src/invariant_tests.rs": "4965134b6efb046f0f4f80c4530b2ac1b9f05edc19a73608d987fa6f8a915a8b",
+    "src/kani_proofs.rs": "e699fc571aa6da8df1bce9752bc874c30c876f9d1cf5f3fe567f52602de86886",
+    "src/lib.rs": "c116997276dae0cdea88df11e14daafe74ab59f7048c6ec0b61fad36f8bbb825",
+    "src/main.rs": "6da97eb20ec698189c9c41f12674a19f032603fbfd44e525a689be62db924ad6",
+    "src/phonology.rs": "9f95a356c38909b7773d258814c0fde3aa184fb46d7efe38c23b36930defb403",
+    "src/phonology_generated.rs": "d085270cba55992a9965e7ea5f8b08f7df18fc5d48b28b69000388c76a021cb2",
+    "src/prop_tests.rs": "8b93731749288013d656b4fe50413756eda9780d4b52871ee21aa3ec95e05800",
+    "src/rule_contract_tests.rs": "bab9b4c9058895ef609582d706aea96d8cd37fe1f551169c50df2a3367698757",
+    "src/selmao_generated.rs": "c2a609d0a2af6bc4c92fd34146e89acea836862d82ab599afd89d51d39162bdd",
+    "src/tables.rs": "8050da9e7175bdd40b86ffdb370ce05525c32349163ead76fdf5fb8478e7de1d",
+    "src/tests.rs": "5bca916e7a4e85a9c2ccbed8b6bee5e27361b647e8e9303871779e7610b1c59a",
+    "src/vy_cache.rs": "7d4ca75b789c0c8c2188885cd3a8e3be2813557e8fc00b08286abfc441db23d5",
+    "src/wasm.rs": "ab29dd2874f195790de3e5dbecca09408f9d398d2369a3f53392a53d650fde9d"
+  },
+  "results": {
+    "12k": {
+      "maximum": {
+        "command": [
+          "cargo",
+          "+stable",
+          "test",
+          "--manifest-path",
+          "experiments/recognition-cli/Cargo.toml",
+          "--release",
+          "--locked",
+          "--offline",
+          "--test",
+          "boundaries",
+          "--target-dir",
+          "/tmp/lojban63-boundaries-v1",
+          "--",
+          "actual_max_input_length_boundary",
+          "--ignored",
+          "--exact",
+          "--test-threads=1"
+        ],
+        "log_sha256": "afc4987d92fac4189d121f91b8cf89418d255b5f37c280eb56c12a548e4d088d",
+        "test_output_lines": [
+          "running 1 test",
+          "test actual_max_input_length_boundary ... ok",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s"
+        ]
+      },
+      "ordinary": {
+        "command": [
+          "cargo",
+          "+stable",
+          "test",
+          "--manifest-path",
+          "experiments/recognition-cli/Cargo.toml",
+          "--release",
+          "--locked",
+          "--offline",
+          "--test",
+          "boundaries",
+          "--target-dir",
+          "/tmp/lojban63-boundaries-v1",
+          "--",
+          "--test-threads=1"
+        ],
+        "log_sha256": "dd2b15498d89aa61051b552bd007da72a3e91e76696d0391e7c0beb00fbdb546",
+        "test_output_lines": [
+          "running 3 tests",
+          "test actual_large_positions_and_recovery ... ok",
+          "test actual_max_input_length_boundary ... ignored, requires an approximately 2 GiB valid allocation; run on a memory-qualified native host",
+          "test public_api_absolute_generation_wrap ... ok",
+          "test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.24s"
+        ]
+      }
+    },
+    "bitmap": {
+      "maximum": {
+        "command": [
+          "cargo",
+          "+stable",
+          "test",
+          "--manifest-path",
+          "experiments/recognition-cli/Cargo.toml",
+          "--release",
+          "--locked",
+          "--offline",
+          "--test",
+          "boundaries",
+          "--target-dir",
+          "/tmp/lojban63-boundaries-v1",
+          "--features",
+          "memo-key-bitmap",
+          "--",
+          "actual_max_input_length_boundary",
+          "--ignored",
+          "--exact",
+          "--test-threads=1"
+        ],
+        "log_sha256": "ce9ffe9bef122c9d9d2db31eb7962807c08b2495d209731c1fa67da78404cf87",
+        "test_output_lines": [
+          "running 1 test",
+          "test actual_max_input_length_boundary ... ok",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s"
+        ]
+      },
+      "ordinary": {
+        "command": [
+          "cargo",
+          "+stable",
+          "test",
+          "--manifest-path",
+          "experiments/recognition-cli/Cargo.toml",
+          "--release",
+          "--locked",
+          "--offline",
+          "--test",
+          "boundaries",
+          "--target-dir",
+          "/tmp/lojban63-boundaries-v1",
+          "--features",
+          "memo-key-bitmap",
+          "--",
+          "--test-threads=1"
+        ],
+        "log_sha256": "d5a2d4dc082dd879d5b899da57557c63e778ef61e0e58713cbcab01455cb8714",
+        "test_output_lines": [
+          "running 3 tests",
+          "test actual_large_positions_and_recovery ... ok",
+          "test actual_max_input_length_boundary ... ignored, requires an approximately 2 GiB valid allocation; run on a memory-qualified native host",
+          "test public_api_absolute_generation_wrap ... ok",
+          "test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.26s"
+        ]
+      }
+    },
+    "epoch": {
+      "maximum": {
+        "command": [
+          "cargo",
+          "+stable",
+          "test",
+          "--manifest-path",
+          "experiments/recognition-cli/Cargo.toml",
+          "--release",
+          "--locked",
+          "--offline",
+          "--test",
+          "boundaries",
+          "--target-dir",
+          "/tmp/lojban63-boundaries-v1",
+          "--features",
+          "memo-key-epoch",
+          "--",
+          "actual_max_input_length_boundary",
+          "--ignored",
+          "--exact",
+          "--test-threads=1"
+        ],
+        "log_sha256": "f4165fe5d5237695f016f0a84c91b28f84106eabc41b5ef6578ad589574b9130",
+        "test_output_lines": [
+          "running 1 test",
+          "test actual_max_input_length_boundary ... ok",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s"
+        ]
+      },
+      "ordinary": {
+        "command": [
+          "cargo",
+          "+stable",
+          "test",
+          "--manifest-path",
+          "experiments/recognition-cli/Cargo.toml",
+          "--release",
+          "--locked",
+          "--offline",
+          "--test",
+          "boundaries",
+          "--target-dir",
+          "/tmp/lojban63-boundaries-v1",
+          "--features",
+          "memo-key-epoch",
+          "--",
+          "--test-threads=1"
+        ],
+        "log_sha256": "a8a22a534ef42b51cd238be6a33cdf3fcfca5583ed8a628a58716364afe88ae3",
+        "test_output_lines": [
+          "running 3 tests",
+          "test actual_large_positions_and_recovery ... ok",
+          "test actual_max_input_length_boundary ... ignored, requires an approximately 2 GiB valid allocation; run on a memory-qualified native host",
+          "test public_api_absolute_generation_wrap ... ok",
+          "test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.23s"
+        ]
+      }
+    }
+  },
+  "revision": "015df00ef8ee88cae8923d3af4429bd05cc2c57a",
+  "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5",
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "test_source_sha256": "14bc42a2a4350b684ebcb7105282b85e7b706fb4f4d4206999bee5c4f1f35091"
+}

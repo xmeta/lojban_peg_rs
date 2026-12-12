@@ -1,0 +1,12 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -24 +24 @@
+-#[repr(C, align(16))]
++#[repr(C, packed(4))]
+@@ -29 +28,0 @@
+-    _pad: u32,
+@@ -37 +35,0 @@
+-        _pad: 0,
+@@ -265 +263 @@
+-            *self.cache.get_unchecked_mut(idx) = Slot { key, val, _pad: 0 };
++            *self.cache.get_unchecked_mut(idx) = Slot { key, val };

@@ -70,7 +70,20 @@ fn inv2_live_generation_is_never_zero() {
         p.gen = gen;
         p.begin_generation();
         assert!(p.gen >= 1 && p.gen <= LojbanParser::GEN_MAX);
+        assert!(LojbanParser::compose_key(0, p.gen_base, 0) & 0xffff_ffff >= 1024);
+        #[cfg(not(feature = "compact-memo-tag-precomputed"))]
         assert!(p.memo_key(0, 0) & 0xffff_ffff >= 1024);
+        #[cfg(feature = "compact-memo-tag-precomputed")]
+        {
+            let key = p.memo_key(0, 0);
+            let idx = LojbanParser::memo_idx(0, 0);
+            assert_eq!(key == 0, p.memo_epoch_tag == 0);
+            assert_eq!(p.memo_get_pure(idx, key), None);
+            if key == 0 {
+                p.memo_set(idx, key, 42);
+                assert_eq!(p.memo_get_pure(idx, key), None);
+            }
+        }
     }
 }
 
@@ -275,14 +288,10 @@ fn inv7_cache_entries_never_carry_a_future_generation() {
         } else {
             p.parse_bytes_ast(&s, rule);
         }
-        for slot in p.cache.iter() {
-            let slot_gen = ((slot.key & 0xffff_ffff) >> 10) as u32;
-            assert!(
-                slot_gen <= p.gen,
-                "step {step}: slot gen {slot_gen} > {}",
-                p.gen
-            );
-        }
+        assert!(
+            p.memo_generations_valid(),
+            "step {step}: memo generation/epoch"
+        );
         assert!(
             p.tok.iter().all(|&(g, ..)| g <= p.gen),
             "step {step}: token gen"

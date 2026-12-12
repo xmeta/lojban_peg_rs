@@ -1,0 +1,2311 @@
+{
+  "revisions": {
+    "baseline": "2db3b1419e76b2668d3b25dab28852bcd76bded0",
+    "candidate": "2db3b1419e76b2668d3b25dab28852bcd76bded0"
+  },
+  "features": {
+    "baseline": "",
+    "candidate": "compact-memo"
+  },
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "architecture": "x86_64",
+  "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5",
+  "node": "v22.22.2",
+  "batch": 8,
+  "samples": 10,
+  "warmup_batches": 3,
+  "wasm_bytes": {
+    "baseline": 826209,
+    "candidate": 818720
+  },
+  "cases": [
+    {
+      "case": "sentence",
+      "bytes": 17,
+      "mode": "parse",
+      "runs": {
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              701.0,
+              713.375,
+              713.5,
+              713.375,
+              713.375,
+              725.875,
+              713.375,
+              713.5,
+              713.375,
+              713.5
+            ],
+            "median_ns": 713.375,
+            "iqr_ns": 0.125,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              1915.125,
+              2503.5,
+              1739.875,
+              6133.375,
+              1727.375,
+              1689.75,
+              1702.25,
+              1689.75,
+              2253.0,
+              1689.75
+            ],
+            "median_ns": 1733.625,
+            "iqr_ns": 475.65625,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        },
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              688.5,
+              688.5,
+              688.375,
+              688.5,
+              688.375,
+              688.375,
+              676.0,
+              675.875,
+              688.5,
+              688.375
+            ],
+            "median_ns": 688.375,
+            "iqr_ns": 0.125,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              2002.625,
+              5107.0,
+              1790.0,
+              13806.375,
+              1752.5,
+              1714.875,
+              1702.375,
+              1702.25,
+              2328.125,
+              1702.25
+            ],
+            "median_ns": 1771.25,
+            "iqr_ns": 541.25,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "baseline": {
+        "end": 17,
+        "error": 0,
+        "max_pos": 17,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "candidate": {
+        "end": 17,
+        "error": 0,
+        "max_pos": 17,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "differences": []
+    },
+    {
+      "case": "sentence",
+      "bytes": 17,
+      "mode": "ast",
+      "runs": {
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              1289.25,
+              22630.875,
+              1351.875,
+              1289.25,
+              1289.25,
+              1289.375,
+              1276.625,
+              1276.625,
+              1276.75,
+              1289.25
+            ],
+            "median_ns": 1289.25,
+            "iqr_ns": 9.46875,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              4168.125,
+              5082.0,
+              3955.375,
+              4806.5,
+              3967.875,
+              3942.875,
+              3905.25,
+              3955.375,
+              4330.875,
+              4055.5
+            ],
+            "median_ns": 4011.6875,
+            "iqr_ns": 334.8125,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        },
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              1314.25,
+              1301.75,
+              1314.25,
+              1314.375,
+              1301.75,
+              1301.75,
+              7798.125,
+              3204.25,
+              1464.5,
+              1239.25
+            ],
+            "median_ns": 1314.25,
+            "iqr_ns": 125.21875,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              3043.5,
+              3829.375,
+              2906.375,
+              3654.75,
+              2893.875,
+              2893.875,
+              2893.75,
+              2881.375,
+              3218.125,
+              2893.875
+            ],
+            "median_ns": 2900.125,
+            "iqr_ns": 280.59375,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "baseline": {
+        "end": 17,
+        "error": 0,
+        "max_pos": 17,
+        "truncated": false,
+        "ast": {
+          "words": 104,
+          "sha256_le": "dbc9893ec2a35e654815f97ad8bf4615e2d0fef04825504c92d763b264322a99"
+        },
+        "accepted": true
+      },
+      "candidate": {
+        "end": 17,
+        "error": 0,
+        "max_pos": 17,
+        "truncated": false,
+        "ast": {
+          "words": 104,
+          "sha256_le": "dbc9893ec2a35e654815f97ad8bf4615e2d0fef04825504c92d763b264322a99"
+        },
+        "accepted": true
+      },
+      "differences": []
+    },
+    {
+      "case": "saiy",
+      "bytes": 13,
+      "mode": "parse",
+      "runs": {
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              3442.75,
+              3442.75,
+              3442.75,
+              3442.625,
+              3430.25,
+              3442.75,
+              3442.625,
+              3442.75,
+              3430.25,
+              3442.75
+            ],
+            "median_ns": 3442.75,
+            "iqr_ns": 0.125,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              6361.5,
+              7284.625,
+              6249.25,
+              7072.5,
+              6124.5,
+              6112.0,
+              6099.625,
+              6099.5,
+              6648.5,
+              6112.0
+            ],
+            "median_ns": 6186.875,
+            "iqr_ns": 464.75,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        },
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              3642.25,
+              3642.25,
+              3667.25,
+              4103.75,
+              5887.5,
+              3617.25,
+              3604.875,
+              3592.375,
+              3592.375,
+              6423.875
+            ],
+            "median_ns": 3642.25,
+            "iqr_ns": 386.65625,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              6376.75,
+              7187.875,
+              6052.375,
+              6863.375,
+              6064.75,
+              6039.875,
+              6027.375,
+              6027.375,
+              6564.0,
+              6089.75
+            ],
+            "median_ns": 6077.25,
+            "iqr_ns": 474.1875,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "candidate": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "baseline": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "differences": []
+    },
+    {
+      "case": "saiy",
+      "bytes": 13,
+      "mode": "ast",
+      "runs": {
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              3993.375,
+              4005.75,
+              3993.25,
+              3993.375,
+              3993.375,
+              3993.25,
+              4030.75,
+              4005.75,
+              4005.75,
+              3993.25
+            ],
+            "median_ns": 3993.375,
+            "iqr_ns": 12.46875,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              8451.5,
+              9175.5,
+              8389.125,
+              9250.5,
+              8339.125,
+              9238.0,
+              8339.125,
+              8339.125,
+              8913.375,
+              8351.625
+            ],
+            "median_ns": 8420.3125,
+            "iqr_ns": 767.71875,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        },
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              4157.125,
+              8114.375,
+              7452.875,
+              4094.625,
+              4069.625,
+              4069.625,
+              4057.25,
+              4032.25,
+              4057.25,
+              4032.25
+            ],
+            "median_ns": 4069.625,
+            "iqr_ns": 84.25,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              31159.5,
+              12121.75,
+              17864.125,
+              39823.125,
+              10723.625,
+              23769.125,
+              12408.875,
+              11235.375,
+              12358.875,
+              54429.0
+            ],
+            "median_ns": 15136.5,
+            "iqr_ns": 17130.875,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "candidate": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "baseline": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "differences": []
+    },
+    {
+      "case": "long-text",
+      "bytes": 21500,
+      "mode": "parse",
+      "runs": {
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              662587.0,
+              795488.875,
+              682336.25,
+              720174.5,
+              732458.5,
+              711947.75,
+              676119.375,
+              720426.125,
+              788224.25,
+              750248.5
+            ],
+            "median_ns": 720300.3125,
+            "iqr_ns": 56061.875,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              1030406.875,
+              1083954.625,
+              1042295.25,
+              1064898.25,
+              1059790.625,
+              1038511.5,
+              1017906.5,
+              1003995.125,
+              1279851.0,
+              995903.0
+            ],
+            "median_ns": 1040403.375,
+            "iqr_ns": 42589.75,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        },
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              662166.25,
+              679736.5,
+              739902.875,
+              745160.25,
+              869651.25,
+              1029345.375,
+              934700.25,
+              679986.375,
+              693785.375,
+              727552.375
+            ],
+            "median_ns": 733727.625,
+            "iqr_ns": 155092.375,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              1313093.5,
+              1286756.625,
+              1351680.875,
+              1324432.375,
+              1277353.375,
+              1620418.5,
+              1222844.0,
+              1128823.375,
+              1566858.25,
+              2133605.25
+            ],
+            "median_ns": 1318762.9375,
+            "iqr_ns": 233359.71875,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "baseline": {
+        "end": 21500,
+        "error": 0,
+        "max_pos": 21500,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "candidate": {
+        "end": 21500,
+        "error": 0,
+        "max_pos": 21500,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "differences": []
+    },
+    {
+      "case": "long-text",
+      "bytes": 21500,
+      "mode": "ast",
+      "runs": {
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              2138550.125,
+              2343809.625,
+              2131842.125,
+              1509118.0,
+              1724071.0,
+              1388113.25,
+              1901112.5,
+              1612122.625,
+              1663637.25,
+              1791000.25
+            ],
+            "median_ns": 1757535.625,
+            "iqr_ns": 449158.4375,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              2801346.75,
+              2791928.25,
+              3013276.875,
+              2561585.75,
+              2692583.75,
+              2246663.625,
+              2154189.25,
+              2192700.5,
+              2646940.0,
+              2187691.375
+            ],
+            "median_ns": 2604262.875,
+            "iqr_ns": 560900.84375,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        },
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              1331564.375,
+              1375659.25,
+              1854069.625,
+              1629086.0,
+              1491480.125,
+              1540384.125,
+              1637280.25,
+              1612260.0,
+              1461175.875,
+              1460925.875
+            ],
+            "median_ns": 1515932.125,
+            "iqr_ns": 163891.125,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              2563614.25,
+              2732404.5,
+              2709126.875,
+              2411054.625,
+              2260444.25,
+              2279860.75,
+              2426298.0,
+              2982884.625,
+              2728906.0,
+              4629029.375
+            ],
+            "median_ns": 2636370.5625,
+            "iqr_ns": 316664.40625,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "baseline": {
+        "end": 21500,
+        "error": 0,
+        "max_pos": 21500,
+        "truncated": true,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "candidate": {
+        "end": 21500,
+        "error": 0,
+        "max_pos": 21500,
+        "truncated": true,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "differences": []
+    },
+    {
+      "case": "text-8",
+      "bytes": 164,
+      "mode": "parse",
+      "runs": {
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              7197.0,
+              7859.125,
+              7159.375,
+              6697.125,
+              6035.0,
+              5172.75,
+              5160.25,
+              5147.75,
+              5160.375,
+              8184.0
+            ],
+            "median_ns": 6366.0625,
+            "iqr_ns": 2024.125,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              9808.25,
+              10220.625,
+              9496.0,
+              10183.125,
+              9471.0,
+              17942.25,
+              10820.375,
+              10408.125,
+              9945.75,
+              9158.625
+            ],
+            "median_ns": 10064.4375,
+            "iqr_ns": 787.1875,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        },
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              5222.75,
+              7009.5,
+              7409.375,
+              5697.5,
+              5235.25,
+              5235.25,
+              5197.75,
+              5210.25,
+              7659.25,
+              5147.75
+            ],
+            "median_ns": 5235.25,
+            "iqr_ns": 1468.125,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              9960.5,
+              10172.875,
+              8773.25,
+              9398.0,
+              8760.75,
+              10847.75,
+              8523.25,
+              8535.75,
+              9123.125,
+              8510.75
+            ],
+            "median_ns": 8948.1875,
+            "iqr_ns": 1227.875,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "candidate": {
+        "end": 164,
+        "error": 0,
+        "max_pos": 164,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "baseline": {
+        "end": 164,
+        "error": 0,
+        "max_pos": 164,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "differences": []
+    },
+    {
+      "case": "text-8",
+      "bytes": 164,
+      "mode": "ast",
+      "runs": {
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              10022.875,
+              13222.25,
+              10073.0,
+              10047.875,
+              10098.0,
+              10060.375,
+              10060.5,
+              10047.875,
+              10048.0,
+              10072.875
+            ],
+            "median_ns": 10060.4375,
+            "iqr_ns": 25.0625,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              19308.5,
+              22395.5,
+              18321.25,
+              19133.5,
+              18396.25,
+              18621.125,
+              33043.25,
+              20045.875,
+              21620.5,
+              18021.25
+            ],
+            "median_ns": 19221.0,
+            "iqr_ns": 2774.375,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        },
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              10322.875,
+              10310.375,
+              10310.375,
+              10297.875,
+              10297.875,
+              10385.375,
+              14822.0,
+              10347.875,
+              10310.375,
+              10335.375
+            ],
+            "median_ns": 10316.625,
+            "iqr_ns": 34.375,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              17983.75,
+              25019.875,
+              17071.5,
+              18146.375,
+              17946.375,
+              17308.875,
+              20058.375,
+              17384.0,
+              18296.25,
+              18546.125
+            ],
+            "median_ns": 18065.0625,
+            "iqr_ns": 959.0625,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "candidate": {
+        "end": 164,
+        "error": 0,
+        "max_pos": 164,
+        "truncated": false,
+        "ast": {
+          "words": 776,
+          "sha256_le": "a06e6653fb5f9cf5ae7d612511edb73e0a285f510733546f9d4ed51c70e6ab07"
+        },
+        "accepted": true
+      },
+      "baseline": {
+        "end": 164,
+        "error": 0,
+        "max_pos": 164,
+        "truncated": false,
+        "ast": {
+          "words": 776,
+          "sha256_le": "a06e6653fb5f9cf5ae7d612511edb73e0a285f510733546f9d4ed51c70e6ab07"
+        },
+        "accepted": true
+      },
+      "differences": []
+    },
+    {
+      "case": "near-misses-8",
+      "bytes": 104,
+      "mode": "parse",
+      "runs": {
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              1024.875,
+              1012.25,
+              1012.25,
+              1024.875,
+              1012.25,
+              1049.75,
+              1024.75,
+              1024.875,
+              1024.75,
+              1037.25
+            ],
+            "median_ns": 1024.8125,
+            "iqr_ns": 9.5,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              2399.875,
+              3050.0,
+              2162.5,
+              3000.0,
+              2112.375,
+              2125.0,
+              2125.0,
+              2125.0,
+              2450.0,
+              2137.5
+            ],
+            "median_ns": 2150.0,
+            "iqr_ns": 312.46875,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        },
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              1037.5,
+              1037.5,
+              1037.5,
+              1037.5,
+              1037.5,
+              1050.0,
+              1037.5,
+              1037.5,
+              1037.375,
+              1037.5
+            ],
+            "median_ns": 1037.5,
+            "iqr_ns": 0.0,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              3125.0,
+              7337.375,
+              2512.5,
+              2812.5,
+              2137.5,
+              2124.875,
+              2125.0,
+              2125.0,
+              2850.0,
+              2137.5
+            ],
+            "median_ns": 2325.0,
+            "iqr_ns": 712.5,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "baseline": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "candidate": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "differences": []
+    },
+    {
+      "case": "near-misses-8",
+      "bytes": 104,
+      "mode": "ast",
+      "runs": {
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              1012.5,
+              1024.875,
+              1012.5,
+              1012.5,
+              1012.5,
+              1037.5,
+              1012.5,
+              1437.5,
+              1750.0,
+              1262.5
+            ],
+            "median_ns": 1018.6875,
+            "iqr_ns": 193.75,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              3387.5,
+              4025.0,
+              3200.0,
+              3812.5,
+              3112.5,
+              3399.875,
+              3225.0,
+              3075.0,
+              3625.0,
+              3124.875
+            ],
+            "median_ns": 3306.25,
+            "iqr_ns": 425.0625,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        },
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              1037.5,
+              1025.0,
+              1025.0,
+              1024.875,
+              1025.0,
+              1037.5,
+              1025.0,
+              1025.0,
+              1025.0,
+              1037.5
+            ],
+            "median_ns": 1025.0,
+            "iqr_ns": 9.375,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              2400.0,
+              13737.375,
+              2224.875,
+              2962.5,
+              2162.5,
+              2162.5,
+              2175.0,
+              2174.875,
+              2537.5,
+              2162.5
+            ],
+            "median_ns": 2199.9375,
+            "iqr_ns": 337.53125,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "baseline": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "candidate": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "differences": []
+    },
+    {
+      "case": "text-16",
+      "bytes": 332,
+      "mode": "parse",
+      "runs": {
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              9924.875,
+              13224.875,
+              9937.375,
+              9949.875,
+              10287.5,
+              10274.875,
+              9962.375,
+              9949.875,
+              9987.5,
+              9937.375
+            ],
+            "median_ns": 9956.125,
+            "iqr_ns": 262.53125,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              17452.875,
+              18202.875,
+              17215.25,
+              18428.0,
+              25629.125,
+              25991.75,
+              36305.875,
+              29992.375,
+              32105.25,
+              30304.875
+            ],
+            "median_ns": 25810.4375,
+            "iqr_ns": 11967.59375,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        },
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              10014.125,
+              10001.625,
+              9989.125,
+              9989.125,
+              9976.625,
+              9989.125,
+              9989.125,
+              9989.125,
+              9989.125,
+              10001.625
+            ],
+            "median_ns": 9989.125,
+            "iqr_ns": 9.375,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              16840.25,
+              28117.125,
+              16502.625,
+              17190.25,
+              16490.125,
+              16452.625,
+              16477.625,
+              16465.125,
+              17165.25,
+              33380.375
+            ],
+            "median_ns": 16671.4375,
+            "iqr_ns": 703.25,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "candidate": {
+        "end": 332,
+        "error": 0,
+        "max_pos": 332,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "baseline": {
+        "end": 332,
+        "error": 0,
+        "max_pos": 332,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "differences": []
+    },
+    {
+      "case": "text-16",
+      "bytes": 332,
+      "mode": "ast",
+      "runs": {
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              20028.125,
+              20015.625,
+              20040.75,
+              20028.25,
+              20003.25,
+              23778.875,
+              21128.375,
+              21053.375,
+              44832.25,
+              28242.125
+            ],
+            "median_ns": 20547.0625,
+            "iqr_ns": 3088.09375,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              38843.75,
+              35318.125,
+              34530.625,
+              39356.25,
+              34980.75,
+              34955.625,
+              55534.0,
+              57946.875,
+              62372.5,
+              57621.75
+            ],
+            "median_ns": 39100.0,
+            "iqr_ns": 22034.71875,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        },
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              23566.375,
+              34293.0,
+              29104.75,
+              32230.125,
+              31605.125,
+              29129.625,
+              32505.125,
+              32355.25,
+              34780.625,
+              38443.75
+            ],
+            "median_ns": 32292.6875,
+            "iqr_ns": 4097.53125,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              35748.625,
+              39337.25,
+              39074.625,
+              40812.625,
+              35611.0,
+              38387.0,
+              62469.375,
+              42713.25,
+              46151.875,
+              42488.125
+            ],
+            "median_ns": 40074.9375,
+            "iqr_ns": 4098.0625,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "candidate": {
+        "end": 332,
+        "error": 0,
+        "max_pos": 332,
+        "truncated": false,
+        "ast": {
+          "words": 1544,
+          "sha256_le": "8affb905fdc95393be903f26245fba3269b91ea946c748a0b1e07511ef4420f6"
+        },
+        "accepted": true
+      },
+      "baseline": {
+        "end": 332,
+        "error": 0,
+        "max_pos": 332,
+        "truncated": false,
+        "ast": {
+          "words": 1544,
+          "sha256_le": "8affb905fdc95393be903f26245fba3269b91ea946c748a0b1e07511ef4420f6"
+        },
+        "accepted": true
+      },
+      "differences": []
+    },
+    {
+      "case": "near-misses-16",
+      "bytes": 200,
+      "mode": "parse",
+      "runs": {
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              1137.875,
+              1150.375,
+              1137.875,
+              1137.875,
+              1150.375,
+              1125.375,
+              1150.375,
+              1988.125,
+              1450.5,
+              1450.375
+            ],
+            "median_ns": 1150.375,
+            "iqr_ns": 237.5,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              2350.75,
+              2775.875,
+              2650.75,
+              3051.0,
+              2188.25,
+              2175.625,
+              2163.25,
+              2175.625,
+              2750.875,
+              2500.875
+            ],
+            "median_ns": 2425.8125,
+            "iqr_ns": 547.0625,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        },
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              1463.0,
+              1463.0,
+              1563.0,
+              1950.5,
+              1388.0,
+              1538.0,
+              1550.5,
+              1575.5,
+              1613.0,
+              1062.875
+            ],
+            "median_ns": 1544.25,
+            "iqr_ns": 109.375,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              3376.0,
+              6439.5,
+              3051.0,
+              5001.625,
+              3176.0,
+              3338.5,
+              3888.625,
+              3676.125,
+              4176.25,
+              2513.25
+            ],
+            "median_ns": 3526.0625,
+            "iqr_ns": 887.71875,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "baseline": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "candidate": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "differences": []
+    },
+    {
+      "case": "near-misses-16",
+      "bytes": 200,
+      "mode": "ast",
+      "runs": {
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              1112.875,
+              1112.875,
+              1125.375,
+              1100.375,
+              1112.75,
+              1125.375,
+              1125.375,
+              1125.25,
+              1112.875,
+              1112.875
+            ],
+            "median_ns": 1112.875,
+            "iqr_ns": 12.46875,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              2488.375,
+              3013.375,
+              2225.625,
+              3013.375,
+              2238.25,
+              2775.875,
+              3876.25,
+              2250.75,
+              2863.375,
+              2225.75
+            ],
+            "median_ns": 2632.125,
+            "iqr_ns": 734.5,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        },
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              1162.875,
+              1162.875,
+              1150.375,
+              1162.75,
+              1175.375,
+              1187.875,
+              1287.875,
+              1375.5,
+              1375.375,
+              1275.375
+            ],
+            "median_ns": 1181.625,
+            "iqr_ns": 121.875,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              2813.75,
+              4777.0,
+              2401.125,
+              3376.375,
+              2413.5,
+              2388.625,
+              2376.125,
+              2376.0,
+              2763.75,
+              3189.0
+            ],
+            "median_ns": 2588.625,
+            "iqr_ns": 703.4375,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "baseline": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "candidate": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "differences": []
+    },
+    {
+      "case": "text-32",
+      "bytes": 668,
+      "mode": "parse",
+      "runs": {
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              21797.125,
+              24573.375,
+              19821.25,
+              22547.375,
+              19908.875,
+              20083.875,
+              19933.875,
+              19996.25,
+              19946.375,
+              20008.75
+            ],
+            "median_ns": 20002.5,
+            "iqr_ns": 1431.8125,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              35678.25,
+              40430.375,
+              34565.25,
+              33990.0,
+              34502.625,
+              31876.625,
+              39104.75,
+              40480.375,
+              34165.0,
+              35903.25
+            ],
+            "median_ns": 35121.75,
+            "iqr_ns": 4054.96875,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        },
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              24210.625,
+              30713.5,
+              21647.125,
+              20171.375,
+              23035.125,
+              20008.875,
+              20071.25,
+              20058.875,
+              20246.5,
+              25136.125
+            ],
+            "median_ns": 20946.8125,
+            "iqr_ns": 3820.46875,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              47283.375,
+              32789.5,
+              31376.375,
+              32214.125,
+              32176.625,
+              31601.375,
+              31514.0,
+              34002.5,
+              37816.625,
+              39692.5
+            ],
+            "median_ns": 32501.8125,
+            "iqr_ns": 5117.90625,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "candidate": {
+        "end": 668,
+        "error": 0,
+        "max_pos": 668,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "baseline": {
+        "end": 668,
+        "error": 0,
+        "max_pos": 668,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "differences": []
+    },
+    {
+      "case": "text-32",
+      "bytes": 668,
+      "mode": "ast",
+      "runs": {
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              41205.625,
+              40467.875,
+              42919.0,
+              40205.25,
+              40217.75,
+              49759.5,
+              40718.0,
+              40618.0,
+              40605.375,
+              46283.0
+            ],
+            "median_ns": 40668.0,
+            "iqr_ns": 1988.40625,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              71189.625,
+              73465.875,
+              71239.625,
+              81145.125,
+              69238.5,
+              69176.0,
+              97691.875,
+              71990.0,
+              72015.0,
+              87111.0
+            ],
+            "median_ns": 72002.5,
+            "iqr_ns": 8023.1875,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        },
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              54805.375,
+              43811.875,
+              42673.75,
+              44549.75,
+              42073.375,
+              60483.625,
+              48439.375,
+              54092.625,
+              58307.375,
+              45838.0
+            ],
+            "median_ns": 47138.6875,
+            "iqr_ns": 10630.84375,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              83709.75,
+              69814.5,
+              67488.125,
+              71653.0,
+              75017.375,
+              67187.875,
+              72428.375,
+              71878.125,
+              79745.125,
+              68426.125
+            ],
+            "median_ns": 71765.5625,
+            "iqr_ns": 5596.90625,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "candidate": {
+        "end": 668,
+        "error": 0,
+        "max_pos": 668,
+        "truncated": false,
+        "ast": {
+          "words": 3080,
+          "sha256_le": "544d146dbe89df9eb0aad5d03fce98966478341d771a0875a0064c5d5ecc10dc"
+        },
+        "accepted": true
+      },
+      "baseline": {
+        "end": 668,
+        "error": 0,
+        "max_pos": 668,
+        "truncated": false,
+        "ast": {
+          "words": 3080,
+          "sha256_le": "544d146dbe89df9eb0aad5d03fce98966478341d771a0875a0064c5d5ecc10dc"
+        },
+        "accepted": true
+      },
+      "differences": []
+    },
+    {
+      "case": "near-misses-32",
+      "bytes": 392,
+      "mode": "parse",
+      "runs": {
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              1300.75,
+              1300.75,
+              1300.625,
+              1288.25,
+              1288.25,
+              1288.25,
+              1288.25,
+              1288.25,
+              1288.25,
+              1288.25
+            ],
+            "median_ns": 1288.25,
+            "iqr_ns": 9.28125,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              2664.0,
+              3114.375,
+              2539.0,
+              3189.25,
+              2538.875,
+              2526.375,
+              2526.5,
+              2513.875,
+              2839.125,
+              4902.875
+            ],
+            "median_ns": 2601.5,
+            "iqr_ns": 515.96875,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        },
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              1375.75,
+              1375.875,
+              1363.25,
+              1363.25,
+              1363.25,
+              1375.875,
+              1363.25,
+              1375.75,
+              1363.25,
+              1363.25
+            ],
+            "median_ns": 1363.25,
+            "iqr_ns": 12.5,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              2939.25,
+              5015.375,
+              2839.125,
+              3389.375,
+              2714.125,
+              2751.5,
+              2739.125,
+              2726.5,
+              3014.125,
+              2726.625
+            ],
+            "median_ns": 2795.3125,
+            "iqr_ns": 265.65625,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "baseline": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "candidate": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "differences": []
+    },
+    {
+      "case": "near-misses-32",
+      "bytes": 392,
+      "mode": "ast",
+      "runs": {
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              1288.25,
+              1288.25,
+              1288.25,
+              1288.25,
+              1288.25,
+              1275.75,
+              1288.25,
+              1275.625,
+              1275.75,
+              1275.75
+            ],
+            "median_ns": 1288.25,
+            "iqr_ns": 12.5,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              2989.5,
+              3164.625,
+              2539.125,
+              3202.125,
+              2514.125,
+              2514.125,
+              2526.75,
+              2514.125,
+              2901.875,
+              2514.25
+            ],
+            "median_ns": 2532.9375,
+            "iqr_ns": 453.4375,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        },
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              1313.375,
+              1313.375,
+              6667.0,
+              2189.0,
+              1313.375,
+              1313.375,
+              1300.875,
+              1325.875,
+              1813.75,
+              1838.625
+            ],
+            "median_ns": 1319.625,
+            "iqr_ns": 519.03125,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              3302.125,
+              4753.125,
+              3002.0,
+              4440.5,
+              3314.625,
+              2751.75,
+              2751.75,
+              2751.75,
+              3277.125,
+              2776.875
+            ],
+            "median_ns": 3139.5625,
+            "iqr_ns": 553.46875,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "baseline": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "candidate": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "differences": []
+    },
+    {
+      "case": "text-64",
+      "bytes": 1340,
+      "mode": "parse",
+      "runs": {
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              48232.125,
+              47619.125,
+              43078.625,
+              51246.5,
+              43066.125,
+              41527.625,
+              41815.25,
+              41727.75,
+              44529.625,
+              40602.0
+            ],
+            "median_ns": 43072.375,
+            "iqr_ns": 5097.125,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              62804.25,
+              65618.625,
+              67682.5,
+              65193.25,
+              64355.25,
+              64880.625,
+              72760.875,
+              65180.75,
+              63542.25,
+              68408.0
+            ],
+            "median_ns": 65187.0,
+            "iqr_ns": 2679.9375,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        },
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              39638.875,
+              39513.75,
+              39576.375,
+              39563.75,
+              41252.375,
+              41490.0,
+              39488.75,
+              39488.75,
+              39939.0,
+              39663.875
+            ],
+            "median_ns": 39607.625,
+            "iqr_ns": 343.96875,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              78739.875,
+              87220.5,
+              76088.0,
+              75762.875,
+              69158.375,
+              67194.625,
+              79265.125,
+              68995.875,
+              107083.625,
+              68720.625
+            ],
+            "median_ns": 75925.4375,
+            "iqr_ns": 10097.3125,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "candidate": {
+        "end": 1340,
+        "error": 0,
+        "max_pos": 1340,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "baseline": {
+        "end": 1340,
+        "error": 0,
+        "max_pos": 1340,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": true
+      },
+      "differences": []
+    },
+    {
+      "case": "text-64",
+      "bytes": 1340,
+      "mode": "ast",
+      "runs": {
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              84906.375,
+              93049.375,
+              83155.25,
+              87245.5,
+              82855.0,
+              82880.125,
+              85181.625,
+              104394.375,
+              83830.75,
+              83843.125
+            ],
+            "median_ns": 84374.75,
+            "iqr_ns": 3405.40625,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              187653.625,
+              191869.25,
+              175381.875,
+              172242.125,
+              174994.125,
+              247336.0,
+              223005.25,
+              203115.25,
+              272967.75,
+              185089.25
+            ],
+            "median_ns": 189761.4375,
+            "iqr_ns": 40224.03125,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        },
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              91543.75,
+              99112.125,
+              88116.25,
+              116425.125,
+              103903.125,
+              95947.125,
+              111934.125,
+              158018.875,
+              132562.25,
+              102839.875
+            ],
+            "median_ns": 103371.5,
+            "iqr_ns": 18564.0,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              141719.125,
+              146935.5,
+              137566.0,
+              140893.5,
+              134826.375,
+              135426.875,
+              153728.125,
+              142557.25,
+              141881.625,
+              141431.375
+            ],
+            "median_ns": 141575.25,
+            "iqr_ns": 3990.46875,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "candidate": {
+        "end": 1340,
+        "error": 0,
+        "max_pos": 1340,
+        "truncated": false,
+        "ast": {
+          "words": 6152,
+          "sha256_le": "bec40aeb033eec078a4280aeafab725bce65f11dab933314b806515d61b77f20"
+        },
+        "accepted": true
+      },
+      "baseline": {
+        "end": 1340,
+        "error": 0,
+        "max_pos": 1340,
+        "truncated": false,
+        "ast": {
+          "words": 6152,
+          "sha256_le": "bec40aeb033eec078a4280aeafab725bce65f11dab933314b806515d61b77f20"
+        },
+        "accepted": true
+      },
+      "differences": []
+    },
+    {
+      "case": "near-misses-64",
+      "bytes": 776,
+      "mode": "parse",
+      "runs": {
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              1713.75,
+              1726.375,
+              1726.25,
+              1726.25,
+              1726.375,
+              1738.75,
+              1738.875,
+              1738.75,
+              1738.875,
+              1738.75
+            ],
+            "median_ns": 1732.5625,
+            "iqr_ns": 12.46875,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              4891.25,
+              5591.625,
+              4716.125,
+              5366.5,
+              4878.75,
+              4703.625,
+              4741.125,
+              5178.875,
+              6267.25,
+              5491.625
+            ],
+            "median_ns": 5035.0625,
+            "iqr_ns": 684.8125,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        },
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              2564.5,
+              1926.5,
+              1988.875,
+              1964.0,
+              1914.0,
+              1914.0,
+              1913.875,
+              1914.0,
+              2314.25,
+              1963.875
+            ],
+            "median_ns": 1945.1875,
+            "iqr_ns": 68.65625,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              7180.375,
+              7893.5,
+              6004.5,
+              6467.375,
+              5929.375,
+              5779.375,
+              5716.875,
+              5766.875,
+              8318.75,
+              5791.875
+            ],
+            "median_ns": 5966.9375,
+            "iqr_ns": 1219.625,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "baseline": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "candidate": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "differences": []
+    },
+    {
+      "case": "near-misses-64",
+      "bytes": 776,
+      "mode": "ast",
+      "runs": {
+        "baseline": {
+          "native": {
+            "samples_ns": [
+              1763.875,
+              1763.875,
+              1763.75,
+              1751.375,
+              1751.375,
+              1763.75,
+              1763.875,
+              1763.875,
+              1763.75,
+              1763.875
+            ],
+            "median_ns": 1763.8125,
+            "iqr_ns": 0.125,
+            "memo_bytes": 32768
+          },
+          "wasm": {
+            "samples_ns": [
+              3452.875,
+              3990.75,
+              3265.25,
+              3953.25,
+              3215.125,
+              4216.0,
+              3202.625,
+              3215.25,
+              3790.625,
+              3215.125
+            ],
+            "median_ns": 3359.0625,
+            "iqr_ns": 697.4375,
+            "memo_bytes": 32768,
+            "memory_bytes": 1507328
+          }
+        },
+        "candidate": {
+          "native": {
+            "samples_ns": [
+              1826.5,
+              7844.0,
+              1889.0,
+              1801.5,
+              1801.5,
+              1814.0,
+              1801.5,
+              1801.5,
+              1801.5,
+              2301.875
+            ],
+            "median_ns": 1807.75,
+            "iqr_ns": 71.875,
+            "memo_bytes": 24576
+          },
+          "wasm": {
+            "samples_ns": [
+              4691.375,
+              4491.25,
+              3640.5,
+              4278.5,
+              3628.0,
+              4153.5,
+              5029.25,
+              5054.25,
+              4628.875,
+              3602.875
+            ],
+            "median_ns": 4384.875,
+            "iqr_ns": 907.0,
+            "memo_bytes": 24576,
+            "memory_bytes": 1507328
+          }
+        }
+      },
+      "baseline": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "candidate": {
+        "end": -1,
+        "error": 0,
+        "max_pos": 7,
+        "truncated": false,
+        "ast": {
+          "words": 0,
+          "sha256_le": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "accepted": false
+      },
+      "differences": []
+    }
+  ]
+}

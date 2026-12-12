@@ -65,7 +65,7 @@ impl VyRunCache {
         self.chunk_end = 0;
     }
 
-    #[cfg(any(test, feature = "audit-work"))]
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "audit-work")))]
     pub(crate) fn promoted(&self) -> bool {
         self.mixed
     }

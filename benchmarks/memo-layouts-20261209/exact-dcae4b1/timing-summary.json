@@ -1,0 +1,238 @@
+{
+  "revision": "dcae4b113ab5ef2a8d1abf9976753e628c799b86",
+  "case_modes": 56,
+  "samples": 20160,
+  "point_estimates_only": {
+    "default": {
+      "native_parser_bytes": 165280,
+      "native_peak_rss_bytes": 2719744,
+      "wasm_linear_bytes": 1507328,
+      "native_parse_time": 1.0,
+      "wasm_parse_time": 1.0,
+      "native_ast_time": 1.0,
+      "wasm_ast_time": 1.0
+    },
+    "soa": {
+      "native_parser_bytes": 157080,
+      "native_peak_rss_bytes": 2686976,
+      "wasm_linear_bytes": 1507328,
+      "native_parse_time": 1.0039652697378747,
+      "wasm_parse_time": 1.0276370875209913,
+      "native_ast_time": 1.0200219257164855,
+      "wasm_ast_time": 1.0299502017229272
+    },
+    "packed": {
+      "native_parser_bytes": 157080,
+      "native_peak_rss_bytes": 2723840,
+      "wasm_linear_bytes": 1507328,
+      "native_parse_time": 0.9975988969474536,
+      "wasm_parse_time": 1.0142110220762806,
+      "native_ast_time": 1.0200148401920905,
+      "wasm_ast_time": 1.0051785419301953
+    }
+  },
+  "worst_case_point_ratios": {
+    "default": {
+      "native_parse": 1.0,
+      "wasm_parse": 1.0,
+      "native_ast": 1.0,
+      "wasm_ast": 1.0
+    },
+    "soa": {
+      "native_parse": 1.2257083248747118,
+      "wasm_parse": 1.1692530207818077,
+      "native_ast": 1.222344594982822,
+      "wasm_ast": 1.3603855397388462
+    },
+    "packed": {
+      "native_parse": 1.276236208686084,
+      "wasm_parse": 1.1192420166366666,
+      "native_ast": 1.2902737753361606,
+      "wasm_ast": 1.1297055113160628
+    }
+  },
+  "semantic_caveats": [],
+  "exploratory_projection_frontier": [
+    "default",
+    "soa",
+    "packed"
+  ],
+  "manifest": {
+    "policy": "memo-pareto-v1",
+    "baseline": "default",
+    "revision": "dcae4b113ab5ef2a8d1abf9976753e628c799b86",
+    "corpus_sha256": "3989bcf8fc1d870c10459b1ab4331df1acc6ec05d6af8d388881e73f7b707176",
+    "environment_sha256": "bf54e78edb6a526a707f3bac49928d678d7fb4f6d327c1fc70e1c12d054e3b3f",
+    "candidates": {
+      "default": {
+        "hard_constraints": null,
+        "simultaneous_bounds_verified": false,
+        "metrics": {
+          "native_parser_bytes": [
+            165280,
+            165280,
+            165280
+          ],
+          "native_peak_rss_bytes": null,
+          "native_peak_stack_bytes": null,
+          "wasm_linear_bytes": [
+            1507328,
+            1507328,
+            1507328
+          ],
+          "wasm_peak_stack_bytes": null,
+          "native_parse_instructions": null,
+          "native_ast_instructions": null,
+          "wasm_parse_instructions": null,
+          "wasm_ast_instructions": null,
+          "native_parse_time": null,
+          "native_ast_time": null,
+          "wasm_parse_time": null,
+          "wasm_ast_time": null
+        },
+        "guards": {
+          "native_parse_worst_ratio": null,
+          "native_ast_worst_ratio": null,
+          "wasm_parse_worst_ratio": null,
+          "wasm_ast_worst_ratio": null
+        }
+      },
+      "soa": {
+        "hard_constraints": null,
+        "simultaneous_bounds_verified": false,
+        "metrics": {
+          "native_parser_bytes": [
+            157080,
+            157080,
+            157080
+          ],
+          "native_peak_rss_bytes": null,
+          "native_peak_stack_bytes": null,
+          "wasm_linear_bytes": [
+            1507328,
+            1507328,
+            1507328
+          ],
+          "wasm_peak_stack_bytes": null,
+          "native_parse_instructions": null,
+          "native_ast_instructions": null,
+          "wasm_parse_instructions": null,
+          "wasm_ast_instructions": null,
+          "native_parse_time": null,
+          "native_ast_time": null,
+          "wasm_parse_time": null,
+          "wasm_ast_time": null
+        },
+        "guards": {
+          "native_parse_worst_ratio": null,
+          "native_ast_worst_ratio": null,
+          "wasm_parse_worst_ratio": null,
+          "wasm_ast_worst_ratio": null
+        }
+      },
+      "packed": {
+        "hard_constraints": null,
+        "simultaneous_bounds_verified": false,
+        "metrics": {
+          "native_parser_bytes": [
+            157080,
+            157080,
+            157080
+          ],
+          "native_peak_rss_bytes": null,
+          "native_peak_stack_bytes": null,
+          "wasm_linear_bytes": [
+            1507328,
+            1507328,
+            1507328
+          ],
+          "wasm_peak_stack_bytes": null,
+          "native_parse_instructions": null,
+          "native_ast_instructions": null,
+          "wasm_parse_instructions": null,
+          "wasm_ast_instructions": null,
+          "native_parse_time": null,
+          "native_ast_time": null,
+          "wasm_parse_time": null,
+          "wasm_ast_time": null
+        },
+        "guards": {
+          "native_parse_worst_ratio": null,
+          "native_ast_worst_ratio": null,
+          "wasm_parse_worst_ratio": null,
+          "wasm_ast_worst_ratio": null
+        }
+      }
+    }
+  },
+  "formal_decision": {
+    "policy": "memo-pareto-v1",
+    "point_frontier_complete_subset": [],
+    "confirmed_dominated": {},
+    "confirmed_frontier": [],
+    "excluded": [],
+    "unresolved": {
+      "default": [
+        "hard constraints unverified",
+        "simultaneous bounds unverified",
+        "missing native_peak_rss_bytes",
+        "missing native_peak_stack_bytes",
+        "missing wasm_peak_stack_bytes",
+        "missing native_parse_instructions",
+        "missing native_ast_instructions",
+        "missing wasm_parse_instructions",
+        "missing wasm_ast_instructions",
+        "missing native_parse_time",
+        "missing native_ast_time",
+        "missing wasm_parse_time",
+        "missing wasm_ast_time",
+        "missing native_parse_worst_ratio",
+        "missing native_ast_worst_ratio",
+        "missing wasm_parse_worst_ratio",
+        "missing wasm_ast_worst_ratio"
+      ],
+      "soa": [
+        "hard constraints unverified",
+        "simultaneous bounds unverified",
+        "missing native_peak_rss_bytes",
+        "missing native_peak_stack_bytes",
+        "missing wasm_peak_stack_bytes",
+        "missing native_parse_instructions",
+        "missing native_ast_instructions",
+        "missing wasm_parse_instructions",
+        "missing wasm_ast_instructions",
+        "missing native_parse_time",
+        "missing native_ast_time",
+        "missing wasm_parse_time",
+        "missing wasm_ast_time",
+        "missing native_parse_worst_ratio",
+        "missing native_ast_worst_ratio",
+        "missing wasm_parse_worst_ratio",
+        "missing wasm_ast_worst_ratio"
+      ],
+      "packed": [
+        "hard constraints unverified",
+        "simultaneous bounds unverified",
+        "missing native_peak_rss_bytes",
+        "missing native_peak_stack_bytes",
+        "missing wasm_peak_stack_bytes",
+        "missing native_parse_instructions",
+        "missing native_ast_instructions",
+        "missing wasm_parse_instructions",
+        "missing wasm_ast_instructions",
+        "missing native_parse_time",
+        "missing native_ast_time",
+        "missing wasm_parse_time",
+        "missing wasm_ast_time",
+        "missing native_parse_worst_ratio",
+        "missing native_ast_worst_ratio",
+        "missing wasm_parse_worst_ratio",
+        "missing wasm_ast_worst_ratio"
+      ]
+    },
+    "selected_default": null,
+    "status": "hold"
+  },
+  "per_run_semantic_summaries_verified": 2016,
+  "raw_sha256": "fc4fa36177fae2d0cd9e71101c391644680af5c52db0a51ffcc8297f2ee4aef8"
+}

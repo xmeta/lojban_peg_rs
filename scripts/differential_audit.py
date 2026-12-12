@@ -49,14 +49,22 @@ fn main() {
 def run(args, **kwargs):
     return subprocess.run(args, check=True, text=True, **kwargs)
 
-def compile_runner(source, directory):
+def compile_runner(source, directory, feature=None):
+    if feature not in (None, "compact-memo", "compact-memo-packed", "compact-memo-tag", "compact-memo-tag-precomputed", "compact-memo-half", "compact-memo-half,selective-memo-rafsi"):
+        raise ValueError("unsupported audit feature")
+    flags = [arg for feat in feature.split(",") for arg in ("--cfg", f'feature="{feat}"')] if feature else []
+    if feature and "compact-memo-half" in feature.split(","):
+        flags += ["--cfg", 'feature="compact-memo-packed"']
+    # Direct rustc does not resolve Cargo feature dependencies.
+    if feature == "compact-memo-tag-precomputed":
+        flags += ["--cfg", 'feature="compact-memo-tag"']
     directory.mkdir()
     lib = directory / "liblojban_peg_rs.rlib"
     exe = directory / ("runner.exe" if __import__("os").name == "nt" else "runner")
     harness = directory / "runner.rs"
     harness.write_text(HARNESS, encoding="utf-8")
     run(["rustc", "--edition=2021", "--crate-name", "lojban_peg_rs",
-         "--crate-type", "rlib", "-O", str(source), "-o", str(lib)])
+         "--crate-type", "rlib", "-O", *flags, str(source), "-o", str(lib)])
     run(["rustc", "--edition=2021", "-O", str(harness),
          "--extern", f"lojban_peg_rs={lib}", "-o", str(exe)])
     return exe

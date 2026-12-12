@@ -1,0 +1,42 @@
+{
+  "revision": "dcae4b113ab5ef2a8d1abf9976753e628c799b86",
+  "timing_raw_sha256": "fc4fa36177fae2d0cd9e71101c391644680af5c52db0a51ffcc8297f2ee4aef8",
+  "case_modes": 56,
+  "counter_batch_samples": 10080,
+  "per_run_semantic_summaries_verified": 1008,
+  "native_instruction_point_ratios": {
+    "default": {
+      "parse": 1.0,
+      "ast": 1.0
+    },
+    "soa": {
+      "parse": 1.0008798603018112,
+      "ast": 0.9991376782080413
+    },
+    "packed": {
+      "parse": 0.995312429737522,
+      "ast": 0.9953517467193466
+    }
+  },
+  "worst_case_point_ratios": {
+    "default": {
+      "parse": 1.0,
+      "ast": 1.0
+    },
+    "soa": {
+      "parse": 1.0769198266674804,
+      "ast": 1.0747632845832669
+    },
+    "packed": {
+      "parse": 1.000403503209632,
+      "ast": 1.0
+    }
+  },
+  "limitations": [
+    "user-mode retired instructions in separate harness, includes loop/check overhead",
+    "no verified simultaneous uncertainty bounds",
+    "no Wasm instruction or stack evidence"
+  ],
+  "formal_decision": "hold",
+  "counter_raw_sha256": "114ebe9a1adc0cdd1fba76a818f88a4475e3ba3f04cb2793d31263b6e337fab1"
+}

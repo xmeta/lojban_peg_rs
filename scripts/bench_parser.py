@@ -29,12 +29,14 @@ def corpus():
         yield f"near-misses-{n}", b"sai siu bui " * n + b"mi klama"
 
 
-def build(directory, sha):
+def build(directory, sha, features):
     archive = directory / "source.tar"
     subprocess.run(["git", "archive", "-o", archive, sha], check=True, cwd=ROOT)
     subprocess.run(["tar", "-xf", archive], check=True, cwd=directory)
     shutil.copyfile(RUNNERS / "native.rs", directory / "examples/whole_parser.rs")
     cargo = ["cargo", "+stable", "build", "--release", "--locked", "--target-dir", "target"]
+    if features:
+        cargo += ["--features", features]
     subprocess.run(cargo + ["--example", "whole_parser"], check=True, cwd=directory)
     subprocess.run(cargo + ["--target", "wasm32-unknown-unknown", "--lib"], check=True, cwd=directory)
     wasm = directory / "target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm"
@@ -69,11 +71,16 @@ def main():
     parser.add_argument("--baseline", default=BASE)
     parser.add_argument("--candidate", default="HEAD")
     parser.add_argument("--report", required=True, type=pathlib.Path)
+    parser.add_argument("--baseline-features", default="")
+    parser.add_argument("--candidate-features", default="")
+    parser.add_argument("--require-identical", action="store_true")
     args = parser.parse_args()
     refs = {"baseline": args.baseline, "candidate": args.candidate}
+    features = {"baseline": args.baseline_features, "candidate": args.candidate_features}
     shas = {v: command("git", "rev-parse", "--verify", f"{ref}^{{commit}}") for v, ref in refs.items()}
     report = {
-        "revisions": shas, "platform": platform.platform(), "architecture": platform.machine(),
+        "revisions": shas, "features": features,
+        "platform": platform.platform(), "architecture": platform.machine(),
         "rust": command("rustc", "+stable", "-vV"), "node": command("node", "--version"),
         "batch": BATCH, "samples": SAMPLES, "warmup_batches": 3, "wasm_bytes": {}, "cases": [],
     }
@@ -82,7 +89,7 @@ def main():
         for version, sha in shas.items():
             directory = pathlib.Path(tmp, version)
             directory.mkdir()
-            runners[version], report["wasm_bytes"][version] = build(directory, sha)
+            runners[version], report["wasm_bytes"][version] = build(directory, sha, features[version])
         for i, (name, data) in enumerate(corpus()):
             for mode in ("parse", "ast"):
                 row = {"case": name, "bytes": len(data), "mode": mode, "runs": {}}
@@ -93,7 +100,7 @@ def main():
                     row["runs"][version] = {}
                     for target, cmd in runners[version].items():
                         result, timing = measure(cmd, mode, data)
-                        memory = {k: result.pop(k) for k in ("memo_bytes", "memory_bytes") if k in result}
+                        memory = {k: result.pop(k) for k in ("memo_bytes", "memory_bytes", "parser_bytes") if k in result}
                         row["runs"][version][target] = {**timing, **memory}
                         if target == "native":
                             semantics[version] = result
@@ -104,6 +111,8 @@ def main():
                                       if semantics["baseline"][k] != semantics["candidate"][k]]
                 report["cases"].append(row)
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if args.require_identical and any(row["differences"] for row in report["cases"]):
+        raise SystemExit("baseline/candidate semantic differences; inspect report")
 
 
 if __name__ == "__main__":

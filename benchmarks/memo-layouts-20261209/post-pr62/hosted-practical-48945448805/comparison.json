@@ -1,0 +1,461 @@
+{
+  "baseline": {
+    "anonymous_pool_1024_ratio": 0.7114152591729761,
+    "batch_average_tail": {
+      "12k": {
+        "construct-drop": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 1391.7373046875,
+          "median_ns_per_operation": 914.51806640625,
+          "p95_batch_average_ns_per_operation": 1149.3408203125
+        },
+        "editor-edits-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 8180.490740740741,
+          "median_ns_per_operation": 1628.6092592592593,
+          "p95_batch_average_ns_per_operation": 2270.9574074074076
+        },
+        "editor-edits-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 1530.7055555555555,
+          "median_ns_per_operation": 671.0138888888889,
+          "p95_batch_average_ns_per_operation": 941.2833333333333
+        },
+        "long-text-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 97706.33333333333,
+          "median_ns_per_operation": 54379.1875,
+          "p95_batch_average_ns_per_operation": 66093.45833333333
+        },
+        "long-text-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 105983.375,
+          "median_ns_per_operation": 53870.979166666664,
+          "p95_batch_average_ns_per_operation": 72677.3125
+        },
+        "morphology-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 3188.5989583333335,
+          "median_ns_per_operation": 1232.1276041666665,
+          "p95_batch_average_ns_per_operation": 2007.5364583333333
+        },
+        "morphology-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 830.5572916666666,
+          "median_ns_per_operation": 320.546875,
+          "p95_batch_average_ns_per_operation": 467.7447916666667
+        },
+        "short-composition-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 7753.401041666667,
+          "median_ns_per_operation": 4581.0390625,
+          "p95_batch_average_ns_per_operation": 6202.333333333333
+        },
+        "short-composition-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 6475.708333333333,
+          "median_ns_per_operation": 3583.919270833333,
+          "p95_batch_average_ns_per_operation": 5246.057291666667
+        }
+      },
+      "bitmap": {
+        "construct-drop": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 251.716796875,
+          "median_ns_per_operation": 103.99755859375,
+          "p95_batch_average_ns_per_operation": 176.23046875
+        },
+        "editor-edits-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 1609.5222222222221,
+          "median_ns_per_operation": 859.2203703703703,
+          "p95_batch_average_ns_per_operation": 1209.0685185185184
+        },
+        "editor-edits-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 1037.224074074074,
+          "median_ns_per_operation": 713.2574074074074,
+          "p95_batch_average_ns_per_operation": 880.7574074074074
+        },
+        "long-text-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 95778.6875,
+          "median_ns_per_operation": 58580.1875,
+          "p95_batch_average_ns_per_operation": 77660.77083333333
+        },
+        "long-text-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 109246.08333333333,
+          "median_ns_per_operation": 58585.03125,
+          "p95_batch_average_ns_per_operation": 73873.64583333333
+        },
+        "morphology-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 2565.5260416666665,
+          "median_ns_per_operation": 492.61979166666663,
+          "p95_batch_average_ns_per_operation": 862.7604166666666
+        },
+        "morphology-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 1836.8020833333333,
+          "median_ns_per_operation": 362.703125,
+          "p95_batch_average_ns_per_operation": 687.4114583333334
+        },
+        "short-composition-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 13518.671875,
+          "median_ns_per_operation": 4750.244791666666,
+          "p95_batch_average_ns_per_operation": 7800.958333333333
+        },
+        "short-composition-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 9248.6875,
+          "median_ns_per_operation": 4555.846354166666,
+          "p95_batch_average_ns_per_operation": 6109.828125
+        }
+      }
+    },
+    "environment": {
+      "architecture": "x86_64",
+      "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+      "cpu": 2,
+      "cpu_flags_sha256": "38e2ef2b232dfbc1ef39af4ccbd7103f1b8431f68b1c422978e2817d2f1fc6f5",
+      "cpu_model": "AMD Ryzen 7 3700X 8-Core Processor",
+      "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.14.6",
+      "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5"
+    },
+    "fresh_geomean": {
+      "geometric_mean": [
+        0.6549197019749795,
+        0.6941801569681629,
+        0.8002749792778233
+      ],
+      "worst_case": [
+        1.0473857940667257,
+        1.0892365452889918,
+        1.1234304874069605
+      ]
+    },
+    "reuse_geomean": {
+      "geometric_mean": [
+        1.0708723590614273,
+        1.1353221448791102,
+        1.2175845598689417
+      ],
+      "worst_case": [
+        1.188914716791152,
+        1.2730057599756925,
+        1.3836392043467107
+      ]
+    },
+    "revision": "005db44d9da995742c60477eaff8337c032db863",
+    "timing_ratios": {
+      "construct-drop": [
+        0.10952099422209334,
+        0.11408326656637896,
+        0.11628954256334553
+      ],
+      "editor-edits-fresh": [
+        0.5071143926679027,
+        0.5234126157936267,
+        0.5823620485501155
+      ],
+      "editor-edits-reuse": [
+        0.9744293549090638,
+        1.058920169996889,
+        1.1084477032903177
+      ],
+      "long-text-fresh": [
+        1.0473857940667257,
+        1.0892365452889918,
+        1.1234304874069605
+      ],
+      "long-text-reuse": [
+        1.025789865852753,
+        1.092971324182721,
+        1.1708524565435399
+      ],
+      "morphology-fresh": [
+        0.36778999562942133,
+        0.39790333842742803,
+        0.5611924910863869
+      ],
+      "morphology-reuse": [
+        1.1066017932403625,
+        1.1276493630553572,
+        1.2239291842396447
+      ],
+      "short-composition-fresh": [
+        0.9417588163739342,
+        1.0236342483551675,
+        1.1171354496045702
+      ],
+      "short-composition-reuse": [
+        1.188914716791152,
+        1.2730057599756925,
+        1.3836392043467107
+      ]
+    }
+  },
+  "binary_hashes_equal": {
+    "12k": false,
+    "bitmap": false,
+    "standard": false
+  },
+  "confirmed_frontier": [],
+  "different_reported_cpu": true,
+  "directions": {
+    "construct-drop": {
+      "baseline": "bitmap-faster",
+      "replica": "bitmap-faster"
+    },
+    "editor-edits-fresh": {
+      "baseline": "bitmap-faster",
+      "replica": "bitmap-faster"
+    },
+    "editor-edits-reuse": {
+      "baseline": "unresolved",
+      "replica": "12k-faster"
+    },
+    "long-text-fresh": {
+      "baseline": "12k-faster",
+      "replica": "12k-faster"
+    },
+    "long-text-reuse": {
+      "baseline": "12k-faster",
+      "replica": "12k-faster"
+    },
+    "morphology-fresh": {
+      "baseline": "bitmap-faster",
+      "replica": "bitmap-faster"
+    },
+    "morphology-reuse": {
+      "baseline": "12k-faster",
+      "replica": "12k-faster"
+    },
+    "short-composition-fresh": {
+      "baseline": "unresolved",
+      "replica": "12k-faster"
+    },
+    "short-composition-reuse": {
+      "baseline": "12k-faster",
+      "replica": "12k-faster"
+    }
+  },
+  "formal_admission": "HOLD",
+  "independent_review": false,
+  "limitations": [
+    "host identity binding is salted per run, not proof of distinct physical hosts",
+    "different CPU model/flags indicate reported environment difference; shared runner noise may vary",
+    "Rust/toolchain differences are reported, not attributed to CPU alone",
+    "no pooled confidence interval; original bounds remain conditional",
+    "batch-average tails are not single-call latency, peak RSS or stack",
+    "no guard or default selection approved"
+  ],
+  "raw_sha256": {
+    "baseline": "58c12e6182f8a9e2333c7e246145611a5e0c05809604e86287de0f4a0ff9ff6b",
+    "replica": "09fc9621e8b23ab4d9432e73a0844ca52c3f3c1401826c6c97102a4ecb562c0a"
+  },
+  "replica": {
+    "anonymous_pool_1024_ratio": 0.7114152591729761,
+    "batch_average_tail": {
+      "12k": {
+        "construct-drop": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 707.5703125,
+          "median_ns_per_operation": 659.37060546875,
+          "p95_batch_average_ns_per_operation": 677.5869140625
+        },
+        "editor-edits-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 1261.2722222222221,
+          "median_ns_per_operation": 1160.6703703703704,
+          "p95_batch_average_ns_per_operation": 1180.611111111111
+        },
+        "editor-edits-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 466.27962962962965,
+          "median_ns_per_operation": 442.23333333333335,
+          "p95_batch_average_ns_per_operation": 461.6425925925926
+        },
+        "long-text-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 42520.291666666664,
+          "median_ns_per_operation": 36199.0,
+          "p95_batch_average_ns_per_operation": 37257.208333333336
+        },
+        "long-text-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 39672.229166666664,
+          "median_ns_per_operation": 35451.55208333333,
+          "p95_batch_average_ns_per_operation": 36010.875
+        },
+        "morphology-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 1013.7708333333334,
+          "median_ns_per_operation": 895.8854166666666,
+          "p95_batch_average_ns_per_operation": 977.203125
+        },
+        "morphology-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 338.84375,
+          "median_ns_per_operation": 213.26302083333334,
+          "p95_batch_average_ns_per_operation": 251.31770833333334
+        },
+        "short-composition-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 3247.5104166666665,
+          "median_ns_per_operation": 3080.828125,
+          "p95_batch_average_ns_per_operation": 3176.921875
+        },
+        "short-composition-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 4061.8489583333335,
+          "median_ns_per_operation": 2362.1640625,
+          "p95_batch_average_ns_per_operation": 2470.4010416666665
+        }
+      },
+      "bitmap": {
+        "construct-drop": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 153.3271484375,
+          "median_ns_per_operation": 114.74853515625,
+          "p95_batch_average_ns_per_operation": 131.64453125
+        },
+        "editor-edits-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 778.0277777777778,
+          "median_ns_per_operation": 698.6851851851852,
+          "p95_batch_average_ns_per_operation": 721.2574074074074
+        },
+        "editor-edits-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 600.925925925926,
+          "median_ns_per_operation": 546.4916666666667,
+          "p95_batch_average_ns_per_operation": 562.8111111111111
+        },
+        "long-text-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 46052.3125,
+          "median_ns_per_operation": 41016.48958333333,
+          "p95_batch_average_ns_per_operation": 41683.875
+        },
+        "long-text-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 51722.75,
+          "median_ns_per_operation": 40918.072916666664,
+          "p95_batch_average_ns_per_operation": 41553.208333333336
+        },
+        "morphology-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 525.53125,
+          "median_ns_per_operation": 401.85677083333337,
+          "p95_batch_average_ns_per_operation": 464.4010416666667
+        },
+        "morphology-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 397.6302083333333,
+          "median_ns_per_operation": 278.23177083333337,
+          "p95_batch_average_ns_per_operation": 292.265625
+        },
+        "short-composition-fresh": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 3612.28125,
+          "median_ns_per_operation": 3140.2369791666665,
+          "p95_batch_average_ns_per_operation": 3248.2447916666665
+        },
+        "short-composition-reuse": {
+          "count": 168,
+          "max_batch_average_ns_per_operation": 3328.7135416666665,
+          "median_ns_per_operation": 3003.651041666667,
+          "p95_batch_average_ns_per_operation": 3130.5
+        }
+      }
+    },
+    "environment": {
+      "architecture": "x86_64",
+      "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+      "cpu": 2,
+      "cpu_flags_sha256": "60bd61029e751f0b67f3d6ba9584f0f2d193787483d8f97400652f76aff0d61c",
+      "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "python": "3.12.16",
+      "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5"
+    },
+    "fresh_geomean": {
+      "geometric_mean": [
+        0.7422199599241802,
+        0.7467608989069487,
+        0.7520009873267395
+      ],
+      "worst_case": [
+        1.126128151780708,
+        1.1323574821473739,
+        1.1390303454685793
+      ]
+    },
+    "reuse_geomean": {
+      "geometric_mean": [
+        1.230166545780271,
+        1.2391114609946916,
+        1.2491143640794289
+      ],
+      "worst_case": [
+        1.2893598298746058,
+        1.3006885938987622,
+        1.3130892082495214
+      ]
+    },
+    "revision": "005db44d9da995742c60477eaff8337c032db863",
+    "timing_ratios": {
+      "construct-drop": [
+        0.17249213716089665,
+        0.1741426756707194,
+        0.17496105965304448
+      ],
+      "editor-edits-fresh": [
+        0.5981734868506046,
+        0.6007647302985923,
+        0.6039611064692864
+      ],
+      "editor-edits-reuse": [
+        1.2284246375238939,
+        1.234214960675348,
+        1.2432952687566459
+      ],
+      "long-text-fresh": [
+        1.126128151780708,
+        1.1323574821473739,
+        1.1390303454685793
+      ],
+      "long-text-reuse": [
+        1.148617654224234,
+        1.154450455813661,
+        1.1607748146908015
+      ],
+      "morphology-fresh": [
+        0.44480255516840883,
+        0.4480281493188931,
+        0.45262592720120925
+      ],
+      "morphology-reuse": [
+        1.2893598298746058,
+        1.3006885938987622,
+        1.3130892082495214
+      ],
+      "short-composition-fresh": [
+        1.0128573144265463,
+        1.020312002877456,
+        1.0270461268209947
+      ],
+      "short-composition-reuse": [
+        1.2588022433724544,
+        1.272043777808344,
+        1.2846721827842815
+      ]
+    }
+  },
+  "same_reported_rust_toolchain": true,
+  "schema": 1
+}

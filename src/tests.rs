@@ -202,7 +202,29 @@ fn start_rule_names_and_memo_capacity() {
         assert_eq!(StartRule::from_id(rule as i32), Some(rule));
     }
     assert!(StartRule::from_name("typo").is_none());
+    #[cfg(feature = "compact-memo-tag")]
+    assert_eq!(p.memo_bytes(), 16 * 1024);
+    #[cfg(not(any(
+        feature = "compact-memo",
+        feature = "compact-memo-packed",
+        feature = "compact-memo-tag"
+    )))]
     assert_eq!(p.memo_bytes(), 32 * 1024);
+    #[cfg(all(
+        any(feature = "compact-memo", feature = "compact-memo-packed"),
+        not(feature = "compact-memo-tag")
+    ))]
+    assert_eq!(
+        p.memo_bytes(),
+        if cfg!(all(
+            feature = "compact-memo-half",
+            not(feature = "compact-memo")
+        )) {
+            12 * 1024
+        } else {
+            24 * 1024
+        }
+    );
     assert!(full(&mut p, b"klama", StartRule::Gismu));
     assert!(full(&mut p, b"klama", StartRule::Brivla));
     assert!(full(&mut p, b"mi", StartRule::Cmavo));
@@ -1180,4 +1202,223 @@ fn erasure_scan_is_conservative_against_all_position_classifier() {
         failures.is_empty(),
         "scanner false negatives (first 20): {failures:?}"
     );
+}
+
+#[test]
+fn memo_layout_preserves_full_keys_and_ast_policy() {
+    let mut p = LojbanParser::new();
+    p.begin_generation();
+    let rule = 475;
+    let pos = 9;
+    let idx = LojbanParser::memo_idx(pos, rule);
+    let key = p.memo_key(pos, rule);
+    assert_eq!(p.memo_get_pure(idx, key), None);
+    p.memo_set(idx, key, i32::MAX);
+    assert_eq!(p.memo_get(idx, key), Some(i32::MAX));
+    p.ast_mode = true;
+    assert_eq!(p.memo_get(idx, key), None);
+    assert_eq!(p.memo_get_pure(idx, key), Some(i32::MAX));
+    p.memo_set(idx, key, -1);
+    assert_eq!(p.memo_get(idx, key), Some(-1));
+
+    // Same hash bucket, distinct full position: overwrite, never false hit.
+    let other_pos = pos + LojbanParser::CACHE_SLOTS as i32;
+    assert_eq!(idx, LojbanParser::memo_idx(other_pos, rule));
+    let other = p.memo_key(other_pos, rule);
+    p.memo_set(idx, other, other_pos);
+    assert_eq!(p.memo_get_pure(idx, key), None);
+    assert_eq!(p.memo_get_pure(idx, other), Some(other_pos));
+
+    // On rollover generation 1 is reused; old generation-1 keys must disappear.
+    p.gen = LojbanParser::GEN_MAX;
+    p.begin_generation();
+    assert_eq!(p.memo_key(other_pos, rule), other);
+    assert_eq!(p.memo_get_pure(idx, other), None);
+}
+
+#[cfg(all(
+    feature = "compact-memo-packed",
+    not(any(feature = "compact-memo", feature = "compact-memo-tag"))
+))]
+#[test]
+fn packed_memo_slot_has_expected_layout() {
+    assert_eq!(core::mem::size_of::<super::Slot>(), 12);
+    assert_eq!(core::mem::align_of::<super::Slot>(), 4);
+    assert_eq!(core::mem::offset_of!(super::Slot, key), 0);
+    assert_eq!(core::mem::offset_of!(super::Slot, val), 8);
+}
+
+#[cfg(feature = "compact-memo-tag")]
+#[test]
+fn compact_tag_layout_and_epoch_contract() {
+    assert_eq!(core::mem::size_of::<super::TagSlot>(), 8);
+    let mut p = Box::new(LojbanParser::new());
+    assert_eq!(p.memo_bytes(), 16384);
+    // All bits of i32, including internal negative positions, are
+    // represented before configure_tag narrows the input class.
+    p.begin_generation();
+    for pos in [i32::MIN, -1, 0, 2047, 2048, i32::MAX] {
+        let key = p.memo_key(pos, 1023);
+        let idx = LojbanParser::memo_idx(pos, 1023);
+        p.memo_set(idx, key, pos);
+        assert_eq!(p.memo_get_pure(idx, key), Some(pos));
+    }
+    // Short-input class has all 22 generation bits.
+    p.configure_tag(2047);
+    p.begin_generation();
+    let idx = LojbanParser::memo_idx(0, 0);
+    let key = p.memo_key(0, 0);
+    p.memo_set(idx, key, 123);
+    assert_eq!(p.memo_get_pure(idx, key), Some(123));
+    // Outside the current tag class must not evict or falsely hit.
+    let large = p.memo_key(2048, 0);
+    assert_eq!(p.memo_get_pure(idx, large), None);
+    p.memo_set(idx, large, 456);
+    assert_eq!(p.memo_get_pure(idx, key), Some(123));
+    // Class change changes tag encoding and invalidates all slots.
+    p.configure_tag(i32::MAX as usize);
+    p.begin_generation();
+    assert_eq!(p.memo_get_pure(idx, p.memo_key(0, 0)), None);
+    // Large class has two epoch bits. A low-epoch rollover clears
+    // before reuse, and epoch zero neither reads nor writes.
+    p.gen = 4;
+    p.begin_generation();
+    let one = p.memo_key(0, 0);
+    p.memo_set(idx, one, 789);
+    assert_eq!(p.memo_get_pure(idx, one), Some(789));
+    for _ in 0..3 {
+        p.begin_generation();
+    }
+    let zero = p.memo_key(0, 0);
+    p.memo_set(idx, zero, 999);
+    assert_eq!(p.memo_get_pure(idx, zero), None);
+    p.begin_generation();
+    assert_eq!(p.memo_get_pure(idx, p.memo_key(0, 0)), None);
+    // A stale logical key cannot be inserted or read.
+    p.memo_set(idx, one, 987);
+    assert_eq!(p.memo_get_pure(idx, one), None);
+    assert_eq!(p.memo_get_pure(idx, p.memo_key(0, 0)), None);
+}
+
+#[cfg(feature = "compact-memo-tag")]
+#[test]
+fn compact_tag_hash_bucket_is_injective_for_fixed_rule_and_high_bits() {
+    // Exhaust the low position bits for every representable rule.
+    for rule in 0..1024 {
+        let mut seen = [false; 2048];
+        for low in 0..2048 {
+            let idx = LojbanParser::memo_idx(low, rule);
+            assert!(!seen[idx]);
+            seen[idx] = true;
+        }
+    }
+}
+
+#[cfg(feature = "compact-memo-tag")]
+#[test]
+fn compact_tag_reused_parser_matches_fresh_across_length_classes() {
+    let mut reused = Box::new(LojbanParser::new());
+    let mut fresh = Box::new(LojbanParser::new());
+    for len in [0, 17, 2047, 2048, 4095, 4096, 17, 0] {
+        let text = vec![b' '; len];
+        for rule in 0..7 {
+            let rule = StartRule::from_id(rule).unwrap();
+            for ast in [false, true] {
+                *fresh = LojbanParser::new();
+                let a = if ast {
+                    reused.parse_bytes_ast(&text, rule)
+                } else {
+                    reused.parse_bytes(&text, rule)
+                };
+                let b = if ast {
+                    fresh.parse_bytes_ast(&text, rule)
+                } else {
+                    fresh.parse_bytes(&text, rule)
+                };
+                assert_eq!(
+                    (
+                        a,
+                        reused.limit_error(),
+                        reused.max_pos(),
+                        reused.ast_truncated(),
+                        reused.ast_slice()
+                    ),
+                    (
+                        b,
+                        fresh.limit_error(),
+                        fresh.max_pos(),
+                        fresh.ast_truncated(),
+                        fresh.ast_slice()
+                    )
+                );
+            }
+        }
+    }
+}
+
+#[cfg(feature = "compact-memo-tag-precomputed")]
+#[test]
+fn precomputed_tag_context_rejects_stale_writes_and_reads() {
+    let mut p = Box::new(LojbanParser::new());
+    p.configure_tag(2047);
+    p.begin_generation();
+    let idx = LojbanParser::memo_idx(23, 17);
+    let old = p.memo_key(23, 17);
+    p.memo_set(idx, old, 11);
+    assert_eq!(p.memo_get_pure(idx, old), Some(11));
+    p.begin_generation();
+    let current = p.memo_key(23, 17);
+    p.memo_set(idx, current, 22);
+    p.memo_set(idx, old, 33);
+    assert_eq!(p.memo_get_pure(idx, old), None);
+    assert_eq!(p.memo_get_pure(idx, current), Some(22));
+
+    // Invalidation also happens before the next generation begins.
+    p.configure_tag(2048);
+    p.memo_set(idx, current, 44);
+    assert_eq!(p.memo_get_pure(idx, current), None);
+    p.begin_generation();
+    let changed = p.memo_key(23, 17);
+    p.memo_set(idx, changed, 55);
+    p.memo_set(idx, current, 66);
+    assert_eq!(p.memo_get_pure(idx, changed), Some(55));
+    assert_eq!(p.memo_get_pure(idx, current), None);
+    // Ineligible positions never insert a zero tag, even when the table
+    // contains an invalid zero slot.
+    let invalid = p.memo_key(-1, 17);
+    assert_eq!(invalid, 0);
+    p.memo_set(idx, invalid, 77);
+    assert_eq!(p.memo_get_pure(idx, invalid), None);
+    assert_eq!(p.memo_get_pure(idx, changed), Some(55));
+}
+
+#[cfg(all(
+    feature = "compact-memo-half",
+    not(any(feature = "compact-memo", feature = "compact-memo-tag"))
+))]
+#[test]
+fn half_cache_full_key_and_index_contract() {
+    assert_eq!(LojbanParser::CACHE_SLOTS, 1024);
+    let mut p = Box::new(LojbanParser::new());
+    assert_eq!(p.memo_bytes(), 12_288);
+    p.begin_generation();
+    for rule in 0..1024 {
+        let mut seen = [false; 1024];
+        for pos in 0..1024 {
+            let idx = LojbanParser::memo_idx(pos, rule);
+            assert!(!seen[idx]);
+            seen[idx] = true;
+        }
+    }
+    let a = p.memo_key(0, 17);
+    let b = p.memo_key(1024, 17);
+    let idx = LojbanParser::memo_idx(0, 17);
+    assert_eq!(idx, LojbanParser::memo_idx(1024, 17));
+    p.memo_set(idx, a, 3);
+    assert_eq!(p.memo_get_pure(idx, b), None);
+    p.memo_set(idx, b, 7);
+    assert_eq!(p.memo_get_pure(idx, a), None);
+    assert_eq!(p.memo_get_pure(idx, b), Some(7));
+    p.begin_generation();
+    assert_eq!(p.memo_get_pure(idx, p.memo_key(1024, 17)), None);
 }

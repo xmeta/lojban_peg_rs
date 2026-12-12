@@ -1,0 +1,260 @@
+name: Memo experiment evidence
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  rule-inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve full inventory on measured revision and reject unknown IDs
+        run: |
+          echo "4613535ff2e1565d7cd3d2c496beb65db05171f26d857d2dc3bc8752d8667039  benchmarks/memo-layouts-20261209/profile-1d09c4b/raw.json.gz" | sha256sum -c -
+          python3 scripts/audit_memo_rule_inventory.py benchmarks/memo-layouts-20261209/profile-1d09c4b/raw.json.gz benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report "$RUNNER_TEMP/rule-inventory.json"
+      - name: Replay fixed hosted and local evidence
+        run: |
+          p=benchmarks/memo-layouts-20261209
+          echo "19c4466c55f3302baf5dcd52ba5ad7e30f3fd20a31ec3cfffe33442cd5940125  $p/hosted-e31b91a/half-wasm-screen.json.gz" | sha256sum -c -
+          echo "b7329baaa31c25bc438c2a1804382d30cce2dfadba74194093afc7183133cb91  $p/hosted-e31b91a/layout-limits.json.gz" | sha256sum -c -
+          echo "d0d7d0963de3e4abc1983b3eeca71abc69725ead4ca7a0c88e85a3ad7d61db20  $p/hosted-e31b91a/rule-inventory.json.gz" | sha256sum -c -
+          echo "f47a7c05b719962185c7e2b6b3d03e25b0f561b14ac0ffbf55202e11d8afbf9e  $p/half-e31b91a/raw.json.gz" | sha256sum -c -
+          gzip -cd "$p/hosted-e31b91a/rule-inventory.json.gz" | cmp - "$RUNNER_TEMP/rule-inventory.json"
+          python3 scripts/test_replay_memo_ci_evidence.py
+          python3 scripts/test_replay_half_memo.py
+          python3 scripts/test_replay_all_memo.py
+          python3 scripts/test_replay_all_memo_blocks.py
+          python3 scripts/test_replay_all_native_stack.py
+          echo "7d8094ba36c330604454da2a96a5918efd4855a73510f6c696a1efdd9617cf69  $p/post-pr62/screen-f367083.json.gz" | sha256sum -c -
+          python3 scripts/replay_all_memo.py "$p/post-pr62/screen-f367083.json.gz" "$p/exact-dcae4b1/timing.json.gz"
+          echo "881b395eba2187f10724589ae79c29bb03dbdd4fb4242fec2f9b95cc9a71f735  $p/post-pr62/blocks-af2b7e2.json.gz" | sha256sum -c -
+          python3 scripts/replay_all_memo_blocks.py "$p/post-pr62/blocks-af2b7e2.json.gz" "$p/exact-dcae4b1/timing.json.gz" "$p/post-pr62/screen-f367083.json.gz"
+          python3 scripts/test_analyze_all_memo_variation.py
+          echo "d046369a04759702566739e4833b2e2750df823172faa6b51d578891482b0576  $p/post-pr62/variation-af2b7e2.json" | sha256sum -c -
+          python3 scripts/analyze_all_memo_variation.py "$p/post-pr62/blocks-af2b7e2.json.gz" "$p/exact-dcae4b1/timing.json.gz" "$p/post-pr62/screen-f367083.json.gz" > "$RUNNER_TEMP/memo-variation.json"
+          python3 scripts/verify_memo_variation.py "$p/post-pr62/variation-af2b7e2.json" "$RUNNER_TEMP/memo-variation.json"
+          echo "607909e55b56dbc7ababe788e72187e34e0a180fee4ce99242016038a1162c30  $p/post-pr62/stack-f5421b1.json.gz" | sha256sum -c -
+          python3 scripts/replay_all_native_stack.py "$p/post-pr62/stack-f5421b1.json.gz" "$p/exact-dcae4b1/timing.json.gz" "$p/post-pr62/screen-f367083.json.gz"
+          python3 scripts/test_profile_current_memo_rules.py
+          echo "e2e711d5f88b327ca4d7194c94049829fb9cba8b789fc13e6e87595e27019258  $p/post-pr62/profile-acadea9.json.gz" | sha256sum -c -
+          python3 scripts/profile_current_memo_rules.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/profile-acadea9.json.gz"
+          python3 scripts/test_bench_all_memo_rss.py
+          python3 scripts/test_bench_memo_pool_rss.py
+          python3 scripts/test_bench_smaller_memo.py
+          python3 scripts/test_bench_ast_memo_store.py
+          python3 scripts/test_bench_recognition_core.py
+          python3 scripts/test_bench_recognition_core_v2.py
+          python3 scripts/test_bench_recognition_core_v3.py
+          python3 scripts/test_bench_recognition_resources.py
+          python3 scripts/test_bench_recognition_timing.py
+          python3 scripts/test_bench_recognition_stack.py
+          python3 scripts/test_experimental_variants.py
+          echo "b4261bf2e5144c7eaaf1313bd8cab4518246561e16d8ff00778f54e0410b393b  $p/post-pr62/variant-pilot-f684705.json" | sha256sum -c -
+          python3 scripts/verify_experimental_variants.py "$p/post-pr62/variant-pilot-f684705.json"
+          echo "ff20f6736c169c5b164e2eed99f079e97cb57f70a37b97312cf576f6fdb6d5c2  $p/post-pr62/rust-recognition-codegen-5536544.json" | sha256sum -c -
+          echo "b29af3a4277555a87f06d5e68193aa5f3dbd71e200e370d1e2ee1ae4b6fac90a  $p/post-pr62/direct-recognition-ead036b.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition.py --replay --report "$p/post-pr62/direct-recognition-ead036b.json.gz"
+          echo "30384eee691dbdc34551e26232d495bb89936fd769baaa0158e27583c9c1dcba  $p/post-pr62/direct-recognition-small-0e5adf6.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition.py --replay --report "$p/post-pr62/direct-recognition-small-0e5adf6.json.gz"
+          python3 scripts/test_bench_direct_recognition.py
+          echo "db21bc953c0a5493ee94ea73de511ffd65b089b74e57f336905d882d1caa2af8  $p/post-pr62/recognition-zero-bounded-392e83b.json.gz" | sha256sum -c -
+          python3 scripts/bench_zero_recognition.py --replay --report "$p/post-pr62/recognition-zero-bounded-392e83b.json.gz"
+          echo "1f98c4f894876753fe0384ab413bbb9f1ef91ebee6c120dc267668cdfb3b5939  $p/post-pr62/recognition-zero-diagnostic-b616453.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition.py --replay --report "$p/post-pr62/recognition-zero-diagnostic-b616453.json.gz"
+          echo "165125ef4909428274287d0be599036f3e278f00f17778b30532d5204e3332cf  $p/post-pr62/direct-recognition-runtime-a17224e.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition_runtime.py --replay --report "$p/post-pr62/direct-recognition-runtime-a17224e.json.gz"
+          python3 scripts/test_bench_direct_recognition_runtime.py
+          echo "4ec80ff80ff2b635ae7173dba8a9508b7c671a8ace7b2fb8d88bb7fa060c48c0  $p/post-pr62/direct-recognition-stack-203e45c.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition_stack.py --replay --report "$p/post-pr62/direct-recognition-stack-203e45c.json.gz"
+          echo "0488e563017f9e46851c2a6779da82818cfe2eb08bdd5d230cc3eba33d504447  $p/post-pr62/direct-recognition-hash-203e45c.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition.py --replay --report "$p/post-pr62/direct-recognition-hash-203e45c.json.gz"
+          python3 scripts/test_direct_recognition_stack_hash.py
+          echo "c20ae5e94425cd1d426547eaeaf7630a646aad26a12a2ac4c49e0c64298cbcfb  $p/post-pr62/direct-recognition-trace-bd243a3.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition_trace.py --replay --report "$p/post-pr62/direct-recognition-trace-bd243a3.json.gz"
+          echo "625615150188d2a2a2da02b1131ca9c49b05830a412e8d1263a7520c2f9f926e  $p/post-pr62/direct-recognition-policy-b60ad77.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition.py --replay --report "$p/post-pr62/direct-recognition-policy-b60ad77.json.gz"
+          python3 scripts/test_direct_recognition_trace_policy.py
+          echo "f348977f76fc960b82c269f44b67bbf7619cf5e096ede43f33dde0bc64c306ec  $p/post-pr62/direct-recognition-expanded-6612b95.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition_expanded.py --replay --report "$p/post-pr62/direct-recognition-expanded-6612b95.json.gz"
+          python3 scripts/test_direct_recognition_expanded.py
+          echo "500192ce48444c371960371a45ea5a643860a2dcb05e933ace1ee9bc5d064fbe  $p/post-pr62/direct-recognition-key-expanded-767c38a.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition_expanded.py --replay --report "$p/post-pr62/direct-recognition-key-expanded-767c38a.json.gz"
+          echo "1b8d97ad9d03e81cd2fa92f2d4cf79bc0ac13836132cadfafeb907396f352d8b  $p/post-pr62/direct-recognition-key-instructions-767c38a.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition.py --replay --report "$p/post-pr62/direct-recognition-key-instructions-767c38a.json.gz"
+          python3 scripts/test_direct_recognition_key.py
+          echo "a25637ce45040570dfbafd84aff1d101ace4761d81f88f04af278e198c3ef11c  $p/post-pr62/direct-recognition-epoch-expanded-03bfad9.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition_expanded.py --replay --report "$p/post-pr62/direct-recognition-epoch-expanded-03bfad9.json.gz"
+          echo "6976d7e57baf6167ec8d79adeba76a66a55638530361440af9d83cbc386cde03  $p/post-pr62/direct-recognition-epoch-instructions-388c439.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition.py --replay --report "$p/post-pr62/direct-recognition-epoch-instructions-388c439.json.gz"
+          python3 scripts/test_direct_recognition_epoch.py
+          echo "58c12e6182f8a9e2333c7e246145611a5e0c05809604e86287de0f4a0ff9ff6b  $p/post-pr62/direct-recognition-practical-005db44.json.gz" | sha256sum -c -
+          python3 scripts/bench_direct_recognition_practical.py --replay --report "$p/post-pr62/direct-recognition-practical-005db44.json.gz"
+          python3 scripts/test_direct_recognition_practical.py
+          echo "64e494fc790872f3d1dc22b1a934b3aee3988416ddb188bc08bbaf6791a9daa7  $p/post-pr62/recognition-peg-oracle-7fb2cc9.json.gz" | sha256sum -c -
+          python3 scripts/bench_recognition_peg_oracle.py --replay --report "$p/post-pr62/recognition-peg-oracle-7fb2cc9.json.gz"
+          python3 scripts/test_recognition_peg_oracle.py
+          echo "2cd91ecc1b33130c18f1656c203411dadddf1290ab98cb3c3c7553bf5a7f903a  $p/post-pr62/recognition-cll-6f418c5.json.gz" | sha256sum -c -
+          python3 scripts/bench_recognition_cll.py --replay --report "$p/post-pr62/recognition-cll-6f418c5.json.gz"
+          python3 scripts/test_recognition_cll.py
+          python3 scripts/test_current_recognition_status.py
+          python3 scripts/test_verify_hosted_recognition_practical.py
+          echo "36b424d1671114b260cd508601c446299c4cca40fcb2a4655ddadca761c02f2a  $p/post-pr62/recognition-stack-76afad8.json.gz" | sha256sum -c -
+          python3 scripts/bench_recognition_stack.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-stack-76afad8.json.gz"
+          echo "0a7b9d9d664a4d047ff685f1677926e1595366075cf1b71e35847a5e332143f5  $p/post-pr62/recognition-timing-1fa1306.json.gz" | sha256sum -c -
+          python3 scripts/bench_recognition_timing.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-timing-1fa1306.json.gz"
+          echo "47414480f5df1561eb72ddf7f456f5556ef38de05e483798015d0ce973feaef5  $p/post-pr62/recognition-resources-376ce60.json.gz" | sha256sum -c -
+          python3 scripts/bench_recognition_resources.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-resources-376ce60.json.gz"
+          echo "31ad55f8659e8535edb9b3add3287dde839554d403d1a7528c706f808b3278ed  $p/post-pr62/recognition-v3-d753399.json.gz" | sha256sum -c -
+          echo "ea8a43d0ec84938e6161fc46d14438507f3cba12fd219c340caafad9e7e78ae9  $p/post-pr62/recognition-api-v3-d753399.json" | sha256sum -c -
+          python3 scripts/bench_recognition_core_v3.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-v3-d753399.json.gz"
+          echo "589459e25c1f4de8a50c39f304c7dd46e38f320d4ccef939c7268f280dd71f60  $p/post-pr62/recognition-v2-65e0978.json.gz" | sha256sum -c -
+          echo "439e7cea4db710dfd034f20196b791666584601fdabdccb7155718b2a750763c  $p/post-pr62/recognition-api-65e0978.json" | sha256sum -c -
+          python3 scripts/bench_recognition_core_v2.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-v2-65e0978.json.gz"
+          echo "d53f9ed76f4ed4731e430959bd450bfdfe7d045f0ecd123800d4751637e595db  $p/post-pr62/recognition-cacda2d.json.gz" | sha256sum -c -
+          python3 scripts/bench_recognition_core.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/recognition-cacda2d.json.gz"
+          echo "3fd4c61a8a93f4f04d195c1777a21e8ec85c8a2139842a53b46b831489ee1b64  $p/post-pr62/ast-store-68beff1.json.gz" | sha256sum -c -
+          python3 scripts/bench_ast_memo_store.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/ast-store-68beff1.json.gz"
+          python3 scripts/test_trace_memo_collisions.py
+          python3 scripts/test_trace_memo_collisions_v2.py
+          echo "a70b7844bc1a4520efada559eee802322a912c72f400917bf4c1c2e328ba152b  $p/post-pr62/trace-v2-2fd2fdf.json.gz" | sha256sum -c -
+          python3 scripts/trace_memo_collisions_v2.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/trace-v2-2fd2fdf.json.gz"
+          python3 scripts/test_verify_hosted_memo_manifest.py
+          python3 scripts/verify_hosted_memo_manifest.py "$p/post-pr62/hosted-f52787a"
+          echo "03608418f4b1f3d0356aac69eb443c9691c648814d395d79f733c3e176256849  $p/post-pr62/trace-fe17362.json.gz" | sha256sum -c -
+          python3 scripts/trace_memo_collisions.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/trace-fe17362.json.gz"
+          echo "f71d4ce8c295e09d757bf7759c9e99018e4d6bc042d72642c2be2727dc6e2239  $p/post-pr62/hash-structure-f69da93.json" | sha256sum -c -
+          python3 scripts/analyze_memo_hash_structure.py f69da939b243e0e8829dacd9218aab761ef689cf | cmp - "$p/post-pr62/hash-structure-f69da93.json"
+          echo "1487fa7c1778b81c1679a5f28ec21a5e355609697b78ad805ff475b3fb6bdc50  $p/post-pr62/smaller-db61510.json.gz" | sha256sum -c -
+          python3 scripts/bench_smaller_memo.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --report "$p/post-pr62/smaller-db61510.json.gz"
+          echo "184cda13e0740492080409f240052115a538457fff6ad85137f5fe79b705c654  $p/post-pr62/hosted-f52787a/limits.zip" | sha256sum -c -
+          echo "2ef50b59fccaf58c8b2a9f31f75051d6da42a74cb518017f858730a06702f786  $p/post-pr62/hosted-f52787a/layout-limits.json.gz" | sha256sum -c -
+          unzip -p "$p/post-pr62/hosted-f52787a/limits.zip" "layout-limits.json" | cmp - <(gzip -cd "$p/post-pr62/hosted-f52787a/layout-limits.json.gz")
+          echo "0bcd2ed1fdb72f190a82ba60f3d92c33ba6d68cee6bc6cf7fe07b0cc592b4d2b  $p/post-pr62/hosted-f52787a/wasm.zip" | sha256sum -c -
+          echo "ef7afd8308a6bb814d7520d39db40b8f347d333631177fd8921da77056237571  $p/post-pr62/hosted-f52787a/half-wasm-screen.json.gz" | sha256sum -c -
+          unzip -p "$p/post-pr62/hosted-f52787a/wasm.zip" "half-wasm-screen.json" | cmp - <(gzip -cd "$p/post-pr62/hosted-f52787a/half-wasm-screen.json.gz")
+          python3 scripts/replay_memo_ci_evidence.py --revision f52787adf690987384786f7f95212429a6c9abd2 --wasm "$p/post-pr62/hosted-f52787a/half-wasm-screen.json.gz" --limits "$p/post-pr62/hosted-f52787a/layout-limits.json.gz" --timing "$p/exact-dcae4b1/timing.json.gz"
+          echo "57469b9fc66246dfd9dbf6481dafaafa2c8eae66e6a5a269b490704c95670032  $p/post-pr62/pool-10fe134.json.gz" | sha256sum -c -
+          python3 scripts/bench_memo_pool_rss.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report "$p/post-pr62/pool-10fe134.json.gz"
+          echo "051e952b68da1c34239740ebfa8a1d79c7cf47c1dcad133ed135c63e8ab2810c  $p/post-pr62/rss-4cb580d.json.gz" | sha256sum -c -
+          python3 scripts/bench_all_memo_rss.py --replay --timing "$p/exact-dcae4b1/timing.json.gz" --screen "$p/post-pr62/screen-f367083.json.gz" --report "$p/post-pr62/rss-4cb580d.json.gz"
+          python3 scripts/test_current_memo_admission.py
+          python3 scripts/current_memo_admission.py "$p" > "$RUNNER_TEMP/memo-current-admission.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["status"]=="hold" and d["formal_admission"] is False and d["selected_default"] is None and len(d["candidates"])==7' "$RUNNER_TEMP/memo-current-admission.json"
+          python3 scripts/replay_memo_ci_evidence.py --revision e31b91a1b55993d28edc30f10abba97bcbf22542 --wasm "$p/hosted-e31b91a/half-wasm-screen.json.gz" --limits "$p/hosted-e31b91a/layout-limits.json.gz" --timing "$p/exact-dcae4b1/timing.json.gz"
+          python3 scripts/replay_half_memo.py "$p/half-e31b91a/raw.json.gz" "$p/exact-dcae4b1/timing.json.gz"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: memo-rule-inventory
+          path: ${{ runner.temp }}/rule-inventory.json
+          if-no-files-found: warn
+  layout-limits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Compare all seven layouts, limits and real-input class transitions
+        run: python3 scripts/audit_memo_layout_limits.py --report "$RUNNER_TEMP/layout-limits.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: memo-layout-limits
+          path: ${{ runner.temp }}/layout-limits.json
+          if-no-files-found: warn
+  half-wasm-screen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_NET_OFFLINE: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - name: Same-revision Wasm opcode and memory screening (Native not measured)
+        run: |
+          env -u RUSTUP_TOOLCHAIN -u TMPDIR python3 scripts/bench_half_wasm_ci.py --timing benchmarks/memo-layouts-20261209/exact-dcae4b1/timing.json.gz --report "$RUNNER_TEMP/half-wasm-screen.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: half-wasm-screen
+          path: ${{ runner.temp }}/half-wasm-screen.json
+          if-no-files-found: warn
+
+  recognition-api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CARGO_NET_OFFLINE: 'true'
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Check isolated recognition core external API
+        run: python3 scripts/check_recognition_core_api.py 65e0978521dbcbbbeb640585d167e0b9c65a2e42
+      - name: Check isolated concrete recognition API
+        run: python3 scripts/check_recognition_core_api_v3.py d753399b1bcf0fc2dfeb0b18dd4f813b6c74e804
+
+  experimental-cli-variants:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      CARGO_NET_OFFLINE: 'true'
+      CARGO_BUILD_JOBS: '2'
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: rustup toolchain install stable --profile minimal --target "${{ matrix.target }}"
+      - name: Verify historical manifest and negative controls
+        run: python scripts/test_experimental_variants.py
+      - name: Build and verify local experimental profiles (no publication)
+        shell: bash
+        run: |
+          python scripts/build_experimental_variants.py --revision HEAD --target "$TARGET" --output "$RUNNER_TEMP/experimental-cli-variants"
+          python scripts/verify_experimental_variants.py "$RUNNER_TEMP/experimental-cli-variants/manifest.json" --files --run-smoke
+      - name: Verify Rust-only recognition generator and native CLI
+        shell: bash
+        run: |
+          python scripts/check_rust_recognition_codegen.py --target "$TARGET" --manifest "$RUNNER_TEMP/experimental-cli-variants/manifest.json"
+      - name: Direct Cargo recognition profiles and differential controls
+        shell: bash
+        run: |
+          python scripts/check_direct_recognition.py --target "$TARGET" --manifest "$RUNNER_TEMP/experimental-cli-variants/manifest.json"
+      - name: Build local HOLD recognition candidates and verify names and hashes
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        shell: bash
+        run: |
+          python scripts/build_recognition_candidates.py --target "$TARGET" --output "$RUNNER_TEMP/recognition-candidates"
+          python scripts/build_recognition_candidates.py --verify "$RUNNER_TEMP/recognition-candidates/manifest.json" --run-smoke
