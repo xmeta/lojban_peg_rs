@@ -16,7 +16,8 @@ PROFILES = (("12k", []), ("6k", ["--features", "memo-6k"]), ("3k", ["--features"
             ("hash-high-diagnostic", ["--features", "memo-1536,memo-hash-high"]),
             ("hash-fold-diagnostic", ["--features", "memo-1536,memo-hash-fold"]),
             ("key-clear-diagnostic", ["--features", "memo-key-clear"]),
-            ("key-bitmap-diagnostic", ["--features", "memo-key-bitmap"]))
+            ("key-bitmap-diagnostic", ["--features", "memo-key-bitmap"]),
+            ("key-epoch-diagnostic", ["--features", "memo-key-epoch"]))
 
 
 def main():
@@ -45,7 +46,7 @@ def main():
                            cwd=ROOT, check=True)
             subprocess.run(recipe("test", target_dir) + ["--release", "--test", "differential", *features],
                            cwd=ROOT, check=True)
-            if name in ("key-clear-diagnostic", "key-bitmap-diagnostic"):
+            if name in ("key-clear-diagnostic", "key-bitmap-diagnostic", "key-epoch-diagnostic"):
                 subprocess.run(recipe("test", target_dir) + ["--release", "--test", "compact_key", *features],
                                cwd=ROOT, check=True)
             exe = target_dir / a.target / "release" / ("lojban-parse-recognition" + suffix)
@@ -64,6 +65,8 @@ def main():
             (["--features", "memo-key-clear,memo-key-bitmap"], "compact key requires 1024 slots and exactly one key policy without other diagnostics"),
             (["--features", "memo-6k,memo-key-bitmap"], "compact key requires 1024 slots and exactly one key policy without other diagnostics"),
             (["--features", "memo-key-clear,memo-trace"], "compact key requires 1024 slots and exactly one key policy without other diagnostics"),
+            (["--features", "memo-key-epoch,memo-key-bitmap"], "compact key requires 1024 slots and exactly one key policy without other diagnostics"),
+            (["--features", "memo-3k,memo-key-epoch"], "compact key requires 1024 slots and exactly one key policy without other diagnostics"),
             (["--no-default-features"], "the recognition experiment requires its default features"),
         ]:
             bad = subprocess.run(recipe("check", folder / "negative") + features,

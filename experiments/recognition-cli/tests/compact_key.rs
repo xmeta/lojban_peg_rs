@@ -118,3 +118,31 @@ fn epoch_rollover_and_large_position_migration() {
         c.clear();
     }
 }
+
+#[cfg(feature = "memo-key-epoch")]
+#[test]
+fn untouched_slots_do_not_resurrect_and_boundary_is_exact() {
+    let mut c = Cache::new();
+    let a = key((1 << 20) - 1, 1023, 1);
+    let b = key(1 << 20, 0, 1);
+    assert_ne!(idx(a), idx(b));
+    c.set(idx(a), a, 11, 1 << 10);
+    assert_eq!(c.get(idx(a), a, 1 << 10), Some(11));
+    // First epoch value recurs after 4095 advances, and twice.
+    for g in 2..=8192 {
+        c.clear();
+        let fresh = key((1 << 20) - 1, 1023, g);
+        assert_eq!(c.get(idx(fresh), fresh, g << 10), None);
+    }
+    let a = key((1 << 20) - 1, 1023, 8192);
+    let b = key(1 << 20, 0, 8192);
+    c.set(idx(a), a, 11, 8192 << 10);
+    c.set(idx(b), b, -1, 8192 << 10);
+    assert_eq!(c.get(idx(a), a, 8192 << 10), Some(11));
+    assert_eq!(c.get(idx(b), b, 8192 << 10), Some(-1));
+    c.clear();
+    let a = key((1 << 20) - 1, 1023, 8193);
+    let b = key(1 << 20, 0, 8193);
+    assert_eq!(c.get(idx(a), a, 8193 << 10), None);
+    assert_eq!(c.get(idx(b), b, 8193 << 10), None);
+}

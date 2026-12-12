@@ -547,3 +547,68 @@ feature combinations. The model test retains stale entries between
 ordinary generations and clears on wrap, as in the full-key layout.
 The two compact builds emit an unused legacy Slot::ZERO warning;
 it is not a correctness failure. No canonical parser or release change.
+
+### Compact key epoch class with exact large-position fallback
+
+The memo-key-epoch diagnostic retains the 1024-slot placement and
+full temporary key. It stores a 12-bit nonzero epoch in the high
+bits of the compact tag, leaving ten rule bits and ten high position
+bits for positions below 2^20. The omitted ten low position bits are
+recovered as before from the bucket and rule. The internal epoch
+increments at every logical generation transition; on wrap the
+entire table is invalidated before the epoch is reused. If a tag
+does not fit the low 20 bits, all current-epoch entries are decoded
+in place to their full 32-bit bucket-local tags and stale entries
+discarded. This lossless migration does not skip the triggering
+write or evict another current slot. The full-tag mode uses the
+MIN value sentinel until the next generation resets the table.
+Stale-generation stores invalidate their destination. Current
+lookup semantics require the full logical key generation to match
+the parser's generation; no claim about arbitrary stale-key lookups
+as a public API is made. These are diagnostic policies.
+
+| Policy | Memo/control B | Object B | CLI B | Instruction geomean vs 12k | Worst |
+|---|---:|---:|---:|---:|---:|
+| 12k control | 12288 | 13720 | 725888 | 1 | 1 |
+| Key clear (earlier screen) | 8192 | 9624 | 751064 | 1.853104 | 9.897979 |
+| Key bitmap (earlier screen) | 8320 | 9752 | 730400 | 1.182566 | 1.440410 |
+| Key epoch | 8196 | 9632 | 748616 | 1.221498 | 1.578605 |
+
+Epoch object size includes four bytes of extra enclosing-struct
+alignment padding; instruction schema 7 checks exact object
+geometry rather than assuming identical non-memo overhead.
+The first instruction run at 03bfad9 aborted at the old geometry
+assertion, and was repeated at 388c439 with the corrected check.
+No source of parser behavior changed in that correction.
+
+Expanded schema 3 at 03bfad97ec752386b7340637341681926dde29e4:
+all three builds (same-revision standard, 12k and epoch) matched
+123530 calls each, 370590 total. This is the same expanded corpus,
+not new independent holdout evidence. At
+388c4395eb88684269197f87aed7471cb488b37d, both recognition builds
+matched all 28 normal rows and 2406 fresh/reused limit calls.
+The epoch object is 29.80% smaller than 12k and 120 B smaller than
+bitmap, but increases retired instructions by 22.15% over 12k.
+The previous bitmap screen showed 18.26% overhead and smaller
+binary; the tiny 120 B object advantage does not establish a useful
+product improvement. Comparisons of bitmap and epoch use separate
+matched-control measurements, not paired runtime data. Keep epoch
+HOLD, low priority, and do not change default/release. No new elapsed
+timing, RSS, stack or cross-host evidence. The legacy unused
+Slot::ZERO warning remains. The next priority is to compare surviving
+12k/bitmap candidates on a larger representative workload with
+paired elapsed timing, constructor/reuse cost and retained RSS;
+avoid more speculative micro-optimizations unless a measured
+bottleneck justifies them. Prior rejected candidates remain rejected.
+
+Raw evidence:
+[expanded](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-epoch-expanded-03bfad9.json.gz)
+(SHA256 a25637ce45040570dfbafd84aff1d101ace4761d81f88f04af278e198c3ef11c)
+and [instructions](../benchmarks/memo-layouts-20261209/post-pr62/direct-recognition-epoch-instructions-388c439.json.gz)
+(SHA256 6976d7e57baf6167ec8d79adeba76a66a55638530361440af9d83cbc386cde03).
+Model tests cover 200000 generated cache operations, reconstruction,
+stale writes, epoch wrap with untouched entries, the exact class
+boundary and in-place fallback. This does not establish full parser
+generation-wrap equivalence for arbitrary input sequences. Native
+CI includes the epoch diagnostic and two new rejected feature
+combinations; replay validates both new reports and negative controls.
