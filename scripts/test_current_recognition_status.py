@@ -6,7 +6,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from current_recognition_status import ROOT, ARCHIVE, EVIDENCE, status, load_evidence
+from current_recognition_status import (ROOT, ARCHIVE, EVIDENCE, BOUNDARY_FILE,
+                                        BOUNDARY_SHA, status, load_evidence, load_boundaries)
+from verify_hosted_recognition_practical import HASHES as HOSTED_HASHES
 from build_recognition_candidates import (DRIVERS, EXPECTED_SMOKE, PROFILES, filename,
                                          recipe, verify_files, verify_metadata)
 from bench_direct_recognition import blob, sha
@@ -38,6 +40,33 @@ class Tests(unittest.TestCase):
         self.assertFalse(self.s["formal_admission"])
         self.assertEqual(self.s["confirmed_frontier"],[])
         self.assertIsNone(self.s["selected_default"])
+
+    def test_scoped_evidence_does_not_admit(self):
+        boundary = self.s["local_boundary_observations"]
+        replica = self.s["hosted_practical_observations"]
+        self.assertEqual(boundary["status"], "REPORTED_LOCAL_FINITE_TESTS")
+        self.assertFalse(boundary["independent_acceptance"])
+        self.assertEqual(set(boundary["results"]), {"12k", "bitmap", "epoch"})
+        self.assertEqual(self.s["evidence"]["boundaries"]["sha256"], BOUNDARY_SHA)
+        self.assertEqual(self.s["evidence"]["hosted-practical"]["sha256"], HOSTED_HASHES["artifact.zip"])
+        self.assertTrue(replica["different_reported_cpu"])
+        self.assertEqual(replica["formal_admission"], "HOLD")
+        self.assertFalse(replica["independent_review"])
+        self.assertEqual(replica["confirmed_frontier"], [])
+        self.assertIn("cross_host_performance_acceptance_beyond_scoped_practical_screen",
+                      self.s["missing_admission_evidence"])
+        self.assertFalse(self.s["formal_admission"])
+        self.assertIsNone(self.s["owner_guard"])
+
+    def test_boundary_tamper(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp)/BOUNDARY_FILE).write_bytes(b"{}")
+            with self.assertRaisesRegex(ValueError, "fixed boundary evidence hash"):
+                load_boundaries(Path(tmp), self.s["production_sha256"])
+
+    def test_boundary_wrong_source(self):
+        with self.assertRaisesRegex(ValueError, "boundary evidence source or scope"):
+            load_boundaries(ARCHIVE, {})
 
     def test_bad_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:

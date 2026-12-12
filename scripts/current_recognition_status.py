@@ -11,6 +11,9 @@ from bench_direct_recognition_practical import verify as verify_practical
 from bench_recognition_peg_oracle import verify as verify_peg_oracle
 from bench_recognition_cll import verify as verify_cll
 from bench_parser import command
+from verify_hosted_recognition_practical import (FIXTURE as HOSTED_FIXTURE,
+                                                  HASHES as HOSTED_HASHES,
+                                                  verify as verify_hosted)
 
 ARCHIVE = ROOT / "benchmarks/memo-layouts-20261209/post-pr62"
 EVIDENCE = {
@@ -26,6 +29,9 @@ EVIDENCE = {
     "peg-oracle": ("recognition-peg-oracle-7fb2cc9.json.gz", "64e494fc790872f3d1dc22b1a934b3aee3988416ddb188bc08bbaf6791a9daa7", verify_peg_oracle),
     "practical": ("direct-recognition-practical-005db44.json.gz", "58c12e6182f8a9e2333c7e246145611a5e0c05809604e86287de0f4a0ff9ff6b", verify_practical),
 }
+BOUNDARY_FILE = "recognition-boundaries-015df00.json"
+BOUNDARY_SHA = "e21681492e212ea374fb7ec78f84b9591587a9dee293dbc74c904e26dc192474"
+BOUNDARY_REV = "015df00ef8ee88cae8923d3af4429bd05cc2c57a"
 # Include inputs to the actual generated parser, not historical measurement
 # scripts or tests. The exact practical source tree must still match.
 PRODUCTION = ("src", "grammar", "Cargo.toml", "Cargo.lock", "build.rs",
@@ -36,9 +42,9 @@ PRODUCTION = ("src", "grammar", "Cargo.toml", "Cargo.lock", "build.rs",
               "experiments/recognition-cli/src")
 PILOT = {"recognition-12k": "", "recognition-key-bitmap": "memo-key-bitmap"}
 MISSING = ("independent_grammar_oracle_and_hard_gate_acceptance",
-           "full_input_limit_and_parser_generation_rollover_equivalence",
+           "independent_acceptance_of_full_input_limit_and_generation_rollover",
            "exact_head_ci_and_independent_review",
-           "cross_host_performance_replication",
+           "cross_host_performance_acceptance_beyond_scoped_practical_screen",
            "verified_simultaneous_uncertainty",
            "per_workload_tail_and_peak_memory_stack_evidence",
            "owner_approved_guards_and_selection_policy")
@@ -63,6 +69,23 @@ def load_evidence(root=ARCHIVE):
     return results,revisions
 
 
+def load_boundaries(root, current):
+    """Bind the finite local test report, not the unavailable complete logs."""
+    raw = (root / BOUNDARY_FILE).read_bytes()
+    if sha(raw) != BOUNDARY_SHA:
+        raise ValueError("fixed boundary evidence hash mismatch")
+    d = json.loads(raw)
+    if (d["revision"] != BOUNDARY_REV or d["production_sha256"] != current
+            or d["production_sha256"] != production_hashes(BOUNDARY_REV)
+            or d["test_source_sha256"] != sha(blob(BOUNDARY_REV, "experiments/recognition-cli/tests/boundaries.rs"))
+            or d["formal_admission"] != "HOLD"):
+        raise ValueError("boundary evidence source or scope mismatch")
+    return {"revision": BOUNDARY_REV, "sha256": BOUNDARY_SHA,
+            "status": "REPORTED_LOCAL_FINITE_TESTS",
+            "results": d["results"], "limitations": d["limitations"],
+            "independent_acceptance": False}
+
+
 def status(root=ARCHIVE):
     results,revisions=load_evidence(root)
     head=command("git","rev-parse","HEAD")
@@ -71,6 +94,15 @@ def status(root=ARCHIVE):
         raise ValueError("production source changed since practical screen")
     if command("git","status","--porcelain","--untracked-files=all","--",*PRODUCTION):
         raise ValueError("dirty production source")
+    boundaries = load_boundaries(root, current)
+    replication = verify_hosted(root / HOSTED_FIXTURE.name)
+    if (replication["formal_admission"] != "HOLD"
+            or replication["baseline"]["revision"] != revisions["practical"]
+            or replication["replica"]["revision"] != revisions["practical"]):
+        raise ValueError("hosted practical evidence scope mismatch")
+    evidence = {k:{"sha256":v[1],"revision":revisions[k]} for k,v in EVIDENCE.items()}
+    evidence["boundaries"] = {"sha256":BOUNDARY_SHA,"revision":BOUNDARY_REV}
+    evidence["hosted-practical"] = {"sha256":HOSTED_HASHES["artifact.zip"],"revision":revisions["practical"]}
     candidates={}
     for key in ("expanded-small","expanded-key","expanded-epoch"):
         for n,v in results[key]["configs"].items():
@@ -108,10 +140,12 @@ def status(root=ARCHIVE):
         raise ValueError("unexpected practical evidence status")
     return {"policy":"recognition-evidence-status-v1",
             "capability":"native-recognition-only","head":head,
-            "production_sha256":current,"evidence":{k:{"sha256":v[1],"revision":revisions[k]} for k,v in EVIDENCE.items()},
+            "production_sha256":current,"evidence":evidence,
             "candidates":candidates,"pilot_profiles":list(PILOT),
             "provisional_roles":{"reuse":"recognition-12k","memory_and_frequent_fresh_short":"recognition-key-bitmap"},
             "practical_observations":p,
+            "local_boundary_observations":boundaries,
+            "hosted_practical_observations":replication,
             "shared_specification_oracle_observations":results["peg-oracle"],
             "external_rule_observations":results["cll"],
             "confirmed_frontier":[],"selected_default":None,
