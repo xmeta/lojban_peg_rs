@@ -190,7 +190,7 @@ def classify(direction, witness):
     The rules are tried in order and the first match wins, so a witness that
     shows several features gets the earliest class (a digit anywhere gives
     morph:digit_pa). These classes rest on the form of the words, not on a
-    grammar patch; the last three (FALLBACK_CLASSES) are confirmed by analyse()."""
+    grammar patch; the last two (FALLBACK_CLASSES) are confirmed by analyse()."""
     norm = [w.replace(",", "").replace("h", "'").strip(".") for w in witness.lower().split()]
     flat = witness.lower().replace(",", "")
     if "ku'a" in norm:
