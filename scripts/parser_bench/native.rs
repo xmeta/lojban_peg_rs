@@ -30,10 +30,13 @@ fn main() {
             times.push(start.elapsed().as_nanos());
         }
     }
+    // The runner builds older revisions too, whose ParseLimit has fewer variants.
+    #[allow(unreachable_patterns)]
     let error = match parser.limit_error() {
         None => 0,
         Some(ParseLimit::InputTooLong) => 1,
         Some(ParseLimit::RecursionLimit) => 2,
+        Some(_) => 4,
     };
     println!(
         r#"{{"elapsed_ns":{times:?},"end":{expected},"error":{error},"max_pos":{},"truncated":{},"ast":{:?},"memo_bytes":{}}}"#,

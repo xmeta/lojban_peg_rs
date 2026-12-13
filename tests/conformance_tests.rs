@@ -15,7 +15,7 @@ use std::process::{Command, Stdio};
 
 fn observe(parser: &mut LojbanParser, case: &Case) -> Expected {
     let end = parser.parse_bytes(&case.input, case.rule);
-    let (max_pos, limit) = (parser.max_pos(), parser.limit_error());
+    let (max_pos, limit, work) = (parser.max_pos(), parser.limit_error(), parser.work_used());
     // Without AST recording the event tape stays empty (as the Wasm test checks).
     assert!(
         parser.ast_slice().is_empty() && !parser.ast_truncated(),
@@ -33,6 +33,8 @@ fn observe(parser: &mut LojbanParser, case: &Case) -> Expected {
         ast_truncated: parser.ast_truncated(),
         ast_len: parser.ast_slice().len(),
         ast_hash: fnv1a64(parser.ast_slice()),
+        work,
+        ast_work: parser.work_used(),
     }
 }
 

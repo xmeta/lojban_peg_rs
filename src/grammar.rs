@@ -33,13 +33,17 @@ macro_rules! restore_if_failed {
     };
 }
 
-/// メモ表を引き、当たれば呼び出し元の規則関数から即座に返す。外れたら `(添字, キー)`。
+/// メモ表を引き、当たれば呼び出し元の規則関数から即座に返す。外れたら作業単位を1つ消費して `(添字, キー)`。
+/// 作業予算が切れていれば失敗（-1）を返す。
 macro_rules! memo_lookup {
     ($self:ident, $pos:expr, $rule:expr) => {{
         let idx = Self::memo_idx($pos, $rule);
         let key = $self.memo_key($pos, $rule);
         if let Some(v) = $self.memo_get(idx, key) {
             return v;
+        }
+        if !$self.charge_work() {
+            return -1;
         }
         (idx, key)
     }};
@@ -70,6 +74,9 @@ macro_rules! memo_lookup_pure {
         let key = $self.memo_key($pos, $rule);
         if let Some(v) = $self.memo_get_pure(idx, key) {
             return v;
+        }
+        if !$self.charge_work() {
+            return -1;
         }
         (idx, key)
     }};

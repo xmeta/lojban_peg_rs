@@ -76,7 +76,7 @@ printf 'klama\nmi\n' | cargo run --release -- --stdin gismu
 
 既存の283入力ケース、108,394バイトの400段落テスト、既存の回帰テストを維持しています。ライブラリ単体テスト（プロパティベーステストと不変条件・規則契約テストを含む）、統合テスト、CLIテスト、Wasm ABIテストを収録しています。
 
-CLI単文モードの終了コードは受理=0、文法拒否=1、引数・リソースエラー=2です。`--ast` で構文木が固定AST容量を超えた場合も 2 です。標準入力モードは行ごとに `OK` / `FAIL` / `LIMIT` を返します。`--stdin [rule]` で開始規則を指定できます。文法拒否とリソース制限を区別してください。
+CLI単文モードの終了コードは受理=0、文法拒否=1、引数・リソースエラー=2です。`--ast` で構文木が固定AST容量を超えた場合も 2 です。標準入力モードは行ごとに `OK` / `FAIL` / `LIMIT` を返します。先頭に `--work-budget N` を付けると作業予算を設定でき、予算切れはリソースエラー（終了コード 2、`--stdin` では `LIMIT`）になります（[docs/RESOURCES.md](docs/RESOURCES.md)）。`--stdin [rule]` で開始規則を指定できます。文法拒否とリソース制限を区別してください。
 
 ## ライブラリAPI
 
@@ -145,7 +145,7 @@ python3 scripts/build_playground.py
 
 main への push または Actions の **Publish playground** の main での手動実行により、release Wasm の ABI テスト、既存の Chromium Playground テストを実行し、合格した自己完結 HTML のみを公開先の `docs/index.html` と `docs/web/playground.html` に転送する。PR ではビルド・テストのみ行い、公開用トークンは使用しない。公開側の Pages は更新コミットから配信される。Rust ソース・Git 履歴・文法ファイル・認証情報は転送しない。公開 Wasm は解析・逆コンパイル可能であることに注意する。ローカル版およびオフライン版の手順は従来どおり。
 
-既存のWasmエクスポート `input_ptr`, `input_cap`, `memo_bytes`, `max_pos`, `ast_ptr`, `ast_len`, `ast_truncated`, `parse`, `parse_ast` を維持しました。新しい `parse_error()` は 0=なし、1=入力長不正、2=再帰上限、3=不明な開始規則を返します。`ast_rule_count()`・`ast_rule_name_ptr(id)`・`ast_rule_name_len(id)` で規則名（ASCII）を読めます（範囲外の ID では 0 / -1）。文法拒否は `parse_error()==0` かつ解析結果が不一致です。`ast_len` の単位は `u32` 要素数、`input_cap` と位置の単位はバイトです。
+既存のWasmエクスポート `input_ptr`, `input_cap`, `memo_bytes`, `max_pos`, `ast_ptr`, `ast_len`, `ast_truncated`, `parse`, `parse_ast` を維持しました。新しい `parse_error()` は 0=なし、1=入力長不正、2=再帰上限、3=不明な開始規則、4=作業予算切れを返します。`set_work_budget(u64)`（0 は無制限、既定）と `work_used()` で作業予算を扱えます。予算を設定しない限り 4 は返りません。`ast_rule_count()`・`ast_rule_name_ptr(id)`・`ast_rule_name_len(id)` で規則名（ASCII）を読めます（範囲外の ID では 0 / -1）。文法拒否は `parse_error()==0` かつ解析結果が不一致です。`ast_len` の単位は `u32` 要素数、`input_cap` と位置の単位はバイトです。
 
 入力コピー前に必ず `input_cap()`（256 KiB）を確認してください。Wasm側は単一インスタンス・同期呼び出しを前提とし、解析中の入力書き換えや並行実行は非対応です。
 

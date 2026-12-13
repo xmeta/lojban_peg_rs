@@ -230,6 +230,9 @@ impl LojbanParser {
         if let Some(v) = self.memo_get(memo_idx, memo_key) {
             return v;
         }
+        if !self.charge_work() {
+            return -1;
+        }
         let sv = self.ast_checkpoint();
         let mut q = self.r_pre_clause(s, pos);
         if q >= 0 {
@@ -303,6 +306,10 @@ impl LojbanParser {
         let mut scan = start;
         while scan < len && (cf(at(s, scan)) & F_SPACE) == 0 {
             scan += 1;
+        }
+        // 走査したバイト数を作業量に数える（空白のない長い入力での反復走査を予算で止める）。
+        if !self.charge_scan(scan - start) {
+            return -1;
         }
         let mut last = scan;
         if scan < len {
@@ -522,6 +529,9 @@ impl LojbanParser {
         let memo_key = self.memo_key(pos, 20);
         if let Some(v) = self.memo_get_pure(memo_idx, memo_key) {
             return v;
+        }
+        if !self.charge_work() {
+            return -1;
         }
         let saved_ast = self.ast_mode;
         self.ast_mode = false;
@@ -916,6 +926,9 @@ impl LojbanParser {
                     }
                     scan += 1;
                 }
+                if !self.charge_scan(scan - p) {
+                    return -1;
+                }
                 if v < 2 {
                     let mut last = scan;
                     if scan < len {
@@ -933,6 +946,9 @@ impl LojbanParser {
         let memo_key = self.memo_key(pos, 215);
         if let Some(v) = self.memo_get(memo_idx, memo_key) {
             return v;
+        }
+        if !self.charge_work() {
+            return -1;
         }
         let mut res = self.r_pause(s, pos);
         if res < 0 && self.r_nucleus(s, pos) < 0 {

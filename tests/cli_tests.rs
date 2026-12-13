@@ -94,3 +94,24 @@ fn ast_flag_requires_text() {
         assert_eq!(output.status.code(), Some(2), "{args:?}");
     }
 }
+
+#[test]
+fn work_budget_flag_stops_with_a_resource_error() {
+    let bin = env!("CARGO_BIN_EXE_lojban-parse");
+    let run = |args: &[&str]| Command::new(bin).args(args).output().unwrap();
+    let ok = run(&["--work-budget", "100000", "mi klama le zarci"]);
+    assert_eq!(ok.status.code(), Some(0));
+    let limited = run(&["--work-budget", "5", "mi klama le zarci"]);
+    assert_eq!(limited.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&limited.stderr).contains("WorkBudget"));
+    for bad in [
+        &["--work-budget", "0", "mi"][..],
+        &["--work-budget", "x", "mi"],
+        &["--work-budget", "10"],
+        &["--work-budget", "10", "--bench"],
+    ] {
+        let out = run(bad);
+        assert_eq!(out.status.code(), Some(2), "{bad:?}");
+        assert!(out.stdout.is_empty(), "{bad:?}");
+    }
+}

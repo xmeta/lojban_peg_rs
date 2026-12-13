@@ -9,7 +9,7 @@ use core::ptr::{addr_of, addr_of_mut};
 const INPUT_CAP: usize = 256 * 1024;
 static mut INPUT_BUF: [u8; INPUT_CAP] = [0u8; INPUT_CAP];
 static mut PARSER: LojbanParser = LojbanParser::new();
-// 0 = エラーなし; 1 = 入力長不正; 2 = 再帰上限; 3 = 不明な開始規則
+// 0 = エラーなし; 1 = 入力長不正; 2 = 再帰上限; 3 = 不明な開始規則; 4 = 作業予算切れ
 static mut ABI_ERROR: i32 = 0;
 
 #[panic_handler]
@@ -90,6 +90,7 @@ fn run(len: i32, start_id: i32, ast: bool) -> i32 {
         parser.ast_truncated = false;
         parser.max_pos = 0;
         parser.limit_error = None;
+        parser.work_used = 0;
         if len < 0 || len as usize > INPUT_CAP {
             *addr_of_mut!(ABI_ERROR) = 1;
             return -1;
@@ -108,9 +109,24 @@ fn run(len: i32, start_id: i32, ast: bool) -> i32 {
             None => 0,
             Some(ParseLimit::InputTooLong) => 1,
             Some(ParseLimit::RecursionLimit) => 2,
+            Some(ParseLimit::WorkBudget) => 4,
         };
         result
     }
+}
+
+/// 作業予算を設定する。0 は無制限（既定）。次の解析から有効で、解析をまたいで保持される。
+#[no_mangle]
+pub extern "C" fn set_work_budget(budget: u64) {
+    unsafe {
+        (*addr_of_mut!(PARSER)).set_work_budget((budget != 0).then_some(budget));
+    }
+}
+
+/// 直前の解析で消費した作業単位の数（予算切れのときは予算 + 1）。
+#[no_mangle]
+pub extern "C" fn work_used() -> u64 {
+    unsafe { (*addr_of!(PARSER)).work_used() }
 }
 
 #[no_mangle]
