@@ -225,7 +225,8 @@ def deep_oracle(grammar, root, value):
     result = []
     old_limit = sys.getrecursionlimit()
     sys.setrecursionlimit(max(old_limit, 200_000))
-    old_size = threading.stack_size(512 * 1024 * 1024)
+    # Windows CPython accepts thread stacks below 256 MiB only.
+    old_size = threading.stack_size(255 * 1024 * 1024)
     try:
         worker = threading.Thread(target=lambda: result.append(grammar.parser(value).rule(root, 0)))
         worker.start()
