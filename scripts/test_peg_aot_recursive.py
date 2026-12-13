@@ -45,6 +45,12 @@ mod generated;
 use std::io::{self, BufRead};
 COMMON
 fn main() {
+    // Unlimited-depth runs nest about 2 levels per byte; do not depend on the
+    // platform's main-thread stack (8 MiB on Linux, 1 MiB on Windows).
+    std::thread::Builder::new().stack_size(256 << 20).spawn(run).unwrap().join().unwrap();
+}
+
+fn run() {
     for line in io::stdin().lock().lines() {
         let line = line.unwrap();
         let f: Vec<_> = line.split('\t').collect();
@@ -286,7 +292,7 @@ class RecursiveAotTests(unittest.TestCase):
                   b"a" * 1000, b"ai" * 500]
         unlimited = [(i, v, 0, UNLIMITED_DEPTH, U64_MAX)
                      for v in values for i in range(len(RECURSIVE_ROOTS))]
-        free = self.runner.run(unlimited, wasm=False)  # native: 8 MiB main stack
+        free = self.runner.run(unlimited, wasm=False)  # native runner: 256 MiB thread stack
         default = [(i, v, 0, DEFAULT_MAX_DEPTH, U64_MAX) for i, v, *_ in unlimited]
         stopped = 0
         for case, (code, work, peak), (free_code, _, free_peak) in zip(
