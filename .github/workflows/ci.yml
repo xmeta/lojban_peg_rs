@@ -82,6 +82,9 @@ jobs:
         run: |
           python3 scripts/audit_text_peg.py
           python3 scripts/audit_text_peg.py --self-test
+      - name: Known differences from ilmentufa camxes (#43)
+        timeout-minutes: 5
+        run: python3 scripts/test_external_corpus.py
       - name: Rule and branch coverage ledger of the PEG grammar (#42)
         timeout-minutes: 10
         run: |

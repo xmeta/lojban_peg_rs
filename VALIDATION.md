@@ -287,6 +287,10 @@ Native・Wasmで通常解析とAST記録を比較した結果、および比較�
     - 再査読の指摘: 当初は `init` だけを2秒遅らせていた。この方式では、後続の `info` が fetch 経由で先に応答し得るため、操作が準備前に行われる保証がなかった。上記のバリアに置き換えた。`init`・`info` を失敗させたときも、初期化失敗の表示のまま、操作で例外が出ないことを確認した。
   - 修正を戻した一時コピー（P1: `showPending` なし／P2: `info` 前に公開し `parserInfo` を確認しない）では、それぞれ当該検査が失敗する。P2 はバリア方式で3回続けて実行し、3回とも `Cannot read properties of null (reading 'cap')` のページ例外で失敗した。
 
+## 外部コーパスと camxes との文法適合性（#43、2026-12-13）
+
+camxes-py の試験文 22,569 文と CLL の例文 2,155 件を、本パーサー、ilmentufa `camxes.js`、独立PEG参照器（本文法と上流 `camxes.peg` の両方）で判定した。本パーサーは本文法の参照器と全文で一致した（リソース上限の 7 文を除く）。上流の参照器は `camxes.js` と全文で一致した。camxes との不一致 940 文はすべて文法の派生差によるもので、最小の再現文に縮めて 21 種類に分類した。未分類は 0 件である。受理判定は変えていない。材料の revision と利用条件、分類表、再現手順、限界は [docs/EXTERNAL_CORPUS.md](docs/EXTERNAL_CORPUS.md) にまとめた。CI は固定コーパス `tests/corpus/external/differences.tsv`（44 行）を `scripts/test_external_corpus.py` で検査する。
+
 ## プロパティベーステストと不変条件
 
 - `src/prop_tests.rs`: 修正済みバグ（#3, #4, #7, #17, #18、ZOI/ZO、負の位置での葉関数のパニック、AST容量など）をそれぞれ性質として書き、依存なしの生成器と縮小器で検査する。各候補は新規状態から同一 seed の先行ケースを再生し、障害キー（assertion 位置と意味上の文脈）が一致した場合だけ採用する。元の検出は縮小前に記録し、入力は可逆 hex、再実行値は `LOJBAN_PROP_SEED`・`LOJBAN_PROP_SCALE`・`LOJBAN_PROP_REPLAY_BUDGET`（既定40,000ケース分）で報告する。予算内の最終再確認に成功した候補のみ報告し、最小性は主張しない。

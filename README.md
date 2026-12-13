@@ -155,7 +155,7 @@ main への push または Actions の **Publish playground** の main での手
 
 ## 検証状況と保守上の注意
 
-詳細は `VALIDATION.md` を参照してください。提供ZIPに元のコード生成器は含まれていないため、今回の修正は生成済み `src/lib.rs` に適用しています。v1.0.2 では `grammar/lojban.peg` も修正しました。将来の再生成時には、変更を生成器へ移植して回帰試験を実施してください。
+詳細は `VALIDATION.md` を参照してください。上流 camxes との文法差と外部コーパスでの適合性は [docs/EXTERNAL_CORPUS.md](docs/EXTERNAL_CORPUS.md) にまとめています。提供ZIPに元のコード生成器は含まれていないため、今回の修正は生成済み `src/lib.rs` に適用しています。v1.0.2 では `grammar/lojban.peg` も修正しました。将来の再生成時には、変更を生成器へ移植して回帰試験を実施してください。
 
 
 ## 最適化の回帰監査
