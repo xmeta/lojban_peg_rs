@@ -12,12 +12,7 @@ enum Rule {
     Eof,
 }
 
-const RULES: [Rule; 4] = [
-    Rule::Pause,
-    Rule::InitialSpaces,
-    Rule::SpaceChar,
-    Rule::Eof,
-];
+const RULES: [Rule; 4] = [Rule::Pause, Rule::InitialSpaces, Rule::SpaceChar, Rule::Eof];
 
 impl Rule {
     fn run(self, parser: &mut LojbanParser, text: &[u8], pos: usize) -> i32 {
@@ -142,14 +137,15 @@ impl Memo {
                 self.store(entry);
             }
         }
-        text.splice(a..b, replacement.iter().copied());
+        drop(text.splice(a..b, replacement.iter().copied()));
     }
 }
 
 #[test]
 fn incremental_lexical_detects_consumed_only_stale_results() {
     let mut parser = Box::new(LojbanParser::new());
-    let cases: [(Rule, &[u8], usize, usize, &[u8]); 4] = [
+    type Case = (Rule, &'static [u8], usize, usize, &'static [u8]);
+    let cases: [Case; 4] = [
         (Rule::Pause, b" ", 1, 1, b" "),
         (Rule::Pause, b",", 1, 1, b" "),
         (Rule::InitialSpaces, b",x", 1, 2, b" "),
@@ -182,7 +178,10 @@ fn compare_all(memo: &mut Memo, parser: &mut LojbanParser, text: &[u8], step: us
         for rule in RULES {
             let expected = rule.run(parser, text, pos);
             let actual = memo.get(parser, text, rule, pos);
-            assert_eq!(actual, expected, "step={step}, {rule:?}, pos={pos}, {text:?}");
+            assert_eq!(
+                actual, expected,
+                "step={step}, {rule:?}, pos={pos}, {text:?}"
+            );
         }
     }
 }
