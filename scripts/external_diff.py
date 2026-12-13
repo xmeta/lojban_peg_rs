@@ -31,7 +31,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from peg_oracle import Grammar  # noqa: E402
+from peg_oracle import Grammar, Parser  # noqa: E402
 from grammar_variants import PATCHES, UpstreamParser, accepts, patched_source, upstream_grammar  # noqa: E402
 
 JS_RUNNER = r"""
@@ -127,6 +127,17 @@ def _oracle(text):
             _safe(lambda: accepts(_G["up"], text, "text", UpstreamParser)))
 
 
+def _brivla_prefix(text):
+    """A word of which our BRIVLA matches only a proper prefix (`mai` of
+    `maindleis`), so the word is split where camxes keeps it whole."""
+    for word in text.split():
+        data = word.strip(".").encode()
+        end, _ = Parser(_G["own"], data, stateful=True).rule_state("BRIVLA", 0, ())
+        if 0 < end < len(data):
+            return True
+    return False
+
+
 def _patches(text):
     return {name: _safe(lambda g=g: accepts(g, text)) for name, g in _G["patched"].items()}
 
@@ -166,12 +177,20 @@ def reduce_all(cli, ilmentufa, texts, wants):
 
 
 CONSONANT = "bcdfgjklmnprstvxz"
+# Classes that classify() assigns when no earlier rule matches; analyse()
+# checks them on the word alone.
+FALLBACK_CLASSES = ("morph:vowel_glide", "morph:brivla_form")
 VOWEL = "aeiou"
 
 
 def classify(direction, witness):
     """Word-level classes for differences that no grammar patch explains.
-    direction: 'ours_rejects' or 'ours_accepts'."""
+    direction: 'ours_rejects' or 'ours_accepts'.
+
+    The rules are tried in order and the first match wins, so a witness that
+    shows several features gets the earliest class (a digit anywhere gives
+    morph:digit_pa). These classes rest on the form of the words, not on a
+    grammar patch; the last three (FALLBACK_CLASSES) are confirmed by analyse()."""
     norm = [w.replace(",", "").replace("h", "'").strip(".") for w in witness.lower().split()]
     flat = witness.lower().replace(",", "")
     if "ku'a" in norm:
@@ -199,8 +218,6 @@ def classify(direction, witness):
         return "quote:zei_bu"
     if direction == "ours_rejects" and len(norm) <= 2:
         word = norm[-1]
-        if word.startswith("y"):
-            return "morph:y_prefix"
         if re.search(f"[{VOWEL}][iu][{VOWEL}]|[{VOWEL}]{{3}}", word):
             return "morph:vowel_glide"
         return "morph:brivla_form"
@@ -211,7 +228,8 @@ def analyse(name, texts, args, pool):
     ours = run_cli(args.cli, texts)
     js = run_js(args.ilmentufa, texts)
     pairs = collections.Counter(zip(ours, js))
-    idx = list(range(len(texts))) if args.oracle_all else [i for i in range(len(texts)) if (ours[i] == "OK") != (js[i] == "OK")]
+    idx = (list(range(len(texts))) if args.oracle_all else
+           [i for i in range(len(texts)) if ours[i] == "LIMIT" or (ours[i] == "OK") != (js[i] == "OK")])
     oracle = dict(zip(idx, pool.map(_oracle, [texts[i] for i in idx], chunksize=8)))
     impl_bad = [i for i in idx if ours[i] != "LIMIT" and oracle[i][0] != ours[i]]
     up_bad = [i for i in idx if oracle[i][1] != js[i]]
@@ -234,13 +252,25 @@ def analyse(name, texts, args, pool):
             cls = word_cls
         else:
             cls = "grammar:" + "+".join(flipped)
-        rows.append((name, direction, cls, w, texts[i]))
+        rows.append([name, direction, cls, w, texts[i]])
+    # The fallback word classes must reproduce on the word alone: `zo WORD` is
+    # rejected by us and accepted by camxes. Otherwise the row stays unclassified.
+    fallback = [r for r in rows if r[2] in FALLBACK_CLASSES]
+    quoted = ["zo " + r[3].split()[-1] for r in fallback]
+    failed = [r for r, a, b in zip(fallback, run_cli(args.cli, quoted), run_js(args.ilmentufa, quoted))
+              if not (a == "FAIL" and b == "OK")]
+    for r, prefix in zip(failed, pool.map(_brivla_prefix, [r[3] for r in failed])):
+        r[2] = "morph:brivla_prefix" if prefix else "unclassified"
     for i in limits:
-        rows.append((name, "limit", "limit:resource", "", texts[i]))
+        rows.append([name, "limit", "limit:resource", "", texts[i]])
+    limit_split = collections.Counter(oracle[i][0] for i in limits)
     print(f"== {name}: {len(texts)} sentences")
     print("  ours/camxes:", ", ".join(f"{a}/{b} {n}" for (a, b), n in sorted(pairs.items())))
     print(f"  oracle checked {len(idx)}; implementation mismatches {len(impl_bad)}; "
-          f"upstream-PEG vs camxes.js mismatches {len(up_bad)}; resource limits {len(limits)}")
+          f"upstream-PEG vs camxes.js mismatches {len(up_bad)}; resource limits {len(limits)} "
+          f"(oracle: {', '.join(f'{k} {v}' for k, v in sorted(limit_split.items()))})")
+    proven = sum(r[2].startswith("grammar:") for r in rows)
+    print(f"  differences {len(diffs)}: grammar patch {proven}, word rules {len(diffs) - proven}")
     counts = collections.Counter((r[1], r[2]) for r in rows)
     for (direction, cls), n in sorted(counts.items(), key=lambda x: (-x[1], x[0])):
         print(f"  {n:5d} {direction:13s} {cls}")

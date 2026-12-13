@@ -35,7 +35,8 @@ morph:leading_comma	0	1	,i
 morph:leading_comma	0	1	,oi
 morph:brivla_form	0	1	also
 morph:brivla_form	0	1	clause
-morph:y_prefix	0	1	yki'a
+morph:brivla_prefix	0	1	doi .maindlis.
+grammar:y_only_text	0	1	yki'a
 erasure:sa	0	1	lo sa by
 erasure:sa	0	1	mi sa sa da
 erasure:sa	1	0	le brodi sa brodo

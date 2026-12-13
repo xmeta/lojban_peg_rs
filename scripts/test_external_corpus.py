@@ -4,7 +4,9 @@ For every row of tests/corpus/external/differences.tsv:
 - the Rust parser and peg_oracle.py on grammar/lojban.peg give our verdict;
 - a "grammar:NAME" row gets the camxes verdict from the grammar patched
   with NAME (and every patch has a row), so the attribution stays true;
-- any other difference row is put in its class by external_diff.classify.
+- any other difference row is put in its class by external_diff.classify;
+  for the fallback classes our grammar also rejects `zo WORD`, and a
+  morph:brivla_prefix row has a word whose BRIVLA match is a proper prefix.
 The camxes column itself needs ilmentufa; see external_diff.py --check-corpus.
 """
 import pathlib
@@ -13,9 +15,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from audit_text_peg import run_rust  # noqa: E402
-from external_diff import classify, load_corpus  # noqa: E402
+from external_diff import FALLBACK_CLASSES, classify, load_corpus  # noqa: E402
 from grammar_variants import PATCHES, accepts, patched_source  # noqa: E402
-from peg_oracle import Grammar  # noqa: E402
+from peg_oracle import Grammar, Parser  # noqa: E402
 
 
 def main():
@@ -43,10 +45,17 @@ def main():
             used.add(name)
             if accepts(patched[name], text) != camxes:
                 errors.append(f"patch {name} does not give the camxes verdict: {text!r}")
+        elif cls == "morph:brivla_prefix":
+            ends = [(Parser(own, w.strip(".").encode(), stateful=True).rule_state("BRIVLA", 0, ())[0],
+                     len(w.strip(".").encode())) for w in text.split()]
+            if not any(0 < end < n for end, n in ends):
+                errors.append(f"no word with a BRIVLA prefix: {text!r}")
         else:
             got = classify("ours_accepts" if ours else "ours_rejects", text)
             if got != cls:
                 errors.append(f"class {got} instead of {cls}: {text!r}")
+            if cls in FALLBACK_CLASSES and accepts(own, "zo " + text.split()[-1]):
+                errors.append(f"zo WORD is accepted for a word class: {text!r}")
     for name in sorted(set(PATCHES) - used):
         errors.append(f"patch {name} has no corpus row")
     for e in errors:

@@ -39,7 +39,7 @@ PATCHES = {
     "y_only_text": (
         "Hesitation `y` may stand in the leading spaces (upstream initial_spaces).",
         [("initial_spaces  <- (comma* space_char)+",
-          "initial_spaces  <- (comma* space_char / !ybu y+ !h &pause)+")]),
+          "initial_spaces  <- (comma* space_char / !ybu y+ !h !nucleus)+")]),
     "niho_only": (
         "NIhO may end a text without a following paragraph (upstream paragraphs?).",
         [("                 / NIhO_clause+ free* su_clause* paragraphs\n",

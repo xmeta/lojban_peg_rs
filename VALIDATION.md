@@ -289,7 +289,7 @@ Native・Wasmで通常解析とAST記録を比較した結果、および比較�
 
 ## 外部コーパスと camxes との文法適合性（#43、2026-12-13）
 
-camxes-py の試験文 22,569 文と CLL の例文 2,155 件を、本パーサー、ilmentufa `camxes.js`、独立PEG参照器（本文法と上流 `camxes.peg` の両方）で判定した。本パーサーは本文法の参照器と全文で一致した（リソース上限の 7 文を除く）。上流の参照器は `camxes.js` と全文で一致した。camxes との不一致 940 文はすべて文法の派生差によるもので、最小の再現文に縮めて 21 種類に分類した。未分類は 0 件である。受理判定は変えていない。材料の revision と利用条件、分類表、再現手順、限界は [docs/EXTERNAL_CORPUS.md](docs/EXTERNAL_CORPUS.md) にまとめた。CI は固定コーパス `tests/corpus/external/differences.tsv`（44 行）を `scripts/test_external_corpus.py` で検査する。
+camxes-py の試験文 22,569 文と CLL の例文 2,155 件を、本パーサー、ilmentufa `camxes.js`、独立PEG参照器（本文法と上流 `camxes.peg` の両方）で判定した。本パーサーは本文法の参照器と全文で一致した（リソース上限の 7 文を除く）。上流の参照器は `camxes.js` と全文で一致した。camxes との不一致 940 文はすべて文法の派生差によるもので、最小の再現文に縮めて 21 種類に分類した。未分類は 0 件だが、規則の差し替えで裏付けたのは 509 文で、残りの 431 文は語の形による分類である。受理判定は変えていない。材料の revision と利用条件、分類表、再現手順、限界は [docs/EXTERNAL_CORPUS.md](docs/EXTERNAL_CORPUS.md) にまとめた。CI は固定コーパス `tests/corpus/external/differences.tsv`（45 行）を `scripts/test_external_corpus.py` で検査する。
 
 ## プロパティベーステストと不変条件
 
