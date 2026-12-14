@@ -115,6 +115,59 @@ def buildinfo_name(group):
     return f"buildinfo-{group}.json"
 
 
+def rebuild_targets(tag, group):
+    """Released files that the same-runner rebuild must cover, mapped to the
+    archive member holding the built binary (None: the file itself is built)."""
+    if group == "wasm-artifacts":
+        return {f"lojban_peg_rs-{tag}-wasm32-release.wasm": None,
+                f"lojban_peg_rs-{tag}-wasm32-size.wasm": None}
+    target = group.removeprefix("cli-")
+    name = archive_name(tag, target)
+    win = "windows" in target
+    stem = name.removesuffix(".zip" if win else ".tar.gz")
+    return {name: f"{stem}/{'lojban-parse.exe' if win else 'lojban-parse'}"}
+
+
+def released_bytes(path, member):
+    """The bytes built for a released file: the file, or one archive member."""
+    path = Path(path)
+    if member is None:
+        return path.read_bytes()
+    if path.name.endswith(".zip"):
+        with zipfile.ZipFile(path) as z:
+            require(member in z.namelist(), f"archive lacks {member}")
+            return z.read(member)
+    with tarfile.open(path) as t:
+        try:
+            data = t.extractfile(member)
+        except KeyError:
+            data = None
+        require(data is not None, f"archive lacks {member}")
+        return data.read()
+
+
+def check_rebuilds(tag, group, info, directory):
+    """Bind the recorded rebuild to the released files and the pinned toolchain."""
+    targets = rebuild_targets(tag, group)
+    rebuilds = info.get("same_runner_rebuild")
+    require(isinstance(rebuilds, list) and len(rebuilds) == len(targets) and
+            sorted(r.get("released", "") for r in rebuilds if isinstance(r, dict)) == sorted(targets),
+            f"rebuild record does not cover the released files: {group}")
+    for record in rebuilds:
+        name = record["released"]
+        first, second = record.get("sha256"), record.get("rebuilt_sha256")
+        require(record.get("member") == targets[name] and
+                first == hashlib.sha256(released_bytes(Path(directory) / name, targets[name])).hexdigest(),
+                f"rebuild record does not match the released file: {group}: {name}")
+        require(isinstance(second, str) and re.fullmatch(r"[0-9a-f]{64}", second) is not None,
+                f"rebuilt hash is malformed: {group}: {name}")
+        require(record.get("identical") is (first == second),
+                f"rebuild comparison is inconsistent: {group}: {name}")
+    rustc = info.get("tools", {}).get("rustc", "")
+    require(f"release: {RUST_TOOLCHAIN}" in str(rustc).splitlines(),
+            f"build record is not from the pinned toolchain: {group}")
+
+
 def release_names(tag):
     """Release assets other than SHA256SUMS.txt: the artifacts and BUILD_INFO.json."""
     names = set().union(*expected_groups(tag).values())
@@ -230,10 +283,17 @@ def buildinfo(group, directory, pairs):
     exact_files(directory, expected)
     rustc = command_output(["rustc", f"+{RUST_TOOLCHAIN}", "-vV"])
     require(f"release: {RUST_TOOLCHAIN}" in rustc.splitlines(), "rustc is not the pinned release")
+    targets = rebuild_targets(tag, group)
+    released = {hashlib.sha256(released_bytes(directory / name, member)).hexdigest(): name
+                for name, member in targets.items()}
+    require(len(pairs) == len(targets) == len(released), "one rebuild pair per released build")
     rebuilds = []
     for artifact, rebuilt in pairs:
         first, second = sha256(artifact), sha256(rebuilt)
-        rebuilds.append({"artifact": str(artifact), "sha256": first,
+        require(first in released, f"rebuild pair is not a released build: {artifact}")
+        released_name = released.pop(first)
+        rebuilds.append({"released": released_name, "member": targets[released_name],
+                         "artifact": str(artifact), "sha256": first,
                          "rebuilt": str(rebuilt), "rebuilt_sha256": second,
                          "identical": first == second})
     info = {
@@ -278,6 +338,7 @@ def merge_buildinfo(tag, sha, incoming, groups):
         require(set(info.get("files", {})) == listed and
                 all(info["files"][n] == sha256(incoming / group / n) for n in listed),
                 f"build record hashes differ from the artifacts: {group}")
+        check_rebuilds(tag, group, info, incoming / group)
         jobs[group] = info
     notices = {n: sha256(n) for n in ("LICENSE", "THIRD_PARTY_NOTICES.md")}
     require(all(jobs["wasm-artifacts"]["files"][n] == h for n, h in notices.items()),
