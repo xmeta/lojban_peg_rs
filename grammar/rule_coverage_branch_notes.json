@@ -1,0 +1,604 @@
+{
+ "categories": {
+  "context_impossible": "Cannot happen because of what precedes the branch point in the same rule (a predicate or an earlier alternative). The structural check of rule_coverage.py does not use such context, so these are listed by hand with the argument.",
+  "unreached": "Not shown to be impossible and not reached by the seeded corpora, the fixed cases, or the random-expansion and mutation searches recorded in tests/corpus/rule_coverage_cases.tsv (stopped after the last runs added 12 and 6 outcomes). Impact: the Rust parser's agreement with the PEG on this outcome is checked only indirectly (the same rule's other outcomes, structural audits, fuzzing). Follow-up: targeted cases per construction, tracked in issue #86."
+ },
+ "notes": [
+  {
+   "rule": "sa_clause",
+   "outcomes": [
+    "3:skipped",
+    "7:skipped",
+    "11:skipped",
+    "15:skipped",
+    "19:skipped",
+    "23:skipped",
+    "27:skipped",
+    "31:skipped",
+    "35:skipped",
+    "39:skipped",
+    "43:skipped",
+    "47:skipped",
+    "51:skipped",
+    "55:skipped",
+    "59:skipped",
+    "63:skipped",
+    "67:skipped",
+    "71:skipped",
+    "75:skipped",
+    "79:skipped",
+    "83:skipped",
+    "87:skipped",
+    "103:skipped",
+    "107:skipped",
+    "111:skipped",
+    "115:skipped",
+    "119:skipped",
+    "123:skipped",
+    "127:skipped",
+    "131:skipped"
+   ],
+   "category": "context_impossible",
+   "reason": "In each alternative `&K sa_word+ ...` the predicate &K has just matched a word of selma'o K at this position. K is never SA, SU or SI, and the word is a lojban_word, so sa_word = !SA !SU erasable_clause matches it through erasable_clause's last alternative `!ZO !ZOI !LOhU any_word`; sa_word+ therefore cannot match zero times. The ZO, ZOI and LOhU alternatives are excluded here because their erasable_clause alternatives need a following word and can fail (their `skipped` outcome is observed for some of them). Argument by inspection, not machine-checked."
+  },
+  {
+   "rule": "BY_clause",
+   "outcomes": [
+    "0:2"
+   ],
+   "category": "context_impossible",
+   "reason": "The third alternative ybu is shadowed by bu_clause (see the rule note on ybu in rule_coverage_notes.json): by inspection, every input ybu matches is matched first by bu_clause."
+  },
+  {
+   "rule": "CVCy_lujvo",
+   "outcomes": [
+    "0:1"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "DOhU",
+   "outcomes": [
+    "1:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "GOhA",
+   "outcomes": [
+    "6:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "KUhO",
+   "outcomes": [
+    "1:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "LUhU",
+   "outcomes": [
+    "1:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "NIhE",
+   "outcomes": [
+    "1:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "Y_clause",
+   "outcomes": [
+    "2:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "any_word",
+   "outcomes": [
+    "0:1",
+    "2:satisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "bridi_tail",
+   "outcomes": [
+    "0:taken",
+    "2:taken",
+    "2:skipped",
+    "3:taken",
+    "4:taken",
+    "4:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "bridi_tail_1",
+   "outcomes": [
+    "0:taken",
+    "1:unsatisfied",
+    "3:unsatisfied",
+    "5:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "bridi_tail_2",
+   "outcomes": [
+    "0:taken",
+    "2:taken",
+    "2:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "forbidden_triple",
+   "outcomes": [
+    "0:0",
+    "0:2",
+    "0:3"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "fragment",
+   "outcomes": [
+    "0:5"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "free",
+   "outcomes": [
+    "0:8",
+    "4:taken",
+    "25:taken",
+    "25:skipped",
+    "26:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "fuhivla",
+   "outcomes": [
+    "2:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "gek",
+   "outcomes": [
+    "4:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "gek_sentence",
+   "outcomes": [
+    "0:1",
+    "0:2",
+    "3:taken",
+    "4:taken",
+    "4:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "gismu",
+   "outcomes": [
+    "2:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "initial_pair",
+   "outcomes": [
+    "0:42"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "lujvo",
+   "outcomes": [
+    "4:1",
+    "5:0",
+    "5:1",
+    "6:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "mex_operator",
+   "outcomes": [
+    "0:0",
+    "0:1",
+    "0:3",
+    "1:taken",
+    "2:taken",
+    "3:taken",
+    "5:taken",
+    "6:taken",
+    "7:taken",
+    "8:taken",
+    "8:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "operand",
+   "outcomes": [
+    "0:taken",
+    "2:taken",
+    "3:taken",
+    "4:taken",
+    "4:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "operand_2",
+   "outcomes": [
+    "0:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "operand_3",
+   "outcomes": [
+    "0:2",
+    "0:5",
+    "1:unsatisfied",
+    "4:taken",
+    "5:taken",
+    "6:taken",
+    "6:skipped",
+    "15:taken",
+    "16:taken",
+    "18:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "operator",
+   "outcomes": [
+    "0:taken",
+    "1:0",
+    "1:1",
+    "2:taken",
+    "2:skipped",
+    "3:taken",
+    "3:skipped",
+    "4:taken",
+    "5:taken",
+    "5:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "operator_1",
+   "outcomes": [
+    "0:1",
+    "0:2",
+    "1:0",
+    "1:1",
+    "1:none",
+    "2:taken",
+    "2:skipped",
+    "3:taken",
+    "3:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "operator_2",
+   "outcomes": [
+    "0:1",
+    "1:taken",
+    "2:taken",
+    "3:taken",
+    "3:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "paragraph",
+   "outcomes": [
+    "4:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "paragraphs",
+   "outcomes": [
+    "3:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "r_hyphen",
+   "outcomes": [
+    "0:1",
+    "1:unsatisfied",
+    "3:satisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "rafsi_string",
+   "outcomes": [
+    "3:0",
+    "3:1",
+    "4:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "sa_clause",
+   "outcomes": [
+    "1:24",
+    "24:skipped",
+    "28:skipped",
+    "32:skipped",
+    "40:skipped",
+    "56:skipped",
+    "64:skipped",
+    "72:skipped",
+    "76:skipped",
+    "88:skipped",
+    "92:skipped",
+    "96:skipped",
+    "100:taken",
+    "100:skipped",
+    "101:satisfied",
+    "101:unsatisfied",
+    "116:skipped",
+    "120:skipped",
+    "124:skipped",
+    "128:skipped",
+    "132:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "selbri_2",
+   "outcomes": [
+    "0:taken",
+    "1:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "selbri_4",
+   "outcomes": [
+    "1:1",
+    "3:taken",
+    "4:taken",
+    "5:taken",
+    "5:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "selbri_5",
+   "outcomes": [
+    "0:taken",
+    "3:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "selbri_6",
+   "outcomes": [
+    "0:1"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "short_final_rafsi",
+   "outcomes": [
+    "2:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "simple_tense_modal",
+   "outcomes": [
+    "11:taken",
+    "12:0",
+    "12:1",
+    "13:taken",
+    "13:skipped",
+    "14:taken",
+    "14:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "slinkuhi",
+   "outcomes": [
+    "0:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "space",
+   "outcomes": [
+    "4:taken",
+    "8:taken",
+    "9:taken",
+    "11:taken",
+    "12:taken",
+    "13:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "stressed_syllable",
+   "outcomes": [
+    "0:0",
+    "1:satisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "stressed_y_less_rafsi",
+   "outcomes": [
+    "1:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "subsentence",
+   "outcomes": [
+    "0:1"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "sumti",
+   "outcomes": [
+    "0:taken",
+    "1:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "sumti_1",
+   "outcomes": [
+    "0:taken",
+    "2:taken",
+    "3:taken",
+    "4:taken",
+    "4:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "sumti_3",
+   "outcomes": [
+    "0:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "sumti_4",
+   "outcomes": [
+    "0:1"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "sumti_5",
+   "outcomes": [
+    "4:taken",
+    "5:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "sumti_6",
+   "outcomes": [
+    "8:taken",
+    "11:taken",
+    "12:taken",
+    "14:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "sumti_tail",
+   "outcomes": [
+    "0:1"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "sumti_tail_1",
+   "outcomes": [
+    "2:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "tanru_unit_2",
+   "outcomes": [
+    "8:1",
+    "11:taken",
+    "12:taken",
+    "15:taken",
+    "22:taken",
+    "23:taken",
+    "23:skipped",
+    "24:taken",
+    "24:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "termset",
+   "outcomes": [
+    "5:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "text_1",
+   "outcomes": [
+    "9:taken"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "time",
+   "outcomes": [
+    "6:taken",
+    "12:taken",
+    "13:taken",
+    "17:taken",
+    "18:taken",
+    "19:taken",
+    "20:taken",
+    "20:skipped",
+    "21:taken",
+    "21:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "unstressed_diphthong",
+   "outcomes": [
+    "1:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "vocative",
+   "outcomes": [
+    "4:taken",
+    "5:taken",
+    "5:skipped"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "y_less_rafsi",
+   "outcomes": [
+    "0:unsatisfied"
+   ],
+   "category": "unreached"
+  },
+  {
+   "rule": "zei_tail",
+   "outcomes": [
+    "3:unsatisfied"
+   ],
+   "category": "unreached"
+  }
+ ]
+}
