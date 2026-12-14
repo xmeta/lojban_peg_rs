@@ -112,6 +112,9 @@ lojban_text	da bu zei da
 lojban_text	zo irk zei seljmaji
 lojban_text	zo da bu si
 lojban_text	da zei zei
+lojban_text	broda zei zo bu
+lojban_text	broda zei lo'u da le'u
+lojban_text	broda zei lo'u da
 # Wasm input buffer boundary (256 KiB): last fitting length and one more.
 lojban_text	\(mi klama \)*29127y
 lojban_text	\(mi klama \)*29127yy

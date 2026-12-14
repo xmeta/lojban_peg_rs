@@ -4722,6 +4722,9 @@ impl LojbanParser {
         seq_start!(self, q2 = pos, sv2);
         q2 = self.not_ahead(s, q2, Self::r_ZEI);
         step!(q2 = self.not_ahead(s, q2, Self::r_BU));
+        step!(q2 = self.not_ahead(s, q2, Self::r_ZO));
+        step!(q2 = self.not_ahead(s, q2, Self::r_ZOI));
+        step!(q2 = self.not_ahead(s, q2, Self::r_LOhU));
         step!(q2 = self.r_any_word(s, q2));
         restore_if_failed!(self, q2, sv2);
         q2
@@ -4913,11 +4916,22 @@ impl LojbanParser {
             q4318 = self.r_ZEI(s, q4318);
             step!(q4318 = optional!(self, s, q4318, r_spaces));
             if q4318 >= 0 {
-                seq_start!(self, q4327 = q4318, sv4328);
-                q4327 = self.not_ahead(s, q4327, Self::r_ZEI);
-                step!(q4327 = self.r_any_word(s, q4327));
-                restore_if_failed!(self, q4327, sv4328);
-                q4318 = q4327;
+                // 右側の語も引用なら引用全体を 1 語とする（CLL 21 章 第 2 段階）。
+                let sv4329 = self.ast_checkpoint();
+                let q4330 = self.r_quote_word(s, q4318);
+                if q4330 >= 0 {
+                    q4318 = q4330;
+                } else {
+                    self.ast_restore(sv4329);
+                    seq_start!(self, q4327 = q4318, sv4328);
+                    q4327 = self.not_ahead(s, q4327, Self::r_ZEI);
+                    step!(q4327 = self.not_ahead(s, q4327, Self::r_ZO));
+                    step!(q4327 = self.not_ahead(s, q4327, Self::r_ZOI));
+                    step!(q4327 = self.not_ahead(s, q4327, Self::r_LOhU));
+                    step!(q4327 = self.r_any_word(s, q4327));
+                    restore_if_failed!(self, q4327, sv4328);
+                    q4318 = q4327;
+                }
             }
             restore_if_failed!(self, q4318, sv4319);
             let n4315 = q4318;

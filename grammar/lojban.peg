@@ -354,11 +354,13 @@ cmevla_forbidden <- (l a i / l a / d o i) !nucleus
 
 # --- 内容語 (brivla: gismu / lujvo / fu'ivla) ---
 BRIVLA_clause   <- pre_clause (zei_clause / BRIVLA) post_clause
-zei_tail        <- (ZEI spaces? (!ZEI any_word))+
+zei_tail        <- (ZEI spaces? (quote_word / !ZEI !ZO !ZOI !LOhU any_word))+
 bu_tail         <- (BU spaces?)+
 # ZO・ZOI・LOhU の引用は 1 つのトークンになり、ZEI・BU より先に処理される（CLL 21 章 第 2 段階）。
+# ZEI の左右どちらの語も、引用なら引用全体が 1 語になる（`broda zei zo bu`）。
+# 閉じていない引用は ZEI・BU の語にならない（第 2 段階が先に引用を探すため）。
 zei_clause      <- zei_base (bu_tail? zei_tail)+
-zei_base        <- quote_word / !ZEI !BU any_word
+zei_base        <- quote_word / !ZEI !BU !ZO !ZOI !LOhU any_word
 quote_word      <- ZO initial_spaces? any_word
                  / ZOI spaces? zoi_open zoi_word* zoi_close
                  / LOhU spaces? (!LEhU any_word)* LEhU spaces?

@@ -348,8 +348,8 @@
     "y_or_h": "y / h / comma",
     "y_rafsi": "(long_rafsi / CVC_rafsi) y h?",
     "z": "[zZ]",
-    "zei_base": "quote_word / !ZEI !BU any_word",
-    "zei_tail": "(ZEI spaces? (!ZEI any_word))+",
+    "zei_base": "quote_word / !ZEI !BU !ZO !ZOI !LOhU any_word",
+    "zei_tail": "(ZEI spaces? (quote_word / !ZEI !ZO !ZOI !LOhU any_word))+",
     "zoi_close": "lojban_word pause spaces?",
     "zoi_open": "lojban_word pause spaces?",
     "zoi_word": "!zoi_close (!space_char .)+ pause spaces?"
