@@ -468,3 +468,5 @@ fn inv19_native_build_forbids_unsafe_code() {
     }
     assert!(files >= 10, "files={files}");
 }
+
+mod incremental_lexical;
