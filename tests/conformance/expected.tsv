@@ -566,3 +566,5 @@ line	rule	input_len	end	max_pos	limit	ast_end	ast_max_pos	ast_limit	ast_truncate
 112	lojban_text	9	9	9	-	9	9	-	0	12	881270d59e535ee1	49	59
 113	lojban_text	10	10	10	-	10	10	-	0	52	54b222dad94b7004	66	100
 114	lojban_text	38	38	38	-	38	38	-	0	128	26e334d645d41692	117	219
+116	lojban_text	13	-1	8	-	-1	8	-	0	0	cbf29ce484222325	56	56
+117	lojban_text	13	13	13	-	13	13	-	0	76	18cb8853081059e3	97	152

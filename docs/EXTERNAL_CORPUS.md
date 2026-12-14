@@ -89,15 +89,6 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 | `quote:zei_bu` | ZO・ZEI・BU の結合順（`zo da bu`、`da zei bu`） | 25 | |
 | `quote:zo_y` | ZO の後の `y`（本パーサーは `zo y` を受理し、`zo y co` を拒否する） | 4 | 4 |
 
-### 決めた方針（#78）
-
-- **段落のない NIhO（`niho_only`）: 上流に合わせた。** CLL 21 章の BNF は `text-1 = [(I …) … | NIhO … #] [paragraphs]` で、NIhO の後の `paragraphs` は省略できる。`text_1` の NIhO の選択肢を `NIhO_clause+ free* su_clause* paragraphs?` にした。段落の後に続く NIhO（`paragraphs` の中、`mi klama ni'o`）は BNF でも後ろに `paragraphs` を要するので変えていない。
-- **`ku'a` の selma'o（`selmao:kuha`）: 上流に合わせた。** CLL 14 章は `ku'a` を集合の共通部分を表す JOI として挙げ（`A ku'a B`）、`lo'i ricfu ku ku'a lo'i dotco cu cmalu` の例がある。本文法は VUhU に入れていたので JOI に移した。selma'o 表（`src/selmao_generated.rs`）を生成し直し、FIRST 集合の契約（`grammar/first_contract.json`）の JOI・VUhU の式を更新した。ゲートが見る語（SA・SI・SU・BAhE・BU・ZEI・ZOhU）と cmavo の語の集合は変わらず、FIRST 表（`src/first_generated.rs`）も変わらない。この分類は語の規則（`external_diff.py` の `classify`）だったので、その規則も外した。
-- **入力末尾のコンマ（`eof_comma`）: 残した。** CLL 3 章はコンマを「語の中の音節の区切り」とし、休止としては読まないとする。末尾のコンマの後には区切る音節がないので、書記として成り立たない。文中のコンマは従来どおり空白の前で許す。
-- **gek で項を直接つなぐ形（`gek_termset`）: 残した。** CLL 21 章の BNF の `termset` は `NUhI # gek terms /NUhU#/ gik terms /NUhU#/` で、`nu'i` を要する。上流の `gek_termset` は BNF にない拡張である。
-- **selbri の直前の tag（`tag_selbri`）: 残した。** CLL 21 章の BNF の `term` は `(tag | FA #) (sumti | /KU#/)` で、tag の後の `ku` は省略できる。上流の `tag !(!tag selbri)` は BNF にない制限である。どちらの読みが CLL の YACC 文法（LALR(1) による省略の解決）と一致するかは確かめていないので、BNF に沿った現在の挙動を残し、差を固定コーパスで守る。
-- 変更前後の CLI（`--ast`）で camxes-py の全 22,569 文を比べると、両方が受理する 18,226 文で AST の変化は 0、受理から拒否に変わった文は 0 だった。本パーサーだけが拒否する文が 6 文（`ni'o` 5、`ku'a` 1）減り、本パーサーだけが受理する文は増えていない。
-
 ### 実用適合性（CLL の例文 2,155 件）
 
 CLL の `<jbo>` 要素から例文を取り出した。省略記号「…」、省略可能な語を示す `[ ]`、構造を示す `-`・`--`、括弧書きの英語の注は取り除いた。
@@ -114,6 +105,15 @@ CLL の `<jbo>` 要素から例文を取り出した。省略記号「…」、�
 両方が拒否した 277 件は、多くが文の一部だけを示した例（`mi djuno le du'u` のように途中で切れている）、誤りを示すための例、`b1 balsoi s2` のような表記である。個別には分類していない。上の正規化が文を壊して拒否させた例があり得るが、件数は確かめていない。
 
 ## 決めた方針
+
+### 文法の小さな差（#78）
+
+- **段落のない NIhO（`niho_only`）: 上流に合わせた。** CLL 21 章の BNF は `text-1 = [(I …) … | NIhO … #] [paragraphs]` で、NIhO の後の `paragraphs` は省略できる。`text_1` の NIhO の選択肢を `NIhO_clause+ free* su_clause* paragraphs?` にした。段落の後に続く NIhO（`paragraphs` の中、`mi klama ni'o`）は BNF でも後ろに `paragraphs` を要するので変えていない。
+- **`ku'a` の selma'o（`selmao:kuha`）: 上流に合わせた。** CLL 14 章は `ku'a` を集合の共通部分を表す JOI として挙げ（`A ku'a B`）、`lo'i ricfu ku ku'a lo'i dotco cu cmalu` の例がある。本文法は VUhU に入れていたので JOI に移した。selma'o 表（`src/selmao_generated.rs`）を生成し直し、FIRST 集合の契約（`grammar/first_contract.json`）の JOI・VUhU の式を更新した。ゲートが見る語（SA・SI・SU・BAhE・BU・ZEI・ZOhU）と cmavo の語の集合は変わらず、FIRST 表（`src/first_generated.rs`）も変わらない。この分類は語の規則（`external_diff.py` の `classify`）だったので、その規則も外した。互換性の差：`ku'a` を VUhU の演算子として使っていた数式（`li ku'a re ci`、`li pa su'i ku'a re ci`）は、受理から拒否に変わる（camxes も拒否する）。camxes-py と CLL の例文には、この使い方の文はない。演算子の間に置く `li re ku'a ci` は、JOI として受理のまま。
+- **入力末尾のコンマ（`eof_comma`）: 残した。** CLL 3 章はコンマを「語の中の音節の区切り」とし、休止としては読まないとする。末尾のコンマの後には区切る音節がないので、書記として成り立たない。文中のコンマは従来どおり空白の前で許す。
+- **gek で項を直接つなぐ形（`gek_termset`）: 残した。** CLL 21 章の BNF の `termset` は `NUhI # gek terms /NUhU#/ gik terms /NUhU#/` で、`nu'i` を要する。上流の `gek_termset` は BNF にない拡張である。
+- **selbri の直前の tag（`tag_selbri`）: 残した。** CLL 21 章の BNF の `term` は `(tag | FA #) (sumti | /KU#/)` で、tag の後の `ku` は省略できる。上流の `tag !(!tag selbri)` は BNF にない制限である。どちらの読みが CLL の YACC 文法（LALR(1) による省略の解決）と一致するかは確かめていないので、BNF に沿った現在の挙動を残し、差を固定コーパスで守る。
+- 変更前後の CLI（`--ast`）で camxes-py の全 22,569 文を比べると、両方が受理する 18,226 文で AST の変化は 0、受理から拒否に変わった文は 0 だった。本パーサーだけが拒否する文が 6 文（`ni'o` 5、`ku'a` 1）減り、本パーサーだけが受理する文は増えていない。
 
 ### 数字を PA として使う文（#80）
 
