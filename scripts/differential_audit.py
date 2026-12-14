@@ -15,6 +15,7 @@ import random
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -135,34 +136,28 @@ def corpus(mode, pairs):
     return sorted({(rule, value.encode("utf-8") if isinstance(value, str) else value)
                    for rule, value in cases})
 
-# Since #75 and #77, a text may start with SI that erases nothing and with
-# hesitation y; the legacy parser rejected such texts. A legacy difference is
-# exempt only when the current parser accepts the whole text (plain and AST),
-# the legacy parser rejects it, and the legacy parser accepts the text with
-# that leading SI or y run removed. The current verdicts and AST of these texts
-# are checked against the independent PEG interpreter by audit_text_peg.py.
-INTENDED_TEXT_START = re.compile(rb"(?i)(?:si|y+)[ ,.]*")
+def grammar_changes(differences):
+    """Legacy differences that are intended grammar changes (#75-#77 and later).
 
-def intended_legacy_changes(cases, outputs, reference):
-    candidates = {}
-    for case, current, old in zip(cases, *outputs):
-        rule, value = case
-        start = INTENDED_TEXT_START.match(value)
-        if rule != 0 or start is None or current == old:
-            continue
-        plain, _, ast, _, _, _ = current.split("\t")
-        old_plain, _, old_ast, _, _, _ = old.split("\t")
-        if int(plain) == int(ast) == len(value) and int(old_plain) == int(old_ast) == -1:
-            candidates[case] = value[start.end():]
-    rests = sorted(set(candidates.values()))
-    payload = "".join(f"0\t{rest.hex()}\n" for rest in rests)
-    lines = run([str(reference)], input=payload, stdout=subprocess.PIPE,
-                timeout=180).stdout.splitlines()
-    if len(lines) != len(rests):
-        raise RuntimeError("Unexpected runner output count")
-    accepted = {rest for rest, line in zip(rests, lines)
-                if [int(x) for x in line.split("\t")[0:3:2]] == [len(rest)] * 2}
-    return {case for case, rest in candidates.items() if rest in accepted}
+    The legacy parser predates later decisions on the grammar. A lojban_text
+    difference counts as intended only when the current parser agrees with
+    the independent PEG interpreter on grammar/lojban.peg (whole verdict, no
+    resource limit, and every AST event), exactly as audit_text_peg.py checks.
+    Every other difference, and every difference for another start rule,
+    still fails the audit."""
+    from audit_text_peg import AstSpec, compare
+    from peg_oracle import Grammar
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), 100000))
+    texts = [(case, current) for case, current, _ in differences if case[0] == 0]
+    if not texts:
+        return set()
+    source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
+    grammar = Grammar(source)
+    values = [value for (_, value), _ in texts]
+    outputs = [current.split("\t") for _, current in texts]
+    mismatches, _, _, _ = compare(grammar, values, outputs, AstSpec(grammar, source))
+    wrong = {value for value, _, _ in mismatches}
+    return {case for case, _ in texts if case[1] not in wrong}
 
 def main():
     ap = argparse.ArgumentParser()
@@ -244,15 +239,14 @@ def main():
         reference = compile_runner(ref_src / "lib.rs", tmp / "ref-bin")
         outputs = [run([str(exe)], input=payload, stdout=subprocess.PIPE,
                        timeout=180).stdout.splitlines() for exe in (current, reference)]
-        intended = set()
-        if args.mode == "legacy":
-            intended = intended_legacy_changes(cases, outputs, reference)
     if any(len(out) != len(cases) for out in outputs):
         raise RuntimeError("Unexpected runner output count")
     differences = [(case, a, b) for case, a, b in zip(cases, *outputs) if a != b]
     if args.mode == "legacy":
+        intended = grammar_changes(differences)
         differences = [d for d in differences if d[0] not in intended]
-        print(f"Intended changes since the legacy parser (#75, #77): {len(intended)}")
+        print(f"Grammar changes since the legacy parser, confirmed by the PEG interpreter: "
+              f"{len(intended)}")
     if contextual:
         # Check plain/AST result and limit parity in the actual public parser.
         # This comparison uses the gate-disabled Rust implementation, not
