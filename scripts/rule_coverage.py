@@ -356,7 +356,37 @@ def candidates(grammar, rng):
             yield text
 
 
-def find_cases(grammar, result, count, seed):
+# --find-cases ... --mutate: edit one or two words of a fixed case instead
+# of expanding the grammar. A word becomes another word of its selma'o, a
+# word with a vowel, ' or y appended (CMAVO-shaped non-words, for the
+# `&post_word` checks after a selma'o's spelling), or is dropped or doubled.
+# Known texts keep the deep contexts that random expansion rarely reaches.
+WORD_SUFFIXES = ("'a", "'u", "a", "i", "y", "'y")
+
+
+def mutations(grammar, rng):
+    words, selmao = collections.defaultdict(list), {}
+    for word, name in lexical_words(grammar):
+        words[name].append(word.decode())
+        selmao[word.decode()] = name
+    seeds = [text for text, _ in audit_text_peg.FIXED_CASES if text.strip()]
+    while True:
+        tokens = rng.choice(seeds).split()
+        for _ in range(rng.choice((1, 1, 2))):
+            i = rng.randrange(len(tokens))
+            word, roll = tokens[i], rng.random()
+            if roll < 0.5 and word.lower() in selmao:
+                tokens[i] = rng.choice(words[selmao[word.lower()]])
+            elif roll < 0.8:
+                tokens[i] = word + rng.choice(WORD_SUFFIXES)
+            elif roll < 0.9 and len(tokens) > 1:
+                del tokens[i]
+            else:
+                tokens.insert(i, word)
+        yield " ".join(tokens)
+
+
+def find_cases(grammar, result, count, seed, mutate=False):
     """Greedy: keep a candidate when it adds an outcome still unobserved.
 
     Afterwards a case is dropped when every wanted outcome it reaches (not
@@ -369,7 +399,7 @@ def find_cases(grammar, result, count, seed):
               for b in entry["branches"] for outcome in b["missing"]}
     initially_wanted = set(wanted)
     chosen = []
-    generator = candidates(grammar, random.Random(seed))
+    generator = (mutations if mutate else candidates)(grammar, random.Random(seed))
     for _ in range(count):
         text = next(generator)
         rules = collections.defaultdict(collections.Counter)
@@ -515,6 +545,9 @@ def main():
                     help="counting controls on a fixture grammar, and a removed note must fail")
     ap.add_argument("--find-cases", nargs=2, type=int, metavar=("COUNT", "SEED"),
                     help="print TSV lines for candidates that reach unobserved outcomes")
+    ap.add_argument("--mutate", action="store_true",
+                    help="with --find-cases: edit words of the fixed cases instead of "
+                         "expanding the grammar")
     args = ap.parse_args()
     sys.setrecursionlimit(100000)
     source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
@@ -523,7 +556,7 @@ def main():
     result = ledger(grammar, source, work)
     notes = json.loads(NOTES.read_text(encoding="utf-8")) if NOTES.exists() else {}
     if args.find_cases:
-        kept, left = find_cases(grammar, result, *args.find_cases)
+        kept, left = find_cases(grammar, result, *args.find_cases, mutate=args.mutate)
         points = branch_points(grammar)
         for text, accepted, new in kept:
             reached = " ".join(sorted(f"{points[k][0]}#{points[k][1]}:{o}" for k, o in new))
