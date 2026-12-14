@@ -15,6 +15,7 @@ import random
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -135,6 +136,29 @@ def corpus(mode, pairs):
     return sorted({(rule, value.encode("utf-8") if isinstance(value, str) else value)
                    for rule, value in cases})
 
+def grammar_changes(differences):
+    """Legacy differences that are intended grammar changes (#75-#77 and later).
+
+    The legacy parser predates later decisions on the grammar. A lojban_text
+    difference counts as intended only when the current parser agrees with
+    the independent PEG interpreter on grammar/lojban.peg (whole verdict, no
+    resource limit, and every AST event), exactly as audit_text_peg.py checks.
+    Every other difference, and every difference for another start rule,
+    still fails the audit."""
+    from audit_text_peg import AstSpec, compare
+    from peg_oracle import Grammar
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), 100000))
+    texts = [(case, current) for case, current, _ in differences if case[0] == 0]
+    if not texts:
+        return set()
+    source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
+    grammar = Grammar(source)
+    values = [value for (_, value), _ in texts]
+    outputs = [current.split("\t") for _, current in texts]
+    mismatches, _, _, _ = compare(grammar, values, outputs, AstSpec(grammar, source))
+    wrong = {value for value, _, _ in mismatches}
+    return {case for case, _ in texts if case[1] not in wrong}
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["legacy", "unpruned", "pr10-base", "gate-limits"], required=True)
@@ -218,6 +242,11 @@ def main():
     if any(len(out) != len(cases) for out in outputs):
         raise RuntimeError("Unexpected runner output count")
     differences = [(case, a, b) for case, a, b in zip(cases, *outputs) if a != b]
+    if args.mode == "legacy":
+        intended = grammar_changes(differences)
+        differences = [d for d in differences if d[0] not in intended]
+        print(f"Grammar changes since the legacy parser, confirmed by the PEG interpreter: "
+              f"{len(intended)}")
     if contextual:
         # Check plain/AST result and limit parity in the actual public parser.
         # This comparison uses the gate-disabled Rust implementation, not
