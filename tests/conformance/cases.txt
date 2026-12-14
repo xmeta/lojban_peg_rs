@@ -102,6 +102,16 @@ lojban_text	mi klama\( ni'o mi klama\)*399
 *	@file:tests/corpus/regression/ast_overflow_then_small.bin
 lojban_text	mi klama
 
+# #82: quotes are single tokens before ZEI/BU, and ZEI joins before BU
+# (CLL 21, steps 2 and 4).
+lojban_text	zo da bu
+lojban_text	lo'u le'u bu
+lojban_text	zoi zoi zoi bu
+lojban_text	da zei bu
+lojban_text	da bu zei da
+lojban_text	zo irk zei seljmaji
+lojban_text	zo da bu si
+lojban_text	da zei zei
 # Wasm input buffer boundary (256 KiB): last fitting length and one more.
 lojban_text	\(mi klama \)*29127y
 lojban_text	\(mi klama \)*29127yy

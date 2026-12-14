@@ -64,6 +64,10 @@ FIXED_CASES = (
     ("mi klama su do cadzu", True), ("mi su", True),
     ("si", False), ("mi si si", False), ("sa", False), ("mi klama sa", False),
     ("zo si cu valsi", True), ("zo", False),
+    # #82: quotes are tokens before ZEI/BU; ZEI joins before BU (CLL 21).
+    ("zo da bu", True), ("lo'u le'u bu", True), ("zoi zoi zoi bu", True),
+    ("da zei bu", True), ("da bu zei da", True), ("zo bu zei de", True),
+    ("to mi nelci zo zei toi", True), ("zo da bu si", True), ("da zei zei", False),
     ("lu mi klama li'u cu valsi", True), ("lu mi klama cu valsi", True),
     ("lo'u mi le'u cu valsi", True), ("lo'u mi cu valsi", False),
     ("mi viska lo blanu zei gerku", True), ("mi zei do", True),
