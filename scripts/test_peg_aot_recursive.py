@@ -61,7 +61,7 @@ fn run() {
         ).collect();
         // A negative depth field asks for a memo one entry too short.
         let short = f[2].starts_with('-');
-        let mut memo = vec![0u32; generated::memo_len(input.len()) - usize::from(short)];
+        let mut memo = vec![0u32; generated::memo_len(input.len()).unwrap() - usize::from(short)];
         let depth = f[2].trim_start_matches('-').parse().unwrap();
         let mut c = generated::Ctx::new(depth, f[3].parse().unwrap(), &mut memo);
         let r = match rule {
@@ -80,7 +80,17 @@ COMMON
 const CAPACITY: usize = 4096;
 static mut INPUT: [u8; CAPACITY] = [0; CAPACITY];
 static mut STATS: [u64; 2] = [0; 2];
-static mut MEMO: [u32; generated::memo_len(CAPACITY)] = [0; generated::memo_len(CAPACITY)];
+const MEMO_LEN: usize = match generated::memo_len(CAPACITY) {
+    Some(n) => n,
+    None => panic!("memo size"),
+};
+static mut MEMO: [u32; MEMO_LEN] = [0; MEMO_LEN];
+
+/// 1 when `memo_len(len)` is representable on this (32-bit) target, else 0.
+#[no_mangle]
+pub extern "C" fn memo_len_ok(len: usize) -> i32 {
+    generated::memo_len(len).is_some() as i32
+}
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
@@ -104,7 +114,7 @@ pub extern "C" fn parse(rule: usize, pos: usize, len: usize, depth: i64, budget:
     }
     // The single-threaded test driver writes the bounded input before calling parse.
     let input = unsafe { core::slice::from_raw_parts(input_ptr(), len) };
-    let need = generated::memo_len(len) - usize::from(depth < 0);
+    let need = generated::memo_len(len).unwrap() - usize::from(depth < 0);
     // Single-threaded driver: no other reference to MEMO exists during this call.
     let memo = unsafe { core::slice::from_raw_parts_mut(core::ptr::addr_of_mut!(MEMO).cast::<u32>(), need) };
     let mut c = generated::Ctx::new(depth.unsigned_abs() as u32, budget, memo);
@@ -139,10 +149,11 @@ process.stdout.write(out.join("\n") + "\n");
 class Runner:
     """Builds the generated code once for Native and Wasm and runs batches."""
 
-    def __init__(self, grammar, roots, tmp):
+    def __init__(self, grammar, roots, tmp, source=None, wasm=True):
         self.roots = roots
-        source = render_recursive(grammar, roots)
-        assert source == render_recursive(grammar, roots)
+        if source is None:
+            source = render_recursive(grammar, roots)
+            assert source == render_recursive(grammar, roots)
         (tmp / "generated.rs").write_text(source, encoding="utf-8")
         arms = "\n".join(f"{i} => generated::parse_{i}(&mut c, &input, pos),"
                          for i in range(len(roots)))
@@ -152,11 +163,12 @@ class Runner:
         self.exe = tmp / ("runner.exe" if os.name == "nt" else "runner")
         subprocess.run(["rustc", "--edition=2021", "-D", "warnings", "-O",
                         str(tmp / "runner.rs"), "-o", str(self.exe)], check=True, timeout=300)
-        self.wasm = tmp / "recursive.wasm"
-        subprocess.run(["rustc", "--edition=2021", "-D", "warnings", "-O",
-                        "--target", "wasm32-unknown-unknown", "--crate-type", "cdylib",
-                        "-C", "panic=abort", str(tmp / "wasm_runner.rs"), "-o", str(self.wasm)],
-                       check=True, timeout=300)
+        self.wasm = tmp / "recursive.wasm" if wasm else None
+        if wasm:
+            subprocess.run(["rustc", "--edition=2021", "-D", "warnings", "-O",
+                            "--target", "wasm32-unknown-unknown", "--crate-type", "cdylib",
+                            "-C", "panic=abort", str(tmp / "wasm_runner.rs"),
+                            "-o", str(self.wasm)], check=True, timeout=300)
         (tmp / "wasm_driver.mjs").write_text(WASM_DRIVER, encoding="utf-8")
         self.driver = tmp / "wasm_driver.mjs"
 
@@ -165,7 +177,7 @@ class Runner:
         payload = "".join(f"{i}\t{pos}\t{d}\t{b}\t{v.hex()}\n" for i, v, pos, d, b in cases)
         native = subprocess.run([str(self.exe)], input=payload, text=True, capture_output=True,
                                 check=True, timeout=600).stdout.splitlines()
-        if not wasm:
+        if not wasm or self.wasm is None:
             return [tuple(int(x) for x in line.split()) for line in native]
         wasm = subprocess.run(["node", str(self.driver), str(self.wasm)], input=payload,
                               text=True, capture_output=True, check=True,
@@ -238,6 +250,74 @@ def deep_oracle(grammar, root, value):
     return result[0]
 
 
+def violations(runner, grammar, roots, inputs, rules, wasm=True):
+    """Count disagreements with the oracle, the memo bound and exact limits."""
+    cases = [(i, value, pos, UNLIMITED_DEPTH, U64_MAX)
+             for value in inputs for pos in ((0, 1) if len(value) > 1 else (0,))
+             for i in range(len(roots))]
+    results = runner.run(cases, wasm=wasm)
+    bad, oracle = [], {}
+    for (i, value, pos, _, _), (code, work, peak) in zip(cases, results):
+        if value not in oracle:
+            oracle[value] = grammar.parser(value)
+        if code != oracle[value].rule(roots[i], pos):
+            bad.append(("oracle", roots[i], value, pos, code))
+        if not 1 <= peak <= work <= rules * (len(value) + 1):
+            bad.append(("counts", roots[i], value, pos, work, peak))
+    limited, expect = [], []
+    for (i, value, pos, _, _), (code, work, peak) in zip(cases, results):
+        limited += [(i, value, pos, peak, work), (i, value, pos, peak - 1, U64_MAX),
+                    (i, value, pos, UNLIMITED_DEPTH, work - 1),
+                    (i, value, pos, -UNLIMITED_DEPTH, U64_MAX)]
+        expect += [(code, work, peak), -2, -3, -4]
+    for case, got, want in zip(limited, runner.run(limited, wasm=wasm), expect):
+        if (got if isinstance(want, tuple) else got[0]) != want:
+            bad.append(("limit", roots[case[0]], case[1], case[2:4], got, want))
+    return cases, limited, results, bad
+
+
+REUSE = r'''
+mod generated;
+use std::io::{self, BufRead};
+COMMON
+// One Ctx reused across inputs, entries and stops must give the same results
+// as a fresh Ctx per parse. Prints the number of disagreements.
+fn main() {
+    let lines: Vec<Vec<u8>> = io::stdin().lock().lines().map(|l| {
+        l.unwrap().as_bytes().chunks_exact(2).map(|p|
+            u8::from_str_radix(std::str::from_utf8(p).unwrap(), 16).unwrap()).collect()
+    }).collect();
+    let big = lines.iter().map(|v| v.len()).max().unwrap();
+    let mut shared = vec![0u32; generated::memo_len(big).unwrap()];
+    let mut bad = 0;
+    for (depth, budget) in [(100_000, u64::MAX), (3, u64::MAX), (100_000, 4), (5, 9)] {
+        let mut c = generated::Ctx::new(depth, budget, &mut shared);
+        for input in &lines {
+            for i in 0..ROOTS {
+                let mut memo = vec![0u32; generated::memo_len(input.len()).unwrap()];
+                let mut fresh = generated::Ctx::new(depth, budget, &mut memo);
+                let want = (code(parse(i, &mut fresh, input)), fresh.work(), fresh.peak_depth());
+                let got = (code(parse(i, &mut c, input)), c.work(), c.peak_depth());
+                bad += usize::from(got != want);
+            }
+        }
+    }
+    // 32-bit overflow of the memo size is rejected, not wrapped (checked on
+    // wasm32 in the Wasm runner); on 64-bit the u32 entry encoding bounds it.
+    assert!(generated::memo_len(u32::MAX as usize - 2).is_some());
+    assert!(generated::memo_len(u32::MAX as usize - 1).is_none());
+    assert!(generated::memo_len(usize::MAX).is_none());
+    println!("{bad}");
+}
+fn parse(i: usize, c: &mut generated::Ctx<'_>, s: &[u8]) -> generated::Outcome {
+    match i {
+        ARMS
+        _ => unreachable!(),
+    }
+}
+'''
+
+
 class RecursiveAotTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -254,35 +334,74 @@ class RecursiveAotTests(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_differential_and_exact_limits(self):
-        inputs = repository_inputs(self.grammar)
-        cases = [(i, value, pos, UNLIMITED_DEPTH, U64_MAX)
-                 for value in inputs for pos in ((0, 1) if len(value) > 1 else (0,))
-                 for i in range(len(RECURSIVE_ROOTS))]
-        results = self.runner.run(cases)
-        oracle = {}
-        for (i, value, pos, _, _), (code, work, peak) in zip(cases, results):
-            if value not in oracle:
-                oracle[value] = self.grammar.parser(value)
-            expected = oracle[value].rule(RECURSIVE_ROOTS[i], pos)
-            self.assertEqual(code, expected, (RECURSIVE_ROOTS[i], value, pos))
-            self.assertGreaterEqual(work, peak)
-            self.assertGreaterEqual(peak, 1)
-            self.assertLessEqual(work, self.rules * (len(value) + 1), "memo bound")
-        limited, expect = [], []
-        for (i, value, pos, _, _), (code, work, peak) in zip(cases, results):
-            limited += [(i, value, pos, peak, work), (i, value, pos, peak - 1, U64_MAX),
-                        (i, value, pos, UNLIMITED_DEPTH, work - 1),
-                        (i, value, pos, -UNLIMITED_DEPTH, U64_MAX)]
-            expect += [(code, work, peak), -2, -3, -4]
-        for case, got, want in zip(limited, self.runner.run(limited), expect):
-            if isinstance(want, tuple):
-                self.assertEqual(got, want, ("exact limits", case))
-            else:
-                self.assertEqual(got[0], want, (STOP[want], case))
+        cases, limited, results, bad = violations(
+            self.runner, self.grammar, RECURSIVE_ROOTS, repository_inputs(self.grammar), self.rules)
+        self.assertEqual(bad, [])
         accepted = sum(code >= 0 for code, _, _ in results)
         print(f"Recursive AOT Native/Wasm/PEG differential: {len(cases)} cases "
               f"({accepted} matches), {len(limited)} limit cases, "
               f"{len(render_recursive(self.grammar, RECURSIVE_ROOTS).splitlines())} lines")
+
+    def reuse_disagreements(self, source):
+        arms = "\n".join(f"{i} => generated::parse_{i}(c, s, 0),"
+                         for i in range(len(RECURSIVE_ROOTS)))
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            (tmp / "generated.rs").write_text(source, encoding="utf-8")
+            text = REUSE.replace("COMMON", COMMON).replace("ARMS", arms).replace(
+                "for i in 0..ROOTS", f"for i in 0..{len(RECURSIVE_ROOTS)}")
+            (tmp / "reuse.rs").write_text(text, encoding="utf-8")
+            exe = tmp / ("reuse.exe" if os.name == "nt" else "reuse")
+            subprocess.run(["rustc", "--edition=2021", "-D", "warnings", "-O",
+                            str(tmp / "reuse.rs"), "-o", str(exe)], check=True, timeout=300)
+            values = [b"klama", b"", b"a" * 40, b"lojban", b"y'y", b"spageti", b"ai,", b"x"]
+            out = subprocess.run([str(exe)], input="".join(v.hex() + "\n" for v in values),
+                                 text=True, capture_output=True, check=True, timeout=60)
+            return int(out.stdout)
+
+    def test_ctx_reuse_and_memo_sizing(self):
+        self.assertEqual(self.reuse_disagreements(render_recursive(self.grammar, RECURSIVE_ROOTS)), 0)
+        # wasm32: the smallest length whose memo size exceeds usize must be refused.
+        limit = (2**32 - 1) // self.rules  # largest len + 1 that fits
+        script = ("const {readFileSync}=require('fs');"
+                  "WebAssembly.instantiate(readFileSync(process.argv[1])).then(({instance})=>"
+                  "console.log(process.argv.slice(2).map(n=>instance.exports.memo_len_ok(Number(n))).join(' ')))")
+        lens = [0, 4096, limit - 1, limit, 41_698_711, 2**32 - 3, 2**32 - 1]
+        got = subprocess.run(["node", "-e", script, str(self.runner.wasm), *map(str, lens)],
+                             text=True, capture_output=True, check=True, timeout=60).stdout.split()
+        self.assertEqual(got, ["1", "1", "1", "0", "0", "0", "0"])
+
+    def test_negative_controls(self):
+        # Each mutation is applied to every occurrence in the generated code and
+        # must make the same checks fail (Native only, a small input sample).
+        mutations = {
+            "lookahead": ("?.is_none().then_some(pos))", "?.is_some().then_some(pos))"),
+            "depth_limit": ("if c.depth >= c.max_depth", "if c.depth > c.max_depth"),
+            "work_budget": ("if c.work >= c.budget", "if c.work > c.budget"),
+            "memo_end": ("end => return Ok(Some(end as usize - 2))",
+                         "end => return Ok(Some(end as usize - 1))"),
+            "memo_capacity": ("Some(need) if need <= c.memo.len()",
+                              "Some(need) if need <= c.memo.len() + 1"),
+            "counter_reset": ("    c.work = 0;\n", ""),
+            "repetition": ("    end = next;", "    end = next.min(end + 1);"),
+        }
+        inputs = repository_inputs(self.grammar)[::25]
+        source = render_recursive(self.grammar, RECURSIVE_ROOTS)
+        for name, (old, new) in mutations.items():
+            with self.subTest(mutation=name), tempfile.TemporaryDirectory() as tmp:
+                self.assertIn(old, source)
+                if name == "counter_reset":
+                    # A fresh Ctx per parse hides it; the reuse check must catch it.
+                    self.assertGreater(self.reuse_disagreements(source.replace(old, new)), 0)
+                    continue
+                mutant = Runner(self.grammar, RECURSIVE_ROOTS, pathlib.Path(tmp),
+                                source=source.replace(old, new), wasm=False)
+                try:
+                    *_, bad = violations(mutant, self.grammar, RECURSIVE_ROOTS, inputs,
+                                         self.rules, wasm=False)
+                except subprocess.CalledProcessError:
+                    bad = ["runner panicked (out-of-bounds memo access)"]
+                self.assertTrue(bad, f"mutation {name} was not detected")
 
     def test_long_inputs_fail_closed_at_default_depth(self):
         # Nesting grows with vowel and y runs. At the Wasm capacity (4096 bytes)

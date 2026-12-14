@@ -142,7 +142,9 @@ pub enum Stop {
     MemoCapacity,
 }
 
-/// Resource state of one parse. The caller owns the memo table; nothing is allocated.
+/// Resource state of a parse. The caller owns the memo table; nothing is allocated.
+/// Every `parse_N` call starts from zero depth and work, so a `Ctx` may be reused
+/// for other inputs and entries, also after a `Stop`.
 pub struct Ctx<'m> {
     depth: u32,
     max_depth: u32,
@@ -159,8 +161,17 @@ pub struct Ctx<'m> {
 pub const DEFAULT_MAX_DEPTH: u32 = 2048;
 
 /// Memo entries needed for an input of `len` bytes: one per rule and position.
-pub const fn memo_len(len: usize) -> usize {
-    RULES * (len + 1)
+/// `None` when the count overflows `usize` (32-bit targets) or an end position
+/// would not fit the `u32` entry encoding; parsing such input stops with
+/// `MemoCapacity`.
+pub const fn memo_len(len: usize) -> Option<usize> {
+    if len > u32::MAX as usize - 2 {
+        return None;
+    }
+    match len.checked_add(1) {
+        Some(stride) => RULES.checked_mul(stride),
+        None => None,
+    }
 }
 
 impl<'m> Ctx<'m> {
@@ -168,11 +179,11 @@ impl<'m> Ctx<'m> {
     pub fn new(max_depth: u32, budget: u64, memo: &'m mut [u32]) -> Self {
         Ctx { depth: 0, max_depth, work: 0, budget, peak: 0, stride: 0, memo }
     }
-    /// Rule evaluations performed so far. At most `memo_len(input length)`.
+    /// Rule evaluations of the last parse. At most `memo_len(input length)`.
     pub const fn work(&self) -> u64 {
         self.work
     }
-    /// Deepest rule nesting reached so far.
+    /// Deepest rule nesting of the last parse.
     pub const fn peak_depth(&self) -> u32 {
         self.peak
     }
@@ -181,12 +192,17 @@ impl<'m> Ctx<'m> {
 /// `Ok(Some(end))` match, `Ok(None)` no match, `Err` resource limit.
 pub type Outcome = Result<Option<usize>, Stop>;
 
-/// Clears the memo for a new input. Entries: 0 unknown, 1 no match, end + 2 match.
+/// Resets the counters and clears the memo for a new parse.
+/// Entries: 0 unknown, 1 no match, end + 2 match. With `need` checked, every
+/// slot `id * stride + pos` (id < RULES, pos <= len) is below `need`.
 fn start(c: &mut Ctx<'_>, s: &[u8]) -> Result<(), Stop> {
-    let need = memo_len(s.len());
-    if s.len() > u32::MAX as usize - 2 || c.memo.len() < need {
-        return Err(Stop::MemoCapacity);
-    }
+    c.depth = 0;
+    c.work = 0;
+    c.peak = 0;
+    let need = match memo_len(s.len()) {
+        Some(need) if need <= c.memo.len() => need,
+        _ => return Err(Stop::MemoCapacity),
+    };
     c.memo[..need].fill(0);
     c.stride = s.len() + 1;
     Ok(())
