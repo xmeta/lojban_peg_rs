@@ -208,7 +208,7 @@ impl LojbanParser {
             q113 = if k117 >= 1 { r116 } else { -1 };
             step!(q113 = self.repeat(s, q113, Self::r_free).0);
             step!(q113 = self.repeat(s, q113, Self::r_su_clause).0);
-            step!(q113 = self.r_paragraphs(s, q113));
+            step!(q113 = optional!(self, s, q113, r_paragraphs));
             restore_if_failed!(self, q113, sv114);
             res = q113;
         }

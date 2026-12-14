@@ -107,3 +107,8 @@ lojban_text	\(mi klama \)*29127y
 lojban_text	\(mi klama \)*29127yy
 cmavo	\(y\)*262144
 cmavo	\(y\)*262145
+# NIhO without a following paragraph and ku'a as JOI, as in CLL (#78).
+lojban_text	ni'o
+lojban_text	ni'o ni'o
+lojban_text	mi ku'a do
+lojban_text	lo'i ricfu ku ku'a lo'i dotco cu cmalu

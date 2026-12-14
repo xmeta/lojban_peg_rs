@@ -31,7 +31,7 @@ intro_null      <- initial_spaces? su_clause*
 text_part_2     <- (CMENE_clause+ / indicators?) free*
 
 text_1          <- I_clause (jek / joik)? (stag? BO_clause)? free* text_1?
-                 / NIhO_clause+ free* su_clause* paragraphs
+                 / NIhO_clause+ free* su_clause* paragraphs?
                  / paragraphs
 
 paragraphs      <- paragraph (NIhO_clause+ free* su_clause* paragraphs)?
@@ -678,7 +678,7 @@ I     <- &cmavo ( i ) &post_word
 JA    <- &cmavo ( j e h i / j e / j o / j a / j u ) &post_word
 JAI   <- &cmavo ( j a i ) &post_word
 JOhI  <- &cmavo ( j o h i ) &post_word
-JOI   <- &cmavo ( f a h u / p i h u / j o i / c e h o / c e / j o h u / j o h e / j u h e ) &post_word
+JOI   <- &cmavo ( f a h u / p i h u / j o i / c e h o / c e / j o h u / j o h e / j u h e / k u h a ) &post_word
 KE    <- &cmavo ( k e ) &post_word
 KEhE  <- &cmavo ( k e h e ) &post_word
 KEI   <- &cmavo ( k e i ) &post_word
@@ -744,7 +744,7 @@ VEI   <- &cmavo ( v e i ) &post_word
 VEhO  <- &cmavo ( v e h o ) &post_word
 VIhA  <- &cmavo ( v i h i / v i h a / v i h u / v i h e ) &post_word
 VUhO  <- &cmavo ( v u h o ) &post_word
-VUhU  <- &cmavo ( g e h a / f u h u / k u h a / p i h i / f e h i / v u h u / s u h i / j u h u / g e i / p a h i / f a h i / t e h a / c u h a / v a h a / n e h o / d e h o / f e h a / s a h o / r e h a / r i h o / s a h i / p i h a / s i h i ) &post_word
+VUhU  <- &cmavo ( g e h a / f u h u / p i h i / f e h i / v u h u / s u h i / j u h u / g e i / p a h i / f a h i / t e h a / c u h a / v a h a / n e h o / d e h o / f e h a / s a h o / r e h a / r i h o / s a h i / p i h a / s i h i ) &post_word
 XI    <- &cmavo ( x i ) &post_word
 ZAhO  <- &cmavo ( c o h i / p u h o / c o h u / m o h u / c a h o / c o h a / d e h a / b a h o / d i h a / z a h o ) &post_word
 ZEI   <- &cmavo ( z e i ) &post_word

@@ -193,8 +193,6 @@ def classify(direction, witness):
     grammar patch; the last two (FALLBACK_CLASSES) are confirmed by analyse()."""
     norm = [w.replace(",", "").replace("h", "'").strip(".") for w in witness.lower().split()]
     flat = witness.lower().replace(",", "")
-    if "ku'a" in norm:
-        return "selmao:kuha"
     if re.search(r"\d", witness):
         return "morph:digit_pa"
     if direction == "ours_accepts" and re.search(f"[{CONSONANT}][iu][{VOWEL}y]", flat):

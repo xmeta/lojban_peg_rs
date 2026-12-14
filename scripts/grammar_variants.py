@@ -40,10 +40,6 @@ PATCHES = {
         "Hesitation `y` may stand in the leading spaces (upstream initial_spaces).",
         [("initial_spaces  <- (comma* space_char)+",
           "initial_spaces  <- (comma* space_char / !ybu y+ !h !nucleus)+")]),
-    "niho_only": (
-        "NIhO may end a text without a following paragraph (upstream paragraphs?).",
-        [("                 / NIhO_clause+ free* su_clause* paragraphs\n",
-          "                 / NIhO_clause+ free* su_clause* paragraphs?\n")]),
     "eof_comma": (
         "Commas may precede the end of input (upstream EOF <- comma* !.).",
         [("EOF             <- !.", "EOF             <- comma* !.")]),
