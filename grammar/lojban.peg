@@ -45,12 +45,12 @@ statement_2     <- statement_3 (I_clause (jek / joik)? stag? BO_clause free* sta
 statement_3     <- sentence
                  / tag? TUhE_clause free* text_1 TUhU_elidable? free*
 
-fragment        <- ek free*
+fragment        <- prenex
+                 / terms VAU_elidable? free*
+                 / ek free*
                  / gihek free*
                  / quantifier
                  / NA_clause !JA_clause free*
-                 / terms VAU_elidable? free*
-                 / prenex
                  / relative_clauses
                  / links
                  / linkargs
