@@ -1,5 +1,7 @@
 """Release policy; PR runs build and assemble but never publish."""
+import gzip
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -9,11 +11,15 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import tomllib
 import zipfile
 
 TARGETS = ("x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc",
            "aarch64-apple-darwin", "x86_64-apple-darwin")
+# Pinned toolchain of release builds (see docs/RELEASE_WORKFLOW.md); the
+# workflow passes the same value in RUST_TOOLCHAIN and buildinfo checks it.
+RUST_TOOLCHAIN = "1.97.0"
 TAG_RE = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 
@@ -100,7 +106,19 @@ def expected_groups(tag):
         "LICENSE",
         "THIRD_PARTY_NOTICES.md",
     }
+    for group, names in groups.items():
+        names.add(buildinfo_name(group))
     return groups
+
+
+def buildinfo_name(group):
+    return f"buildinfo-{group}.json"
+
+
+def release_names(tag):
+    """Release assets other than SHA256SUMS.txt: the artifacts and BUILD_INFO.json."""
+    names = set().union(*expected_groups(tag).values())
+    return {n for n in names if not n.startswith("buildinfo-")} | {"BUILD_INFO.json"}
 
 
 def exact_files(directory, names):
@@ -125,14 +143,7 @@ def package():
     out = Path("dist-cli")
     out.mkdir()
     archive = out / name
-    if win:
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-            for filename, source in paths.items():
-                z.write(source, f"{stem}/{filename}")
-    else:
-        with tarfile.open(archive, "w:gz") as t:
-            for filename, source in paths.items():
-                t.add(source, f"{stem}/{filename}", recursive=False)
+    write_archive(archive, stem, paths, executable=exe, epoch=source_date_epoch())
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         expected = {f"{stem}/{filename}" for filename in paths}
@@ -158,6 +169,128 @@ def package():
         require(bad.returncode == 1 and bad.stdout.startswith("INVALID"), "CLI rejection smoke failed")
 
 
+def source_date_epoch():
+    """Commit time of the checkout: the fixed timestamp of archive members."""
+    out = subprocess.run(["git", "log", "-1", "--format=%ct"], capture_output=True,
+                         text=True, check=True).stdout.strip()
+    require(out.isdigit() and int(out) >= 315532800, "unusable commit time")
+    return int(out)
+
+
+def write_archive(archive, stem, paths, executable, epoch):
+    """Write a ZIP or tar.gz whose bytes depend only on the member contents,
+    names, the executable flag and epoch (no build time, owner or umask)."""
+    if archive.name.endswith(".zip"):
+        stamp = time.gmtime(epoch)[:6]
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+            for filename, source in paths.items():
+                info = zipfile.ZipInfo(f"{stem}/{filename}", date_time=stamp)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.create_system = 3
+                info.external_attr = (0o100755 if filename == executable else 0o100644) << 16
+                z.writestr(info, source.read_bytes())
+        return
+    with open(archive, "wb") as raw, \
+         gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz, \
+         tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as t:
+        for filename, source in paths.items():
+            data = source.read_bytes()
+            info = tarfile.TarInfo(f"{stem}/{filename}")
+            info.size = len(data)
+            info.mtime = epoch
+            info.mode = 0o755 if filename == executable else 0o644
+            info.uid = info.gid = 0
+            info.uname = info.gname = ""
+            t.addfile(info, io.BytesIO(data))
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def command_output(args):
+    try:
+        out = subprocess.run(args, capture_output=True, text=True, timeout=60)
+    except OSError as error:
+        return f"unavailable: {error.__class__.__name__}"
+    return (out.stdout or out.stderr).strip()
+
+
+def buildinfo(group, directory, pairs):
+    """Record this job's build environment, file hashes and same-runner rebuild.
+
+    pairs: (artifact, rebuilt) paths; the artifact is the one released, the
+    rebuilt copy comes from a second build in another target directory."""
+    checkout_sha(os.environ["BUILD_SHA"])
+    tag = validate_tag(os.environ["TAG"], package_version())
+    require(os.environ.get("RUST_TOOLCHAIN") == RUST_TOOLCHAIN, "toolchain is not the pinned one")
+    directory = Path(directory)
+    name = buildinfo_name(group)
+    expected = expected_groups(tag)[group] - {name}
+    exact_files(directory, expected)
+    rustc = command_output(["rustc", f"+{RUST_TOOLCHAIN}", "-vV"])
+    require(f"release: {RUST_TOOLCHAIN}" in rustc.splitlines(), "rustc is not the pinned release")
+    rebuilds = []
+    for artifact, rebuilt in pairs:
+        first, second = sha256(artifact), sha256(rebuilt)
+        rebuilds.append({"artifact": str(artifact), "sha256": first,
+                         "rebuilt": str(rebuilt), "rebuilt_sha256": second,
+                         "identical": first == second})
+    info = {
+        "group": group,
+        "tag": tag,
+        "sha": os.environ["BUILD_SHA"],
+        "runner": {key: os.environ.get(key, "") for key in
+                   ("RUNNER_OS", "RUNNER_ARCH", "ImageOS", "ImageVersion")},
+        "tools": {"rustc": rustc,
+                  "cargo": command_output(["cargo", f"+{RUST_TOOLCHAIN}", "-V"]),
+                  "python": sys.version.split()[0],
+                  "node": command_output(["node", "--version"])},
+        "files": {n: sha256(directory / n) for n in sorted(expected)},
+        "same_runner_rebuild": rebuilds,
+    }
+    (directory / name).write_text(json.dumps(info, indent=2, sort_keys=True) + "\n",
+                                  encoding="utf-8")
+
+
+def build_settings():
+    """Inputs that select the build: lockfile, profiles and the toolchain."""
+    with open("Cargo.toml", "rb") as f:
+        cargo = tomllib.load(f)
+    return {"rust_toolchain": RUST_TOOLCHAIN,
+            "cargo_lock_sha256": sha256("Cargo.lock"),
+            "profiles": cargo.get("profile", {}),
+            "commands": {
+                "cli": "cargo +$RUST_TOOLCHAIN build --release --locked --bin lojban-parse --target TARGET",
+                "wasm32-release": "cargo +$RUST_TOOLCHAIN build --release --lib --target wasm32-unknown-unknown --locked",
+                "wasm32-size": "cargo +$RUST_TOOLCHAIN build --profile wasm-size --lib --target wasm32-unknown-unknown --locked",
+            }}
+
+
+def merge_buildinfo(tag, sha, incoming, groups):
+    """Combine the per-job records after checking each against the files received."""
+    jobs = {}
+    for group, names in groups.items():
+        info = json.loads((incoming / group / buildinfo_name(group)).read_text(encoding="utf-8"))
+        require(info.get("group") == group and info.get("tag") == tag and info.get("sha") == sha,
+                f"build record does not match the release: {group}")
+        listed = names - {buildinfo_name(group)}
+        require(set(info.get("files", {})) == listed and
+                all(info["files"][n] == sha256(incoming / group / n) for n in listed),
+                f"build record hashes differ from the artifacts: {group}")
+        jobs[group] = info
+    notices = {n: sha256(n) for n in ("LICENSE", "THIRD_PARTY_NOTICES.md")}
+    require(all(jobs["wasm-artifacts"]["files"][n] == h for n, h in notices.items()),
+            "released license notices differ from the checkout")
+    return {"tag": tag, "sha": sha,
+            "workflow": {key: os.environ.get(key, "") for key in
+                         ("GITHUB_REPOSITORY", "GITHUB_WORKFLOW_REF", "GITHUB_RUN_ID",
+                          "GITHUB_RUN_ATTEMPT", "GITHUB_EVENT_NAME")},
+            "build": build_settings(),
+            "license_notices": notices,
+            "jobs": jobs}
+
+
 def manifest(directory, names):
     return "".join(f"{hashlib.sha256((directory / name).read_bytes()).hexdigest()}  {name}\n"
                    for name in sorted(names))
@@ -173,9 +306,12 @@ def assemble():
     out.mkdir()
     for group, names in groups.items():
         exact_files(incoming / group, names)
-        for name in names:
+        for name in names - {buildinfo_name(group)}:
             shutil.copyfile(incoming / group / name, out / name)
-    names = set().union(*groups.values())
+    info = merge_buildinfo(tag, os.environ["BUILD_SHA"], incoming, groups)
+    (out / "BUILD_INFO.json").write_text(json.dumps(info, indent=2, sort_keys=True) + "\n",
+                                         encoding="utf-8")
+    names = release_names(tag)
     exact_files(out, names)
     (out / "SHA256SUMS.txt").write_text(manifest(out, names), encoding="ascii")
 
@@ -184,7 +320,7 @@ def publish():
     sha = checkout_sha(os.environ["BUILD_SHA"])
     tag = validate_tag(os.environ["TAG"], package_version())
     out = Path("dist")
-    names = set().union(*expected_groups(tag).values())
+    names = release_names(tag)
     exact_files(out, names | {"SHA256SUMS.txt"})
     require((out / "SHA256SUMS.txt").read_text(encoding="ascii") == manifest(out, names),
             "checksum manifest mismatch")
@@ -204,4 +340,9 @@ def publish():
 
 
 if __name__ == "__main__":
-    {"meta": meta, "package": package, "assemble": assemble, "publish": publish}[sys.argv[1]]()
+    if sys.argv[1] == "buildinfo":
+        rest = sys.argv[4:]
+        require(len(rest) % 2 == 0, "buildinfo takes artifact/rebuilt pairs")
+        buildinfo(sys.argv[2], sys.argv[3], list(zip(rest[::2], rest[1::2])))
+    else:
+        {"meta": meta, "package": package, "assemble": assemble, "publish": publish}[sys.argv[1]]()
