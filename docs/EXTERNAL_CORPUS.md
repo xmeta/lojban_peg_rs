@@ -78,7 +78,7 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 | `grammar:tag_selbri` | selbri の直前の tag を項にしない。上流は `tag !(!tag selbri)` | 1 | 6 |
 | `morph:consonant_glide` | 子音の直後のわたり音（`pier`・`juel`）。上流は各子音に `!glide` がある | | 232 |
 | `morph:consonant_h` | 子音の直後の `h`（`shapr`・`thed`） | | 7 |
-| `morph:digit_pa` | 数字を PA として使う（`li 2`、`3`）。上流は PA と cmavo の形に数字を含める | 68 | |
+| `morph:digit_pa` | 数字を PA として使う（`li 2`、`3`）。上流は PA と cmavo の形に数字を含める。本文法は CLL に沿って拒否する（下の「決めた方針」） | 68 | |
 | `morph:comma_in_word` | 語の中のコンマ（`nu,iork`・`ki,uis`） | 22 | |
 | `morph:vowel_glide` | 母音・わたり音・母音の並び（`kouan`、`.ouikis.`） | 15 | |
 | `morph:brivla_form` | brivla の形の判定（`also`・`clause`） | 5 | |
@@ -105,6 +105,12 @@ CLL の `<jbo>` 要素から例文を取り出した。省略記号「…」、�
 本パーサーは 1,840 件（85.4%）を受理した。分母には、両方が拒否した 277 件（下記）も含む。食い違った 51 件の内訳は、`grammar:fragment_order` 19、`morph:comma_in_word` 15、`morph:consonant_glide` 13、`grammar:intro_si` 2、`morph:vowel_glide` 1、`selmao:kuha` 1 で、未分類は 0 件である（差し替えで裏付けたのは 21 件）。
 
 両方が拒否した 277 件は、多くが文の一部だけを示した例（`mi djuno le du'u` のように途中で切れている）、誤りを示すための例、`b1 balsoi s2` のような表記である。個別には分類していない。上の正規化が文を壊して拒否させた例があり得るが、件数は確かめていない。
+
+## 決めた方針
+
+### 数字を PA として使う文（#80）
+
+**拒否のまま残す（camxes に合わせない）。** CLL 18.2 は、数を「10 個の数字それぞれの cmavo と、それを並べた複合 cmavo」として定めている（`li re`、`pa no`）。アラビア数字（`2`）を PA として使う規定はない。CLL の例文 2,155 件にも、数字を PA として使う文はない（数字を含むのは 12 章の `b1 balsoi s2 b2 b3` のような項の位置の表記だけで、これはロジバンの文ではない）。上流 camxes の数字は、CLL の外にある拡張である。受理すると、cmavo の形（上流の `zifcme` の `digit`）と PA の両方に数字を加えることになり、語の形の規則が広がる。`differences.tsv` の `morph:digit_pa` の行（`li 2`、`3`）は、この判断を CI で守る。数字を受理する必要があれば、利用者の需要を示したうえで別の Issue で扱う。
 
 ## 再現手順
 
