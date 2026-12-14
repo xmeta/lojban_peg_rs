@@ -291,6 +291,39 @@ def check_notes(result, notes):
     return problems
 
 
+BRANCH_NOTES = ROOT / "grammar/rule_coverage_branch_notes.json"
+
+
+def check_branch_notes(result, branch_notes):
+    """Every unobserved branch outcome has exactly one note; no stale notes.
+
+    A note names a rule, outcomes as "INDEX:OUTCOME" (pre-order index of the
+    branch point, as in the ledger), a category from "categories" and an
+    optional reason; "context_impossible" needs a reason (the argument).
+    """
+    problems = []
+    categories = branch_notes.get("categories", {})
+    missing = {(name, f"{b['index']}:{o}") for name, rule in result["rules"].items()
+               for b in rule["branches"] for o in b.get("missing", ())}
+    seen = set()
+    for note in branch_notes.get("notes", []):
+        rule = note.get("rule", "")
+        if note.get("category") not in categories:
+            problems.append(f"unknown branch note category: {rule} {note.get('category')}")
+        if note.get("category") == "context_impossible" and not note.get("reason", "").strip():
+            problems.append(f"context_impossible note without a reason: {rule}")
+        for outcome in note.get("outcomes", []):
+            key = (rule, outcome)
+            if key in seen:
+                problems.append(f"duplicate branch note: {rule} {outcome}")
+            seen.add(key)
+            if key not in missing:
+                problems.append(f"stale branch note: {rule} {outcome}")
+    for rule, outcome in sorted(missing - seen):
+        problems.append(f"missing branch note: {rule} {outcome}")
+    return problems
+
+
 def render(result):
     return json.dumps(result, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
 
@@ -356,7 +389,44 @@ def candidates(grammar, rng):
             yield text
 
 
-def find_cases(grammar, result, count, seed):
+# --find-cases ... --mutate: edit one or two words of a fixed case instead
+# of expanding the grammar. A word becomes another word of its selma'o, a
+# word with a vowel, ' or y appended (CMAVO-shaped non-words, for the
+# `&post_word` checks after a selma'o's spelling), is dropped or doubled, or
+# with `--mutate free` also followed by a free modifier or nai (INSERTS).
+# Known texts keep the deep contexts that random expansion rarely reaches.
+WORD_SUFFIXES = ("'a", "'u", "a", "i", "y", "'y")
+# Inserted after a word: free modifiers (UI, XI, TO, SEI, vocatives, MAI)
+# and nai/ke'e/bo, which many constructions accept after their first word.
+INSERTS = ("ui", "nai", "ui nai", "xi pa", "to mi toi", "sei mi cusku se'u", "doi djan.",
+           "coi", "pa mai", "pe'i", "ke'e", "bo", "soi mi", "xi by", "to'i mi toi")
+
+
+def mutations(grammar, rng, inserts=False):
+    words, selmao = collections.defaultdict(list), {}
+    for word, name in lexical_words(grammar):
+        words[name].append(word.decode())
+        selmao[word.decode()] = name
+    seeds = [text for text, _ in audit_text_peg.FIXED_CASES if text.strip()]
+    while True:
+        tokens = rng.choice(seeds).split()
+        for _ in range(rng.choice((1, 1, 2))):
+            i = rng.randrange(len(tokens))
+            word, roll = tokens[i], rng.random()
+            if roll < 0.5 and word.lower() in selmao:
+                tokens[i] = rng.choice(words[selmao[word.lower()]])
+            elif roll < 0.8:
+                tokens[i] = word + rng.choice(WORD_SUFFIXES)
+            elif roll < (0.85 if inserts else 0.9) and len(tokens) > 1:
+                del tokens[i]
+            elif roll < 0.9 or not inserts:
+                tokens.insert(i, word)
+            else:
+                tokens.insert(i + 1, rng.choice(INSERTS))
+        yield " ".join(tokens)
+
+
+def find_cases(grammar, result, count, seed, mutate=None):
     """Greedy: keep a candidate when it adds an outcome still unobserved.
 
     Afterwards a case is dropped when every wanted outcome it reaches (not
@@ -369,7 +439,9 @@ def find_cases(grammar, result, count, seed):
               for b in entry["branches"] for outcome in b["missing"]}
     initially_wanted = set(wanted)
     chosen = []
-    generator = candidates(grammar, random.Random(seed))
+    rng = random.Random(seed)
+    generator = (mutations(grammar, rng, inserts=mutate == "free") if mutate
+                 else candidates(grammar, rng))
     for _ in range(count):
         text = next(generator)
         rules = collections.defaultdict(collections.Counter)
@@ -515,6 +587,9 @@ def main():
                     help="counting controls on a fixture grammar, and a removed note must fail")
     ap.add_argument("--find-cases", nargs=2, type=int, metavar=("COUNT", "SEED"),
                     help="print TSV lines for candidates that reach unobserved outcomes")
+    ap.add_argument("--mutate", nargs="?", const="words", choices=("words", "free"),
+                    help="with --find-cases: edit words of the fixed cases instead of "
+                         "expanding the grammar; 'free' also inserts INSERTS")
     args = ap.parse_args()
     sys.setrecursionlimit(100000)
     source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
@@ -523,7 +598,7 @@ def main():
     result = ledger(grammar, source, work)
     notes = json.loads(NOTES.read_text(encoding="utf-8")) if NOTES.exists() else {}
     if args.find_cases:
-        kept, left = find_cases(grammar, result, *args.find_cases)
+        kept, left = find_cases(grammar, result, *args.find_cases, mutate=args.mutate)
         points = branch_points(grammar)
         for text, accepted, new in kept:
             reached = " ".join(sorted(f"{points[k][0]}#{points[k][1]}:{o}" for k, o in new))
@@ -542,9 +617,21 @@ def main():
             if not check_notes(result, dropped):
                 print("negative control failed: removed note not detected")
                 failed = True
+        branch_notes = json.loads(BRANCH_NOTES.read_text(encoding="utf-8"))
+        if branch_notes.get("notes"):
+            dropped = dict(branch_notes, notes=branch_notes["notes"][1:])
+            if not check_branch_notes(result, dropped):
+                print("negative control failed: removed branch note not detected")
+                failed = True
+            stale = dict(branch_notes, notes=branch_notes["notes"] + [
+                {"rule": "text", "outcomes": ["0:none"], "category": "unreached"}])
+            if not any(p.startswith("stale") for p in check_branch_notes(result, stale)):
+                print("negative control failed: stale branch note not detected")
+                failed = True
         if failed:
             return 1
-        print("counting controls on the fixture grammar and the removed-note control passed")
+        print("counting controls on the fixture grammar and the removed-note and "
+              "branch-note controls passed")
         return 0
     s = result["summary"]
     print(f"{s['rules']} rules ({s['ast_rules']} AST); without gaps "
@@ -553,6 +640,9 @@ def main():
           f"observed, {s['branch_outcomes']['structurally_impossible']} structurally impossible; "
           f"statically unreachable {len(s['statically_unreachable'])}")
     problems = check_notes(result, notes)
+    branch_notes = (json.loads(BRANCH_NOTES.read_text(encoding="utf-8"))
+                    if BRANCH_NOTES.exists() else {})
+    problems += check_branch_notes(result, branch_notes)
     if args.check:
         current = LEDGER.read_text(encoding="utf-8") if LEDGER.exists() else ""
         if current != render(result):
