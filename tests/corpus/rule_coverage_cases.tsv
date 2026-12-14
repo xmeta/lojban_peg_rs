@@ -4,7 +4,14 @@
 # Reproduce: empty this file down to these comments, then run in order
 #   python3 scripts/rule_coverage.py --find-cases 120000 20261212 >> tests/corpus/rule_coverage_cases.tsv
 #   python3 scripts/rule_coverage.py --find-cases 60000 2 >> tests/corpus/rule_coverage_cases.tsv
+#   python3 scripts/rule_coverage.py --find-cases 40000 20261214 --mutate >> tests/corpus/rule_coverage_cases.tsv
+#   python3 scripts/rule_coverage.py --find-cases 20000 3 --mutate >> tests/corpus/rule_coverage_cases.tsv
+#   python3 scripts/rule_coverage.py --find-cases 20000 4 --mutate free >> tests/corpus/rule_coverage_cases.tsv
+#   python3 scripts/rule_coverage.py --find-cases 30000 5 --mutate free >> tests/corpus/rule_coverage_cases.tsv
 # Each run sees the cases appended by the runs before it.
+# The last block (after the runs) was picked by hand from "CONTEXT WORD'a"
+# inputs: a selma'o word made into a longer CMAVO-shaped non-word, so that
+# the selma'o rule's &post_word fails.
 # ek#2:taken sa_clause#1:9 sa_clause#24:taken sa_clause#25:unsatisfied sa_clause#41:satisfied text_1#1:taken text_1#2:0 text_1#3:taken text_1#4:taken
 1	i na ju ki bo i no'u sa po la. meris ni'o ni'o ja'a e nai
 # gihek#2:taken sa_clause#1:15 sa_clause#65:satisfied
@@ -147,3 +154,288 @@
 0	nai fi'o to zo sa fi'o .alis. .alis. ga'o bi'o nai ga'o
 # VUhU#1:0
 0	nai nai la. meris no'i vei pe'o ge'a ve je bo xe gu'i te gu'a nai ke xe fa'u nai bo gi nai ke ke gi te na'u mi'i ke je'a ma'o ke'e de'o se bi'o ki xe jo'e na'e se tu'i nai ke gu'u nai ke gi nai ke ke ve jo'e ke gu'u nai bo gi ke ke'e jo'i ga'o se bi'i nai ga'o ci'i bo o fi'o ke mo'e bo bo xe ji nai ni'e i
+# VEI#1:unsatisfied
+0	li vei'a bi ve'o
+# NAI#1:unsatisfied
+0	nai'y .alis. pu mi prenu sa ca nai
+# LEhU#1:unsatisfied
+0	lo'u mi le'ui cu valsiy
+# TUhE#1:unsatisfied
+0	ni'oza ca za ze'a re'o nai ve'u vi'i fe'e di'i nai ja'a ju nai no'e te koi ki tu'e tu'e'u i tu'e i jo'e nai bo i bo ni'o ni'o ja'a i i je'i i bei nau i no'i tu'e i i zo ni'o fi'o sa zo nai .alis.
+# SEI#2:unsatisfied
+0	nai nai te jo'u sei sa sei'u nai nai .alis.
+# VUhU#1:10
+0	li pa bi'e fa'i re dui li ci
+# TUhU#1:unsatisfied
+0	tu'e mi klama tu'u'u
+# MEhU#0:unsatisfied
+0	mi me la djan. me'uy
+# ROI#2:unsatisfied
+0	mi klama pa roi'a
+# GAhO#2:unsatisfied
+0	djan. ga'o te bi'o nai ke'ii ga fe'o fe'o ja sa go nai
+# ZOI#2:unsatisfied
+0	zoiy gy hello GY
+# PEhO#1:unsatisfied
+0	nai djan. xe je'i ni'o vei pe'o'y ke ke ja'a xe ja bo mi'i nai ke bo ke ke ke'e ke'e ga'o te bi'i ga'o to'e ze'a so'u ma'u re'u nai ca'a ke ke se jo'u nai ke ke'e ga nai ke gi nai jo'i na o mo'e vu'o u nai ke ni'e bo bo fa'u nai mo'e ja'a ji nai jo'i bo te ji mu'u ju nai se ka'a ke bo ve fa'u nai fi'o ke ke ke'e ke'e nu'i ga lu sa nu'i la. na xe jo nai i i i ni'o re i
+# FEhE#1:unsatisfied
+0	mi klama ve'a fe'ei di'i
+# NUhI#1:unsatisfied
+0	la. nu'i'u pe'o di'o sa nu'i nai la. bi'o i
+# VUhU#2:unsatisfied
+0	li fu'a pa boi re boi su'ii
+# LOhU#1:unsatisfied
+0	nai ve joi nu'i be'e lo'u'u sa nu'i nai nai
+# GEhU#1:unsatisfied
+0	lo gerku goi ko'a ge'u'u cuy klama
+# VUhU#1:18
+0	li jo'i pa re'a te'u du li pa pa
+# ZEhA#2:unsatisfied
+0	ni'oza ca za ze'a'u re'o nai ve'u vi'i fe'e di'i nai ja'a ju nai no'e te koi ki tu'e tu'e i tu'e i jo'e nai bo i bo ni'o ni'o ja'a i i je'i i bei nau i no'i tu'e i i zo ni'o fi'o sa zo nai .alis.
+# COI#2:unsatisfied
+0	nai nai ja'a ja ke fe'o'u zo sa ke nai
+# ZEI#1:unsatisfied
+0	zeiy
+# SEhU#1:unsatisfied
+0	mi klama sei do cadzu se'u'u
+# BOI#1:unsatisfied
+0	nai da'a ma'u boiy i no'i na gi'u nai to'i sa to'i la. joi
+# BEI#1:unsatisfied
+0	nai nai i bo ni'o na i i no'i bei na ku bei'a ja'a ku i ni'o ja'a ju'i ca sa je'e pi'u nai
+# joik_ek#2:taken
+0	nai nai la. .alis.a to fe sa to'i nai meris ke'i xe mi'i ga'o
+# FUhA#1:unsatisfied
+0	li fu'a'u pa boi re boi su'i
+# NIhO#2:unsatisfied
+0	nai ni'oi no'i tu'e no'i naa i tu'u fe'o zoi go sa mi'e
+# KEhE#0:unsatisfied
+0	mi ke blanu gerku ke'e'yi
+# MAhO#1:unsatisfied
+0	li pa ma'oi fy te'u re du li
+# CAhA#2:unsatisfied
+0	i to'e vu mo'i te'e nai va zu pu zi pu ze'i ba na'o ca'a'a ju'e pu'i bo i bi'o nai ci'i sa pai nai .alis. la.
+# KEhE#1:unsatisfied
+0	mi ke blanu gerku ke'e'y
+# MOhI#1:unsatisfied
+0	nai i je'i ca nai ca za ze'i mo'u vi'a te'e nai fe'e na'o mo'i'a ri'u nai ca'a ga'o ve mi'i ga'o ki bi'o ki bo no'i bei na ku i tu'e ni'o i bo i poi zi'e poi zi'e voi no'i ni'o i i zo'u tu'u
+# VEhO#1:unsatisfied
+0	li vei pa ve'o'a
+# FIhO#1:unsatisfied
+0	nai meris meris no'i bei fai ku i fi'o sa fi'o'y nai nai djan. .alis. i
+# NUhU#1:unsatisfied
+0	nai nai ja'a ve gi'o i i be ja'a ku bei ja'a ku be'o ni'o ni'o be nu'i ki ve ce nai ki gi nai na ku ce'e fa pe'e ve joi nai ja'a ku ce'e na ku nu'u'u gi fa ce'e pe'e na jo nai
+# TAhE#2:unsatisfied
+0	i no'e ze'o nai fe'e na'o'y fe'e du'e no'o pi'e roi nai mo'i to'o va zi ba nai ba nai ze'a su'e tau to'a re'u nai no su'e roi nai nu'o bo
+# LIhU#1:unsatisfied
+0	lu mi klama li'ui'y cu valsi
+# VAU#1:unsatisfied
+0	mi vau'y vau
+# TEhU#1:unsatisfied
+0	li mo'e lo gerku te'u'a du li pa
+# CUhE#2:unsatisfied
+0	ni'oza ca za ze'a re'o nai ve'u vi'i fe'e di'i nai ja'a ju nai no'e te koi ki tu'e tu'e i tu'e i jo'e nai bo i bo ni'o no'i ja'a i i je'i i bei nauy i no'i tu'e i i zo ni'o fi'o sa zo nai .alis.
+# BEhO#1:unsatisfied
+0	mi klama be do be'o'a
+# JOhI#1:unsatisfied
+0	nai je'i ni'o vei fu'a ky mi'i nai bo jo'i'a te'u e to'e vi ga'u vi pu nai za ze'i pu'i bi'i fi'o fi'o ke mo'e ke'e i i
+# ZOhU#1:unsatisfied
+0	ro da zo'ui klama
+# MEhU#1:unsatisfied
+0	mi me la djan. me'ui
+# BIhE#1:unsatisfied
+0	me'o pa bi'e'a su'i re du li ci
+# LOhO#1:unsatisfied
+0	me'o pa lo'o'u du li pa
+# LAU#2:unsatisfied
+0	i no'e ze'o nai fe'e na'o fe'e du'e no'o pi'e roi nai mo'i to'o va zi ba nai ba nai ze'a su'e tauy to'a re'u nai no su'e roi nai nu'o bo
+# TEI#1:unsatisfied
+0	li teiy by foi du li pa
+# BY#2:unsatisfied
+0	li tei by'y cy foi du li pa
+# ZAhO#2:unsatisfied
+0	nai nai i ju'e nai ni'o no'e ca'a ga'o mi'i ga'o ca'a tu'e ja'a i nu'o jo je'a ze'i ca di'ai zu'a ne'u nai fe'e roi nai fe'e ba'o mo'i te'e nai va nu'o bo ce'e pe'e pe'e ga'o ke'i ce'e te gi'u nai vau i te mi'i nai bo na gi'u nai ke i ja'a se je bo ja'a gi'o nai ke ke'e i je nai i i ni'o ja'ai gi'o i zoi ga joi sa zoi nai bi'o
+# VUhU#1:17
+1	li fu'a pa boi re boi sa'o
+# GUhA#2:unsatisfied
+0	meris i bo vei pe'o gu'o nai xe gu'o'y nai ke gi nai ke gi nai ke bo ja'a xe ju nai se gu'i gu'u ja'a te ja nai bo gi ke ke gi na'u na'u xe bi'o nai ke te ce nai bo bo ke'i bi'i ke'i fi'o ke bo te jo'e nai bo bo ke'i mi'i nai ke'i ke bo ke'e ga'o ga'o ke ke xe fa'u ke ke pe'o gu'i gi xe ce nai fi'o ke bo jo nai gu'o gi pe'o pe'o ke ke pe'o ke ke ku'e ke i
+# VEhA#2:unsatisfied
+0	mi klama ve'ai fe'e di'i
+# TEhU#0:unsatisfied
+0	li mo'e lo gerku te'uy bu'i li pa
+# ZIhE#1:unsatisfied
+0	.alis. la. ne na ku ge'u zi'e'a po'u fi i ni'o na gi'e i
+# FOI#1:unsatisfied
+0	li tei by cy foiy du li pa
+# KUhE#1:unsatisfied
+0	li pe'o su'i pa re ku'e'u du li ci
+# VUhU#1:15
+0	li pe'o de'o pa'u re ku'e du li ci
+# NAhE#2:unsatisfied
+0	nai nai ja'a ja nai i ke'i xe mi'i ke'i fi'o te ja'e ga'o te bi'i nai ga'o se di'o nai na ca za pu nai ze'i ba pu'i jo nai no'ei pa'o nai vu zu'a nai fe'e no re'u bi'o ki ja'a ja'a no'e te ji'u nai na fi'o fi'o fi'o ja'a se je nai ki bo ni'o bei ge'i nai vu'o gi se e nai bo na te ji nai ja'a xe a bo i xo my i ni'o ni'o fi'o fi'o fe'u ce'e ke pe'e je'i jo nai ki ce'e ke ke'e i
+# falling_diphthong#2:unsatisfied
+0	mi klama lo pairsoiiy
+# VUhU#1:16
+1	li fu'a pa boi re boi fe'a
+# sa_clause#104:skipped
+0	nainai na ja nai bei ja'a ku ke'o zarci sa ki'e merisa
+# FEhU#1:unsatisfied
+0	mi klama fi'o zarci fe'u'a do
+# CEhE#1:unsatisfied
+0	nai nai ja'a ve gi'o i i be ja'a ku bei ja'a ku be'o ni'o ni'o be nu'i ki ve ce nai ki gi nai na ku ce'e fa pe'e ve joi nai ja'a ku ce'e'y na ku nu'u gi fa ce'e pe'e na jo nai
+# VUhU#1:4
+1	li fu'a pa boi re boi fe'i
+# KEI#1:unsatisfied
+0	mi klama lo nu do cadzu keiy ui
+# CEI#1:unsatisfied
+0	nai nai i fi'o jai broda cei'y go'o ra'o ce cu'e ke cei bo cei cei bo no'e na je'i nai to'e xe gu'o nai gi nai cei bo je'a na'e se gu'i na gi nai xe gu'u nai gi nai no'e te mi'i nai ke ke'i ga'o bo ju fi'o ja'a fi'o fe'u se bi'i nai cu'e ja'a nau ce'o nai ki ja'a ja'a co bo
+# MOI#2:unsatisfied
+0	nai nai i na ve ju nai fi'o so mei'a cei nu'a sa'i na te ja nai bo to'e be cei me cei ke bo cei xe jo'u nai bo cei bo cei cei bo mi'i nai fi'o te joi nai ve li'e nai ve jo'e nai fi'o bo no'e gu'o nai gi bo pi'u nai ki bo fe'u ke'i mi'i nai ga'o na'e vu ti'a nai vi vu'a fe'e ru'i nai mo'i vu'a nai vi ca nai zi ba zi ru'i nai bi fy vo ka'e bo mi'o sa vo'a meris i
+# VUhU#1:2
+1	li fu'a pa boi re boi ku'a
+# VUhU#1:3
+1	li pe'o pi'i pa re ku'e du li ka'o
+# VUhU#1:19
+1	li fu'a pa boi re boi ri'o
+# tense_modal#4:taken
+1	mi klama fi'o zarci fe'u doi
+# VUhU#1:8
+1	li pe'o gei pa re ku'e du li ci
+# JAI#1:unsatisfied
+0	nai nai i fi'o jaiy broda cei go'o ra'o ce cu'e ke cei bo cei cei bo no'e na je'i nai to'e xe gu'o nai gi gi nai cei bo je'a na'e se gu'i na gi nai xe gu'u nai gi nai no'e te mi'i nai ke ke'i ga'o bo ju fi'o ja'a fi'o fe'u se bi'i nai cu'e ja'a nau ce'o nai ki ja'a ja'a co bo
+# VUhU#1:22
+0	nai .alis. ga'o se mi'i ga'o i te mi'i nai fi'o nu'a si'i be je'i bo je'a xe gu'o nai gi nai to'e gu'o ja'a gi nai je'a te gu'u gi nai ga'o mi'i ke'i je'a ka'e ke je'a gu'i gi nai te gu'u gi nai bo ja to'e gu'a gi nai cei bo xe bi'o cei je'a gu'e gi ve gu'o gi ga'o te mi'i ke'i bo ve gu'u nai gi nai bo jo nai bo bo bo bo ke'e bo
+# VUhU#1:5
+1	li pa bi'e vu'u re du li ci
+# VUhU#1:21
+1	li pe'o pi'a pa re ku'e du li ci
+# linkargs#0:taken
+0	mi klama be doi bei la djan. be'o
+# VUhU#1:14
+1	li pa bi'e ne'o re du li ci
+# statement_2#4:taken
+0	merisy i ve zau nai ki ja'a ve jo je'a ja'i ki xe je'i cu'e bo to'i jei pe'o sa to'i nai nai .alis. mi'i nai
+# MOhE#1:unsatisfied
+0	li mo'ei mo'e lo gerku te'u du li pa
+# links#0:taken
+0	nainai na ja nai bei ke'o zarci sa ki'e meris
+# NUhA#1:unsatisfied
+0	nai nai i na ve ju nai fi'o so mei cei nu'a'y sa'i na te ja nai bo to'e be cei me cei ke bo cei xe jo'u nai bo cei bo cei cei bo mi'i nai fi'o te joi nai ve li'e nai ve jo'e nai fi'o bo no'e gu'o nai gi bo pi'u nai ki bo fe'u ke'i mi'i nai ga'o na'e vu ti'a nai vi vu'a fe'e ru'i nai mo'i vu'a nai vi ca nai zi ba zi ru'i nai bi fy vo re'u ka'e bo mi'o sa vo'a meris i
+# VIhA#2:unsatisfied
+0	ni'oza ca za ze'a re'o nai ve'u vi'i'a fe'e di'i nai ja'a ju nai no'e te koi ki tu'e tu'e i tu'e i jo'e nai bo i bo ni'o ni'o ja'a i i je'i i bei nau i no'i tu'e i i zo ni'o fi'o sa zo nai .alis.
+# DOI#1:unsatisfied
+0	mi klama fi'o zarci'u fe'u doi'a
+# VUhU#1:7
+1	li pa bi'e ju'u re du li ci
+# RAhO#1:unsatisfied
+0	nai nai i fi'o jai broda cei go'o ra'o'y ce cu'e ke cei bo cei cei bo no'e na je'i nai to'e xe gu'o nai gi nai cei bo je'a na'e se gu'i na gi nai xe gu'u nai gi nai no'e te mi'i nai ke ke'i ga'o bo ju fi'o ja'a fi'o fe'u se bi'i nai cu'e ja'a nau ce'o nai ki ja'a ja'a co bo
+# PEhE#1:unsatisfied
+0	nai nai ja'a ve gi'o i i be ja'a ku bei ja'a ku be'o ni'o ni'o be nu'i ki ve ce nai ki gi nai na ku ce'e fa pe'ei ve joi nai ja'a ku ce'e na ku nu'u'u gi fa ce'e pe'e na jo nai
+# CVCy_lujvo#1:taken
+0	merisy'y i ve zau nai ki ja'a ve jo je'a ja'i ki xe je'i cu'e bo to'i jei pe'o sa to'i nai nai .alis. mi'i nai
+# sa_clause#60:skipped
+0	nainai na ja nai bei ja'a ku ke'o zarci sai ki'e merisa
+# mex_2#2:taken
+0	li pe'o soi mi pi'aa pa re ku'e du li ci
+# rp_clause#0:taken
+0	nai la. vei fu'a doi djan. na'e bo ke ke bi'i nai bo mo'e vu'o jo'e bo bo bo o mo'e vu'o ju'e bo lu'e ke ke'i ke'i bo ve'o i ja'a u
+# linkargs#3:taken
+1	vo'o klama be do be'o soi mi
+# operand_3#7:taken
+0	li mo'e xi pa lo gerku te'u'a du li pa
+# mex_2#5:taken
+1	li pe'o pi'a pa re ku'e to mi toi du li ci
+# mex_operator#9:taken
+0	li pe'o de'o to mi toi pa'u re ku'e du li ci
+# gik#1:taken
+0	nai nai ja'a ve gi'o i i be ja'a ku bei ja'a ku be'o ni'o ni'o be nu'i ki ve ce nai ki gi nai doi djan. na ku ce'e fa pe'ei ve joi nai ja'a ku ce'e na ku nu'u'u gi fa ce'e pe'e na jo nai
+# sentence#2:taken
+0	lo gerku cu to'i mi toi
+# free#14:taken
+0	nai la. meris ke'i mi'i nai ke'i fe'o sa ki'e nai .alis. sei mi cusku se'u te fa'u
+# term_1#6:taken
+0	nai meris meris no'i bei fai ku soi mi i fi'o sa fi'o nai nai djan. .alis. i
+# selbri_6#1:taken
+0	mi ke blanua bo gerku ke'e'y
+# TOI#1:unsatisfied
+0	mi to'i mi toi'a klama sei do cadzu se'u'u
+# free#7:taken
+1	mi klama lo nu soi mi do cadzu kei ui
+# tanru_unit_2#6:taken
+1	mi ke blanu'a gerku ke'e to mi toi
+# tanru_unit_2#10:taken
+1	mi me la djan. me'u sei mi cusku se'u
+# operand_3#9:taken
+1	li mo'e lo gerku'u te'u to mi toi du li pa
+# tanru_unit_2#14:taken
+0	nai .alis. xe ja i ve bi'i cu'e ju nai fi'o zi ba zu ze'e de'a nai ka'e za'u so'o si'e doi djan. be cei du cei tavla be bei ve ja ke be bo
+# terms_1#1:taken
+0	nai nai ja'a ve gi'o i i be ja'a ku bei ja'a ku be'o ni'o ni'o be nu'i ki ve ce nai ki gi nai na ku ce'e fa pe'e coi ve joi nai ja'a ku ce'e na ku nu'u'u'y gi fa ce'e pe'e na jo nai
+# vocative#3:taken
+0	mi klama nu'i coi doi nu'u
+# CAI#2:unsatisfied
+0	nainai na ja nai bei ja'a ku ke'o zarci sai'u ki'e merisa
+# termset#8:taken
+1	mi klama nu'i do nu'u xi pa
+# operand_3#10:taken
+0	li jo'i xi pa pa re'a te'u du li pa pa
+# sumti_6#3:taken
+1	lo'u mi le'u to mi toi cu valsi
+# free#22:1 mex_1#1:taken
+0	li pa bi'e xi by fa'i re dui li ci
+# MAI#1:1 sa_clause#108:skipped
+0	nainai na ja nai pa mai bei ja'a ku ke'o zarci sai ki'e merisa
+# operand_3#3:taken
+0	vei fu'a by so'a boi to'i mi toi te u nai cu'e te jo nai no'e ja'i ke ce'o nai fi'o bo ni'e bo bo mi'i mo'e fi'o bo mo'e
+# sa_clause#84:skipped
+0	nainai na sei mi cusku se'u ja nai bei ja'a ku ke'o zarci sai ki'e merisa
+# relative_clause#3:taken
+0	.alis. la. ne na ku ge'u to mi toi zi'e'a po'u fi i ni'o na gi'e i
+# MAI#1:1 MAI#2:unsatisfied
+0	li mo'e lo pa mai'a gerku te'u'a du li pa
+# sumti_6#26:taken
+1	li pa lo'o to mi toi du li pa
+# XI#1:unsatisfied
+0	li ui nai mo'e xi'u pa lo gerku te'u'a du li pa
+# SOI#1:unsatisfied
+0	li pe'o soiy mi pi'aa so'i re ku'e du li ci
+# free#6:taken
+0	vo'o klama be do be'o soi soi mi
+# sumti_3#2:taken
+0	nai nai la. .alis.a bo to fe sa to'i nai meris ke'i xe mi'i ga'o
+# operand_2#2:taken
+0	nai je'i ni'o vei fu'a ky mi'i nai bo xi pa jo'i'a te'u e to'e vi ga'u vi pu nai za ze'i pu'i bi'i fi'o fi'o ke mo'e ke'e i i
+# free#15:taken relative_clauses#1:taken
+0	.alis. la. ne na ku ge'u zi'e doi djan. po'u fi i ni'o na gi'e i
+# free#10:taken
+0	lo coi gerku goi ko'a ge'u'u cuy klama
+# operand_3#13:taken
+1	li jo'i pa re te'u to mi toi du li pa
+# termset#3:taken
+0	nai nai ja'a ve gi'o i i be ja'a ku bei ja'a ku be'o ni'o ni'o be nu'i ki ve ce nai ki gi nai na ku ce'e fa pe'e ve joi nai ja'a ku ce'e na ku nu'u doi djan. gi fa ce'e pe'e na jo nai
+# selbri_6#2:taken
+0	nainai na ja nai bei ja'a ku ke'o zarci bo sai ki'e merisa
+# free#24:taken
+0	mi klama nu'i do nu'u xi xi dau
+# --- hand-picked: selma'o word + 'a ---
+# DAhO#1:unsatisfied
+0	da'o'a
+# FAhO#1:unsatisfied
+0	fa'o'a
+# FUhE#1:unsatisfied
+0	fu'e'a
+# FUhO#1:unsatisfied
+0	fu'o'a
+# LAhE#2:unsatisfied
+0	tu'a'a
+# NAhU#1:unsatisfied
+0	li pa na'u'a
+# SOI#1:unsatisfied
+0	soi'a
+# VUhO#1:unsatisfied
+0	mi vu'o'a
+# XI#1:unsatisfied
+0	xi'a
+# intro_null#2:unsatisfied (#75/#77)
+1	y bu cu lerfu
+# intro_null#4:unsatisfied (#75/#77)
+1	ybu cu lerfu
