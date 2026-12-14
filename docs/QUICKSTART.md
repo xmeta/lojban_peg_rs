@@ -10,13 +10,14 @@ lojban_peg_rs は、ロジバンの文と語を PEG 文法（`grammar/lojban.peg
 
 `Cargo.toml` に Git の依存として加えます（タグで版を固定してください）。
 
+<!-- quickstart: tag=v1.1.0 -->
 ```toml
 [dependencies]
 lojban_peg_rs = { git = "https://github.com/xmeta/lojban_peg_rs", tag = "v1.1.0" }
 ```
 
 ```rust
-use lojban_peg_rs::{LojbanParser, ParseLimit, StartRule};
+use lojban_peg_rs::{LojbanParser, StartRule};
 
 fn main() {
     // 固定容量のキャッシュと AST バッファを含む大きな値なので、ヒープに置く。
@@ -32,15 +33,12 @@ fn main() {
     assert_eq!(end, word.len() as i32);
 
     // 拒否のときは、文法による拒否かリソース上限かを区別する。
-    parser.set_work_budget(Some(10_000));
     if parser.parse("mi klama", StartRule::LojbanText) < 0 {
         match parser.limit_error() {
             None => println!("文法上受理されない"),
-            Some(ParseLimit::WorkBudget) => println!("作業予算切れ"),
-            Some(other) => println!("リソース上限: {other:?}"),
+            Some(limit) => println!("リソース上限: {limit:?}"),
         }
     }
-    parser.set_work_budget(None);
 
     // 構文木: 規則名・開始/終了・バイト位置のイベント列。
     let text = "mi klama";
@@ -56,6 +54,33 @@ fn main() {
 - 1 つのパーサーを繰り返し使えます。解析ごとに状態は初期化されます。解析中にヒープ確保はしません。
 - 入力は最大 `MAX_INPUT_LEN` バイトです。再帰上限（既定 128）と作業予算は [docs/RESOURCES.md](RESOURCES.md) を参照してください。
 - `cargo doc --open` でクレートの文書を読めます。
+
+### 未リリースの機能：作業予算（main）
+
+作業予算（`set_work_budget`、`ParseLimit::WorkBudget`）は v1.1.0 にはありません（[CHANGELOG](../CHANGELOG.md) の未リリースの項）。次のリリースより前に使うときは、`main` の特定のリビジョンに固定します。
+
+<!-- quickstart: rev=270cb153cfe99d0231f88ef4363eafa4250271a6 -->
+```toml
+[dependencies]
+lojban_peg_rs = { git = "https://github.com/xmeta/lojban_peg_rs", rev = "270cb153cfe99d0231f88ef4363eafa4250271a6" }
+```
+
+```rust
+use lojban_peg_rs::{LojbanParser, ParseLimit, StartRule};
+
+fn main() {
+    let mut parser = Box::new(LojbanParser::new());
+    // 一定量の作業で解析を打ち切る（docs/RESOURCES.md）。
+    parser.set_work_budget(Some(10_000));
+    let end = parser.parse("mi klama", StartRule::LojbanText);
+    match parser.limit_error() {
+        Some(ParseLimit::WorkBudget) => println!("作業予算切れ"),
+        Some(other) => println!("リソース上限: {other:?}"),
+        None => println!("判定: {end}"),
+    }
+    parser.set_work_budget(None);
+}
+```
 
 ## CLI
 
@@ -88,7 +113,7 @@ if (bytes.length > e.input_cap()) throw new Error('input too long');
 new Uint8Array(e.memory.buffer, e.input_ptr(), bytes.length).set(bytes);
 const end = e.parse(bytes.length, 0);          // 0 = lojban_text
 const accepted = end === bytes.length;
-const limit = e.parse_error();                 // 0 なら文法による判定、2 = 再帰上限、4 = 作業予算切れ
+const limit = e.parse_error();                 // 0 なら文法による判定、1 = 入力が長すぎる、2 = 再帰上限、3 = 開始規則が不正。main では 4 = 作業予算切れ が加わる
 ```
 
 単一インスタンス・同期呼び出しが前提です。ブラウザでは Web Worker で動かすと UI を止めません（`web/parser-worker.js`）。

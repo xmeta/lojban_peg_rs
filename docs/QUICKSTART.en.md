@@ -10,13 +10,14 @@ lojban_peg_rs is a Rust parser that checks Lojban text and words against a PEG g
 
 Add a Git dependency, pinned to a tag:
 
+<!-- quickstart: tag=v1.1.0 -->
 ```toml
 [dependencies]
 lojban_peg_rs = { git = "https://github.com/xmeta/lojban_peg_rs", tag = "v1.1.0" }
 ```
 
 ```rust
-use lojban_peg_rs::{LojbanParser, ParseLimit, StartRule};
+use lojban_peg_rs::{LojbanParser, StartRule};
 
 fn main() {
     // The parser holds a fixed-size cache and AST buffer; keep it on the heap.
@@ -32,15 +33,12 @@ fn main() {
     assert_eq!(end, word.len() as i32);
 
     // On rejection, tell a grammar rejection from a resource limit.
-    parser.set_work_budget(Some(10_000));
     if parser.parse("mi klama", StartRule::LojbanText) < 0 {
         match parser.limit_error() {
             None => println!("not accepted by the grammar"),
-            Some(ParseLimit::WorkBudget) => println!("work budget exhausted"),
-            Some(other) => println!("resource limit: {other:?}"),
+            Some(limit) => println!("resource limit: {limit:?}"),
         }
     }
-    parser.set_work_budget(None);
 
     // Syntax tree: enter/exit events with rule names and byte positions.
     let text = "mi klama";
@@ -56,6 +54,33 @@ fn main() {
 - One parser can be reused; each parse resets its state. Parsing does not allocate on the heap.
 - Inputs are limited to `MAX_INPUT_LEN` bytes. For the recursion limit (default 128) and the work budget, see [docs/RESOURCES.md](RESOURCES.md).
 - `cargo doc --open` shows the crate documentation.
+
+### Unreleased: work budget (main)
+
+The work budget (`set_work_budget`, `ParseLimit::WorkBudget`) is not in v1.1.0 (see the unreleased section of the [CHANGELOG](../CHANGELOG.md)). To use it before the next release, pin a revision of `main`:
+
+<!-- quickstart: rev=270cb153cfe99d0231f88ef4363eafa4250271a6 -->
+```toml
+[dependencies]
+lojban_peg_rs = { git = "https://github.com/xmeta/lojban_peg_rs", rev = "270cb153cfe99d0231f88ef4363eafa4250271a6" }
+```
+
+```rust
+use lojban_peg_rs::{LojbanParser, ParseLimit, StartRule};
+
+fn main() {
+    let mut parser = Box::new(LojbanParser::new());
+    // Stop a parse after a fixed amount of work (docs/RESOURCES.md).
+    parser.set_work_budget(Some(10_000));
+    let end = parser.parse("mi klama", StartRule::LojbanText);
+    match parser.limit_error() {
+        Some(ParseLimit::WorkBudget) => println!("work budget exhausted"),
+        Some(other) => println!("resource limit: {other:?}"),
+        None => println!("verdict: {end}"),
+    }
+    parser.set_work_budget(None);
+}
+```
 
 ## CLI
 
@@ -88,7 +113,7 @@ if (bytes.length > e.input_cap()) throw new Error('input too long');
 new Uint8Array(e.memory.buffer, e.input_ptr(), bytes.length).set(bytes);
 const end = e.parse(bytes.length, 0);          // 0 = lojban_text
 const accepted = end === bytes.length;
-const limit = e.parse_error();                 // 0: grammar verdict, 2: recursion limit, 4: work budget
+const limit = e.parse_error();                 // 0: grammar verdict, 1: input too long, 2: recursion limit, 3: bad start rule; main adds 4: work budget
 ```
 
 Use one instance with synchronous calls. In a browser, run it in a Web Worker to keep the UI responsive (`web/parser-worker.js`).
