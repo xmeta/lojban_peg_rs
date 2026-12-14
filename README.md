@@ -2,6 +2,10 @@
 
 475規則のロジバンPEG文法（`grammar/lojban.peg`）を事前コンパイルした Rust パーサーです。外部クレートに依存せず、ネイティブ CLI・ライブラリと `no_std` WebAssembly ライブラリを提供します。
 
+- はじめての方: [クイックスタート](docs/QUICKSTART.md)（[English](docs/QUICKSTART.en.md)）
+- 変更履歴: [CHANGELOG.md](CHANGELOG.md)
+- 配布物: [GitHub Releases](https://github.com/xmeta/lojban_peg_rs/releases)。crates.io には未公開です（[配布の検討](docs/DISTRIBUTION.md)）。
+
 ## 外部パーサーとの比較
 
 [外部比較ベンチマーク](benchmarks/external-parsers.md)の初回実測（2026-12-09、
@@ -139,9 +143,9 @@ python3 scripts/build_playground.py
 
 公開先: [Playground](https://xmeta.github.io/lojban-playground/)（[/web/playground.html](https://xmeta.github.io/lojban-playground/web/playground.html) も同じ内容）。
 
-この開発リポジトリは非公開のまま維持する。公開先 `xmeta/lojban-playground` の Settings → Pages → Source を **Deploy from a branch**、Branch を **main /docs** に設定する。
+Playground は専用の公開リポジトリ `xmeta/lojban-playground` から配信する（この開発リポジトリも公開している）。公開先の Settings → Pages → Source を **Deploy from a branch**、Branch を **main /docs** に設定する。
 
-初回のみ、GitHub の fine-grained personal access token を発行する（対象は `xmeta/lojban-playground` のみ、Contents: Read and write、その他は既定の最小権限）。この非公開リポジトリの Settings → Secrets and variables → Actions に `PLAYGROUND_PUBLISH_TOKEN` として保存する。トークンを公開リポジトリやソースに記載しない。
+初回のみ、GitHub の fine-grained personal access token を発行する（対象は `xmeta/lojban-playground` のみ、Contents: Read and write、その他は既定の最小権限）。この開発リポジトリの Settings → Secrets and variables → Actions に `PLAYGROUND_PUBLISH_TOKEN` として保存する。トークンを公開リポジトリやソースに記載しない。
 
 main への push または Actions の **Publish playground** の main での手動実行により、release Wasm の ABI テスト、既存の Chromium Playground テストを実行し、合格した自己完結 HTML のみを公開先の `docs/index.html` と `docs/web/playground.html` に転送する。PR ではビルド・テストのみ行い、公開用トークンは使用しない。公開側の Pages は更新コミットから配信される。Rust ソース・Git 履歴・文法ファイル・認証情報は転送しない。公開 Wasm は解析・逆コンパイル可能であることに注意する。ローカル版およびオフライン版の手順は従来どおり。
 
