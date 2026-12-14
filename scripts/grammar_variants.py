@@ -17,10 +17,11 @@ from peg_oracle import FAIL, Grammar, Parser
 
 # name: (description, [(old, new), ...]); each old text occurs once.
 PATCHES = {
-    "intro_si": (
-        "A text may start with SI that erases nothing (upstream intro_si_clause).",
-        [("intro_null      <- initial_spaces? su_clause*",
-          "intro_null      <- initial_spaces? su_clause* si_clause? (spaces? SI spaces?)*")]),
+    "intro_si_erasure": (
+        "A text may start with words that SI erases and then SI that erases "
+        "nothing (upstream intro_si_clause <- si_clause? SI_clause*).",
+        [("su_clause* (SI spaces?)*\n",
+          "su_clause* si_clause? (SI spaces?)*\n")]),
     "fragment_order": (
         "fragment tries prenex and terms before ek/gihek/quantifier/NA "
         "(upstream order), so `ro da` and `naku` are fragments.",
@@ -36,10 +37,6 @@ PATCHES = {
                  / gihek free*
                  / quantifier
                  / NA_clause !JA_clause free*""")]),
-    "y_only_text": (
-        "Hesitation `y` may stand in the leading spaces (upstream initial_spaces).",
-        [("initial_spaces  <- (comma* space_char)+",
-          "initial_spaces  <- (comma* space_char / !ybu y+ !h !nucleus)+")]),
     "niho_only": (
         "NIhO may end a text without a following paragraph (upstream paragraphs?).",
         [("                 / NIhO_clause+ free* su_clause* paragraphs\n",

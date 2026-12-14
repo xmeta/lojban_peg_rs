@@ -27,7 +27,7 @@
 
 lojban_text     <- text EOF
 text            <- intro_null NAI_clause* text_part_2 (!text_1 joik_jek)? text_1? si_clause? faho_clause
-intro_null      <- initial_spaces? su_clause*
+intro_null      <- (initial_spaces / !ybu y+ !BU !h !nucleus)* su_clause* (SI spaces?)*
 text_part_2     <- (CMENE_clause+ / indicators?) free*
 
 text_1          <- I_clause (jek / joik)? (stag? BO_clause)? free* text_1?

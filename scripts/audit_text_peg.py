@@ -62,7 +62,7 @@ FIXED_CASES = (
     ("lo gerku cu blanu", True), ("lo gerku cu", False), ("lo gerku klama cu", False),
     ("mi klama si", True), ("mi klama si do", True), ("mi klama sa do", True),
     ("mi klama su do cadzu", True), ("mi su", True),
-    ("si", False), ("mi si si", False), ("sa", False), ("mi klama sa", False),
+    ("si", True), ("mi si si", False), ("sa", False), ("mi klama sa", False),
     ("zo si cu valsi", True), ("zo", False),
     ("lu mi klama li'u cu valsi", True), ("lu mi klama cu valsi", True),
     ("lo'u mi le'u cu valsi", True), ("lo'u mi cu valsi", False),

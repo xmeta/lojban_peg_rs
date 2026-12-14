@@ -6,13 +6,11 @@
 # of scripts/external_diff.py. Checked in CI by scripts/test_external_corpus.py
 # (our verdicts, patch attribution, classes); the camxes column is checked with
 # `python3 scripts/external_diff.py --ilmentufa DIR --check-corpus`.
-grammar:intro_si	0	1	si
-grammar:intro_si	0	1	si mi klama
+grammar:intro_si_erasure	0	1	mi si si
+grammar:intro_si_erasure	0	1	lo'u mi le'u si si si mi
 grammar:fragment_order	0	1	ro da
 grammar:fragment_order	0	1	naku
 grammar:fragment_order	0	1	re gerku
-grammar:y_only_text	0	1	y
-grammar:y_only_text	0	1	.y.
 grammar:niho_only	0	1	ni'o
 grammar:eof_comma	0	1	mi klama,
 grammar:eof_comma	0	1	so,
@@ -36,7 +34,6 @@ morph:leading_comma	0	1	,oi
 morph:brivla_form	0	1	also
 morph:brivla_form	0	1	clause
 morph:brivla_prefix	0	1	doi .maindlis.
-grammar:y_only_text	0	1	yki'a
 erasure:sa	0	1	lo sa by
 erasure:sa	0	1	mi sa sa da
 erasure:sa	1	0	le brodi sa brodo
@@ -51,3 +48,8 @@ quote:zei_bu	0	1	zo abu.
 quote:zo_y	0	1	zo y co
 agree	1	1	mi klama le zarci
 agree	0	0	klama klama klama le
+agree	1	1	si
+agree	1	1	si mi klama
+agree	1	1	y
+agree	1	1	.y.
+agree	1	1	yki'a
