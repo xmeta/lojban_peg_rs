@@ -18,13 +18,13 @@ import threading
 import unittest
 
 from analyze_peg_recursion import analyze
-from generate_peg_aot import RECURSIVE_ROOTS, ROOT, render_recursive
+from generate_peg_aot import RECURSIVE_ROOTS, ROOT, fixed_rules, render_recursive
 from peg_oracle import Grammar, lexical_words
 
 UNLIMITED_DEPTH = 100_000
 DEFAULT_MAX_DEPTH = 2048  # must equal the generated DEFAULT_MAX_DEPTH
 U64_MAX = 2**64 - 1
-STOP = {-2: "RecursionLimit", -3: "WorkBudget", -4: "MemoCapacity"}
+STOP = {-2: "RecursionLimit", -3: "WorkBudget", -4: "MemoCapacity", -5: "NoProgress"}
 
 COMMON = r'''
 // The tests pass the same value explicitly; see DEFAULT_MAX_DEPTH below.
@@ -36,6 +36,7 @@ fn code(r: generated::Outcome) -> i64 {
         Err(generated::Stop::RecursionLimit) => -2,
         Err(generated::Stop::WorkBudget) => -3,
         Err(generated::Stop::MemoCapacity) => -4,
+        Err(generated::Stop::NoProgress) => -5,
     }
 }
 '''
@@ -253,7 +254,7 @@ def deep_oracle(grammar, root, value):
 def violations(runner, grammar, roots, inputs, rules, wasm=True):
     """Count disagreements with the oracle, the memo bound and exact limits."""
     cases = [(i, value, pos, UNLIMITED_DEPTH, U64_MAX)
-             for value in inputs for pos in ((0, 1) if len(value) > 1 else (0,))
+             for value in inputs for pos in sorted({0, min(1, len(value)), len(value) // 2, len(value)})
              for i in range(len(roots))]
     results = runner.run(cases, wasm=wasm)
     bad, oracle = [], {}
@@ -325,7 +326,8 @@ class RecursiveAotTests(unittest.TestCase):
         cls.grammar = Grammar((ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"))
         cls.tmp = tempfile.TemporaryDirectory()
         cls.runner = Runner(cls.grammar, RECURSIVE_ROOTS, pathlib.Path(cls.tmp.name))
-        cls.rules = len(analyze(cls.grammar, RECURSIVE_ROOTS)["rules"])
+        closure = analyze(cls.grammar, RECURSIVE_ROOTS)["rules"]
+        cls.rules = len(set(closure) - (fixed_rules(cls.grammar, closure) - set(RECURSIVE_ROOTS)))
         source = render_recursive(cls.grammar, RECURSIVE_ROOTS)
         assert f"pub const DEFAULT_MAX_DEPTH: u32 = {DEFAULT_MAX_DEPTH};" in source
 
@@ -366,10 +368,10 @@ class RecursiveAotTests(unittest.TestCase):
         script = ("const {readFileSync}=require('fs');"
                   "WebAssembly.instantiate(readFileSync(process.argv[1])).then(({instance})=>"
                   "console.log(process.argv.slice(2).map(n=>instance.exports.memo_len_ok(Number(n))).join(' ')))")
-        lens = [0, 4096, limit - 1, limit, 41_698_711, 2**32 - 3, 2**32 - 1]
+        lens = [0, 4096, limit - 2, limit - 1, limit, 2**32 - 3, 2**32 - 1]
         got = subprocess.run(["node", "-e", script, str(self.runner.wasm), *map(str, lens)],
                              text=True, capture_output=True, check=True, timeout=60).stdout.split()
-        self.assertEqual(got, ["1", "1", "1", "0", "0", "0", "0"])
+        self.assertEqual(got, ["1", "1", "1", "1", "0", "0", "0"])
 
     def test_negative_controls(self):
         # Each mutation is applied to every occurrence in the generated code and
@@ -444,6 +446,39 @@ class RecursiveAotTests(unittest.TestCase):
         for roots in ((), ("root", "root"), ("missing",)):
             with self.subTest(roots=roots), self.assertRaises(ValueError):
                 render_recursive(Grammar("root <- [a]"), roots)
+
+    def test_fixed_rules_are_bounded(self):
+        # Only rules with no repetition and no recursion below them skip the memo.
+        grammar = Grammar("root <- a b / c / d / e\na <- [a]\nb <- a [b]?\n"
+                          "c <- [c]+\nd <- [d] d / [x]\ne <- !d a")
+        order = analyze(grammar, ("root",))["rules"]
+        self.assertEqual(fixed_rules(grammar, order), {"a", "b"})
+        source = render_recursive(grammar, ("root",))
+        self.assertIn("pub const RULES: usize = 4;", source)  # root, c, d, e
+        # The repository closure: every fixed rule is repetition-free and acyclic,
+        # and roots always keep a memo row so work and peak depth are at least 1.
+        closure = analyze(self.grammar, RECURSIVE_ROOTS)["rules"]
+        fixed = fixed_rules(self.grammar, closure)
+        self.assertTrue(fixed and fixed < set(closure))
+        # Pinned independently of fixed_rules(): update with the grammar.
+        self.assertEqual((len(closure), len(fixed), self.rules), (103, 36, 67))
+        self.assertIn(f"pub const RULES: usize = {self.rules};",
+                      render_recursive(self.grammar, RECURSIVE_ROOTS))
+
+    def test_non_progressing_repetition_fails_closed(self):
+        # Mutate a consuming leaf so the repetition stops making progress: the
+        # parse must stop with NoProgress, not loop or panic.
+        grammar = Grammar("root <- [a]+ [b]")
+        source = render_recursive(grammar, ("root",))
+        leaf = "matches!(**b, 97)).map(|_| pos + 1))"
+        self.assertEqual(source.count(leaf), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            runner = Runner(grammar, ("root",), pathlib.Path(tmp),
+                            source=source.replace(leaf, "matches!(**b, 97)).map(|_| pos))"),
+                            wasm=False)
+            got = runner.run([(0, b"aab", 0, DEFAULT_MAX_DEPTH, U64_MAX),
+                              (0, b"b", 0, DEFAULT_MAX_DEPTH, U64_MAX)])
+        self.assertEqual([code for code, _, _ in got], [-5, -1])
 
     def test_cli_determinism_across_processes(self):
         grammar_path = ROOT / "grammar/lojban.peg"
