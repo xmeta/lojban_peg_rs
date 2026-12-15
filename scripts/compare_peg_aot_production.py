@@ -7,7 +7,8 @@ same verdict and end position as the production `StartRule`s on the repository
 inputs, except where one side stops at its resource limit. The options add the
 measurements recorded in VALIDATION.md:
 
-  --bench  ns per input, production vs generated (Native, release build)
+  --bench  ns per input: production, generated, and generated with every rule
+           memoized (the unit 1 layout, as a baseline); Native, release build
   --stack  smallest stack that runs the deepest inputs (Native and Wasm)
   --size   wasm32 sizes of the generated closure and the production library
 """
@@ -35,6 +36,19 @@ LONG = ([b"a" * n for n in (100, 1000, 4000)] + [b"y" * n for n in (100, 1000, 4
         + [b"ai" * n for n in (50, 500, 2000)])
 
 
+# The only resource stops the comparison accepts (all RecursionLimit), by
+# (root, input). With an unlimited budget and a full memo, any other stop, a
+# stop on another input, or a missing expected stop counts as "differ".
+_SHORT = ("lujvo", "fuhivla", "BRIVLA", "CMEVLA", "CMAVO")  # gismu rejects these early
+EXPECTED_STOPS = {
+    "generated": ({(root, b"a" * 4000) for root in _SHORT}
+                  | {(root, b"y" * 4000) for root in _SHORT}
+                  | {(root, b"ai" * 2000) for root in ("fuhivla", "CMEVLA")}),
+    "production": {(root, b"ai" * 500) for root in ("lujvo", "BRIVLA", "CMAVO")},
+    "both": {(root, b"ai" * 2000) for root in ("lujvo", "BRIVLA", "CMAVO")},
+}
+
+
 def verdicts(grammar, tmp):
     """Return (case count, Counter of outcomes, examples); 'differ' must be 0."""
     inputs = repository_inputs(grammar) + LONG
@@ -42,26 +56,36 @@ def verdicts(grammar, tmp):
              for value in inputs for i in range(len(ROOTS))]
     generated = Runner(grammar, ROOTS, tmp).run(cases)  # Native and Wasm agree
     production = run_rust_rules([(START_RULES[i], value) for i, value, *_ in cases])
-    outcomes, examples = Counter(), {}
+    outcomes, examples, seen = Counter(), {}, {side: set() for side in EXPECTED_STOPS}
     for (i, value, *_), (code, _, _), fields in zip(cases, generated, production):
         end, limit = int(fields[0]), fields[1]
-        if limit != "None":
-            kind = "production limit"
-        elif code in STOP:
-            kind = f"generated {STOP[code]}"
-        elif code == end:
-            kind = "agree"
+        key = (ROOTS[i], value)
+        generated_stop = code in STOP
+        production_stop = limit != "None"
+        if generated_stop or production_stop:
+            side = ("both" if generated_stop and production_stop
+                    else "generated" if generated_stop else "production")
+            seen[side].add(key)
+            recursion = ((not generated_stop or STOP[code] == "RecursionLimit")
+                         and (not production_stop or limit == "Some(RecursionLimit)"))
+            kind = (f"{side} RecursionLimit" if recursion and key in EXPECTED_STOPS[side]
+                    else "differ")
         else:
-            kind = "differ"
+            kind = "agree" if code == end else "differ"
         outcomes[kind] += 1
         if kind != "agree":
             examples.setdefault((ROOTS[i], kind), (value[:24], len(value), code, end, limit))
+    # Every expected stop must still occur, so a change on either side shows up.
+    for side, expected in EXPECTED_STOPS.items():
+        outcomes["differ"] += len(expected - seen[side])
     return len(cases), outcomes, examples
 
 
 BENCH_MAIN = r'''
 #[allow(dead_code)]
 mod generated;
+#[allow(dead_code)] // every rule memoized (the #40 unit 1 layout), as a baseline
+mod baseline;
 use lojban_peg_rs::{LojbanParser, StartRule};
 use std::hint::black_box;
 use std::io::{self, BufRead};
@@ -70,24 +94,30 @@ use std::time::Instant;
 const RULES: [StartRule; 6] = [StartRule::Lujvo, StartRule::Fuhivla, StartRule::Gismu,
                                StartRule::Brivla, StartRule::Cmevla, StartRule::Cmavo];
 
-fn generated(i: usize, c: &mut generated::Ctx<'_>, s: &[u8]) -> i64 {
-    let r = match i {
-        0 => generated::parse_0(c, s, 0), 1 => generated::parse_1(c, s, 0),
-        2 => generated::parse_2(c, s, 0), 3 => generated::parse_3(c, s, 0),
-        4 => generated::parse_4(c, s, 0), _ => generated::parse_5(c, s, 0),
+macro_rules! entry {
+    ($name:ident, $m:ident) => {
+        fn $name(i: usize, c: &mut $m::Ctx<'_>, s: &[u8]) -> i64 {
+            let r = match i {
+                0 => $m::parse_0(c, s, 0), 1 => $m::parse_1(c, s, 0),
+                2 => $m::parse_2(c, s, 0), 3 => $m::parse_3(c, s, 0),
+                4 => $m::parse_4(c, s, 0), _ => $m::parse_5(c, s, 0),
+            };
+            match r { Ok(Some(p)) => p as i64, Ok(None) => -1, Err(_) => -2 }
+        }
     };
-    match r { Ok(Some(p)) => p as i64, Ok(None) => -1, Err(_) => -2 }
 }
+entry!(generated, generated);
+entry!(baseline, baseline);
 
 fn main() {
     let words: Vec<Vec<u8>> =
         io::stdin().lock().lines().map(|l| l.unwrap().into_bytes()).collect();
     let reps: usize = std::env::args().nth(1).unwrap().parse().unwrap();
     let longest = words.iter().map(|w| w.len()).max().unwrap();
-    let mut memo = vec![0u32; generated::memo_len(longest).unwrap()];
+    let mut memo = vec![0u32; baseline::memo_len(longest).unwrap()];  // the larger table
     let mut parser = LojbanParser::new();
     for (i, rule) in RULES.iter().enumerate() {
-        let mut best = [u128::MAX; 2];
+        let mut best = [u128::MAX; 3];
         for _ in 0..5 {
             let t = Instant::now();
             let mut sum = 0i64;
@@ -106,10 +136,21 @@ fn main() {
             }
             black_box(sum);
             best[1] = best[1].min(t.elapsed().as_nanos());
+            let t = Instant::now();
+            let mut sum = 0i64;
+            for _ in 0..reps {
+                for w in &words {
+                    let mut c = baseline::Ctx::new(baseline::DEFAULT_MAX_DEPTH, u64::MAX, &mut memo);
+                    sum += baseline(i, &mut c, black_box(w));
+                }
+            }
+            black_box(sum);
+            best[2] = best[2].min(t.elapsed().as_nanos());
         }
         let n = (reps * words.len()) as f64;
-        println!("{:?}\t{:.1}\t{:.1}\t{:.2}", rule, best[0] as f64 / n, best[1] as f64 / n,
-                 best[1] as f64 / best[0] as f64);
+        println!("{:?}\t{:.1}\t{:.1}\t{:.2}\t{:.1}\t{:.2}", rule, best[0] as f64 / n,
+                 best[1] as f64 / n, best[1] as f64 / best[0] as f64,
+                 best[2] as f64 / n, best[2] as f64 / best[0] as f64);
     }
 }
 '''
@@ -124,13 +165,15 @@ def bench(grammar, tmp, source):
         f'[package]\nname = "aot_bench"\nversion = "0.0.0"\nedition = "2021"\n'
         f'[dependencies]\nlojban_peg_rs = {{ path = "{dep}" }}\n[workspace]\n', encoding="utf-8")
     (project / "src/generated.rs").write_text(source, encoding="utf-8")
+    (project / "src/baseline.rs").write_text(render_recursive(grammar, ROOTS, memoize_all=True),
+                                             encoding="utf-8")
     (project / "src/main.rs").write_text(BENCH_MAIN, encoding="utf-8")
     subprocess.run(["cargo", "build", "--release", "-q"], cwd=project, check=True, timeout=900)
     exe = project / "target/release" / ("aot_bench.exe" if os.name == "nt" else "aot_bench")
     out = subprocess.run([str(exe), "200"], input=b"".join(w + b"\n" for w in words),
                          capture_output=True, check=True, timeout=900).stdout.decode()
     print(f"bench: {len(words)} inputs, best of 5 x 200 reps (ns/input)")
-    print("rule\tproduction\tgenerated\tratio")
+    print("rule\tproduction\tgenerated\tratio\tall-memoized\tratio")
     print(out, end="")
 
 

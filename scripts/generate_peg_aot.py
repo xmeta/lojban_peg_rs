@@ -160,9 +160,10 @@ pub struct Ctx<'m> {
     memo: &'m mut [u32],
 }
 
-/// Depth limit that keeps the generated recursion inside the default 1 MiB
-/// Wasm stack. Nesting grows with vowel and `y` runs (about 2 levels per byte),
-/// so long runs stop with `RecursionLimit` instead of overflowing the stack.
+/// Depth limit for memoized-rule nesting. Nesting grows with vowel and `y` runs
+/// (about 2 levels per byte), so long runs stop with `RecursionLimit` instead of
+/// overflowing the stack. Measured at this limit (VALIDATION.md): about 200 KiB
+/// of native stack, and in Wasm the engine's call stack is the binding limit.
 pub const DEFAULT_MAX_DEPTH: u32 = 2048;
 
 /// Memo entries needed for an input of `len` bytes: one per rule and position.
@@ -180,11 +181,13 @@ pub const fn memo_len(len: usize) -> Option<usize> {
 }
 
 impl<'m> Ctx<'m> {
-    /// `budget` counts rule evaluations (memo hits are free); `u64::MAX` is unlimited.
+    /// `budget` counts evaluations of memoized rules (memo hits and directly
+    /// evaluated bounded rules are free); `u64::MAX` is unlimited.
+    /// Not the production `WorkBudget` unit, which also charges scanned bytes.
     pub fn new(max_depth: u32, budget: u64, memo: &'m mut [u32]) -> Self {
         Ctx { depth: 0, max_depth, work: 0, budget, peak: 0, stride: 0, memo }
     }
-    /// Rule evaluations of the last parse. At most `memo_len(input length)`.
+    /// Memoized-rule evaluations of the last parse. At most `memo_len(input length)`.
     pub const fn work(&self) -> u64 {
         self.work
     }
@@ -285,7 +288,7 @@ def fixed_rules(grammar, order):
     return {rule for rule in order if visit(rule, frozenset())}
 
 
-def render_recursive(grammar, roots):
+def render_recursive(grammar, roots, memoize_all=False):
     """Emit Rust for the stateless closure of `roots`, recursion included."""
     roots = tuple(roots)
     report = analyze(grammar, roots)  # validates roots, annotations, progress
@@ -343,7 +346,8 @@ def render_recursive(grammar, roots):
                                     *("    " + line for line in body), "}"]))
         return name
 
-    fixed = fixed_rules(grammar, order) - set(roots)  # roots keep a memo row
+    # memoize_all: the #40 unit 1 layout, kept only as a benchmark baseline.
+    fixed = set() if memoize_all else fixed_rules(grammar, order) - set(roots)  # roots keep a memo row
     memoized = [rule for rule in order if rule not in fixed]
     slots = {rule: i for i, rule in enumerate(memoized)}
     for rule in order:

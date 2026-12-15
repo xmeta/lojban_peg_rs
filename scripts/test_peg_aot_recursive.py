@@ -460,6 +460,8 @@ class RecursiveAotTests(unittest.TestCase):
         closure = analyze(self.grammar, RECURSIVE_ROOTS)["rules"]
         fixed = fixed_rules(self.grammar, closure)
         self.assertTrue(fixed and fixed < set(closure))
+        # Pinned independently of fixed_rules(): update with the grammar.
+        self.assertEqual((len(closure), len(fixed), self.rules), (103, 36, 67))
         self.assertIn(f"pub const RULES: usize = {self.rules};",
                       render_recursive(self.grammar, RECURSIVE_ROOTS))
 
