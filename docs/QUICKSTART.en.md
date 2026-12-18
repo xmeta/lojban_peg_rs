@@ -52,7 +52,7 @@ fn main() {
 ```
 
 - One parser can be reused; each parse resets its state. Parsing does not allocate on the heap.
-- Inputs are limited to `MAX_INPUT_LEN` bytes. For the recursion limit (default 128) and the work budget, see [docs/RESOURCES.md](RESOURCES.md).
+- Inputs are limited to `MAX_INPUT_LEN` bytes. For the recursion limit (default 128), see [docs/RESOURCES.md](RESOURCES.md). The work budget exists only on main (see "Unreleased" below).
 - `cargo doc --open` shows the crate documentation.
 
 ### Unreleased: work budget (main)

@@ -52,7 +52,7 @@ fn main() {
 ```
 
 - 1 つのパーサーを繰り返し使えます。解析ごとに状態は初期化されます。解析中にヒープ確保はしません。
-- 入力は最大 `MAX_INPUT_LEN` バイトです。再帰上限（既定 128）と作業予算は [docs/RESOURCES.md](RESOURCES.md) を参照してください。
+- 入力は最大 `MAX_INPUT_LEN` バイトです。再帰上限（既定 128）は [docs/RESOURCES.md](RESOURCES.md) を参照してください。作業予算は main だけの機能です（下の「未リリースの機能」）。
 - `cargo doc --open` でクレートの文書を読めます。
 
 ### 未リリースの機能：作業予算（main）
