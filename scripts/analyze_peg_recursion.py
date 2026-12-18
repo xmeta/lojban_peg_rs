@@ -78,7 +78,9 @@ def find_cycle(graph):
     return None
 
 
-def analyze(grammar, roots):
+def analyze(grammar, roots, scoped_state=False):
+    """With scoped_state the ZOI annotations are allowed; the caller must check
+    that they are used only in the lexically scoped PUSH ... POP-EQ form."""
     roots = tuple(roots)
     if not roots or len(set(roots)) != len(roots):
         raise ValueError("roots must be nonempty and unique")
@@ -86,7 +88,7 @@ def analyze(grammar, roots):
         raise ValueError("unknown root")
     closure = reachable_rules(grammar, roots)
     annotated = sorted(closure & grammar.annotations.keys())
-    if annotated:
+    if annotated and not scoped_state:
         raise ValueError(f"stateful annotation: {', '.join(annotated)}")
 
     # The existing fixed point treats predicates as possibly empty and

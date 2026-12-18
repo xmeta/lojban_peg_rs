@@ -246,6 +246,48 @@ fn memo_rule(c: &mut Ctx<'_>, id: usize, s: &[u8], pos: usize,
 """
 
 
+ZOI_PRELUDE = """
+/// Evaluates a rule that depends on the ZOI delimiter `d`. It cannot be
+/// memoized by (rule, pos), so it is depth-checked and counted in `work` on
+/// every call.
+fn scoped_rule(c: &mut Ctx<'_>, s: &[u8], pos: usize, d: &[u8],
+               body: fn(&mut Ctx<'_>, &[u8], usize, &[u8]) -> Outcome) -> Outcome {
+    if c.depth >= c.max_depth {
+        return Err(Stop::RecursionLimit);
+    }
+    if c.work >= c.budget {
+        return Err(Stop::WorkBudget);
+    }
+    c.work += 1;
+    c.depth += 1;
+    c.peak = c.peak.max(c.depth);
+    let result = body(c, s, pos, d);
+    c.depth -= 1;
+    result
+}
+
+/// ZOI delimiter comparison: commas ignored, ASCII case folded, `h` as `'`.
+fn zoi_equal(a: &[u8], b: &[u8]) -> bool {
+    fn key(x: u8) -> u8 {
+        match x {
+            b'h' | b'H' => b'\\'',
+            b'A'..=b'Z' => x | 0x20,
+            _ => x,
+        }
+    }
+    let mut a = a.iter().copied().filter(|&x| x != b',').map(key);
+    let mut b = b.iter().copied().filter(|&x| x != b',').map(key);
+    loop {
+        match (a.next(), b.next()) {
+            (None, None) => return true,
+            (Some(x), Some(y)) if x == y => {}
+            _ => return false,
+        }
+    }
+}
+"""
+
+
 def _refs(node, acc):
     kind, data = node
     if kind == "ref":
@@ -288,18 +330,130 @@ def fixed_rules(grammar, order):
     return {rule for rule in order if visit(rule, frozenset())}
 
 
+def zoi_scopes(grammar, order):
+    """Check the ZOI annotations and return (push, scoped).
+
+    Only the lexically scoped form is supported, as in the production parser:
+    a sequence `... P X ...` where P is a PUSH rule and every later use of the
+    delimiter (a POP-EQ or PEEK-DIFF rule, or a rule that refers to one) is a
+    sibling after P in that sequence, possibly under `*`, `+`, `?`, `!`, `&`.
+    The delimiter is then a value passed down the calls (`d`), not a stack, so
+    it never enters a memo key: rules that need it are evaluated unmemoized.
+    """
+    annotations = {rule: grammar.annotations[rule] for rule in order
+                   if rule in grammar.annotations}
+    push = {rule for rule, kind in annotations.items() if kind == "PUSH"}
+    if set(annotations.values()) - {"PUSH", "POP-EQ", "PEEK-DIFF"}:
+        raise ValueError("stateful annotation: unknown kind")
+    scoped = {rule for rule, kind in annotations.items() if kind != "PUSH"}
+
+    def free_refs(node, acc):
+        """Refs not under a scope opened by an earlier PUSH sibling."""
+        kind, data = node
+        if kind == "ref":
+            acc.add(data)
+        elif kind == "seq":
+            for child in data:
+                if child[0] == "ref" and child[1] in push:
+                    acc.add(child[1])
+                    break  # later siblings are inside the scope
+                free_refs(child, acc)
+        elif kind == "choice":
+            for child in data:
+                free_refs(child, acc)
+        elif kind in ("!", "&", "?", "*", "+"):
+            free_refs(data, acc)
+        return acc
+
+    changed = True
+    while changed:  # rules that use the delimiter without opening a scope
+        changed = False
+        for rule in order:
+            if (rule not in scoped and rule not in push
+                    and free_refs(grammar.rules[rule], set()) & scoped):
+                scoped.add(rule)
+                changed = True
+    for rule in push:
+        body = grammar.rules[rule]
+        if body[0] != "seq" or body[1][0][0] != "ref":
+            raise ValueError(f"stateful annotation: PUSH body must be a sequence starting with a rule: {rule}")
+        if _refs(body, set()) & (scoped | push):
+            raise ValueError(f"stateful annotation: nested scope in {rule}")
+    for rule in scoped:
+        if grammar.annotations.get(rule) == "POP-EQ":
+            body = grammar.rules[rule]
+            if body[0] != "seq" or body[1][0][0] != "ref":
+                raise ValueError(f"stateful annotation: POP-EQ body must be a sequence starting with a rule: {rule}")
+        if _refs(grammar.rules[rule], set()) & push:
+            raise ValueError(f"stateful annotation: nested scope in {rule}")
+
+    def check(node, inside):
+        """Every scoped use must be under a scope opened by a PUSH sibling."""
+        kind, data = node
+        if kind == "ref":
+            if data in scoped and not inside:
+                raise ValueError(f"stateful annotation: {data} used outside a PUSH scope")
+            if data in push and not inside == "seq-child":
+                raise ValueError(f"stateful annotation: {data} must be a sequence element")
+        elif kind == "seq":
+            opened = False
+            for child in data:
+                if child[0] == "ref" and child[1] in push:
+                    if opened or inside:
+                        raise ValueError("stateful annotation: nested or repeated PUSH")
+                    check(child, "seq-child")
+                    opened = True
+                else:
+                    check(child, inside or opened)
+        elif kind == "choice":
+            for child in data:
+                check(child, inside)
+        elif kind in ("!", "&", "?", "*", "+"):
+            check(data, inside)
+
+    for rule in order:
+        check(grammar.rules[rule], rule in scoped)
+    return push, scoped
+
+
 def render_recursive(grammar, roots, memoize_all=False):
-    """Emit Rust for the stateless closure of `roots`, recursion included."""
+    """Emit Rust for the closure of `roots`, recursion and ZOI scopes included."""
     roots = tuple(roots)
-    report = analyze(grammar, roots)  # validates roots, annotations, progress
+    report = analyze(grammar, roots, scoped_state=True)  # validates roots and progress
     order = report["rules"]  # sorted: output does not depend on hash order
+    push, scoped = zoi_scopes(grammar, order)
+    if scoped & set(roots):
+        raise ValueError("stateful annotation: a root needs a ZOI delimiter")
     names = {name: f"rule_{i}" for i, name in enumerate(order)}
     functions = []
 
-    def emit(node):
+    def needs_d(node):
+        """True when `node` uses the delimiter without opening its own scope."""
         kind, data = node
         if kind == "ref":
-            return names[data]
+            return data in scoped
+        if kind == "seq":
+            for child in data:
+                if child[0] == "ref" and child[1] in push:
+                    return False
+                if needs_d(child):
+                    return True
+            return False
+        if kind == "choice":
+            return any(needs_d(child) for child in data)
+        if kind in ("!", "&", "?", "*", "+"):
+            return needs_d(data)
+        return False
+
+    def call(name, takes_d, at="pos"):
+        return f"{name}(c, s, {at}, d)" if takes_d else f"{name}(c, s, {at})"
+
+    def emit(node):
+        """Return (function name, whether it takes the delimiter `d`)."""
+        kind, data = node
+        if kind == "ref":
+            return names[data], data in scoped
+        takes_d = needs_d(node)
         if kind == "class":
             if not data:
                 raise ValueError("empty byte class")
@@ -307,60 +461,100 @@ def render_recursive(grammar, roots, memoize_all=False):
             body = [f"Ok(s.get(pos).filter(|b| matches!(**b, {pattern})).map(|_| pos + 1))"]
         elif kind == "any":
             body = ["Ok(s.get(pos).map(|_| pos + 1))"]
-        elif kind in ("seq", "choice"):
+        elif kind == "seq":
+            body = []
+            for child in data:
+                if child[0] == "ref" and child[1] in push:
+                    # Open a scope: the delimiter is the span of the PUSH
+                    # rule's first element (a memoized rule, so no rework).
+                    first, _ = emit(grammar.rules[child[1]][1][0])
+                    body.extend(["let open = pos;",
+                                 f"let Some(pos) = {names[child[1]]}(c, s, pos)? else {{",
+                                 "    return Ok(None);", "};",
+                                 f"let Some(word) = {first}(c, s, open)? else {{",
+                                 "    return Err(Stop::NoProgress); // matched just above",
+                                 "};",
+                                 "let d: &[u8] = &s[open..word];"])
+                    continue
+                name, child_d = emit(child)
+                body.extend([f"let Some(pos) = {call(name, child_d)}? else {{",
+                             "    return Ok(None);", "};"])
+            body.append("Ok(Some(pos))")
+        elif kind == "choice":
             children = [emit(child) for child in data]
             body = []
-            if kind == "seq":
-                for child in children:
-                    body.extend([f"let Some(pos) = {child}(c, s, pos)? else {{",
-                                 "    return Ok(None);", "};"])
-                body.append("Ok(Some(pos))")
-            else:
-                for child in children[:-1]:
-                    body.extend([f"if let Some(end) = {child}(c, s, pos)? {{",
-                                 "    return Ok(Some(end));", "}"])
-                body.append(f"{children[-1]}(c, s, pos)")
+            for name, child_d in children[:-1]:
+                body.extend([f"if let Some(end) = {call(name, child_d)}? {{",
+                             "    return Ok(Some(end));", "}"])
+            body.append(call(*children[-1]))
         elif kind in ("!", "&", "?", "*", "+"):
-            child = emit(data)
+            child, child_d = emit(data)
             if kind in ("!", "&"):
                 condition = "is_none" if kind == "!" else "is_some"
-                body = [f"Ok({child}(c, s, pos)?.{condition}().then_some(pos))"]
+                body = [f"Ok({call(child, child_d)}?.{condition}().then_some(pos))"]
             elif kind == "?":
-                body = [f"Ok(Some({child}(c, s, pos)?.unwrap_or(pos)))"]
+                body = [f"Ok(Some({call(child, child_d)}?.unwrap_or(pos)))"]
             else:
                 # analyze() rejected possibly nullable repetitions.
                 if kind == "+":
-                    first = [f"let Some(mut end) = {child}(c, s, pos)? else {{",
+                    first = [f"let Some(mut end) = {call(child, child_d)}? else {{",
                              "    return Ok(None);", "};"]
                 else:
                     first = ["let mut end = pos;"]
                 body = [*first,
-                        f"while let Some(next) = {child}(c, s, end)? {{",
+                        f"while let Some(next) = {call(child, child_d, 'end')}? {{",
                         "    if next <= end {", "        return Err(Stop::NoProgress);", "    }",
                         "    end = next;", "}", "Ok(Some(end))"]
         else:
             raise ValueError(f"unsupported expression: {kind}")
         name = f"expr_{len(functions)}"
         ctx = "_c" if kind in ("class", "any") else "c"  # leaves do not touch resources
-        functions.append("\n".join([f"fn {name}({ctx}: &mut Ctx<'_>, s: &[u8], pos: usize) -> Outcome {{",
+        params = f"{ctx}: &mut Ctx<'_>, s: &[u8], pos: usize" + (", d: &[u8]" if takes_d else "")
+        functions.append("\n".join([f"fn {name}({params}) -> Outcome {{",
                                     *("    " + line for line in body), "}"]))
-        return name
+        return name, takes_d
 
     # memoize_all: the #40 unit 1 layout, kept only as a benchmark baseline.
     fixed = set() if memoize_all else fixed_rules(grammar, order) - set(roots)  # roots keep a memo row
-    memoized = [rule for rule in order if rule not in fixed]
+    fixed -= scoped
+    memoized = [rule for rule in order if rule not in fixed and rule not in scoped]
     slots = {rule: i for i, rule in enumerate(memoized)}
     for rule in order:
-        expr = emit(grammar.rules[rule])
+        node = grammar.rules[rule]
+        if rule in scoped:
+            if grammar.annotations.get(rule) == "POP-EQ":
+                # The first element must equal the delimiter (normalized).
+                first, _ = emit(node[1][0])
+                rest, rest_d = emit(("seq", node[1][1:])) if len(node[1]) > 1 else (None, False)
+                lines = [f"let Some(word) = {first}(c, s, pos)? else {{", "    return Ok(None);", "};",
+                         "if !zoi_equal(&s[pos..word], d) {", "    return Ok(None);", "}"]
+                lines.append(call(rest, rest_d, "word") if rest else "Ok(Some(word))")
+                body_name = f"expr_{len(functions)}"
+                functions.append("\n".join(
+                    [f"fn {body_name}(c: &mut Ctx<'_>, s: &[u8], pos: usize, d: &[u8]) -> Outcome {{",
+                     *("    " + line for line in lines), "}"]))
+            else:
+                body_name, body_d = emit(node)
+                if not body_d:  # keep one signature for scoped rules
+                    inner = body_name
+                    body_name = f"expr_{len(functions)}"
+                    functions.append(f"fn {body_name}(c: &mut Ctx<'_>, s: &[u8], pos: usize, _d: &[u8]) -> Outcome {{\n"
+                                     f"    {inner}(c, s, pos)\n}}")
+            # Depends on the delimiter: counted and depth-checked, not memoized.
+            functions.append(f"// {rule} (#: {grammar.annotations.get(rule, 'scoped')})\n"
+                             f"fn {names[rule]}(c: &mut Ctx<'_>, s: &[u8], pos: usize, d: &[u8]) -> Outcome {{\n"
+                             f"    scoped_rule(c, s, pos, d, {body_name})\n}}")
+            continue
+        expr, _ = emit(node)
         if rule in fixed:
             # Bounded work (no repetition, no recursion): recomputing is O(1)
             # in the input length, so it needs no memo row or work charge.
-            call = f"{expr}(c, s, pos)"
+            line = f"{expr}(c, s, pos)"
         else:
-            call = f"memo_rule(c, {slots[rule]}, s, pos, {expr})"
+            line = f"memo_rule(c, {slots[rule]}, s, pos, {expr})"
         functions.append(f"// {rule}\n"
                          f"fn {names[rule]}(c: &mut Ctx<'_>, s: &[u8], pos: usize) -> Outcome {{\n"
-                         f"    {call}\n}}")
+                         f"    {line}\n}}")
     for i, rule in enumerate(roots):
         functions.append(f"/// Entry for `{rule}`. A stop leaves `c` with partial counts.\n"
                          f"pub fn parse_{i}(c: &mut Ctx<'_>, s: &[u8], pos: usize) -> Outcome {{\n"
@@ -369,8 +563,9 @@ def render_recursive(grammar, roots, memoize_all=False):
                          f"    {names[rule]}(c, s, pos)\n}}")
     functions.insert(0, f"/// Memoized rules in the generated closure (memo rows).\n"
                         f"pub const RULES: usize = {len(memoized)};")
+    prelude = RECURSIVE_PRELUDE + (ZOI_PRELUDE if scoped else "")
     return ("// Generated by generate_peg_aot.py --recursive; development-only.\n"
-            + RECURSIVE_PRELUDE + "\n" + "\n\n".join(functions) + "\n")
+            + prelude + "\n" + "\n\n".join(functions) + "\n")
 
 
 def main():
