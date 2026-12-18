@@ -199,8 +199,6 @@ def classify(direction, witness):
         return "morph:digit_pa"
     if direction == "ours_accepts" and re.search(f"[{CONSONANT}][iu][{VOWEL}y]", flat):
         return "morph:consonant_glide"
-    if direction == "ours_accepts" and re.search(f"[{CONSONANT}]h", witness.lower()):
-        return "morph:consonant_h"
     if re.search(r"[a-z],[a-z]", witness.lower()):
         return "morph:comma_in_word"
     if any(w.startswith(",") for w in witness.split()):
