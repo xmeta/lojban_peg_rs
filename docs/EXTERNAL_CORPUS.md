@@ -55,17 +55,17 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 
 | 本パーサー / camxes.js | 文数 |
 |---|---:|
-| 受理 / 受理 | 17,988 |
-| 拒否 / 拒否 | 3,654 |
-| 拒否 / 受理 | 658 |
-| 受理 / 拒否 | 262 |
+| 受理 / 受理 | 17,990 |
+| 拒否 / 拒否 | 3,661 |
+| 拒否 / 受理 | 656 |
+| 受理 / 拒否 | 255 |
 | リソース上限 / 受理・拒否 | 6 / 1 |
 
-一致率は 95.9%（21,642 / 22,562、リソース上限を除く）。リソース上限の 7 文は、参照器では受理 5・拒否 2 である（スクリプトの出力に表示する）。
+一致率は 96.0%（21,651 / 22,562、リソース上限を除く）。リソース上限の 7 文は、参照器では受理 5・拒否 2 である（スクリプトの出力に表示する）。
 
 記録当時の ilmentufa（2015 年）と現在の `camxes.js` とでも、55 文の判定が違う（当時拒否で現在受理が 46 文、その逆が 9 文）。上流の文法自体も変わってきている。
 
-不一致 920 文の分類は次のとおりで、未分類は 0 件である。ただし、差し替えで裏付けたのは 508 文（`grammar:*`）だけで、残りの 412 文は語の形による分類である。1 文に複数の原因がある場合は、最小化で残った1つの原因で数えている。
+不一致 911 文の分類は次のとおりで、未分類は 0 件である。ただし、差し替えで裏付けたのは 508 文（`grammar:*`）だけで、残りの 403 文は語の形による分類である。1 文に複数の原因がある場合は、最小化で残った1つの原因で数えている。
 
 | 分類 | 内容 | 本パーサーだけ拒否 | 本パーサーだけ受理 |
 |---|---|---:|---:|
@@ -77,7 +77,6 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 | `grammar:gek_termset` | gek で項を直接つなぐ（`ge le gerku le mlatu gi …`）。上流の `gek_termset` | 2 | |
 | `grammar:tag_selbri` | selbri の直前の tag を項にしない。上流は `tag !(!tag selbri)` | 1 | 6 |
 | `morph:consonant_glide` | 子音の直後のわたり音（`pier`・`juel`）。上流は各子音に `!glide` がある | | 232 |
-| `morph:consonant_h` | 子音の直後の `h`（`shapr`・`thed`） | | 7 |
 | `morph:digit_pa` | 数字を PA として使う（`li 2`、`3`）。上流は PA と cmavo の形に数字を含める。本文法は CLL に沿って拒否する（下の「決めた方針」） | 68 | |
 | `morph:comma_in_word` | 語の中のコンマ（`nu,iork`・`ki,uis`） | 22 | |
 | `morph:vowel_glide` | 母音・わたり音・母音の並び（`kouan`、`.ouikis.`） | 15 | |
@@ -88,7 +87,7 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 | `erasure:sa` | SA による消去の範囲（`lo sa by`、`le brodi sa brodo`） | 25 | 9 |
 | `erasure:su_scope` | SU が消去する範囲。上流は TO・NIhO などで止まる（`to su toi`、`co ni'o su`） | 1 | 2 |
 | `erasure:bahe` | BAhE の直後の扱い（`ba'e .ui`） | 2 | |
-| `quote:zei_bu` | ZEI・BU のまわりで残る差（`da zei zei`、`broda brode si bu`）。`zo da bu`・`da zei bu` などは #82 で CLL に合わせた。ZEI の右側の引用（`klama zei zo cu`、`mirlu zei zoi gy. headers .gy.`）は本パーサーだけが受理する（下の「決めた方針」） | 6 | 2 |
+| `quote:zei_bu` | ZEI・BU のまわりで残る差（`da zei zei`、`broda brode si bu`）。`zo da bu`・`da zei bu` などは #82 で CLL に合わせた。ZEI の右側の引用（`klama zei zo cu`、`mirlu zei zoi gy. headers .gy.`）は本パーサーだけが受理する（下の「決めた方針」） | 4 | 2 |
 | `quote:zo_y` | ZO の後の `y`（本パーサーは `zo y` を受理し、`zo y co` を拒否する） | 4 | 4 |
 
 ### 実用適合性（CLL の例文 2,155 件）
@@ -108,6 +107,10 @@ CLL の `<jbo>` 要素から例文を取り出した。省略記号「…」、�
 
 ## 決めた方針
 
+### 子音の直後の `h` と、わたり音（#79）
+
+- **子音の直後の `h` は拒否する（camxes に合わせた）。** CLL 3.3 は、アポストロフィ（`h` はその代わりの文字）を母音どうしのあいだを滑らかにつなぐためだけに置くとしている。本文法では cmevla の中でだけ子音の直後の `h` を許していた。`cmevla_char` の子音に `!h` を足し、`shapr`・`la .thed.` を拒否する。camxes-py の 7 文は「両方拒否」に移った。CLL の例文の判定は変わらない。
+- **子音の直後のわたり音は受理のまま残す。** CLL 自身の例文がこの形の名前を使っている（`kuark`・`.kuot.`・`.apasionatas.`・`kuzNIETsyf.`・`.albeinias.`・`niuz.`）。CLL の例文で `morph:consonant_glide` に分類された 13 件は、どれも本パーサーだけが受理した。camxes に合わせると、これらを拒否することになる。`differences.tsv` の `morph:consonant_glide` の行は、この判断を CI で守る。
 ### 数字を PA として使う文（#80）
 
 **拒否のまま残す（camxes に合わせない）。** CLL 18.2 は、数を「10 個の数字それぞれの cmavo と、それを並べた複合 cmavo」として定めている（`li re`、`pa no`）。アラビア数字（`2`）を PA として使う規定はない。CLL の例文 2,155 件にも、数字を PA として使う文はない（数字を含むのは 12 章の `b1 balsoi s2 b2 b3` のような項の位置の表記だけで、これはロジバンの文ではない）。上流 camxes の数字は、CLL の外にある拡張である。受理すると、cmavo の形（上流の `zifcme` の `digit`）と PA の両方に数字を加えることになり、語の形の規則が広がる。`differences.tsv` の `morph:digit_pa` の行（`li 2`、`3`）は、この判断を CI で守る。数字を受理する必要があれば、利用者の需要を示したうえで別の Issue で扱う。
@@ -120,8 +123,16 @@ CLL 21 章の前処理の順序に合わせた。第 2 段階で `zo`・`zoi`・
 - 閉じていない引用（`broda zei lo'u da`、`lo'u zei da`）や、引用する語のない `zo`（`broda zei zo`）は、ZEI・BU の語にしない。第 2 段階が ZEI より先に引用を探すからである。
 - ZEI の次の語には BU も来てよい（`da zei bu`）。BU と ZEI は交互に何度でも続けられる（`da bu zei da`）。
 - `post_clause` が後ろの ZEI・BU を見る先読みは、その ZEI・BU 自身の後ろを見ないようにした（`ZEI_clause <- pre_clause ZEI`、`!(pre_clause BU)`）。前は `da zei bu` の ZEI が「後ろに BU があるので ZEI ではない」と扱われ、`da` が単独の項になっていた。
+- SI は ZEI・BU の複合語を 1 つの単位として消す（`mi da zei de si`、`broda zei zo bu si`、`da zei da bu si`）。`zei_clause` の後に BU が続くときは、より長い `bu_clause` に任せる（`erasable_clause` の `zei_clause !BU`）。前は `da zei da bu si` で `zei_clause` が `da zei da` で確定し、残った `bu` で SI が失敗していた。
 
-残る 6 文（`da zei zei`、`lojbo zei zei`、`fa'o zei da co`、`broda brode si bu` など）は、CLL の記述から判定が決まらないので変えていない。`erasure:sa` は、CLL 21 章自身が SA の範囲を「形式化が難しい」としているので、本文法の定義のまま残す。SU の範囲（`erasure:su_scope`）と BAhE（`erasure:bahe`）は CLL に合わせる方針で、別の変更で扱う。
+**CLL との差として残すもの。** CLL 21 章は、SI・SA・SU の消去を第 2 段階、FAhO による終了を第 3 段階で行い、どちらも ZEI・BU の結合（第 4 段階）より前に置く。本文法は 1 回の PEG 解析で、消去と終了を ZEI・BU の結合の後に扱う。消去の範囲を複合語の単位で決める従来の模型を変えず、前処理の段階を別に設けないためである。このため、次の文は CLL の順序と判定が違う。
+- `broda zei zo bu si` は受理する（CLL の順序では SI が `zo bu` を消し、`broda zei` が残るので拒否）。
+- `broda brode si bu`（camxes-py）は拒否する（CLL の順序では SI が `brode` を消してから BU が `broda` に付くので受理）。本文法では、消された語の前の語に BU は付かない。
+- `mi fa'o zei da co`（camxes-py）は拒否する（CLL の順序では FAhO で文が終わるので受理）。本文法では `fa'o zei da` が先に 1 つの複合語になる。
+
+`da zei zei` と `le lojbo zei zei seljmaji …`（camxes-py）は、CLL の記述から判定が決まらないので変えていない。CLL の `any - (ZEI - any)` の `any` に ZEI 自身が入るかが書かれていないからである。本文法は ZEI の次の語に ZEI を許さず、camxes は許す。
+
+`erasure:sa` は、CLL 21 章自身が SA の範囲を「形式化が難しい」としているので、本文法の定義のまま残す。SU の範囲（`erasure:su_scope`）と BAhE（`erasure:bahe`）は CLL に合わせる方針で、別の変更で扱う。
 
 ## 再現手順
 
@@ -147,7 +158,7 @@ CI では `scripts/test_external_corpus.py` が固定コーパスを検査する
 ## 限界
 
 - 分類は camxes との差を説明するもので、CLL の規範に照らした正誤の判定ではない。
-- `morph:*` などの語による分類は、語の形を見る規則による。差し替えによる裏付けがあるのは `grammar:*` だけである（camxes-py で 920 文中 508 文）。`morph:consonant_glide` などにも差し替えを足せば裏付けにできる。
+- `morph:*` などの語による分類は、語の形を見る規則による。差し替えによる裏付けがあるのは `grammar:*` だけである（camxes-py で 911 文中 508 文）。`morph:consonant_glide` などにも差し替えを足せば裏付けにできる。
 - 1 文に複数の差があっても、最小化で残った1つの原因でしか数えない。
 - camxes.js は ZOI の区切り語を大域スタックで管理し、バックトラックで戻さない。上流の参照器はスタックを memo の鍵に含めるので、これとは違う。ただし今回の文では差は出なかった。
 - camxes-py のパーサー本体は動かしていない。

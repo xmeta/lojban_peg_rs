@@ -351,7 +351,7 @@ CMEVLA          <- cmevla
 cmevla          <- !h !cmevla_forbidden cmevla_char* consonant &pause
 cmevla_char     <- (nucleus / h) !cmevla_forbidden
                  / glide
-                 / consonant !pause
+                 / consonant !pause !h
 cmevla_forbidden <- (l a i / l a / d o i) !nucleus
 
 # --- 内容語 (brivla: gismu / lujvo / fu'ivla) ---

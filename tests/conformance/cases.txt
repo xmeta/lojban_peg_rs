@@ -116,6 +116,15 @@ lojban_text	broda zei zo bu
 lojban_text	broda zei lo'u da le'u
 lojban_text	broda zei lo'u da
 lojban_text	mi co zei co bu si do
+
+# #79: h (apostrophe) only between vowels; a consonant is never followed by h,
+# while a consonant followed by a glide stays accepted (CLL uses .kuark.).
+lojban_text	shapr
+lojban_text	la .thed.
+lojban_text	la .ca'ar.
+lojban_text	la .pier.
+cmevla	shapr
+
 # Wasm input buffer boundary (256 KiB): last fitting length and one more.
 lojban_text	\(mi klama \)*29127y
 lojban_text	\(mi klama \)*29127yy

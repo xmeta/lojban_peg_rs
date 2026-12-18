@@ -261,7 +261,7 @@
     "cmavo": "CMAVO",
     "cmavo_form": "!h !cluster onset? (nucleus h)* (!stressed nucleus / nucleus !cluster) / y+",
     "cmevla": "!h !cmevla_forbidden cmevla_char* consonant &pause",
-    "cmevla_char": "(nucleus / h) !cmevla_forbidden / glide / consonant !pause",
+    "cmevla_char": "(nucleus / h) !cmevla_forbidden / glide / consonant !pause !h",
     "cmevla_forbidden": "(l a i / l a / d o i) !nucleus",
     "coda": "!any_syllable consonant &any_syllable / syllabic? consonant? &pause",
     "comma": "[,]",
