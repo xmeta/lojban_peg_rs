@@ -138,13 +138,6 @@
    "category": "unreached"
   },
   {
-   "rule": "cmevla",
-   "outcomes": [
-    "3:unsatisfied"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "forbidden_triple",
    "outcomes": [
     "0:0",

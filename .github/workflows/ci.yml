@@ -49,6 +49,8 @@ jobs:
           python3 scripts/analyze_peg_recursion.py
       - name: Recursive PEG AOT differential and resource-limit tests (#40)
         run: python3 scripts/test_peg_aot_recursive.py
+      - name: Recursive PEG AOT verdicts against the production word rules (#40)
+        run: python3 scripts/compare_peg_aot_production.py
       - name: Formatting
         run: cargo +stable fmt --check
       - name: Clippy (native and Wasm)
