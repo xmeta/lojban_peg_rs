@@ -1,12 +1,18 @@
 """Negative controls for the release policy, with no network or publication."""
+import hashlib
+import json
 import os
 import pathlib
+import re
+import tarfile
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
-from release_policy import (check_tag_target, exact_files, expected_groups, manifest,
-                            reject_existing_release, tag_commit, validate_tag, publish)
+from release_policy import (RUST_TOOLCHAIN, buildinfo_name, check_tag_target, exact_files, expected_groups,
+                            manifest, merge_buildinfo, rebuild_targets, reject_existing_release,
+                            release_names, released_bytes, sha256, tag_commit, validate_tag, publish, write_archive)
 
 
 class ReleasePolicyTests(unittest.TestCase):
@@ -45,7 +51,7 @@ class ReleasePolicyTests(unittest.TestCase):
     def test_publish_fails_closed_before_release_creation(self):
         tag = "v1.1.0"
         sha = "a" * 40
-        names = set().union(*expected_groups(tag).values())
+        names = release_names(tag)
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
             dist = root / "dist"
@@ -74,7 +80,12 @@ class ReleasePolicyTests(unittest.TestCase):
     def test_exact_artifact_set_and_checksum(self):
         groups = expected_groups("v1.1.0")
         self.assertEqual(len(groups), 5)
-        self.assertEqual(len(set().union(*groups.values())), 8)
+        self.assertEqual(len(set().union(*groups.values())), 13)
+        self.assertTrue(all(buildinfo_name(g) in names for g, names in groups.items()))
+        released = release_names("v1.1.0")
+        self.assertEqual(len(released), 9)
+        self.assertIn("BUILD_INFO.json", released)
+        self.assertFalse(any(n.startswith("buildinfo-") for n in released))
         self.assertLessEqual({"LICENSE", "THIRD_PARTY_NOTICES.md"}, groups["wasm-artifacts"])
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
@@ -87,6 +98,189 @@ class ReleasePolicyTests(unittest.TestCase):
             (root / "extra").write_bytes(b"x")
             with self.assertRaises(ValueError):
                 exact_files(root, {"a"})
+
+
+    def test_workflow_pins(self):
+        workflow = (pathlib.Path(__file__).resolve().parents[1] /
+                    ".github/workflows/release.yml").read_text(encoding="utf-8")
+        self.assertIn(f"RUST_TOOLCHAIN: '{RUST_TOOLCHAIN}'", workflow)
+        self.assertNotIn("+stable", workflow)
+        uses = re.findall(r"uses:\s*(\S+)", workflow)
+        self.assertTrue(uses)
+        for use in uses:
+            with self.subTest(use=use):
+                self.assertRegex(use, r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$")
+
+    def test_archives_do_not_depend_on_file_times(self):
+        epoch = 1_700_000_000
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            paths = {"tool": root / "tool", "README.md": root / "README.md"}
+            for path in paths.values():
+                path.write_bytes(b"content of " + path.name.encode())
+            for suffix in (".tar.gz", ".zip"):
+                outputs = []
+                for mtime in (1_000_000_000, 1_600_000_000):
+                    for path in paths.values():
+                        os.utime(path, (mtime, mtime))
+                    archive = root / f"a{mtime}{suffix}"
+                    write_archive(archive, "stem", paths, executable="tool", epoch=epoch)
+                    outputs.append(archive.read_bytes())
+                self.assertEqual(outputs[0], outputs[1], suffix)
+            with tarfile.open(root / "a1000000000.tar.gz") as t:
+                members = {m.name: m for m in t.getmembers()}
+                self.assertEqual(set(members), {"stem/tool", "stem/README.md"})
+                self.assertTrue(all(m.mtime == epoch and m.uid == 0 and m.uname == ""
+                                    for m in members.values()))
+                self.assertEqual(members["stem/tool"].mode, 0o755)
+                self.assertEqual(members["stem/README.md"].mode, 0o644)
+            with zipfile.ZipFile(root / "a1000000000.zip") as z:
+                self.assertEqual(z.read("stem/tool"), b"content of tool")
+
+    @staticmethod
+    def binary(root, group):
+        path = root / f"bin-{group}"
+        path.write_bytes(b"binary for " + group.encode())
+        return path
+
+    @staticmethod
+    def write_record(incoming, group, record):
+        (incoming / group / buildinfo_name(group)).write_text(json.dumps(record), encoding="utf-8")
+
+    def test_build_records_are_checked_against_artifacts(self):
+        tag, sha = "v1.1.0", "a" * 40
+        groups = expected_groups(tag)
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            incoming = root / "incoming"
+            for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+                (root / name).write_bytes(b"notice " + name.encode())
+            records = {}
+            for group, names in groups.items():
+                (incoming / group).mkdir(parents=True)
+                files = {}
+                targets = rebuild_targets(tag, group)
+                for name in names - {buildinfo_name(group)}:
+                    path = incoming / group / name
+                    if targets.get(name):
+                        member = targets[name]
+                        write_archive(path, member.split("/")[0],
+                                      {member.split("/")[1]: self.binary(root, group)},
+                                      executable=member.split("/")[1], epoch=315532800)
+                    else:
+                        path.write_bytes((root / name).read_bytes() if (root / name).exists()
+                                         else b"artifact " + name.encode())
+                    files[name] = sha256(path)
+                rebuilds = []
+                for name, member in targets.items():
+                    first = hashlib.sha256(released_bytes(incoming / group / name, member)).hexdigest()
+                    rebuilds.append({"released": name, "member": member, "sha256": first,
+                                     "rebuilt_sha256": first, "identical": True})
+                records[group] = {"group": group, "tag": tag, "sha": sha, "files": files,
+                                  "tools": {"rustc": f"rustc {RUST_TOOLCHAIN}\nrelease: {RUST_TOOLCHAIN}"},
+                                  "same_runner_rebuild": rebuilds}
+                self.write_record(incoming, group, records[group])
+            cwd = os.getcwd()
+            os.chdir(root)
+            try:
+                (root / "Cargo.lock").write_bytes(b"lock")
+                (root / "Cargo.toml").write_bytes(b"[profile.release]\nlto = true\n")
+                info = merge_buildinfo(tag, sha, incoming, groups)
+                self.assertEqual(set(info["jobs"]), set(groups))
+                self.assertEqual(info["build"]["profiles"], {"release": {"lto": True}})
+                with self.assertRaisesRegex(ValueError, "does not match the release"):
+                    merge_buildinfo(tag, "b" * 40, incoming, groups)
+                (root / "LICENSE").write_bytes(b"changed")
+                with self.assertRaisesRegex(ValueError, "license notices differ"):
+                    merge_buildinfo(tag, sha, incoming, groups)
+                (root / "LICENSE").write_bytes(b"notice LICENSE")
+                merge_buildinfo(tag, sha, incoming, groups)
+                # Negative controls for the rebuild record of each kind of group.
+                other = "0" * 64
+                for group in ("wasm-artifacts", "cli-x86_64-unknown-linux-gnu",
+                              "cli-x86_64-pc-windows-msvc"):
+                    good = records[group]
+                    entry = good["same_runner_rebuild"][0]
+                    bad_records = {
+                        "empty": dict(good, same_runner_rebuild=[]),
+                        "missing": dict(good, same_runner_rebuild=good["same_runner_rebuild"][1:])
+                                   if len(good["same_runner_rebuild"]) > 1 else
+                                   dict(good, same_runner_rebuild=[dict(entry, released="other")]),
+                        "duplicated": dict(good, same_runner_rebuild=good["same_runner_rebuild"] + [entry]),
+                        "unrelated hash": dict(good, same_runner_rebuild=[dict(entry, sha256=other)] +
+                                                good["same_runner_rebuild"][1:]),
+                        "identical flipped": dict(good, same_runner_rebuild=[dict(entry, identical=False)] +
+                                                   good["same_runner_rebuild"][1:]),
+                        "different but identical": dict(good, same_runner_rebuild=[
+                            dict(entry, rebuilt_sha256=other)] + good["same_runner_rebuild"][1:]),
+                        "malformed rebuilt hash": dict(good, same_runner_rebuild=[
+                            dict(entry, rebuilt_sha256="xyz")] + good["same_runner_rebuild"][1:]),
+                        "wrong member": dict(good, same_runner_rebuild=[dict(entry, member="x/y")] +
+                                             good["same_runner_rebuild"][1:]),
+                        "wrong toolchain": dict(good, tools={"rustc": "release: 1.0.0"}),
+                        "no tools": {k: v for k, v in good.items() if k != "tools"},
+                    }
+                    for label, bad in bad_records.items():
+                        with self.subTest(group=group, control=label):
+                            self.write_record(incoming, group, bad)
+                            with self.assertRaises(ValueError):
+                                merge_buildinfo(tag, sha, incoming, groups)
+                    self.write_record(incoming, group, good)
+                    merge_buildinfo(tag, sha, incoming, groups)
+                # A rebuild that differs is recorded as such and still accepted.
+                group = "wasm-artifacts"
+                entry = records[group]["same_runner_rebuild"][0]
+                self.write_record(incoming, group, dict(records[group], same_runner_rebuild=[
+                    dict(entry, rebuilt_sha256=other, identical=False)] +
+                    records[group]["same_runner_rebuild"][1:]))
+                merge_buildinfo(tag, sha, incoming, groups)
+                self.write_record(incoming, group, records[group])
+                group = "cli-x86_64-unknown-linux-gnu"
+                artifact = next(iter(groups[group] - {buildinfo_name(group)}))
+                (incoming / group / artifact).write_bytes(b"tampered")
+                with self.assertRaisesRegex(ValueError, "hashes differ"):
+                    merge_buildinfo(tag, sha, incoming, groups)
+            finally:
+                os.chdir(cwd)
+
+    def test_buildinfo_binds_rebuild_pairs_to_released_files(self):
+        import release_policy
+        tag, sha = "v1.1.0", "a" * 40
+        env = {"TAG": tag, "BUILD_SHA": sha, "RUST_TOOLCHAIN": RUST_TOOLCHAIN}
+        rustc = f"rustc {RUST_TOOLCHAIN}\nrelease: {RUST_TOOLCHAIN}"
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, env), \
+                patch.object(release_policy, "checkout_sha", return_value=sha), \
+                patch.object(release_policy, "package_version", return_value="1.1.0"), \
+                patch.object(release_policy, "command_output", return_value=rustc):
+            root = pathlib.Path(temp)
+            for group in ("wasm-artifacts", "cli-x86_64-pc-windows-msvc"):
+                out = root / group
+                out.mkdir()
+                pairs = []
+                targets = rebuild_targets(tag, group)
+                for name in expected_groups(tag)[group] - {buildinfo_name(group)}:
+                    built = root / f"built-{name}"
+                    built.write_bytes(b"built " + name.encode())
+                    rebuilt = root / f"rebuilt-{name}"
+                    rebuilt.write_bytes(built.read_bytes())
+                    if name in targets and targets[name]:
+                        stem, exe = targets[name].split("/")
+                        write_archive(out / name, stem, {exe: built}, executable=exe, epoch=315532800)
+                    else:
+                        (out / name).write_bytes(built.read_bytes())
+                    if name in targets:
+                        pairs.append((built, rebuilt))
+                release_policy.buildinfo(group, out, list(reversed(pairs)))
+                info = json.loads((out / buildinfo_name(group)).read_text(encoding="utf-8"))
+                release_policy.check_rebuilds(tag, group, info, out)
+                self.assertTrue(all(r["identical"] for r in info["same_runner_rebuild"]))
+                (out / buildinfo_name(group)).unlink()
+                with self.assertRaisesRegex(ValueError, "one rebuild pair"):
+                    release_policy.buildinfo(group, out, pairs[1:] if len(pairs) > 1 else [])
+                stray = root / f"stray-{group}"
+                stray.write_bytes(b"not released")
+                with self.assertRaisesRegex(ValueError, "not a released build"):
+                    release_policy.buildinfo(group, out, [(stray, stray)] + pairs[1:])
 
 
 if __name__ == "__main__":
