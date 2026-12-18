@@ -442,7 +442,7 @@ class RecursiveAotTests(unittest.TestCase):
             with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
                 render_recursive(Grammar(source), ("root",))
         with self.assertRaisesRegex(ValueError, "stateful"):
-            render_recursive(self.grammar, ("lojban_text",))
+            render_recursive(self.grammar, ("zoi_word",))  # needs a delimiter
         for roots in ((), ("root", "root"), ("missing",)):
             with self.subTest(roots=roots), self.assertRaises(ValueError):
                 render_recursive(Grammar("root <- [a]"), roots)
