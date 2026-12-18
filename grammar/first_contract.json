@@ -270,7 +270,7 @@
     "d": "[dD]",
     "diphthong": "falling_diphthong / (i a / i e / i i / i o / i u / u a / u e / u i / u o / u u) !nucleus !glide",
     "e": "[eE]",
-    "erasable_clause": "!SI !SU (zei_clause / bu_clause / quote_word / !ZO !ZOI !LOhU any_word)",
+    "erasable_clause": "!SI !SU (zei_clause !BU / bu_clause / quote_word / !ZO !ZOI !LOhU any_word)",
     "f": "[fF]",
     "falling_diphthong": "(a i / a u / e i / o i) !nucleus !glide",
     "final_syllable": "onset !y !stressed nucleus !cmevla &post_word",

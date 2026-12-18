@@ -326,7 +326,9 @@ sa_clause       <- ( &BRIVLA sa_word+ SA spaces? &BRIVLA
                    / &FIhO   sa_word+ SA spaces? &FIhO
                    / &TUhE   sa_word+ SA spaces? &TUhE )+
 si_clause       <- (erasable_clause si_clause? SI spaces?)+
-erasable_clause <- !SI !SU (zei_clause / bu_clause / quote_word / !ZO !ZOI !LOhU any_word)
+# A ZEI compound followed by BU is part of a longer BU compound (`da zei da bu`):
+# `bu_clause` takes the whole run, so SI erases it as one unit (#82).
+erasable_clause <- !SI !SU (zei_clause !BU / bu_clause / quote_word / !ZO !ZOI !LOhU any_word)
 
 faho_clause     <- (FAhO_clause (!EOF .)*)?
 

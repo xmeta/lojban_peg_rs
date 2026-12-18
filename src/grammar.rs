@@ -4609,7 +4609,11 @@ impl LojbanParser {
             let mut t4113: i32 = -1;
             {
                 let sv4173 = self.ast_checkpoint();
-                let a4172 = self.r_zei_clause(s, q4103);
+                let mut a4172 = self.r_zei_clause(s, q4103);
+                if a4172 >= 0 {
+                    // `zei_clause !BU`: a ZEI compound before BU belongs to `bu_clause`.
+                    a4172 = self.not_ahead(s, a4172, Self::r_BU);
+                }
                 restore_if_failed!(self, a4172, sv4173);
                 t4113 = a4172;
             }
@@ -4711,7 +4715,7 @@ impl LojbanParser {
         }
         t4113
     }
-    /// zei_base <- quote_word / !ZEI !BU any_word
+    /// zei_base <- quote_word / !ZEI !BU !ZO !ZOI !LOhU any_word
     pub(crate) fn r_zei_base(&mut self, s: &[u8], pos: i32) -> i32 {
         let sv = self.ast_checkpoint();
         let q = self.r_quote_word(s, pos);
