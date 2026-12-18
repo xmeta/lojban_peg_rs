@@ -28,6 +28,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Pinned toolchain of release builds; must equal RUST_TOOLCHAIN in
+  # scripts/release_policy.py. Update policy: docs/RELEASE_WORKFLOW.md.
+  RUST_TOOLCHAIN: '1.97.0'
+
 jobs:
   verify:
     # GitHub-hosted; same Ubuntu release as Parser tests. Fork PRs get no secrets.
@@ -37,7 +42,7 @@ jobs:
       tag: ${{ steps.meta.outputs.tag }}
       sha: ${{ steps.meta.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -53,27 +58,34 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/release_policy.py meta
-      - name: Install Rust stable and wasm target
-        run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --component clippy,rustfmt
+      - name: Install the pinned Rust toolchain and wasm target
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown --component clippy,rustfmt
       - run: |
-          cargo +stable fmt --all -- --check
-          cargo +stable clippy --release --all-targets --locked -- -D warnings
-          cargo +stable clippy --release --lib --target wasm32-unknown-unknown --locked -- -D warnings
-          cargo +stable test --release --locked
-      - name: Build and test both Wasm profiles
+          cargo +"$RUST_TOOLCHAIN" fmt --all -- --check
+          cargo +"$RUST_TOOLCHAIN" clippy --release --all-targets --locked -- -D warnings
+          cargo +"$RUST_TOOLCHAIN" clippy --release --lib --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo +"$RUST_TOOLCHAIN" test --release --locked
+      - name: Build and test both Wasm profiles, rebuild and record
         env:
           TAG: ${{ steps.meta.outputs.tag }}
+          BUILD_SHA: ${{ steps.meta.outputs.sha }}
         run: |
           set -euo pipefail
           mkdir dist-wasm
-          cargo +stable build --release --lib --target wasm32-unknown-unknown --locked
+          cargo +"$RUST_TOOLCHAIN" build --release --lib --target wasm32-unknown-unknown --locked
           node scripts/test_wasm.mjs target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm
-          cargo +stable build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
+          cargo +"$RUST_TOOLCHAIN" build --profile wasm-size --lib --target wasm32-unknown-unknown --locked
           node scripts/test_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
+          # Second build in another target directory; differences are recorded, not hidden.
+          cargo +"$RUST_TOOLCHAIN" build --release --lib --target wasm32-unknown-unknown --locked --target-dir target-rebuild
+          cargo +"$RUST_TOOLCHAIN" build --profile wasm-size --lib --target wasm32-unknown-unknown --locked --target-dir target-rebuild
           cp target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm "dist-wasm/lojban_peg_rs-${TAG}-wasm32-release.wasm"
           cp target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm "dist-wasm/lojban_peg_rs-${TAG}-wasm32-size.wasm"
           cp LICENSE THIRD_PARTY_NOTICES.md dist-wasm/
-      - uses: actions/upload-artifact@v4
+          python3 scripts/release_policy.py buildinfo wasm-artifacts dist-wasm \
+            target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm target-rebuild/wasm32-unknown-unknown/release/lojban_peg_rs.wasm \
+            target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm target-rebuild/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: wasm-artifacts
           path: dist-wasm/*
@@ -105,7 +117,7 @@ jobs:
       TAG: ${{ needs.verify.outputs.tag }}
       BUILD_SHA: ${{ needs.verify.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.verify.outputs.sha }}
           persist-credentials: false
@@ -114,12 +126,18 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$BUILD_SHA"
-          rustup toolchain install stable --profile minimal --target "$TARGET"
-          cargo +stable build --release --locked --bin lojban-parse --target "$TARGET"
-      - name: Package, extract and run CLI smoke tests
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target "$TARGET"
+          cargo +"$RUST_TOOLCHAIN" build --release --locked --bin lojban-parse --target "$TARGET"
+          cargo +"$RUST_TOOLCHAIN" build --release --locked --bin lojban-parse --target "$TARGET" --target-dir target-rebuild
+      - name: Package, extract, run CLI smoke tests and record the build
         shell: bash
-        run: '"$PYTHON" scripts/release_policy.py package'
-      - uses: actions/upload-artifact@v4
+        run: |
+          set -euo pipefail
+          "$PYTHON" scripts/release_policy.py package
+          exe=lojban-parse; [[ "$TARGET" == *windows* ]] && exe=lojban-parse.exe
+          "$PYTHON" scripts/release_policy.py buildinfo "cli-$TARGET" dist-cli \
+            "target/$TARGET/release/$exe" "target-rebuild/$TARGET/release/$exe"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cli-${{ matrix.target }}
           path: dist-cli/*
@@ -133,11 +151,11 @@ jobs:
       TAG: ${{ needs.verify.outputs.tag }}
       BUILD_SHA: ${{ needs.verify.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.verify.outputs.sha }}
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: incoming
       - name: Check exact artifact names and generate manifest
@@ -148,7 +166,7 @@ jobs:
           node scripts/test_wasm.mjs "dist/lojban_peg_rs-${TAG}-wasm32-release.wasm"
           node scripts/test_wasm.mjs "dist/lojban_peg_rs-${TAG}-wasm32-size.wasm"
           (cd dist && sha256sum -c SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: verified-release
           path: dist/*
@@ -169,11 +187,11 @@ jobs:
       BUILD_SHA: ${{ needs.verify.outputs.sha }}
       EVENT: ${{ github.event_name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.verify.outputs.sha }}
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: verified-release
           path: dist
