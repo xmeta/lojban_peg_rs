@@ -181,13 +181,16 @@ pub const fn memo_len(len: usize) -> Option<usize> {
 }
 
 impl<'m> Ctx<'m> {
-    /// `budget` counts evaluations of memoized rules (memo hits and directly
-    /// evaluated bounded rules are free); `u64::MAX` is unlimited.
+    /// `budget` counts evaluations of memoized rules and every call of a rule
+    /// that depends on a ZOI delimiter (memo hits and directly evaluated
+    /// bounded rules are free); `u64::MAX` is unlimited.
     /// Not the production `WorkBudget` unit, which also charges scanned bytes.
     pub fn new(max_depth: u32, budget: u64, memo: &'m mut [u32]) -> Self {
         Ctx { depth: 0, max_depth, work: 0, budget, peak: 0, stride: 0, memo }
     }
-    /// Memoized-rule evaluations of the last parse. At most `memo_len(input length)`.
+    /// Counted evaluations of the last parse. Without ZOI scopes this is at
+    /// most `memo_len(input length)`; delimiter-dependent rules are not
+    /// memoized, so with them it can grow quadratically (VALIDATION.md).
     pub const fn work(&self) -> u64 {
         self.work
     }
@@ -288,6 +291,25 @@ fn zoi_equal(a: &[u8], b: &[u8]) -> bool {
 """
 
 
+def _needs_d(node, push, scoped):
+    """True when `node` uses the ZOI delimiter without opening its own scope."""
+    kind, data = node
+    if kind == "ref":
+        return data in scoped
+    if kind == "seq":
+        for child in data:
+            if child[0] == "ref" and child[1] in push:
+                return False
+            if _needs_d(child, push, scoped):
+                return True
+        return False
+    if kind == "choice":
+        return any(_needs_d(child, push, scoped) for child in data)
+    if kind in ("!", "&", "?", "*", "+"):
+        return _needs_d(data, push, scoped)
+    return False
+
+
 def _refs(node, acc):
     kind, data = node
     if kind == "ref":
@@ -373,19 +395,70 @@ def zoi_scopes(grammar, order):
                     and free_refs(grammar.rules[rule], set()) & scoped):
                 scoped.add(rule)
                 changed = True
+    pop = {rule for rule, kind in annotations.items() if kind == "POP-EQ"}
+
+    def closure(node):
+        """Rules reachable from `node` through rule bodies."""
+        seen, todo = set(), list(_refs(node, set()))
+        while todo:
+            rule = todo.pop()
+            if rule not in seen:
+                seen.add(rule)
+                todo.extend(_refs(grammar.rules[rule], set()))
+        return seen
+
+    def pops(node, seen=frozenset()):
+        """True when `node` may consume a POP-EQ, not only test one under `!`/`&`.
+
+        The oracle pops its stack there; the generated code keeps `d`, so a
+        later use of the delimiter would see a different value.
+        """
+        kind, data = node
+        if kind == "ref":
+            if data in pop:
+                return True
+            if data in scoped and data not in seen:
+                return pops(grammar.rules[data], seen | {data})
+            return False  # unscoped rules reach POP-EQ only in their own scope
+        if kind in ("seq", "choice"):
+            return any(pops(child, seen) for child in data)
+        if kind in ("?", "*", "+"):
+            return pops(data, seen)
+        return False
+
     for rule in push:
         body = grammar.rules[rule]
         if body[0] != "seq" or body[1][0][0] != "ref":
             raise ValueError(f"stateful annotation: PUSH body must be a sequence starting with a rule: {rule}")
-        if _refs(body, set()) & (scoped | push):
+        if closure(body) & (scoped | push):
             raise ValueError(f"stateful annotation: nested scope in {rule}")
-    for rule in scoped:
+    for rule in sorted(scoped):
+        body = grammar.rules[rule]
         if grammar.annotations.get(rule) == "POP-EQ":
-            body = grammar.rules[rule]
             if body[0] != "seq" or body[1][0][0] != "ref":
                 raise ValueError(f"stateful annotation: POP-EQ body must be a sequence starting with a rule: {rule}")
-        if _refs(grammar.rules[rule], set()) & push:
+            if any(_needs_d(child, push, scoped) for child in body[1]):
+                raise ValueError(f"stateful annotation: POP-EQ body uses the delimiter: {rule}")
+        elif pops(body):
+            raise ValueError(f"stateful annotation: POP-EQ consumed inside {rule}")
+        if closure(body) & push:
             raise ValueError(f"stateful annotation: nested scope in {rule}")
+
+    def check_scope(rest):
+        """`rest`: the siblings after a PUSH. The oracle's stack and `d` must agree:
+        one direct POP-EQ closes the scope, nothing before it pops or pushes,
+        and nothing after it uses the delimiter."""
+        direct = [i for i, child in enumerate(rest) if child[0] == "ref" and child[1] in pop]
+        if len(direct) != 1:
+            raise ValueError("stateful annotation: a scope needs exactly one direct POP-EQ element")
+        # After the closing element the stack is back to its outer state, so
+        # a later sibling may open a scope of its own (post_clause can).
+        if any(closure(child) & push for child in rest[:direct[0]]):
+            raise ValueError("stateful annotation: PUSH inside a scope")
+        if any(pops(child) for child in rest[:direct[0]]):
+            raise ValueError("stateful annotation: POP-EQ consumed before the closing element")
+        if any(_needs_d(child, push, scoped) for child in rest[direct[0] + 1:]):
+            raise ValueError("stateful annotation: delimiter used after the closing POP-EQ")
 
     def check(node, inside):
         """Every scoped use must be under a scope opened by a PUSH sibling."""
@@ -397,11 +470,12 @@ def zoi_scopes(grammar, order):
                 raise ValueError(f"stateful annotation: {data} must be a sequence element")
         elif kind == "seq":
             opened = False
-            for child in data:
+            for i, child in enumerate(data):
                 if child[0] == "ref" and child[1] in push:
                     if opened or inside:
                         raise ValueError("stateful annotation: nested or repeated PUSH")
                     check(child, "seq-child")
+                    check_scope(data[i + 1:])
                     opened = True
                 else:
                     check(child, inside or opened)
@@ -428,22 +502,7 @@ def render_recursive(grammar, roots, memoize_all=False):
     functions = []
 
     def needs_d(node):
-        """True when `node` uses the delimiter without opening its own scope."""
-        kind, data = node
-        if kind == "ref":
-            return data in scoped
-        if kind == "seq":
-            for child in data:
-                if child[0] == "ref" and child[1] in push:
-                    return False
-                if needs_d(child):
-                    return True
-            return False
-        if kind == "choice":
-            return any(needs_d(child) for child in data)
-        if kind in ("!", "&", "?", "*", "+"):
-            return needs_d(data)
-        return False
+        return _needs_d(node, push, scoped)
 
     def call(name, takes_d, at="pos"):
         return f"{name}(c, s, {at}, d)" if takes_d else f"{name}(c, s, {at})"

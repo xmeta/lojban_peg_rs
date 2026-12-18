@@ -36,9 +36,15 @@ ZOI_CASES = [text.encode() for text in (
     "zoi zoi x zoi", "mi zoi gy a b c gy .i zoi dy e dy", "zoi gy\nx\ngy",
     "zoi gy x gy zoi gy", "ZOI GY X GY", "zoi gy gy gy", "zoi gy x gyy gy",
 )]
-LONG = ([b"zoi gy " + b"x " * n + b"gy" for n in (100, 1000)]
+# Distinct valid delimiter names (.bakan. etc.) for many quotations in a row.
+NAMES = [b"%c%c%c%cn" % (c1, v1, c2, v2) for c1 in b"bdfgkmnprstvz" for v1 in b"aeiou"
+         for c2 in b"bdfgkmnprstvz" for v2 in b"aeiou"]  # no l: "la" is not allowed in names
+LONG = ([b"zoi gy " + b"x " * n + b"gy" for n in (100, 1000)]  # one long quotation
         + [b"zoi gy " + b"x " * n for n in (100, 1000)]
-        + [b" ".join(b"zoi d%d x" % i for i in range(n)) for n in (10, 100)])
+        # Many short closed quotations: work grows linearly.
+        + [b" ".join(b"zoi .%s. x .%s." % (w, w) for w in NAMES[:n]) for n in (10, 50, 150)]
+        # Never closed: each opening rescans the rest, so work grows quadratically.
+        + [b" ".join(b"zoi .%s. x" % w for w in NAMES[:n]) for n in (10, 50, 150)])
 UNLIMITED_DEPTH = 1_000_000
 
 
@@ -113,8 +119,15 @@ class ZoiAotTests(unittest.TestCase):
         codes = [code for code, _, _ in results]
         self.assertEqual(codes, oracle)
         self.assertEqual(codes, production)
-        for value, (_, work, _) in zip(LONG, results):
-            print(f"  {len(value)} bytes, {value.count(b'zoi')} ZOI: work {work}")
+        for value, (code, work, _) in zip(LONG, results):
+            print(f"  {len(value)} bytes, {value.count(b'zoi')} ZOI, end {code}: work {work}")
+        closed, unclosed = [r[1] for r in results[4:7]], [r[1] for r in results[7:10]]
+        self.assertTrue(all(code > 0 for code, _, _ in results[4:7]))  # parsed to the end
+        # 3x the quotations: about 3x the work when closed (linear), clearly
+        # more when never closed (quadratic part: 18,429 -> 99,729 measured).
+        # Inputs stay below the 4,096-byte capacity of the Wasm runner.
+        self.assertLess(closed[2], 3.5 * closed[1])
+        self.assertGreater(unclosed[2], 4.5 * unclosed[1])
 
     def test_negative_controls(self):
         # Each mutation of the delimiter handling must change some verdict.
@@ -143,18 +156,66 @@ class ZoiAotTests(unittest.TestCase):
             ("root <- open\nopen <- w [b] #: PUSH\nw <- [a]", "must be a sequence element"),
             # A use outside any scope makes its callers need the delimiter too,
             # up to the root, which has none.
-            ("root <- [x] close\nclose <- w [b] #: POP-EQ\nw <- [a]", "root needs a ZOI delimiter"),
-            ("root <- open (open close)\nopen <- w [b] #: PUSH\nclose <- w [b] #: POP-EQ\n"
-             "w <- [a]", "nested or repeated PUSH"),
+            ("root <- [x] mid\nmid <- !close w #: PEEK-DIFF\nclose <- w [b] #: POP-EQ\nw <- [a]",
+             "root needs a ZOI delimiter"),
+            ("root <- [x] close\nclose <- w [b] #: POP-EQ\nw <- [a]", "POP-EQ consumed inside root"),
+            ("root <- open (open close) close\nopen <- w [b] #: PUSH\nclose <- w [b] #: POP-EQ\n"
+             "w <- [a]", "PUSH inside a scope"),
             ("root <- open close\nopen <- [a] [b] #: PUSH\nclose <- w [b] #: POP-EQ\nw <- [a]",
              "sequence starting with a rule"),
             ("root <- open close\nopen <- w x #: PUSH\nclose <- w [b] #: POP-EQ\nw <- [a]\n"
              "x <- close", "nested scope"),
-        ]:
+        ] + [(case + "\nopen <- w [ ] #: PUSH\nclose <- w [ ]? #: POP-EQ\nw <- [pqr]+", message)
+             for case, message in [
+            # Shapes where the oracle's stack and the passed delimiter would
+            # differ (review of #98: each gave another verdict on "p p p" or
+            # "p q p"), and shapes whose generated code would not compile.
+            ("root <- open close close", "exactly one direct POP-EQ"),
+            ("root <- open close (!close w [ ]?)*", "used after the closing POP-EQ"),
+            ("root <- open m\nm <- close close", "POP-EQ consumed inside m"),
+            ("root <- open close? close", "POP-EQ consumed before the closing"),
+            ("root <- open a close\na <- open !close", "exactly one direct POP-EQ"),
+            ("root <- open a close\na <- open close", "PUSH inside a scope"),
+            ("root <- open w", "exactly one direct POP-EQ"),  # `d` unused
+            ("root <- open shut\nshut <- close [ ] #: POP-EQ", "POP-EQ body uses the delimiter"),
+            ("root <- open shut\nshut <- w [ ] close #: POP-EQ", "POP-EQ body uses the delimiter"),
+        ]]:
             with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
                 render_recursive(Grammar(source), ("root",))
         with self.assertRaisesRegex(ValueError, "root needs a ZOI delimiter"):
             render_recursive(self.grammar, ("zoi_close",))
+
+    def test_scoped_rules_are_counted_and_depth_checked(self):
+        # `w` is bounded, so it and `open` are evaluated directly and free.
+        # On "ab x y ab" the counted calls are, by hand: root 1 (memoized),
+        # mid 3 (at x, y, ab; it fails at ab), close 4 (under !close at x, y,
+        # ab, then the closing match) = 8. The deepest nesting is
+        # root > mid > close = 3. Both limits are exact, and dropping the
+        # counting or the depth check of scoped_rule is detected.
+        grammar = Grammar("root <- open mid* close\nopen <- w [ ] #: PUSH\n"
+                          "mid <- !close w [ ] #: PEEK-DIFF\nclose <- w !w #: POP-EQ\n"
+                          "w <- [abxy] [abxy]?")
+        source = render_recursive(grammar, ("root",))
+        value = b"ab x y ab"
+        cases = [(0, value, 0, UNLIMITED_DEPTH, U64_MAX), (0, value, 0, 3, 8),
+                 (0, value, 0, 2, U64_MAX), (0, value, 0, UNLIMITED_DEPTH, 7)]
+        scoped = source.index("fn scoped_rule")
+        mutations = {
+            "scoped work not counted": "    c.work += 1;\n",
+            "scoped depth not checked": "    if c.depth >= c.max_depth {\n        return Err(Stop::RecursionLimit);\n    }\n",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            got = Runner(grammar, ("root",), pathlib.Path(tmp), source=source).run(cases)
+        self.assertEqual(grammar.parser(value, stateful=True).rule("root"), 9)
+        self.assertEqual(got[0], (9, 8, 3))
+        self.assertEqual([g[0] for g in got[1:]], [9, -2, -3])
+        for label, text in mutations.items():
+            with self.subTest(label), tempfile.TemporaryDirectory() as tmp:
+                at = source.index(text, scoped)
+                mutant = source[:at] + source[at + len(text):]
+                got_m = Runner(grammar, ("root",), pathlib.Path(tmp), source=mutant,
+                               wasm=False).run(cases, wasm=False)
+                self.assertNotEqual(got_m, got, f"{label} not detected")
 
     def test_small_scope(self):
         # Hand-made grammar: the closing word must equal the opening one.
