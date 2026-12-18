@@ -177,6 +177,15 @@ class ZoiAotTests(unittest.TestCase):
             ("root <- open a close\na <- open !close", "exactly one direct POP-EQ"),
             ("root <- open a close\na <- open close", "PUSH inside a scope"),
             ("root <- open w", "exactly one direct POP-EQ"),  # `d` unused
+            # Re-review of #98: a POP-EQ consumed inside a lookahead changes
+            # what the rest of that lookahead sees in the oracle.
+            ("root <- open !(close close) close", "POP-EQ consumed before the closing"),
+            ("root <- open &(close close) close", "POP-EQ consumed before the closing"),
+            ("root <- open !(close !close) close", "POP-EQ consumed before the closing"),
+            ("root <- open mid* close\nmid <- !(close close) w [ ] #: PEEK-DIFF",
+             "POP-EQ consumed inside mid"),
+            ("root <- open mid* close\nmid <- !(close mid2) w [ ] #: PEEK-DIFF\n"
+             "mid2 <- !close w [ ]? #: PEEK-DIFF", "POP-EQ consumed inside mid"),
             ("root <- open shut\nshut <- close [ ] #: POP-EQ", "POP-EQ body uses the delimiter"),
             ("root <- open shut\nshut <- w [ ] close #: POP-EQ", "POP-EQ body uses the delimiter"),
         ]]:

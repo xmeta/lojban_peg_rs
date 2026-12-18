@@ -160,7 +160,7 @@ pub struct Ctx<'m> {
     memo: &'m mut [u32],
 }
 
-/// Depth limit for memoized-rule nesting. Nesting grows with vowel and `y` runs
+/// Depth limit for nesting of memoized and delimiter-dependent rules. Nesting grows with vowel and `y` runs
 /// (about 2 levels per byte), so long runs stop with `RecursionLimit` instead of
 /// overflowing the stack. Measured at this limit (VALIDATION.md): about 200 KiB
 /// of native stack, and in Wasm the engine's call stack is the binding limit.
@@ -408,7 +408,8 @@ def zoi_scopes(grammar, order):
         return seen
 
     def pops(node, seen=frozenset()):
-        """True when `node` may consume a POP-EQ, not only test one under `!`/`&`.
+        """True when `node` may consume a POP-EQ, not only test one under `!`/`&`
+        that holds a single rule reference.
 
         The oracle pops its stack there; the generated code keeps `d`, so a
         later use of the delimiter would see a different value.
@@ -423,6 +424,12 @@ def zoi_scopes(grammar, order):
         if kind in ("seq", "choice"):
             return any(pops(child, seen) for child in data)
         if kind in ("?", "*", "+"):
+            return pops(data, seen)
+        if kind in ("!", "&") and data[0] != "ref":
+            # The oracle restores its stack after a lookahead, but inside it
+            # a consumed POP-EQ changes what later elements see: `!(close
+            # close)`. Only a lookahead of one rule is free (a scoped rule is
+            # itself refused above if its body pops).
             return pops(data, seen)
         return False
 
