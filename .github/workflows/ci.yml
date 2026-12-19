@@ -89,6 +89,11 @@ jobs:
         run: |
           python3 scripts/audit_text_peg.py
           python3 scripts/audit_text_peg.py --self-test
+      - name: Phonology rule functions against the independent PEG interpreter (#104)
+        timeout-minutes: 10
+        run: |
+          python3 scripts/audit_phonology_peg.py
+          python3 scripts/audit_phonology_peg.py --self-test
       - name: Known differences from ilmentufa camxes (#43)
         timeout-minutes: 5
         run: python3 scripts/test_external_corpus.py
