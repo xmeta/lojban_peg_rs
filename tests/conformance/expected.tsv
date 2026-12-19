@@ -615,3 +615,5 @@ line	rule	input_len	end	max_pos	limit	ast_end	ast_max_pos	ast_limit	ast_truncate
 161	CMAVO	4	-1	0	-	-1	0	-	0	0	cbf29ce484222325	53	53
 161	lojban_text	4	-1	0	-	-1	0	-	0	0	cbf29ce484222325	134	134
 162	lojban_text	6	-1	6	-	-1	6	-	0	0	cbf29ce484222325	119	129
+164	lojban_text	10	-1	4	-	-1	4	-	0	0	cbf29ce484222325	158	158
+165	lojban_text	11	-1	8	-	-1	8	-	0	0	cbf29ce484222325	218	238

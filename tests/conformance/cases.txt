@@ -160,3 +160,6 @@ lojban_text	iii
 *	ii
 cmavo,lojban_text	i'ia
 lojban_text	pai,ia
+# An apostrophe before a rising diphthong is now rejected, as upstream (#81).
+lojban_text	la .a'iak.
+lojban_text	mi snugi'ui
