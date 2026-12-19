@@ -64,6 +64,18 @@ FIXED_CASES = (
     ("mi klama su do cadzu", True), ("mi su", True),
     ("si", True), ("mi si si", False), ("sa", False), ("mi klama sa", False),
     ("zo si cu valsi", True), ("zo", False),
+    # #82: quotes are tokens before ZEI/BU; ZEI joins before BU (CLL 21).
+    ("zo da bu", True), ("lo'u le'u bu", True), ("zoi zoi zoi bu", True),
+    ("da zei bu", True), ("da bu zei da", True), ("zo bu zei de", True),
+    ("to mi nelci zo zei toi", True), ("zo da bu si", True), ("da zei zei", False),
+    ("broda zei zo bu", True), ("broda zei lo'u da le'u", True), ("broda zei zoi gy da gy", True),
+    # SI erases a whole ZEI/BU compound (`broda zei zo bu si`, `mi da zei de si`).
+    # CLL 21.1 erases before ZEI/BU are joined; EXTERNAL_CORPUS.md records the difference.
+    ("zo bu zei lo'u bu le'u", True), ("broda zei zo bu si", True), ("lo da zei zo zei cu broda", True),
+    # A ZEI compound before BU is one BU compound, so SI erases all of it (#82).
+    ("da zei da bu si", True), ("mi co zei co bu si do", True), ("de zei di bu si", True),
+    ("da bu zei de bu si", True),
+    ("broda zei zo", False), ("broda zei lo'u da", False), ("lo'u zei da", False),
     ("lu mi klama li'u cu valsi", True), ("lu mi klama cu valsi", True),
     ("lo'u mi le'u cu valsi", True), ("lo'u mi cu valsi", False),
     ("mi viska lo blanu zei gerku", True), ("mi zei do", True),

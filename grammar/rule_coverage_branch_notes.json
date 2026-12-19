@@ -580,13 +580,6 @@
    "category": "unreached"
   },
   {
-   "rule": "zei_tail",
-   "outcomes": [
-    "3:unsatisfied"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "intro_null",
    "outcomes": [
     "6:unsatisfied"
