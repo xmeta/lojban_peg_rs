@@ -180,6 +180,22 @@ jobs:
       - name: Verify sources restored
         if: always()
         run: git diff --exit-code
+  phonology-peg:
+    # #104: separate job so the exhaustive comparison runs in parallel with `tests`.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Phonology rule functions against the independent PEG interpreter
+        run: python3 scripts/audit_phonology_peg.py
+      - name: Grammar and Rust mutations are detected
+        run: python3 scripts/audit_phonology_peg.py --self-test
+      - name: Verify sources unchanged
+        if: always()
+        run: git diff --exit-code
   debug-tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

@@ -250,6 +250,13 @@ python3 scripts/audit_text_peg.py --cases 25000 --seed 1
 python3 scripts/audit_text_peg.py --self-test
 ```
 
+音韻・語境界の規則関数（`nucleus`・`glide`・二重母音・`y`・音節・`onset`・`coda`・`stress`・`cmavo_form`・CVV rafsi・`cmevla`・`pause`・`post_word` など41規則）は、手書きの高速経路やDPを含むため、独立PEG参照器とも直接比較します（#104）。無視指定のテスト `phonology_rule_dump`（`src/phonology_oracle_tests.rs`）が各規則を全位置で単独に呼び、`scripts/audit_phonology_peg.py` が同じ規則・位置の終了位置を参照器と照合します。入力は5種の小さな字母（母音と `y`、大文字・`'`・`h`・カンマ、子音、空白、有声・無声子音と禁止三重子音）上の長さ上限までの全文字列（98,006件）で、この有界な範囲では全数検査です。母音列が32バイト以上のときの索引付きキャッシュは対象外で、`prop_vowel_run_cache_matches_dp` が検査します。`--self-test` は、参照器側の文法への6種の変異（`glide` の `&nucleus`、`falling_diphthong` の `!nucleus`、`y` の先読み、`onset` の `comma?`、`initial_pair` の `k l`、`forbidden_triple` の `n d z` を外す）と、Rust の高速経路への2種の変異（母音列DPの `vowel` の `!nucleus`、子音判定の `ndz`。クレートの複製を `target/phonology-mutants` で別にビルドする）のそれぞれで差分が検出されることを確かめます。
+
+```bash
+python3 scripts/audit_phonology_peg.py
+python3 scripts/audit_phonology_peg.py --self-test
+```
+
 独立参照器はPEG式を直接解釈し、正確な規則メモ化・順序付き選択・先読み・貪欲反復を使用する。RustのTrie・音韻最適化・FIRSTマスクを流用しない。全477規則の読み込みと参照解決を検査する。実行対象は、121 selma'oの字句規則と依存する形態論・音韻論、および `scripts/audit_text_peg.py` による文全体（`lojban_text`）の標本比較。状態付きZOI注釈は、既定では実行時に明示的に未対応（`Unsupported`）とし、純粋PEGへの暗黙の変換はしない。`parser(value, stateful=True)` を指定したときだけ注釈を評価する。PUSHは本体の連接の先頭要素（`lojban_word`）が消費した区間を積み、POP-EQは先頭要素の区間がスタックの先頭と正規化後（カンマ除去・小文字化・`h`を`'`とみなす）に等しいときだけ成功して取り除き、PEEK-DIFFは本体の意味だけを評価する。スタックは不変のタプルとして評価に受け渡し、メモ化のキーに含め、順序付き選択・先読みで元に戻す。左再帰の検出はスタックによらず（規則, 位置）で行うので、幅0の PUSH でスタックが伸び続ける再帰も `Unsupported` になる。リソース制限・左再帰・空反復も文法拒否と区別する。
 
 各入力に対し成功する全selma'o規則と消費位置を比較する。文法はクラス間の全順序を定義していないため複数成功を曖昧性として報告する。旧版もTrieを使用するのでPEGオラクルではない。旧版・移行直前main・現行版・PEGの4者比較で既存不一致と新規変更を区別し、最小の観測反例と差異全件JSONを出力する（観測コーパス内最小であり数学的最小ではない）。初回監査32,963件で旧版からの共通不一致7件を検出した（#17）。同一クラスの長い綴りが一致した後に境界で失敗するとき、PEGでは短い綴りへ戻らない。現文法の同一クラス厳密接頭辞43組がすべて長い綴り先行であることを生成器で検査し、Trieで同一クラスの短候補への再試行を禁止する。独立監査は全ケースでPEGとの一致を必須とする。移行前との差はPEGに一致する修正に限定する。

@@ -49,6 +49,8 @@ mod invariant_tests;
 mod kani_proofs;
 mod phonology;
 #[cfg(all(test, not(target_arch = "wasm32")))]
+mod phonology_oracle_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod prop_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod rule_contract_tests;
