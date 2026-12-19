@@ -457,19 +457,21 @@ def main():
     for case, a, b in differences[:30]:
         print(f"{case!r}\n  current: {a[:500]}\n  reference: {b[:500]}")
     if args.snapshot and not differences:
-        errors = {"None": 0, "Some(InputTooLong)": 1, "Some(RecursionLimit)": 2}
+        limit_codes = {"None": 0, "Some(InputTooLong)": 1, "Some(RecursionLimit)": 2}
         records = []
         for (rule, value), output in zip(cases, outputs[1]):
             plain, plain_limit, ast, ast_limit, truncated, events = output.split("\t")
             records.append({"rule": rule, "hex": value.hex(),
-                            "plain": [int(plain), errors[plain_limit]],
-                            "ast": [int(ast), errors[ast_limit]],
+                            "plain": [int(plain), limit_codes[plain_limit]],
+                            "ast": [int(ast), limit_codes[ast_limit]],
                             "truncated": int(truncated == "true"),
                             "events": json.loads(events)})
         args.snapshot.write_text(json.dumps(records), encoding="utf-8")
     failures = len(differences)
     if args.mode == "legacy":
-        print(f"{args.mode}: {len(cases)} cases; {len(differences)} differences; {len(errors)} ledger errors")
+        # An unlisted difference counts in both: it is shown and is a ledger error.
+        print(f"{args.mode}: {len(cases)} cases; {len(differences)} differences; "
+              f"{len(errors)} ledger errors (unlisted differences included)")
         failures += len(errors)
     else:
         print(f"{args.mode}: {len(cases)} cases; {len(differences)} differences")
