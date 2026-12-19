@@ -585,13 +585,6 @@
     "0:unsatisfied"
    ],
    "category": "unreached"
-  },
-  {
-   "rule": "zei_tail",
-   "outcomes": [
-    "3:unsatisfied"
-   ],
-   "category": "unreached"
   }
  ]
 }

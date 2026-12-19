@@ -36,7 +36,7 @@ class FirstAnalysis(unittest.TestCase):
         ids = json.loads(LAYOUT.read_text(encoding="utf-8"))["ids"]
         grammar = Grammar(source)
         values = guarded_first(grammar, source, contract, ids)
-        self.assertEqual(len(values), 475)
+        self.assertEqual(len(values), 477)
         self.assertEqual(len(contract["guarded_rules"]), 54)
         self.assertEqual(values["pre_clause"], (0, True))
         self.assertEqual(values["relative_clause"], ((1 << ids["GOI"]) | (1 << ids["NOI"]), False))

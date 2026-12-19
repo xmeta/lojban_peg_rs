@@ -1,4 +1,10 @@
 {
+ "BU_clause": {
+  "gaps": [
+   "never_succeeds"
+  ],
+  "reason": "Since #82 the only use is ybu <- Y_clause BU_clause (post_clause looks ahead with !(pre_clause BU), not BU_clause). ybu never succeeds (see its note), so BU_clause is reached only after a Y_clause inside ybu, where bu_clause has already consumed the same input. Observed: never succeeds on the coverage corpus."
+ },
  "ybu": {
   "gaps": [
    "never_succeeds"

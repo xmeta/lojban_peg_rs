@@ -39,13 +39,16 @@ erasure:su_scope	0	1	to su toi
 erasure:su_scope	1	0	co ni'o su
 erasure:bahe	0	1	ba'e .ui
 erasure:bahe	0	1	ba'e da si da
-quote:zei_bu	0	1	zo da bu
-quote:zei_bu	0	1	da zei bu
+quote:zei_bu	0	1	da zei zei
+quote:zei_bu	0	1	broda brode si bu
+quote:zei_bu	1	0	klama zei zo cu
 quote:zo_y	1	0	zo y
-quote:zei_bu	0	1	zo abu.
 quote:zo_y	0	1	zo y co
 agree	1	1	mi klama le zarci
 agree	0	0	klama klama klama le
+agree	1	1	zo da bu
+agree	1	1	da zei bu
+agree	1	1	zo abu.
 agree	1	1	ro da
 agree	1	1	naku
 agree	1	1	re gerku
