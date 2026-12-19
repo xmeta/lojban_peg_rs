@@ -119,11 +119,47 @@ impl LojbanParser {
     pub(crate) fn r_intro_null(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 184);
         seq_start!(self, q38 = pos, sv39);
-        q38 = optional!(self, s, q38, r_initial_spaces);
+        // 繰り返しの1回目が失敗する通常の文では、作業単位を消費しない。
+        let n = self.intro_space(s, q38);
+        if n > q38 {
+            q38 = self.repeat(s, n, Self::intro_space).0;
+        }
         step!(q38 = self.repeat(s, q38, Self::r_su_clause).0);
+        // SI は、走査で見つけた最後の SI（last_si）より後では一致しない。
+        if q38 >= 0 && q38 <= self.last_si {
+            q38 = self.repeat(s, q38, Self::intro_si_word).0;
+        }
         restore_if_failed!(self, q38, sv39);
         let res = q38;
         self.memo_finish(memo_idx, memo_key, res)
+    }
+    /// `intro_null` の `(initial_spaces / !ybu y+ !BU !h !nucleus)` の1回分（#77）。
+    fn intro_space(&mut self, s: &[u8], pos: i32) -> i32 {
+        let n = self.r_initial_spaces(s, pos);
+        if n >= 0 {
+            return n;
+        }
+        let p = pos as usize;
+        if p >= s.len() || (at(s, p) | 32) != b'y' {
+            return -1;
+        }
+        let mut q = self.not_ahead(s, pos, Self::r_ybu);
+        step!(q = self.repeat(s, q, Self::r_y).0);
+        if q == pos {
+            return -1;
+        }
+        step!(q = self.not_ahead(s, q, Self::r_BU));
+        step!(q = self.not_ahead(s, q, Self::r_h));
+        step!(q = self.not_ahead(s, q, Self::r_nucleus));
+        q
+    }
+    /// `intro_null` の `(SI spaces?)` の1回分（#75）。
+    fn intro_si_word(&mut self, s: &[u8], pos: i32) -> i32 {
+        let q = self.r_SI(s, pos);
+        if q < 0 {
+            return -1;
+        }
+        optional!(self, s, q, r_spaces)
     }
     pub(crate) fn r_text_part_2(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 286);

@@ -130,6 +130,14 @@ lojban_text	\(mi klama \)*29127y
 lojban_text	\(mi klama \)*29127yy
 cmavo	\(y\)*262144
 cmavo	\(y\)*262145
+# Text start: SI that erases nothing (#75) and hesitation y (#77), but ybu
+# at the start stays a BY word.
+lojban_text	si mi klama
+lojban_text	si si mi
+lojban_text	y
+lojban_text	.y. mi klama
+lojban_text	yki'a
+lojban_text	ybu cu xekri
 # Fragments that need the upstream order of fragment (#76).
 lojban_text	ro da
 lojban_text	naku

@@ -1,14 +1,1 @@
-{
- "BU_clause": {
-  "gaps": [
-   "never_succeeds"
-  ],
-  "reason": "Since #82 the only use is ybu <- Y_clause BU_clause (post_clause looks ahead with !(pre_clause BU), not BU_clause). ybu never succeeds (see its note), so BU_clause is reached only after a Y_clause inside ybu, where bu_clause has already consumed the same input. Observed: never succeeds on the coverage corpus."
- },
- "ybu": {
-  "gaps": [
-   "never_succeeds"
-  ],
-  "reason": "Only used as the third alternative of BY_clause <- pre_clause (bu_clause / BY / ybu). By inspection (not proved), bu_clause is tried first and its any_word accepts y+ &pause, so the inputs ybu matches, such as \"y bu\", are already consumed by bu_clause; ybu itself matches \"y bu\" when called directly. Observed: never succeeds on the coverage corpus. Removing it would be a grammar change outside #42."
- }
-}
+{}
