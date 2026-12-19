@@ -6009,7 +6009,12 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 2);
         seq_start!(self, q5985 = pos, sv5986);
         q5985 = self.r_BAhE(s, q5985);
-        step!(q5985 = self.r_post_clause(s, q5985));
+        if q5985 >= 0 {
+            q5985 = optional!(self, s, q5985, r_spaces);
+            q5985 = optional!(self, s, q5985, r_si_clause);
+        }
+        step!(q5985 = self.not_ahead(s, q5985, Self::r_ZEI_clause));
+        step!(q5985 = self.not_ahead(s, q5985, Self::bu_word_ahead));
         restore_if_failed!(self, q5985, sv5986);
         let res = q5985;
         self.memo_finish(memo_idx, memo_key, res)
