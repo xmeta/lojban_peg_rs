@@ -55,36 +55,35 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 
 | 本パーサー / camxes.js | 文数 |
 |---|---:|
-| 受理 / 受理 | 17,990 |
+| 受理 / 受理 | 18,161 |
 | 拒否 / 拒否 | 3,661 |
-| 拒否 / 受理 | 656 |
+| 拒否 / 受理 | 485 |
 | 受理 / 拒否 | 255 |
 | リソース上限 / 受理・拒否 | 6 / 1 |
 
-一致率は 96.0%（21,651 / 22,562、リソース上限を除く）。リソース上限の 7 文は、参照器では受理 5・拒否 2 である（スクリプトの出力に表示する）。
+一致率は 96.7%（21,822 / 22,562、リソース上限を除く）。#76 で `fragment` の選択肢の順序を上流に合わせる前は 95.9%（21,629）、#82 で ZEI・BU の結合順を直す前は 96.6%（21,800）だった。リソース上限の 7 文は、参照器では受理 5・拒否 2 である（スクリプトの出力に表示する）。
 
 記録当時の ilmentufa（2015 年）と現在の `camxes.js` とでも、55 文の判定が違う（当時拒否で現在受理が 46 文、その逆が 9 文）。上流の文法自体も変わってきている。
 
-不一致 911 文の分類は次のとおりで、未分類は 0 件である。ただし、差し替えで裏付けたのは 508 文（`grammar:*`）だけで、残りの 403 文は語の形による分類である。1 文に複数の原因がある場合は、最小化で残った1つの原因で数えている。
+不一致 740 文の分類は次のとおりで、未分類は 0 件である。ただし、差し替えで裏付けたのは 332 文（`grammar:*`）だけで、残りの 408 文は語の形による分類である。1 文に複数の原因がある場合は、最小化で残った1つの原因で数えている。
 
 | 分類 | 内容 | 本パーサーだけ拒否 | 本パーサーだけ受理 |
 |---|---|---:|---:|
-| `grammar:intro_si` | 何も消さない SI で始まる文（`si`、`si mi klama`）。上流は `intro_si_clause` で許す | 234 | |
-| `grammar:fragment_order` | `fragment` の選択肢の順序。上流は `prenex`・`terms` を先に試すので、`ro da`・`naku`・`re gerku` が断片になる。本文法は `quantifier`・`NA` が先に成功して残りで失敗する | 181 | |
-| `grammar:y_only_text` | `y` だけの文（`y`、`.y.`、`yki'a`）。上流は先頭の空白の中に `y` を許す | 76 | |
+| `grammar:intro_si` | 何も消さない SI で始まる文（`si`、`si mi klama`）。上流は `intro_si_clause` で許す | 238 | |
+| `grammar:y_only_text` | `y` だけの文（`y`、`.y.`、`yki'a`）。上流は先頭の空白の中に `y` を許す | 78 | |
 | `grammar:niho_only` | 段落のない NIhO（`ni'o`） | 5 | |
-| `grammar:eof_comma` | 入力末尾の直前のコンマ（`mi klama,`）。上流は `EOF <- comma* !.` | 3 | |
+| `grammar:eof_comma` | 入力末尾の直前のコンマ（`mi klama,`）。上流は `EOF <- comma* !.` | 2 | |
 | `grammar:gek_termset` | gek で項を直接つなぐ（`ge le gerku le mlatu gi …`）。上流の `gek_termset` | 2 | |
 | `grammar:tag_selbri` | selbri の直前の tag を項にしない。上流は `tag !(!tag selbri)` | 1 | 6 |
 | `morph:consonant_glide` | 子音の直後のわたり音（`pier`・`juel`）。上流は各子音に `!glide` がある | | 232 |
-| `morph:digit_pa` | 数字を PA として使う（`li 2`、`3`）。上流は PA と cmavo の形に数字を含める。本文法は CLL に沿って拒否する（下の「決めた方針」） | 68 | |
+| `morph:digit_pa` | 数字を PA として使う（`li 2`、`3`）。上流は PA と cmavo の形に数字を含める。本文法は CLL に沿って拒否する（下の「決めた方針」） | 70 | |
 | `morph:comma_in_word` | 語の中のコンマ（`nu,iork`・`ki,uis`） | 22 | |
-| `morph:vowel_glide` | 母音・わたり音・母音の並び（`kouan`、`.ouikis.`） | 15 | |
+| `morph:vowel_glide` | 母音・わたり音・母音の並び（`kouan`、`.ouikis.`） | 17 | |
 | `morph:brivla_form` | brivla の形の判定（`also`・`clause`） | 5 | |
 | `morph:brivla_prefix` | 本文法の BRIVLA が cmevla の途中まで（`maindleis` の `mai`）一致し、語が分かれる（`coi .maindleis.`、固定コーパスでは `doi .maindlis.`） | 1 | |
 | `morph:leading_comma` | 語頭のコンマ（`,i`） | 6 | |
 | `selmao:kuha` | `ku'a` の selma'o。本文法は VUhU、上流は JOI。selma'o の割り当てで違うのはこの1語だけ | 1 | |
-| `erasure:sa` | SA による消去の範囲（`lo sa by`、`le brodi sa brodo`） | 25 | 9 |
+| `erasure:sa` | SA による消去の範囲（`lo sa by`、`le brodi sa brodo`） | 26 | 9 |
 | `erasure:su_scope` | SU が消去する範囲。上流は TO・NIhO などで止まる（`to su toi`、`co ni'o su`） | 1 | 2 |
 | `erasure:bahe` | BAhE の直後の扱い（`ba'e .ui`） | 2 | |
 | `quote:zei_bu` | ZEI・BU のまわりで残る差（`da zei zei`、`broda brode si bu`）。`zo da bu`・`da zei bu` などは #82 で CLL に合わせた。ZEI の右側の引用（`klama zei zo cu`、`mirlu zei zoi gy. headers .gy.`）は本パーサーだけが受理する（下の「決めた方針」） | 4 | 2 |
@@ -96,12 +95,12 @@ CLL の `<jbo>` 要素から例文を取り出した。省略記号「…」、�
 
 | 本パーサー / camxes.js | 件数 |
 |---|---:|
-| 受理 / 受理 | 1,827 |
+| 受理 / 受理 | 1,846 |
 | 拒否 / 拒否 | 277 |
-| 拒否 / 受理 | 38 |
+| 拒否 / 受理 | 19 |
 | 受理 / 拒否 | 13 |
 
-本パーサーは 1,840 件（85.4%）を受理した。分母には、両方が拒否した 277 件（下記）も含む。食い違った 51 件の内訳は、`grammar:fragment_order` 19、`morph:comma_in_word` 15、`morph:consonant_glide` 13、`grammar:intro_si` 2、`morph:vowel_glide` 1、`selmao:kuha` 1 で、未分類は 0 件である（差し替えで裏付けたのは 21 件）。
+本パーサーは 1,859 件（86.3%）を受理した。分母には、両方が拒否した 277 件（下記）も含む。食い違った 32 件の内訳は、`morph:comma_in_word` 15、`morph:consonant_glide` 13、`grammar:intro_si` 2、`morph:vowel_glide` 1、`selmao:kuha` 1 で、未分類は 0 件である（差し替えで裏付けたのは 2 件）。#76 の前は 1,840 件を受理し、食い違いは 51 件（うち `grammar:fragment_order` 19）だった。
 
 両方が拒否した 277 件は、多くが文の一部だけを示した例（`mi djuno le du'u` のように途中で切れている）、誤りを示すための例、`b1 balsoi s2` のような表記である。個別には分類していない。上の正規化が文を壊して拒否させた例があり得るが、件数は確かめていない。
 
@@ -111,6 +110,10 @@ CLL の `<jbo>` 要素から例文を取り出した。省略記号「…」、�
 
 - **子音の直後の `h` は拒否する（camxes に合わせた）。** CLL 3.3 は、アポストロフィ（`h` はその代わりの文字）を母音どうしのあいだを滑らかにつなぐためだけに置くとしている。本文法では cmevla の中でだけ子音の直後の `h` を許していた。`cmevla_char` の子音に `!h` を足し、`shapr`・`la .thed.` を拒否する。camxes-py の 7 文は「両方拒否」に移った。CLL の例文の判定は変わらない。
 - **子音の直後のわたり音は受理のまま残す。** CLL 自身の例文がこの形の名前を使っている（`kuark`・`.kuot.`・`.apasionatas.`・`kuzNIETsyf.`・`.albeinias.`・`niuz.`）。CLL の例文で `morph:consonant_glide` に分類された 13 件は、どれも本パーサーだけが受理した。camxes に合わせると、これらを拒否することになる。`differences.tsv` の `morph:consonant_glide` の行は、この判断を CI で守る。
+
+### `fragment` の選択肢の順序（#76）
+
+**上流に合わせた。** 本文法は `quantifier`・`NA_clause` を `terms`・`prenex` より先に試していたため、`ro da` では `ro` だけが量化子として成功し、残りの `da` で段落全体が失敗していた。CLL の BNF では fragment は `prenex | terms [VAU] | ek | gihek | quantifier | NA | relative-clauses | links | linkargs` の選択で、`ro da`（`terms`）・`naku`（`terms`）・`re gerku`（`terms`）はどれも断片として正しい。拒否は PEG の順序付き選択による意図しない副作用と判断し、選択肢を上流と同じ順（`prenex`・`terms` を先）に並べ替えた。`grammar:fragment_order` に分類されていた 181 文がこの分類から消えた。そのうち 171 文は camxes と判定が一致するようになり（「拒否 / 受理」は 680 → 509）、残る 10 文は、ほかの原因による差として別の分類に移った（分類の移動であり、判定は拒否のまま）。本パーサーだけが受理する文は増えていない（#76 の前後で「受理 / 拒否」は 260 のまま。その後 #79 で 253 になった）。変更前後の CLI（`--ast`）で camxes-py の全 22,569 文を比べると、両方が受理する 18,226 文のうち AST が変わったのは 1 文だけだった（`lu … i su'o le valsi ba'o`。省略された `li'u` の前の断片が、`su'o` だけの量化子から `su'o le valsi ba'o` の項に変わり、引用が文末まで延びる。どちらも文法上ありうる解析で、新しい解析は上流と同じ順序による）。適合性コーパスでは判定と AST ハッシュは変わらず、選択肢を試す順が変わったため 4 件の作業量 `work` だけが変わった。
 
 ### 数字を PA として使う文（#80）
 
@@ -159,7 +162,7 @@ CI では `scripts/test_external_corpus.py` が固定コーパスを検査する
 ## 限界
 
 - 分類は camxes との差を説明するもので、CLL の規範に照らした正誤の判定ではない。
-- `morph:*` などの語による分類は、語の形を見る規則による。差し替えによる裏付けがあるのは `grammar:*` だけである（camxes-py で 911 文中 508 文）。`morph:consonant_glide` などにも差し替えを足せば裏付けにできる。
+- `morph:*` などの語による分類は、語の形を見る規則による。差し替えによる裏付けがあるのは `grammar:*` だけである（camxes-py で 740 文中 332 文）。`morph:consonant_glide` などにも差し替えを足せば裏付けにできる。
 - 1 文に複数の差があっても、最小化で残った1つの原因でしか数えない。
 - camxes.js は ZOI の区切り語を大域スタックで管理し、バックトラックで戻さない。上流の参照器はスタックを memo の鍵に含めるので、これとは違う。ただし今回の文では差は出なかった。
 - camxes-py のパーサー本体は動かしていない。

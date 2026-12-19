@@ -21,21 +21,6 @@ PATCHES = {
         "A text may start with SI that erases nothing (upstream intro_si_clause).",
         [("intro_null      <- initial_spaces? su_clause*",
           "intro_null      <- initial_spaces? su_clause* si_clause? (spaces? SI spaces?)*")]),
-    "fragment_order": (
-        "fragment tries prenex and terms before ek/gihek/quantifier/NA "
-        "(upstream order), so `ro da` and `naku` are fragments.",
-        [("""fragment        <- ek free*
-                 / gihek free*
-                 / quantifier
-                 / NA_clause !JA_clause free*
-                 / terms VAU_elidable? free*
-                 / prenex""",
-          """fragment        <- prenex
-                 / terms VAU_elidable? free*
-                 / ek free*
-                 / gihek free*
-                 / quantifier
-                 / NA_clause !JA_clause free*""")]),
     "y_only_text": (
         "Hesitation `y` may stand in the leading spaces (upstream initial_spaces).",
         [("initial_spaces  <- (comma* space_char)+",

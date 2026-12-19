@@ -2,6 +2,10 @@
 
 477規則のロジバンPEG文法（`grammar/lojban.peg`）を事前コンパイルした Rust パーサーです。外部クレートに依存せず、ネイティブ CLI・ライブラリと `no_std` WebAssembly ライブラリを提供します。
 
+- はじめての方: [クイックスタート](docs/QUICKSTART.md)（[English](docs/QUICKSTART.en.md)）
+- 変更履歴: [CHANGELOG.md](CHANGELOG.md)
+- 配布物: [GitHub Releases](https://github.com/xmeta/lojban_peg_rs/releases)。crates.io には未公開です（[配布の検討](docs/DISTRIBUTION.md)）。
+
 ## 外部パーサーとの比較
 
 [外部比較ベンチマーク](benchmarks/external-parsers.md)の初回実測（2026-12-09、
@@ -139,9 +143,9 @@ python3 scripts/build_playground.py
 
 公開先: [Playground](https://xmeta.github.io/lojban-playground/)（[/web/playground.html](https://xmeta.github.io/lojban-playground/web/playground.html) も同じ内容）。
 
-この開発リポジトリは非公開のまま維持する。公開先 `xmeta/lojban-playground` の Settings → Pages → Source を **Deploy from a branch**、Branch を **main /docs** に設定する。
+Playground は専用の公開リポジトリ `xmeta/lojban-playground` から配信する（この開発リポジトリも公開している）。公開先の Settings → Pages → Source を **Deploy from a branch**、Branch を **main /docs** に設定する。
 
-初回のみ、GitHub の fine-grained personal access token を発行する（対象は `xmeta/lojban-playground` のみ、Contents: Read and write、その他は既定の最小権限）。この非公開リポジトリの Settings → Secrets and variables → Actions に `PLAYGROUND_PUBLISH_TOKEN` として保存する。トークンを公開リポジトリやソースに記載しない。
+初回のみ、GitHub の fine-grained personal access token を発行する（対象は `xmeta/lojban-playground` のみ、Contents: Read and write、その他は既定の最小権限）。この開発リポジトリの Settings → Secrets and variables → Actions に `PLAYGROUND_PUBLISH_TOKEN` として保存する。トークンを公開リポジトリやソースに記載しない。
 
 main への push または Actions の **Publish playground** の main での手動実行により、release Wasm の ABI テスト、既存の Chromium Playground テストを実行し、合格した自己完結 HTML のみを公開先の `docs/index.html` と `docs/web/playground.html` に転送する。PR ではビルド・テストのみ行い、公開用トークンは使用しない。公開側の Pages は更新コミットから配信される。Rust ソース・Git 履歴・文法ファイル・認証情報は転送しない。公開 Wasm は解析・逆コンパイル可能であることに注意する。ローカル版およびオフライン版の手順は従来どおり。
 
@@ -259,7 +263,7 @@ python3 scripts/audit_text_peg.py --self-test
 
 `scripts/rule_coverage.py` は、`audit_text_peg.py`（`lojban_text`、6,000件＋固定例）と `audit_arbitrary_peg.py`（全7開始規則、3,000件）の既定コーパスを独立PEGインタプリタで評価し、477規則（AST規則187を含む）の成功・失敗回数と、順序付き選択の各選択肢・`?` の採否（子が0バイトで成功した場合も採用）・`* +` の採否・`& !` の述語自体の成否を `grammar/rule_coverage.json` に記録する。Rustの結果との一致は同じコーパスで両監査が検査する。到達しない規則、成功しない規則、構造上は失敗しうるのに失敗しない規則は、`grammar/rule_coverage_notes.json` に理由がなければ `--check` が失敗し、該当しなくなった注記も失敗する。`--self-test` は小さな固定文法で各分岐種別の計数を直接検査し（入力を固定した単一要因の変異を含む）、注記の削除が検出されることを確かめる。
 
-初回測定では明示的な終端子（`be'o` `fe'u` `ge'u` `ke'e` `ku'e` `lo'o` `me'u` `nu'u` `se'u` `tu'u` `te'u`）と `foi` `fu'a` `jo'i` `ma'o` `mo'e` `roi` `zi'e` `fe'e`・r/n 連結子などの42規則が一度も成功せず、`te'u` 系4規則は未到達だった。固定例を追加してRustとPEGの一致を確認し、現在は475規則で成功と失敗の両方（構造上失敗しない28規則は成功）を観測している。残る `ybu` は `BY_clause` の順序付き選択で `bu_clause` に隠れるため成功せず、#82 以後 `ybu` の中でだけ使う `BU_clause` も成功しない（注記参照）。分岐の結果は3,109中2,833を観測している。残りのうち49は構造上起こりえない結果で、台帳では `impossible` として未観測（`missing`）と区別する（子が決して失敗しない `?` `+` `&` `!` と、決して失敗しない選択肢より後の選択肢・全選択肢の失敗。健全だが不完全な判定で、先行する述語などの文脈は使わない。観測された結果をこの判定が除外していれば台帳の生成が失敗する）。残る未観測の分岐結果は、すべて `grammar/rule_coverage_branch_notes.json` に理由がある（227 件）。`context_impossible`（31 件）は同じ規則の先行する述語などの文脈から起こりえないもので、根拠を記す（`sa_clause` の `&K sa_word+` の `+` の不成立と、`ybu` に隠れた `BY_clause` の選択肢。読解による判断で、機械検査ではない）。`unreached`（196 件）は起こりえないとは示せていないが、どの探索でも届かなかったもので、Rust と PEG の一致は間接的にしか検査していない。固定例を届かせる作業は #86 で扱う。注記のない未観測の結果や、観測されるようになった結果の注記は `--check` が失敗させ、`--self-test` は注記の削除と古い注記を検出することを確かめる。これはコーパス上の観測であり、全入力についての証明ではない。
+初回測定では明示的な終端子（`be'o` `fe'u` `ge'u` `ke'e` `ku'e` `lo'o` `me'u` `nu'u` `se'u` `tu'u` `te'u`）と `foi` `fu'a` `jo'i` `ma'o` `mo'e` `roi` `zi'e` `fe'e`・r/n 連結子などの42規則が一度も成功せず、`te'u` 系4規則は未到達だった。固定例を追加してRustとPEGの一致を確認し、現在は475規則で成功と失敗の両方（構造上失敗しない28規則は成功）を観測している。残る `ybu` は `BY_clause` の順序付き選択で `bu_clause` に隠れるため成功せず、#82 以後 `ybu` の中でだけ使う `BU_clause` も成功しない（注記参照）。分岐の結果は3,109中2,834を観測している。残りのうち49は構造上起こりえない結果で、台帳では `impossible` として未観測（`missing`）と区別する（子が決して失敗しない `?` `+` `&` `!` と、決して失敗しない選択肢より後の選択肢・全選択肢の失敗。健全だが不完全な判定で、先行する述語などの文脈は使わない。観測された結果をこの判定が除外していれば台帳の生成が失敗する）。残る未観測の分岐結果は、すべて `grammar/rule_coverage_branch_notes.json` に理由がある（226 件）。`context_impossible`（31 件）は同じ規則の先行する述語などの文脈から起こりえないもので、根拠を記す（`sa_clause` の `&K sa_word+` の `+` の不成立と、`ybu` に隠れた `BY_clause` の選択肢。読解による判断で、機械検査ではない）。`unreached`（195 件）は起こりえないとは示せていないが、どの探索でも届かなかったもので、Rust と PEG の一致は間接的にしか検査していない。固定例を届かせる作業は #86 で扱う。注記のない未観測の結果や、観測されるようになった結果の注記は `--check` が失敗させ、`--self-test` は注記の削除と古い注記を検出することを確かめる。これはコーパス上の観測であり、全入力についての証明ではない。
 
 `tests/corpus/rule_coverage_cases.tsv` は、既定コーパスで未観測だった分岐結果に届く入力71件（受理/拒否の判定付き）で、`audit_text_peg.py` が固定例として読み込み、RustとPEGの一致と判定を検査する。`python3 scripts/rule_coverage.py --find-cases 件数 シード` は文法を上から語の列まで無作為に展開した候補（SA消去を含む）を評価し、新しい分岐結果に届くものを貪欲に選ぶ。その後、到達する分岐結果がすべて他の選んだ例で得られる例を除き、同じ形式で出力する（CIでは実行しない）。71件は、TSVを先頭のコメントだけにしてから、シード `20261212` の12万件（68件）、シード `2` の6万件（3件）の順に実行して得た（手順はTSVの先頭に記載）。2巡目で3件しか増えないため、無作為探索はここで止めた。その後、固定例の語を置き換える変異探索（`--mutate`。同じ selma'o の別の語、語末への母音・`'`・`y` の追加、語の削除・重複）と、`free` 修飾や `nai` を語の後に挿入する変異（`--mutate free`）を加え、手順を TSV の先頭に記録した。最後の2回の探索で増えた分岐結果は 12 と 6 だったため、探索はここで止めた。最後に、selma'o の語に `'a` を付けて `&post_word` を不成立にする例を手で選んで加えた。
 
