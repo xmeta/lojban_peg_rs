@@ -22,7 +22,7 @@
 0	nai nai i ga'o xe mi'i nai ga'o i ja'a te je i je'e sa i nai nai la.
 # fragment#0:7 sa_clause#128:taken sa_clause#129:satisfied sa_clause#1:31 sa_clause#24:taken sa_clause#25:unsatisfied sa_clause#28:taken sa_clause#29:unsatisfied
 0	nai meris meris no'i bei fai ku i fi'o sa fi'o nai nai djan. .alis. i
-# fragment#3:unsatisfied jek#2:taken sa_clause#17:satisfied sa_clause#1:3
+# fragment#5:unsatisfied jek#2:taken sa_clause#17:satisfied sa_clause#1:3
 0	nai nai djan. na jo nai lai da'u gi'i sa la'i ju
 # sa_clause#1:18 sa_clause#76:taken sa_clause#77:satisfied
 0	nai djan. ke sa ke nai nai te ju'e nai
@@ -42,7 +42,7 @@
 0	la. nu'i pe'o di'o sa nu'i nai la. bi'o i
 # sa_clause#1:10 sa_clause#45:satisfied
 0	fu be'e sa fa nai nai .alis.
-# fragment#3:unsatisfied sa_clause#1:16 sa_clause#69:satisfied
+# fragment#5:unsatisfied sa_clause#1:16 sa_clause#69:satisfied
 0	nai .alis. ja'a je joi tu'e sa ce'o nai meris .alis.
 # sa_clause#1:1 sa_clause#9:satisfied
 0	nai meris sa djan. nai .alis.
@@ -80,7 +80,7 @@
 0	nai nai ja'a ve gi'o i i be ja'a ku bei ja'a ku be'o ni'o ni'o be nu'i ki ve ce nai ki gi nai na ku ce'e fa pe'e ve joi nai ja'a ku ce'e na ku nu'u gi fa ce'e pe'e na jo nai
 # fragment#0:7 interval_property#2:taken jek#2:taken paragraph#2:unsatisfied sa_clause#132:taken sa_clause#133:unsatisfied sa_clause#1:22 sa_clause#24:taken sa_clause#25:unsatisfied sa_clause#28:taken sa_clause#29:unsatisfied sa_clause#48:taken sa_clause#92:taken sa_clause#93:satisfied simple_tense_modal#4:taken space_interval#2:taken space_offset#0:taken statement_1#1:skipped text_1#1:taken text_1#2:1 text_1#3:taken time#1:taken time#2:taken time#3:skipped time_offset#1:taken
 0	ni'oza ca za ze'a re'o nai ve'u vi'i fe'e di'i nai ja'a ju nai no'e te koi ki tu'e tu'e i tu'e i jo'e nai bo i bo ni'o ni'o ja'a i i je'i i bei nau i no'i tu'e i i zo ni'o fi'o sa zo nai .alis.
-# ROI#1:0 fragment#3:unsatisfied interval#1:taken jek#2:taken joik#0:2 space_interval#0:1 space_offset#0:taken text_1#1:taken text_1#2:1 time#10:skipped time#8:taken time#9:taken time_offset#0:taken time_offset#1:taken
+# ROI#1:0 fragment#5:unsatisfied interval#1:taken jek#2:taken joik#0:2 space_interval#0:1 space_offset#0:taken text_1#1:taken text_1#2:1 time#10:skipped time#8:taken time#9:taken time_offset#0:taken time_offset#1:taken
 0	nai nai ja'a ja nai i ke'i xe mi'i ke'i fi'o te ja'e ga'o te bi'i nai ga'o se di'o nai na ca za pu nai ze'i ba pu'i jo nai no'e pa'o nai vu zu'a nai fe'e no re'u bi'o ki ja'a ja'a no'e te ji'u nai na fi'o fi'o fi'o ja'a se je nai ki bo ni'o bei ge'i nai vu'o gi se e nai bo na te ji nai ja'a xe a bo i xo my i ni'o ni'o fi'o fi'o fe'u ce'e ke pe'e je'i jo nai ki ce'e ke ke'e i
 # BIhI#2:unsatisfied
 0	mi'ii ja'a je nai ni'o be nu'i na ku ce'e ja'a ku ce'e pe'e na je'i ce'e ja'a ku ce'e ce'e pe'e ja'a je ce'e na ku pe'e ja'a ja nai ce'e no'i no'i ja'a i ni'o ce'e na ku zo'u ce'e pe'e ke'i mi'i nai ke'i fi ce'e zo'u ke ni'o no'u fi'o vu'o zi'e zi'e i i ni'o no'i pe'e ce'e pe'e ju zo'u i bo i bo i bo i se bi'o tu'e tu'u i bo i ni'o ni'o be vu'o be'o gi'o sa gi'o nai
@@ -94,13 +94,13 @@
 0	nai la. vei fu'a na'e bo ke ke bi'o nai bo mo'e vu'o jo'e bo bo bo o mo'e vu'o ju'e bo lu'e ke ke'i ke'i bo ve'o i ja'a u
 # interval#1:taken interval_property#3:taken jek#2:taken joik#0:2 space#1:taken space#3:taken space_offset#0:taken time#10:taken time#11:taken time#8:taken time#9:taken time_offset#1:taken
 0	nai .alis. .alis. xe je'i nai no'e vi ga'u vi mo'i fa'a nai va ca zu ze'a ca nai co'a nai ga'o ve bi'i nai ke'i fi'o fi'o ja'a ce'e ja'a ku pe'e xe jo nai nu'i ce'e pe'e pe'e ja ce'e ce'e ce'e fe bo ke'i te bi'o nai ga'o ke vu'o po zi'e noi zi'e voi zo'u pe'e na je'i nai nu'i ce'e ce'e ce'e pe'e ga'o ga'o ce'e ce'e nu'u ce'e bo bo ga'o ke'i bo vau i
-# fragment#0:7 fragment#3:unsatisfied jek#2:taken sa_clause#105:satisfied sa_clause#1:25 term_1#0:3 term_1#7:taken
+# fragment#0:7 fragment#5:unsatisfied jek#2:taken sa_clause#105:satisfied sa_clause#1:25 term_1#0:3 term_1#7:taken
 1	nainai na ja nai bei ja'a ku ke'o zarci sa ki'e meris
 # ek#2:taken interval_property#2:taken jek#2:taken simple_tense_modal#4:taken text_1#1:taken text_1#2:0 text_1#3:taken text_1#4:taken time#14:taken time#15:taken time#1:taken time#5:taken time_offset#1:taken
 1	nai djan. i na xe ju zi ba zi di'a mo'i ga'u ja'a ju nai no'e ze'u ca nai di'i nai di'a bi'o je'a du'o nai ki bo ve o nai i
 # sumti_1#2:skipped
 0	nai la. .alis. fa'u nai ke te gi'o na ce'e pe'e vau se gi'e nau ke na na se gi'i ja'a gi'i fi'o bo ve gi'e bo vau vau ce'e pe'e ga'o ga'o ce'e ce'e i ja'a ja i be ja'a ku bei nu'i ce'e ja'a ku ce'e pe'e je'i ce'e na ku ce'e ja'a ku pe'e ja'a xe ja nai na ku pe'e ja'a te jo ce'e nu'u bei nu'i na'e ra'i ki ki gi nai ce'e ce'e nu'u gi nai ce'e bei nu'i ce'e pe'e ce'e ce'e
-# fragment#2:taken gihek#2:taken sa_clause#1:19 sa_clause#24:taken sa_clause#25:unsatisfied sa_clause#28:taken sa_clause#29:unsatisfied sa_clause#81:satisfied
+# fragment#4:taken gihek#2:taken sa_clause#1:19 sa_clause#24:taken sa_clause#25:unsatisfied sa_clause#28:taken sa_clause#29:unsatisfied sa_clause#81:satisfied
 0	nai da'a ma'u boi i no'i na gi'u nai to'i sa to'i la. joi
 # GIhA#2:unsatisfied
 0	gi'ui
@@ -112,7 +112,7 @@
 0	nai ve joi nu'i be'e lo'u sa nu'i nai nai
 # sumti_6#1:taken vocative#2:taken
 0	nai nai la. pe'u zo sa coi nai nai te mi'i
-# fragment#1:taken jek#2:taken sa_clause#1:19 sa_clause#24:taken sa_clause#25:unsatisfied sa_clause#28:taken sa_clause#29:unsatisfied sa_clause#81:satisfied text_1#1:taken text_1#2:0 text_1#3:taken
+# fragment#3:taken jek#2:taken sa_clause#1:19 sa_clause#24:taken sa_clause#25:unsatisfied sa_clause#28:taken sa_clause#29:unsatisfied sa_clause#81:satisfied text_1#1:taken text_1#2:0 text_1#3:taken
 1	nai djan. i na je nai bo no'i na i i ja'a e to pe'o sa to nai bi'i
 # mex_operator#2:skipped sa_clause#120:taken sa_clause#121:unsatisfied sa_clause#24:taken sa_clause#25:unsatisfied text_1#1:taken text_1#2:0
 0	nai i i ja'a xe je'i vei je'a ja'a se je'i bo ke na ve jo nai bo pe'o ke na se ju bo ga'o bi'o ga'o fi'o fi'o fi'o ke ga'o ke'i ke ke'e ke pe'o te fa'u ke ku'e i ti'o sa sei nai .alis. ga'o xe mi'i nai ga'o tu'e no'i ni'o zo'u i i te ju nai i na xe ju i na i
@@ -130,11 +130,11 @@
 0	nai pi'u ni'o to'i zo sa no'i nai la. no'i na i se gi'i i no'i fi'o fi'o pe'e xe bi'i ja'a ku ce'e fi'o joi nai fi'o fe'u zo'u i xe gi'i ni'o i i be fi'o na je'i ki u bo ja'a te o nai ke bei nu'i pe'e ce'e bei fi'a vu'o noi zi'e goi zi'e po'u bei ja'a ku bei no'i ja'a u nai i i
 # interval#1:taken joik#0:2 joik_ek#1:taken sa_clause#105:satisfied sa_clause#1:25 vocative#2:taken
 0	nai la. meris ke'i mi'i nai ke'i fe'o sa ki'e nai .alis. te fa'u
-# fragment#3:unsatisfied gek_sentence#2:taken tanru_unit_2#4:taken
+# fragment#5:unsatisfied gek_sentence#2:taken tanru_unit_2#4:taken
 0	nai nai ja'a ja ke fe'o zo sa ke nai
 # statement_3#2:taken
 0	tu'e, to'i zo sa tu'e la. ce nai
-# fragment#0:7 fragment#4:taken gek_sentence#5:taken links#1:taken sa_clause#105:satisfied sa_clause#1:25 sa_clause#24:taken sa_clause#25:unsatisfied sa_clause#28:taken sa_clause#29:unsatisfied term_1#0:3 term_1#7:skipped text_1#3:taken
+# fragment#0:7 fragment#6:taken gek_sentence#5:taken links#1:taken sa_clause#105:satisfied sa_clause#1:25 sa_clause#24:taken sa_clause#25:unsatisfied sa_clause#28:taken sa_clause#29:unsatisfied term_1#0:3 term_1#7:skipped text_1#3:taken
 0	nai nai i bo ni'o na i i no'i bei na ku bei ja'a ku i ni'o ja'a ju'i ca sa je'e pi'u nai
 # MOI#1:2 interval_property#3:taken jek#2:taken text_1#1:taken text_1#2:1 text_1#4:taken time#1:taken time#2:taken time#3:skipped time#5:taken time_offset#1:taken
 0	nai .alis. xe ja i ve bi'i cu'e ju nai fi'o zi ba zu ze'e de'a nai ka'e za'u so'o si'e be cei du cei tavla be bei ve ja ke be bo
