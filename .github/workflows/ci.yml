@@ -41,6 +41,9 @@ jobs:
           cargo +stable package --list --locked > "$RUNNER_TEMP/package-files.txt"
           grep -qx LICENSE "$RUNNER_TEMP/package-files.txt"
           grep -qx THIRD_PARTY_NOTICES.md "$RUNNER_TEMP/package-files.txt"
+      - name: Packaged crate installs and runs the quick start offline (#52)
+        timeout-minutes: 10
+        run: python3 scripts/test_package_smoke.py
       - name: Experimental PEG AOT compiler differential tests
         run: python3 scripts/test_peg_aot.py
       - name: Recursive PEG AOT eligibility checks
