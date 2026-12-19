@@ -47,7 +47,7 @@
     "0:2"
    ],
    "category": "context_impossible",
-   "reason": "The third alternative ybu is shadowed by bu_clause (see the rule note on ybu in rule_coverage_notes.json): by inspection, every input ybu matches is matched first by bu_clause."
+   "reason": "The third alternative ybu is shadowed by bu_clause: bu_clause is tried first and its any_word accepts y+ &pause, so by inspection every input that ybu matches here (such as \"y bu\") is consumed by bu_clause first. ybu itself succeeds elsewhere (the !ybu predicate of intro_null). Argument by inspection, not machine-checked."
   },
   {
    "rule": "CVCy_lujvo",
@@ -92,13 +92,6 @@
    "category": "unreached"
   },
   {
-   "rule": "Y_clause",
-   "outcomes": [
-    "2:unsatisfied"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "any_word",
    "outcomes": [
     "0:1",
@@ -138,25 +131,11 @@
    "category": "unreached"
   },
   {
-   "rule": "cmevla",
-   "outcomes": [
-    "3:unsatisfied"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "forbidden_triple",
    "outcomes": [
     "0:0",
     "0:2",
     "0:3"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "fragment",
-   "outcomes": [
-    "0:5"
    ],
    "category": "unreached"
   },
@@ -600,11 +579,12 @@
    "category": "unreached"
   },
   {
-   "rule": "zei_tail",
+   "rule": "intro_null",
    "outcomes": [
-    "3:unsatisfied"
+    "6:unsatisfied"
    ],
-   "category": "unreached"
+   "category": "context_impossible",
+   "reason": "In `!ybu y+ !BU !h !nucleus`, y+ has just stopped. y <- [yY] !(!y nucleus) fails only when the next letter is y followed by a nucleus or a nucleus other than y; a nucleus other than y after the last matched y would have made that y fail, and a following y that y+ did not take is followed by a non-y nucleus, so nucleus (vowel, diphthong or `y !nucleus`) cannot match there. Hence !nucleus is always satisfied. Argument by inspection, not machine-checked."
   }
  ]
 }

@@ -356,7 +356,8 @@ impl LojbanParser {
             return g;
         }
         let c = self.r_consonant(s, pos);
-        if c >= 0 && self.r_pause(s, c) < 0 {
+        // CLL 3.3: アポストロフィ（h）は母音の間だけに置く。子音の直後には来ない。
+        if c >= 0 && self.r_pause(s, c) < 0 && self.r_h(s, c) < 0 {
             return c;
         }
         -1

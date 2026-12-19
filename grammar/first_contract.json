@@ -88,13 +88,13 @@
       "reason": "No BU or ZEI at or after pos when pos > last_guard; ybu and bu_clause excluded."
     },
     "zei_clause": {
-      "expression": "(!ZEI !BU any_word) bu_tail? zei_tail",
+      "expression": "zei_base (bu_tail? zei_tail)+",
       "first": [],
       "nullable": false,
       "reason": "Requires ZEI."
     },
     "bu_clause": {
-      "expression": "(!ZEI !BU any_word) zei_tail? bu_tail",
+      "expression": "zei_base (zei_tail? bu_tail)+",
       "first": [],
       "nullable": false,
       "reason": "Requires BU."
@@ -241,7 +241,7 @@
     "XI": "&cmavo ( x i ) &post_word",
     "Y_clause": "y+ !h !BU &pause initial_spaces?",
     "ZAhO": "&cmavo ( c o h i / p u h o / c o h u / m o h u / c a h o / c o h a / d e h a / b a h o / d i h a / z a h o ) &post_word",
-    "ZEI_clause": "pre_clause ZEI post_clause",
+    "ZEI_clause": "pre_clause ZEI",
     "ZEhA": "&cmavo ( z e h i / z e h a / z e h u / z e h e ) &post_word",
     "ZI": "&cmavo ( z u / z a / z i ) &post_word",
     "ZIhE": "&cmavo ( z i h e ) &post_word",
@@ -261,7 +261,7 @@
     "cmavo": "CMAVO",
     "cmavo_form": "!h !cluster onset? (nucleus h)* (!stressed nucleus / nucleus !cluster) / y+",
     "cmevla": "!h !cmevla_forbidden cmevla_char* consonant &pause",
-    "cmevla_char": "(nucleus / h) !cmevla_forbidden / glide / consonant !pause",
+    "cmevla_char": "(nucleus / h) !cmevla_forbidden / glide / consonant !pause !h",
     "cmevla_forbidden": "(l a i / l a / d o i) !nucleus",
     "coda": "!any_syllable consonant &any_syllable / syllabic? consonant? &pause",
     "comma": "[,]",
@@ -270,7 +270,7 @@
     "d": "[dD]",
     "diphthong": "falling_diphthong / (i a / i e / i i / i o / i u / u a / u e / u i / u o / u u) !nucleus !glide",
     "e": "[eE]",
-    "erasable_clause": "!SI !SU (ZO initial_spaces? any_word / ZOI spaces? zoi_open zoi_word* zoi_close / LOhU spaces? (!LEhU any_word)* LEhU spaces? / zei_clause / bu_clause / !ZO !ZOI !LOhU any_word)",
+    "erasable_clause": "!SI !SU (zei_clause !BU / bu_clause / quote_word / !ZO !ZOI !LOhU any_word)",
     "f": "[fF]",
     "falling_diphthong": "(a i / a u / e i / o i) !nucleus !glide",
     "final_syllable": "onset !y !stressed nucleus !cmevla &post_word",
@@ -304,8 +304,9 @@
     "onset": "comma? (h / glide / initial)",
     "p": "[pP]",
     "pause": "comma* space_char+ / EOF",
-    "post_clause": "spaces? !ZEI_clause !BU_clause indicators*",
+    "post_clause": "spaces? !ZEI_clause !(pre_clause BU) indicators*",
     "post_word": "pause / !nucleus lojban_word",
+    "quote_word": "ZO initial_spaces? any_word / ZOI spaces? zoi_open zoi_word* zoi_close / LOhU spaces? (!LEhU any_word)* LEhU spaces?",
     "r": "[rR]",
     "r_hyphen": "r !r &consonant / n &r",
     "rafsi_string": "(y_rafsi / y_less_rafsi)* (gismu / CVV_final_rafsi / stressed_brivla_rafsi (gismu / CVV_final_rafsi / short_final_rafsi) / short_final_rafsi) &post_word",
@@ -347,7 +348,8 @@
     "y_or_h": "y / h / comma",
     "y_rafsi": "(long_rafsi / CVC_rafsi) y h?",
     "z": "[zZ]",
-    "zei_tail": "(ZEI spaces? (!ZEI !BU any_word))+",
+    "zei_base": "quote_word / !ZEI !BU !ZO !ZOI !LOhU any_word",
+    "zei_tail": "(ZEI spaces? (quote_word / !ZEI !ZO !ZOI !LOhU any_word))+",
     "zoi_close": "lojban_word pause spaces?",
     "zoi_open": "lojban_word pause spaces?",
     "zoi_word": "!zoi_close (!space_char .)+ pause spaces?"

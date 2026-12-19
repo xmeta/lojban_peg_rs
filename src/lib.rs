@@ -1,7 +1,28 @@
 //! AOT コンパイル済みロジバン PEG パーサー（固定容量トランザクション AST 記録付き）。
 //!
-//! 475 規則の文法は `grammar/lojban.peg` に収録されています。外部クレートゼロ依存・
+//! 477 規則の文法は `grammar/lojban.peg` に収録されています。外部クレートゼロ依存・
 //! `no_std` WebAssembly 対応で、固定 32 KiB メモ化キャッシュと 128 KiB AST バッファを使用します。
+//!
+//! ```
+//! use lojban_peg_rs::{LojbanParser, StartRule};
+//!
+//! // パーサーは固定容量のキャッシュと AST バッファを持つ大きな値なので、ヒープに置く。
+//! let mut parser = Box::new(LojbanParser::new());
+//! assert!(parser.accepts("mi klama le zarci"));
+//! assert!(!parser.accepts("lo gerku cu"));
+//!
+//! // 開始規則を選び、消費したバイト数で完全一致を確かめる（失敗は -1）。
+//! assert_eq!(parser.parse("klama", StartRule::Gismu), 5);
+//! assert_eq!(parser.limit_error(), None); // 文法拒否とリソース上限を区別する
+//!
+//! // 構文木は開始・終了イベントの列として読む。
+//! let input = "mi klama";
+//! assert_eq!(parser.parse_bytes_ast(input.as_bytes(), StartRule::LojbanText), 8);
+//! let first = parser.ast_events().next().unwrap();
+//! assert_eq!(first.rule_name(), Some("text"));
+//! ```
+//!
+//! 導入手順は `docs/QUICKSTART.md`（英語版 `docs/QUICKSTART.en.md`）、変更履歴は `CHANGELOG.md` を参照。
 
 #![cfg_attr(target_arch = "wasm32", no_std)]
 // INV-19：ネイティブ側に unsafe は一切ない（unsafe は wasm.rs のエクスポート用静的変数だけ）。

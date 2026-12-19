@@ -27,7 +27,7 @@
 
 lojban_text     <- text EOF
 text            <- intro_null NAI_clause* text_part_2 (!text_1 joik_jek)? text_1? si_clause? faho_clause
-intro_null      <- initial_spaces? su_clause*
+intro_null      <- (initial_spaces / !ybu y+ !BU !h !nucleus)* su_clause* (SI spaces?)*
 text_part_2     <- (CMENE_clause+ / indicators?) free*
 
 text_1          <- I_clause (jek / joik)? (stag? BO_clause)? free* text_1?
@@ -45,12 +45,12 @@ statement_2     <- statement_3 (I_clause (jek / joik)? stag? BO_clause free* sta
 statement_3     <- sentence
                  / tag? TUhE_clause free* text_1 TUhU_elidable? free*
 
-fragment        <- ek free*
+fragment        <- prenex
+                 / terms VAU_elidable? free*
+                 / ek free*
                  / gihek free*
                  / quantifier
                  / NA_clause !JA_clause free*
-                 / terms VAU_elidable? free*
-                 / prenex
                  / relative_clauses
                  / links
                  / linkargs
@@ -287,7 +287,8 @@ indicator       <- (UI_clause / CAI_clause) NAI_clause?
 # ------------------------------------------------------------------------------
 
 pre_clause      <- sa_clause? si_clause? BAhE_clause*
-post_clause     <- spaces? !ZEI_clause !BU_clause indicators*
+# ZEI・BU に続く語は、その ZEI・BU が次の語と組むかどうかに関わらず吸収される（CLL 21 章 第 4 段階）。
+post_clause     <- spaces? !ZEI_clause !(pre_clause BU) indicators*
 
 su_clause       <- (erasable_clause / !SU_clause any_word)* SU_clause
 sa_word         <- !SA !SU erasable_clause
@@ -325,7 +326,9 @@ sa_clause       <- ( &BRIVLA sa_word+ SA spaces? &BRIVLA
                    / &FIhO   sa_word+ SA spaces? &FIhO
                    / &TUhE   sa_word+ SA spaces? &TUhE )+
 si_clause       <- (erasable_clause si_clause? SI spaces?)+
-erasable_clause <- !SI !SU (ZO initial_spaces? any_word / ZOI spaces? zoi_open zoi_word* zoi_close / LOhU spaces? (!LEhU any_word)* LEhU spaces? / zei_clause / bu_clause / !ZO !ZOI !LOhU any_word)
+# A ZEI compound followed by BU is part of a longer BU compound (`da zei da bu`):
+# `bu_clause` takes the whole run, so SI erases it as one unit (#82).
+erasable_clause <- !SI !SU (zei_clause !BU / bu_clause / quote_word / !ZO !ZOI !LOhU any_word)
 
 faho_clause     <- (FAhO_clause (!EOF .)*)?
 
@@ -348,14 +351,21 @@ CMEVLA          <- cmevla
 cmevla          <- !h !cmevla_forbidden cmevla_char* consonant &pause
 cmevla_char     <- (nucleus / h) !cmevla_forbidden
                  / glide
-                 / consonant !pause
+                 / consonant !pause !h
 cmevla_forbidden <- (l a i / l a / d o i) !nucleus
 
 # --- 内容語 (brivla: gismu / lujvo / fu'ivla) ---
 BRIVLA_clause   <- pre_clause (zei_clause / BRIVLA) post_clause
-zei_tail        <- (ZEI spaces? (!ZEI !BU any_word))+
+zei_tail        <- (ZEI spaces? (quote_word / !ZEI !ZO !ZOI !LOhU any_word))+
 bu_tail         <- (BU spaces?)+
-zei_clause      <- (!ZEI !BU any_word) bu_tail? zei_tail
+# ZO・ZOI・LOhU の引用は 1 つのトークンになり、ZEI・BU より先に処理される（CLL 21 章 第 2 段階）。
+# ZEI の左右どちらの語も、引用なら引用全体が 1 語になる（`broda zei zo bu`）。
+# 閉じていない引用は ZEI・BU の語にならない（第 2 段階が先に引用を探すため）。
+zei_clause      <- zei_base (bu_tail? zei_tail)+
+zei_base        <- quote_word / !ZEI !BU !ZO !ZOI !LOhU any_word
+quote_word      <- ZO initial_spaces? any_word
+                 / ZOI spaces? zoi_open zoi_word* zoi_close
+                 / LOhU spaces? (!LEhU any_word)* LEhU spaces?
 BRIVLA          <- gismu / lujvo / fuhivla
 
 gismu           <- (initial_pair stressed_vowel / consonant stressed_vowel consonant) &final_syllable consonant vowel &post_word
@@ -491,7 +501,7 @@ BO_clause       <- pre_clause BO post_clause
 BOI_clause      <- pre_clause BOI post_clause
 BU_clause       <- pre_clause BU post_clause
 BY_clause       <- pre_clause (bu_clause / BY / ybu) post_clause
-bu_clause       <- (!ZEI !BU any_word) zei_tail? bu_tail
+bu_clause       <- zei_base (zei_tail? bu_tail)+
 CAhA_clause     <- pre_clause CAhA post_clause
 CAI_clause      <- pre_clause CAI post_clause
 CEI_clause      <- pre_clause CEI post_clause
@@ -593,7 +603,7 @@ VUhU_clause     <- pre_clause VUhU post_clause
 XI_clause       <- pre_clause XI post_clause
 Y_clause        <- y+ !h !BU &pause initial_spaces?
 ZAhO_clause     <- pre_clause ZAhO post_clause
-ZEI_clause      <- pre_clause ZEI post_clause
+ZEI_clause      <- pre_clause ZEI
 ZEhA_clause     <- pre_clause ZEhA post_clause
 ZI_clause       <- pre_clause ZI post_clause
 ZIhE_clause     <- pre_clause ZIhE post_clause

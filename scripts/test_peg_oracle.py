@@ -248,7 +248,7 @@ class PegSemantics(unittest.TestCase):
 
     def test_repository_grammar(self):
         g = Grammar((ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"))
-        self.assertEqual(len(g.rules), 475)
+        self.assertEqual(len(g.rules), 477)
         self.assertEqual(len(lexical_rules(g)), 121)
         self.assertEqual(len(lexical_words(g)), 602)
         for word, rule in [(b"mi", "KOhA"), (b"BAhE", "BAhE"), (b"broda", "GOhA"), (b"zo", "ZO")]:

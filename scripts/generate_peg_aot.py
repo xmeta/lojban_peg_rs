@@ -140,6 +140,11 @@ pub enum Stop {
     WorkBudget,
     /// The memo table is shorter than `memo_len(input length)`.
     MemoCapacity,
+    /// A repetition matched without consuming input. The generator refuses
+    /// possibly nullable repetitions, so this is unreachable; it stops the
+    /// parse instead of panicking or looping if that check is ever wrong.
+    #[allow(dead_code)] // not constructed when the closure has no repetition
+    NoProgress,
 }
 
 /// Resource state of a parse. The caller owns the memo table; nothing is allocated.
@@ -155,9 +160,10 @@ pub struct Ctx<'m> {
     memo: &'m mut [u32],
 }
 
-/// Depth limit that keeps the generated recursion inside the default 1 MiB
-/// Wasm stack. Nesting grows with vowel and `y` runs (about 2 levels per byte),
-/// so long runs stop with `RecursionLimit` instead of overflowing the stack.
+/// Depth limit for memoized-rule nesting. Nesting grows with vowel and `y` runs
+/// (about 2 levels per byte), so long runs stop with `RecursionLimit` instead of
+/// overflowing the stack. Measured at this limit (VALIDATION.md): about 200 KiB
+/// of native stack, and in Wasm the engine's call stack is the binding limit.
 pub const DEFAULT_MAX_DEPTH: u32 = 2048;
 
 /// Memo entries needed for an input of `len` bytes: one per rule and position.
@@ -175,11 +181,13 @@ pub const fn memo_len(len: usize) -> Option<usize> {
 }
 
 impl<'m> Ctx<'m> {
-    /// `budget` counts rule evaluations (memo hits are free); `u64::MAX` is unlimited.
+    /// `budget` counts evaluations of memoized rules (memo hits and directly
+    /// evaluated bounded rules are free); `u64::MAX` is unlimited.
+    /// Not the production `WorkBudget` unit, which also charges scanned bytes.
     pub fn new(max_depth: u32, budget: u64, memo: &'m mut [u32]) -> Self {
         Ctx { depth: 0, max_depth, work: 0, budget, peak: 0, stride: 0, memo }
     }
-    /// Rule evaluations of the last parse. At most `memo_len(input length)`.
+    /// Memoized-rule evaluations of the last parse. At most `memo_len(input length)`.
     pub const fn work(&self) -> u64 {
         self.work
     }
@@ -238,7 +246,49 @@ fn memo_rule(c: &mut Ctx<'_>, id: usize, s: &[u8], pos: usize,
 """
 
 
-def render_recursive(grammar, roots):
+def _refs(node, acc):
+    kind, data = node
+    if kind == "ref":
+        acc.add(data)
+    elif kind in ("seq", "choice"):
+        for child in data:
+            _refs(child, acc)
+    elif kind in ("!", "&", "?", "*", "+"):
+        _refs(data, acc)
+    return acc
+
+
+def _has_repetition(node):
+    kind, data = node
+    if kind in ("*", "+"):
+        return True
+    if kind in ("seq", "choice"):
+        return any(_has_repetition(child) for child in data)
+    if kind in ("!", "&", "?"):
+        return _has_repetition(data)
+    return False
+
+
+def fixed_rules(grammar, order):
+    """Rules whose evaluation cost does not depend on the input length:
+    no repetition and no recursion anywhere below them."""
+    fixed = {}
+
+    def visit(rule, stack):
+        if rule in fixed:
+            return fixed[rule]
+        if rule in stack:
+            return False  # cycle: never fixed (stack members resolve to False)
+        node = grammar.rules[rule]
+        result = not _has_repetition(node) and all(
+            visit(ref, stack | {rule}) for ref in sorted(_refs(node, set())))
+        fixed[rule] = result
+        return result
+
+    return {rule for rule in order if visit(rule, frozenset())}
+
+
+def render_recursive(grammar, roots, memoize_all=False):
     """Emit Rust for the stateless closure of `roots`, recursion included."""
     roots = tuple(roots)
     report = analyze(grammar, roots)  # validates roots, annotations, progress
@@ -286,7 +336,7 @@ def render_recursive(grammar, roots):
                     first = ["let mut end = pos;"]
                 body = [*first,
                         f"while let Some(next) = {child}(c, s, end)? {{",
-                        '    assert!(next > end, "non-progressing repetition");',
+                        "    if next <= end {", "        return Err(Stop::NoProgress);", "    }",
                         "    end = next;", "}", "Ok(Some(end))"]
         else:
             raise ValueError(f"unsupported expression: {kind}")
@@ -296,18 +346,29 @@ def render_recursive(grammar, roots):
                                     *("    " + line for line in body), "}"]))
         return name
 
-    for i, rule in enumerate(order):
+    # memoize_all: the #40 unit 1 layout, kept only as a benchmark baseline.
+    fixed = set() if memoize_all else fixed_rules(grammar, order) - set(roots)  # roots keep a memo row
+    memoized = [rule for rule in order if rule not in fixed]
+    slots = {rule: i for i, rule in enumerate(memoized)}
+    for rule in order:
         expr = emit(grammar.rules[rule])
+        if rule in fixed:
+            # Bounded work (no repetition, no recursion): recomputing is O(1)
+            # in the input length, so it needs no memo row or work charge.
+            call = f"{expr}(c, s, pos)"
+        else:
+            call = f"memo_rule(c, {slots[rule]}, s, pos, {expr})"
         functions.append(f"// {rule}\n"
                          f"fn {names[rule]}(c: &mut Ctx<'_>, s: &[u8], pos: usize) -> Outcome {{\n"
-                         f"    memo_rule(c, {i}, s, pos, {expr})\n}}")
+                         f"    {call}\n}}")
     for i, rule in enumerate(roots):
         functions.append(f"/// Entry for `{rule}`. A stop leaves `c` with partial counts.\n"
                          f"pub fn parse_{i}(c: &mut Ctx<'_>, s: &[u8], pos: usize) -> Outcome {{\n"
                          f"    start(c, s)?;\n"
                          f"    if pos > s.len() {{\n        return Ok(None);\n    }}\n"
                          f"    {names[rule]}(c, s, pos)\n}}")
-    functions.insert(0, f"/// Rules in the generated closure.\npub const RULES: usize = {len(order)};")
+    functions.insert(0, f"/// Memoized rules in the generated closure (memo rows).\n"
+                        f"pub const RULES: usize = {len(memoized)};")
     return ("// Generated by generate_peg_aot.py --recursive; development-only.\n"
             + RECURSIVE_PRELUDE + "\n" + "\n\n".join(functions) + "\n")
 

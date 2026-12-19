@@ -4,6 +4,10 @@ version = "1.1.0"
 edition = "2021"
 description = "AOT-compiled Lojban PEG parser (475 rules, fixed 32 KiB memo cache, native + no_std Wasm)"
 license = "MIT"
+repository = "https://github.com/xmeta/lojban_peg_rs"
+readme = "README.md"
+keywords = ["lojban", "parser", "peg", "wasm", "no-std"]
+categories = ["parser-implementations", "no-std", "wasm", "command-line-utilities"]
 
 [lib]
 name = "lojban_peg_rs"

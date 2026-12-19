@@ -1,6 +1,10 @@
 # lojban_peg_rs 1.1.0
 
-475規則のロジバンPEG文法（`grammar/lojban.peg`）を事前コンパイルした Rust パーサーです。外部クレートに依存せず、ネイティブ CLI・ライブラリと `no_std` WebAssembly ライブラリを提供します。
+477規則のロジバンPEG文法（`grammar/lojban.peg`）を事前コンパイルした Rust パーサーです。外部クレートに依存せず、ネイティブ CLI・ライブラリと `no_std` WebAssembly ライブラリを提供します。
+
+- はじめての方: [クイックスタート](docs/QUICKSTART.md)（[English](docs/QUICKSTART.en.md)）
+- 変更履歴: [CHANGELOG.md](CHANGELOG.md)
+- 配布物: [GitHub Releases](https://github.com/xmeta/lojban_peg_rs/releases)。crates.io には未公開です（[配布の検討](docs/DISTRIBUTION.md)）。
 
 ## 外部パーサーとの比較
 
@@ -139,9 +143,9 @@ python3 scripts/build_playground.py
 
 公開先: [Playground](https://xmeta.github.io/lojban-playground/)（[/web/playground.html](https://xmeta.github.io/lojban-playground/web/playground.html) も同じ内容）。
 
-この開発リポジトリは非公開のまま維持する。公開先 `xmeta/lojban-playground` の Settings → Pages → Source を **Deploy from a branch**、Branch を **main /docs** に設定する。
+Playground は専用の公開リポジトリ `xmeta/lojban-playground` から配信する（この開発リポジトリも公開している）。公開先の Settings → Pages → Source を **Deploy from a branch**、Branch を **main /docs** に設定する。
 
-初回のみ、GitHub の fine-grained personal access token を発行する（対象は `xmeta/lojban-playground` のみ、Contents: Read and write、その他は既定の最小権限）。この非公開リポジトリの Settings → Secrets and variables → Actions に `PLAYGROUND_PUBLISH_TOKEN` として保存する。トークンを公開リポジトリやソースに記載しない。
+初回のみ、GitHub の fine-grained personal access token を発行する（対象は `xmeta/lojban-playground` のみ、Contents: Read and write、その他は既定の最小権限）。この開発リポジトリの Settings → Secrets and variables → Actions に `PLAYGROUND_PUBLISH_TOKEN` として保存する。トークンを公開リポジトリやソースに記載しない。
 
 main への push または Actions の **Publish playground** の main での手動実行により、release Wasm の ABI テスト、既存の Chromium Playground テストを実行し、合格した自己完結 HTML のみを公開先の `docs/index.html` と `docs/web/playground.html` に転送する。PR ではビルド・テストのみ行い、公開用トークンは使用しない。公開側の Pages は更新コミットから配信される。Rust ソース・Git 履歴・文法ファイル・認証情報は転送しない。公開 Wasm は解析・逆コンパイル可能であることに注意する。ローカル版およびオフライン版の手順は従来どおり。
 
@@ -246,20 +250,20 @@ python3 scripts/audit_text_peg.py --cases 25000 --seed 1
 python3 scripts/audit_text_peg.py --self-test
 ```
 
-独立参照器はPEG式を直接解釈し、正確な規則メモ化・順序付き選択・先読み・貪欲反復を使用する。RustのTrie・音韻最適化・FIRSTマスクを流用しない。全475規則の読み込みと参照解決を検査する。実行対象は、121 selma'oの字句規則と依存する形態論・音韻論、および `scripts/audit_text_peg.py` による文全体（`lojban_text`）の標本比較。状態付きZOI注釈は、既定では実行時に明示的に未対応（`Unsupported`）とし、純粋PEGへの暗黙の変換はしない。`parser(value, stateful=True)` を指定したときだけ注釈を評価する。PUSHは本体の連接の先頭要素（`lojban_word`）が消費した区間を積み、POP-EQは先頭要素の区間がスタックの先頭と正規化後（カンマ除去・小文字化・`h`を`'`とみなす）に等しいときだけ成功して取り除き、PEEK-DIFFは本体の意味だけを評価する。スタックは不変のタプルとして評価に受け渡し、メモ化のキーに含め、順序付き選択・先読みで元に戻す。左再帰の検出はスタックによらず（規則, 位置）で行うので、幅0の PUSH でスタックが伸び続ける再帰も `Unsupported` になる。リソース制限・左再帰・空反復も文法拒否と区別する。
+独立参照器はPEG式を直接解釈し、正確な規則メモ化・順序付き選択・先読み・貪欲反復を使用する。RustのTrie・音韻最適化・FIRSTマスクを流用しない。全477規則の読み込みと参照解決を検査する。実行対象は、121 selma'oの字句規則と依存する形態論・音韻論、および `scripts/audit_text_peg.py` による文全体（`lojban_text`）の標本比較。状態付きZOI注釈は、既定では実行時に明示的に未対応（`Unsupported`）とし、純粋PEGへの暗黙の変換はしない。`parser(value, stateful=True)` を指定したときだけ注釈を評価する。PUSHは本体の連接の先頭要素（`lojban_word`）が消費した区間を積み、POP-EQは先頭要素の区間がスタックの先頭と正規化後（カンマ除去・小文字化・`h`を`'`とみなす）に等しいときだけ成功して取り除き、PEEK-DIFFは本体の意味だけを評価する。スタックは不変のタプルとして評価に受け渡し、メモ化のキーに含め、順序付き選択・先読みで元に戻す。左再帰の検出はスタックによらず（規則, 位置）で行うので、幅0の PUSH でスタックが伸び続ける再帰も `Unsupported` になる。リソース制限・左再帰・空反復も文法拒否と区別する。
 
 各入力に対し成功する全selma'o規則と消費位置を比較する。文法はクラス間の全順序を定義していないため複数成功を曖昧性として報告する。旧版もTrieを使用するのでPEGオラクルではない。旧版・移行直前main・現行版・PEGの4者比較で既存不一致と新規変更を区別し、最小の観測反例と差異全件JSONを出力する（観測コーパス内最小であり数学的最小ではない）。初回監査32,963件で旧版からの共通不一致7件を検出した（#17）。同一クラスの長い綴りが一致した後に境界で失敗するとき、PEGでは短い綴りへ戻らない。現文法の同一クラス厳密接頭辞43組がすべて長い綴り先行であることを生成器で検査し、Trieで同一クラスの短候補への再試行を禁止する。独立監査は全ケースでPEGとの一致を必須とする。移行前との差はPEGに一致する修正に限定する。
 
 今後は文字クラス・音韻テーブル、保守的FIRST集合、汎用PEG→Rust AOTコード生成、手書き最適化の同値検証、AST/リソース境界・ZOI拡張の順に移行する。全パーサーの生成・同値性証明は未完了。通常Rust/Wasmには開発用Python依存・実行時文法解釈を導入しない。
 
-再帰を含む AOT 生成（#40）は `python3 scripts/generate_peg_aot.py --recursive --out FILE` で行う（開発用、本番には未接続）。対象は状態なしの閉包で、`analyze_peg_recursion.py` が「どの循環も入力を消費する」「空になり得る反復がない」と確かめたものだけを生成する。ZOI の状態が要る規則（`lojban_text` など）は生成時に拒否する。生成コードは、呼び出し側が渡す固定長のメモ表（規則数 ×（入力長＋1）個の `u32`）で全規則をメモ化する。そのため規則評価は最大でその個数で、入力長に比例する。ネストの深さ・作業量（規則評価の回数、#45 と同じ単位）・メモ表の容量を検査し、超えたら判定を返さずに `Stop` で止める（fail closed）。母音や `y` の連続ではネストが 1 バイトあたり約 2 段深くなる。そのため既定の深さ上限 `DEFAULT_MAX_DEPTH`（2048）は、Wasm の既定スタック 1 MiB に収まるように選んだ。`python3 scripts/test_peg_aot_recursive.py` は、音韻の閉包と語の開始規則（`gismu`・`lujvo`・`fuhivla`・`cmevla`・`cmavo`・`any_word`）の計 13 個を対象に、生成コードを Native と Wasm で動かす。独立参照器と比べる項目は、判定・消費位置、制限の正確さ（実際に使った深さ・作業量なら同じ判定、1 少なければその制限で停止）、メモ容量の不足、長い入力の fail closed である。メモ表の大きさは桁あふれを検査し（32 ビットの Wasm を含む）、`Ctx` は入口ごとに計数を戻すので使い回せる。生成コードへの 7 種の変異を検出することも毎回確かめる。
+再帰を含む AOT 生成（#40）は `python3 scripts/generate_peg_aot.py --recursive --out FILE` で行う（開発用、本番には未接続）。対象は状態なしの閉包で、`analyze_peg_recursion.py` が「どの循環も入力を消費する」「空になり得る反復がない」と確かめたものだけを生成する。ZOI の状態が要る規則（`lojban_text` など）は生成時に拒否する。生成コードは、呼び出し側が渡す固定長のメモ表（メモ化規則数 ×（入力長＋1）個の `u32`）で規則をメモ化する。反復も再帰も下に持たない規則は手間が入力長によらないので、メモ表を使わずに直接評価する。そのためメモ化した規則の評価回数は入力長に比例する（実行時間の比例は保証しない。VALIDATION.md 参照）。ネストの深さ・作業量（メモ化した規則の評価回数。#45 の作業予算とは単位が違う）・メモ表の容量を検査し、超えたら判定を返さずに `Stop` で止める（fail closed）。母音や `y` の連続ではネストが 1 バイトあたり約 2 段深くなる。既定の深さ上限 `DEFAULT_MAX_DEPTH` は 2048 で、測った入力では Native のスタック 200 KiB、Wasm では Node 既定の呼び出しスタックに約 2.3 倍の余裕を残して動いた。`python3 scripts/test_peg_aot_recursive.py` は、音韻の閉包と語の開始規則（`gismu`・`lujvo`・`fuhivla`・`cmevla`・`cmavo`・`any_word`）の計 13 個を対象に、生成コードを Native と Wasm で動かす。独立参照器と比べる項目は、判定・消費位置、制限の正確さ（実際に使った深さ・作業量なら同じ判定、1 少なければその制限で停止）、メモ容量の不足、長い入力の fail closed である。メモ表の大きさは桁あふれを検査し（32 ビットの Wasm を含む）、`Ctx` は入口ごとに計数を戻すので使い回せる。生成コードへの 7 種の変異を検出することも毎回確かめる。本番の語の開始規則との比較（判定・速度・スタック・Wasm サイズ）は `python3 scripts/compare_peg_aot_production.py [--bench] [--stack] [--size]` で行い、結果は VALIDATION.md に記録した。
 
 
 ### 規則・分岐カバレッジ台帳（#42）
 
-`scripts/rule_coverage.py` は、`audit_text_peg.py`（`lojban_text`、6,000件＋固定例）と `audit_arbitrary_peg.py`（全7開始規則、3,000件）の既定コーパスを独立PEGインタプリタで評価し、475規則（AST規則187を含む）の成功・失敗回数と、順序付き選択の各選択肢・`?` の採否（子が0バイトで成功した場合も採用）・`* +` の採否・`& !` の述語自体の成否を `grammar/rule_coverage.json` に記録する。Rustの結果との一致は同じコーパスで両監査が検査する。到達しない規則、成功しない規則、構造上は失敗しうるのに失敗しない規則は、`grammar/rule_coverage_notes.json` に理由がなければ `--check` が失敗し、該当しなくなった注記も失敗する。`--self-test` は小さな固定文法で各分岐種別の計数を直接検査し（入力を固定した単一要因の変異を含む）、注記の削除が検出されることを確かめる。
+`scripts/rule_coverage.py` は、`audit_text_peg.py`（`lojban_text`、6,000件＋固定例）と `audit_arbitrary_peg.py`（全7開始規則、3,000件）の既定コーパスを独立PEGインタプリタで評価し、477規則（AST規則187を含む）の成功・失敗回数と、順序付き選択の各選択肢・`?` の採否（子が0バイトで成功した場合も採用）・`* +` の採否・`& !` の述語自体の成否を `grammar/rule_coverage.json` に記録する。Rustの結果との一致は同じコーパスで両監査が検査する。到達しない規則、成功しない規則、構造上は失敗しうるのに失敗しない規則は、`grammar/rule_coverage_notes.json` に理由がなければ `--check` が失敗し、該当しなくなった注記も失敗する。`--self-test` は小さな固定文法で各分岐種別の計数を直接検査し（入力を固定した単一要因の変異を含む）、注記の削除が検出されることを確かめる。
 
-初回測定では明示的な終端子（`be'o` `fe'u` `ge'u` `ke'e` `ku'e` `lo'o` `me'u` `nu'u` `se'u` `tu'u` `te'u`）と `foi` `fu'a` `jo'i` `ma'o` `mo'e` `roi` `zi'e` `fe'e`・r/n 連結子などの42規則が一度も成功せず、`te'u` 系4規則は未到達だった。固定例を追加してRustとPEGの一致を確認し、現在は474規則で成功と失敗の両方（構造上失敗しない28規則は成功）を観測している。残る `ybu` は `BY_clause` の順序付き選択で `bu_clause` に隠れるため成功しない（注記参照）。分岐の結果は3,089中2,812を観測している。残りのうち49は構造上起こりえない結果で、台帳では `impossible` として未観測（`missing`）と区別する（子が決して失敗しない `?` `+` `&` `!` と、決して失敗しない選択肢より後の選択肢・全選択肢の失敗。健全だが不完全な判定で、先行する述語などの文脈は使わない。観測された結果をこの判定が除外していれば台帳の生成が失敗する）。残る未観測の分岐結果は、すべて `grammar/rule_coverage_branch_notes.json` に理由がある（228 件）。`context_impossible`（31 件）は同じ規則の先行する述語などの文脈から起こりえないもので、根拠を記す（`sa_clause` の `&K sa_word+` の `+` の不成立と、`ybu` に隠れた `BY_clause` の選択肢。読解による判断で、機械検査ではない）。`unreached`（197 件）は起こりえないとは示せていないが、どの探索でも届かなかったもので、Rust と PEG の一致は間接的にしか検査していない。固定例を届かせる作業は #86 で扱う。注記のない未観測の結果や、観測されるようになった結果の注記は `--check` が失敗させ、`--self-test` は注記の削除と古い注記を検出することを確かめる。これはコーパス上の観測であり、全入力についての証明ではない。
+初回測定では明示的な終端子（`be'o` `fe'u` `ge'u` `ke'e` `ku'e` `lo'o` `me'u` `nu'u` `se'u` `tu'u` `te'u`）と `foi` `fu'a` `jo'i` `ma'o` `mo'e` `roi` `zi'e` `fe'e`・r/n 連結子などの42規則が一度も成功せず、`te'u` 系4規則は未到達だった。固定例を追加してRustとPEGの一致を確認し、現在は全477規則で成功と失敗の両方（構造上失敗しない28規則は成功）を観測している（`ybu` は `BY_clause` の中では `bu_clause` に隠れるが、#75/#77 で加えた `intro_null` の `!ybu` で成功する。#82 以後 `ybu` の中でだけ使う `BU_clause` も、そこで成功する）。分岐の結果は3,128中2,854を観測している。残りのうち49は構造上起こりえない結果で、台帳では `impossible` として未観測（`missing`）と区別する（子が決して失敗しない `?` `+` `&` `!` と、決して失敗しない選択肢より後の選択肢・全選択肢の失敗。健全だが不完全な判定で、先行する述語などの文脈は使わない。観測された結果をこの判定が除外していれば台帳の生成が失敗する）。残る未観測の分岐結果は、すべて `grammar/rule_coverage_branch_notes.json` に理由がある（225 件）。`context_impossible`（32 件）は同じ規則の先行する述語などの文脈から起こりえないもので、根拠を記す（`sa_clause` の `&K sa_word+` の `+` の不成立と、`ybu` に隠れた `BY_clause` の選択肢、`intro_null` の `y+` の直後の `!nucleus` の不成立。読解による判断で、機械検査ではない）。`unreached`（193 件）は起こりえないとは示せていないが、どの探索でも届かなかったもので、Rust と PEG の一致は間接的にしか検査していない。固定例を届かせる作業は #86 で扱う。注記のない未観測の結果や、観測されるようになった結果の注記は `--check` が失敗させ、`--self-test` は注記の削除と古い注記を検出することを確かめる。これはコーパス上の観測であり、全入力についての証明ではない。
 
 `tests/corpus/rule_coverage_cases.tsv` は、既定コーパスで未観測だった分岐結果に届く入力71件（受理/拒否の判定付き）で、`audit_text_peg.py` が固定例として読み込み、RustとPEGの一致と判定を検査する。`python3 scripts/rule_coverage.py --find-cases 件数 シード` は文法を上から語の列まで無作為に展開した候補（SA消去を含む）を評価し、新しい分岐結果に届くものを貪欲に選ぶ。その後、到達する分岐結果がすべて他の選んだ例で得られる例を除き、同じ形式で出力する（CIでは実行しない）。71件は、TSVを先頭のコメントだけにしてから、シード `20261212` の12万件（68件）、シード `2` の6万件（3件）の順に実行して得た（手順はTSVの先頭に記載）。2巡目で3件しか増えないため、無作為探索はここで止めた。その後、固定例の語を置き換える変異探索（`--mutate`。同じ selma'o の別の語、語末への母音・`'`・`y` の追加、語の削除・重複）と、`free` 修飾や `nai` を語の後に挿入する変異（`--mutate free`）を加え、手順を TSV の先頭に記録した。最後の2回の探索で増えた分岐結果は 12 と 6 だったため、探索はここで止めた。最後に、selma'o の語に `'a` を付けて `&post_word` を不成立にする例を手で選んで加えた。
 
@@ -282,7 +286,7 @@ python3 scripts/test_generate_phonology.py
 
 ### FIRST集合・nullableの生成（#6）
 
-`scripts/generate_first.py` は全475規則のバイトFIRST集合・may-nullableと、54箇所のゲート付きselma'o FIRSTマスクを最小固定点で導出する。順序付き選択は和集合、先読みは消費なし・空成功の可能性ありとして過大近似する。生バイトをトークンに抽象化するときは不明を全分類集合として扱い、安易にOTHERへ縮めない。空成功の可能性がある規則に拒否マスクを生成しない。
+`scripts/generate_first.py` は全477規則のバイトFIRST集合・may-nullableと、54箇所のゲート付きselma'o FIRSTマスクを最小固定点で導出する。順序付き選択は和集合、先読みは消費なし・空成功の可能性ありとして過大近似する。生バイトをトークンに抽象化するときは不明を全分類集合として扱い、安易にOTHERへ縮めない。空成功の可能性がある規則に拒否マスクを生成しない。
 
 ```bash
 python3 scripts/generate_first.py

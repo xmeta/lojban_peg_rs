@@ -6,13 +6,8 @@
 # of scripts/external_diff.py. Checked in CI by scripts/test_external_corpus.py
 # (our verdicts, patch attribution, classes); the camxes column is checked with
 # `python3 scripts/external_diff.py --ilmentufa DIR --check-corpus`.
-grammar:intro_si	0	1	si
-grammar:intro_si	0	1	si mi klama
-grammar:fragment_order	0	1	ro da
-grammar:fragment_order	0	1	naku
-grammar:fragment_order	0	1	re gerku
-grammar:y_only_text	0	1	y
-grammar:y_only_text	0	1	.y.
+grammar:intro_si_erasure	0	1	mi si si
+grammar:intro_si_erasure	0	1	lo'u mi le'u si si si mi
 grammar:eof_comma	0	1	mi klama,
 grammar:eof_comma	0	1	so,
 grammar:tag_selbri	1	0	nu broda pu brode
@@ -22,8 +17,6 @@ morph:digit_pa	0	1	li 2
 morph:digit_pa	0	1	3
 morph:consonant_glide	1	0	la pier.
 morph:consonant_glide	1	0	coi .juel.
-morph:consonant_h	1	0	shapr
-morph:consonant_h	1	0	la .thed.
 morph:comma_in_word	0	1	la nu,iork.
 morph:comma_in_word	0	1	ki,uis
 morph:vowel_glide	0	1	kouan
@@ -33,7 +26,6 @@ morph:leading_comma	0	1	,oi
 morph:brivla_form	0	1	also
 morph:brivla_form	0	1	clause
 morph:brivla_prefix	0	1	doi .maindlis.
-grammar:y_only_text	0	1	yki'a
 erasure:sa	0	1	lo sa by
 erasure:sa	0	1	mi sa sa da
 erasure:sa	1	0	le brodi sa brodo
@@ -41,13 +33,26 @@ erasure:su_scope	0	1	to su toi
 erasure:su_scope	1	0	co ni'o su
 erasure:bahe	0	1	ba'e .ui
 erasure:bahe	0	1	ba'e da si da
-quote:zei_bu	0	1	zo da bu
-quote:zei_bu	0	1	da zei bu
+quote:zei_bu	0	1	da zei zei
+quote:zei_bu	0	1	broda brode si bu
+quote:zei_bu	1	0	klama zei zo cu
 quote:zo_y	1	0	zo y
-quote:zei_bu	0	1	zo abu.
 quote:zo_y	0	1	zo y co
 agree	1	1	mi klama le zarci
 agree	0	0	klama klama klama le
 agree	1	1	ni'o
 agree	1	1	mi ku'a do
 agree	1	1	ku'a
+agree	1	1	si
+agree	1	1	si mi klama
+agree	1	1	y
+agree	1	1	.y.
+agree	1	1	yki'a
+agree	1	1	zo da bu
+agree	1	1	da zei bu
+agree	1	1	zo abu.
+agree	1	1	ro da
+agree	1	1	naku
+agree	1	1	re gerku
+agree	0	0	shapr
+agree	0	0	la .thed.

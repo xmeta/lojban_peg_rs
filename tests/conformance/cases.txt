@@ -102,11 +102,46 @@ lojban_text	mi klama\( ni'o mi klama\)*399
 *	@file:tests/corpus/regression/ast_overflow_then_small.bin
 lojban_text	mi klama
 
+# #82: quotes are single tokens before ZEI/BU, and ZEI joins before BU
+# (CLL 21, steps 2 and 4).
+lojban_text	zo da bu
+lojban_text	lo'u le'u bu
+lojban_text	zoi zoi zoi bu
+lojban_text	da zei bu
+lojban_text	da bu zei da
+lojban_text	zo irk zei seljmaji
+lojban_text	zo da bu si
+lojban_text	da zei zei
+lojban_text	broda zei zo bu
+lojban_text	broda zei lo'u da le'u
+lojban_text	broda zei lo'u da
+lojban_text	mi co zei co bu si do
+
+# #79: h (apostrophe) only between vowels; a consonant is never followed by h,
+# while a consonant followed by a glide stays accepted (CLL uses .kuark.).
+lojban_text	shapr
+lojban_text	la .thed.
+lojban_text	la .ca'ar.
+lojban_text	la .pier.
+cmevla	shapr
+
 # Wasm input buffer boundary (256 KiB): last fitting length and one more.
 lojban_text	\(mi klama \)*29127y
 lojban_text	\(mi klama \)*29127yy
 cmavo	\(y\)*262144
 cmavo	\(y\)*262145
+# Text start: SI that erases nothing (#75) and hesitation y (#77), but ybu
+# at the start stays a BY word.
+lojban_text	si mi klama
+lojban_text	si si mi
+lojban_text	y
+lojban_text	.y. mi klama
+lojban_text	yki'a
+lojban_text	ybu cu xekri
+# Fragments that need the upstream order of fragment (#76).
+lojban_text	ro da
+lojban_text	naku
+lojban_text	re gerku
 # NIhO without a following paragraph and ku'a as JOI, as in CLL (#78).
 lojban_text	ni'o
 lojban_text	ni'o ni'o
