@@ -90,26 +90,34 @@ def force_gates_open(src_dir):
 def gate_limit_errors(cases, current, reference, opened, ledger):
     """Check --mode gate-limits outputs ((rule, input, limit) cases; outputs of
     the current parser, the pre-gate base and the current parser with gates
-    forced open). A difference from the pre-gate base is allowed in two cases,
-    and then the gated result must equal the gates-open one, unless the
-    gates-open parser stops at the recursion limit:
-    - the input's grammar change is reviewed in the legacy ledger;
-    - the pre-gate base stopped at the recursion limit and the current parser
-      did not (a grammar change that ends the parse earlier).
+    forced open). A difference from the pre-gate base is allowed only in two
+    cases:
+    - the input's grammar change is reviewed in the legacy ledger, and the
+      gated result equals the gates-open one; or the gates-open parser stops
+      at the recursion limit and the gated result equals the gated result at
+      the highest limit (the gates skip only attempts that fail, so the gated
+      parser may finish within a limit that the gates-open one exceeds);
+    - the pre-gate base stopped at the recursion limit, the current parser did
+      not, and the gated result equals the gates-open one (a grammar change
+      that ends the parse earlier).
     Returns (differences, attributed)."""
     limit = "Some(RecursionLimit)"
     listed = {value for _, value in ledger}
+    top = max(GATE_LIMITS)
+    full = {(case[0], case[1]): a for case, a in zip(cases, current) if case[2] == top}
     differences, attributed = [], 0
     for case, a, b, c in zip(cases, current, reference, opened):
         if a == b:
             continue
-        shallower = b.split("\t")[1] == limit and a.split("\t")[1] != limit
-        if case[1] not in listed and not shallower:
-            differences.append((case, a, b))
-        elif a != c and c.split("\t")[1] != limit:
-            differences.append((case, a, c))
+        a_limit, b_limit, c_limit = (x.split("\t")[1] == limit for x in (a, b, c))
+        if case[1] in listed:
+            ok = a == c or (c_limit and not a_limit and a == full.get((case[0], case[1])))
         else:
+            ok = b_limit and not a_limit and a == c
+        if ok:
             attributed += 1
+        else:
+            differences.append((case, a, b if case[1] not in listed else c))
     return differences, attributed
 
 def corpus(mode, pairs):
@@ -369,20 +377,25 @@ def self_test():
     # input (or a base that stopped at the limit) and the gates-open result.
     deep = "-1\tSome(RecursionLimit)\t-1\tSome(RecursionLimit)\tfalse\t[]"
     gate_ok = {
-        "listed, equal to gates-open": ((0, ok_case[1], 16), current, legacy, current),
-        "listed, gates-open at the limit": ((0, ok_case[1], 16), current, legacy, deep),
-        "base at the limit, equal to gates-open": ((0, b"zo", 16), legacy, deep, legacy),
+        "listed, equal to gates-open": [((0, ok_case[1], 16), current, legacy, current)],
+        "listed, gates-open at the limit, gated as at the top limit": [
+            ((0, ok_case[1], 16), current, legacy, deep), ((0, ok_case[1], 256), current, current, current)],
+        "base at the limit, equal to gates-open": [((0, b"zo", 16), legacy, deep, legacy)],
     }
     gate_controls = {
-        "unlisted difference": ((0, b"zo", 16), current, legacy, current),
-        "listed, gates-open differs": ((0, ok_case[1], 16), current, legacy, legacy),
-        "base at the limit, gates-open differs": ((0, b"zo", 16), legacy, deep, current),
-        "current at the limit, base not": ((0, b"zo", 16), deep, legacy, deep),
+        "unlisted difference": [((0, b"zo", 16), current, legacy, current)],
+        "listed, gates-open differs": [((0, ok_case[1], 16), current, legacy, legacy)],
+        "listed, gates-open at the limit, gated not as at the top limit": [
+            ((0, ok_case[1], 16), current, legacy, deep), ((0, ok_case[1], 256), legacy, legacy, legacy)],
+        "base at the limit, gates-open differs": [((0, b"zo", 16), legacy, deep, current)],
+        "base at the limit, gates-open at the limit": [((0, b"zo", 16), legacy, deep, deep)],
+        "both at the limit, outputs differ": [((0, b"zo", 16), deep, deep.replace("[]", "[1]"), deep)],
+        "current at the limit, base not": [((0, b"zo", 16), deep, legacy, deep)],
     }
-    for name, row in gate_ok.items():
-        assert gate_limit_errors(*([x] for x in row), ledger)[0] == [], f"gate-limits: {name} must pass"
-    for name, row in gate_controls.items():
-        assert gate_limit_errors(*([x] for x in row), ledger)[0], f"gate-limits: {name} must fail"
+    for name, rows in gate_ok.items():
+        assert gate_limit_errors(*map(list, zip(*rows)), ledger)[0] == [], f"gate-limits: {name} must pass"
+    for name, rows in gate_controls.items():
+        assert gate_limit_errors(*map(list, zip(*rows)), ledger)[0], f"gate-limits: {name} must fail"
     # The checked-in ledger must be exactly what --record-ledger writes, so
     # that recording again (for example after a merge) reproduces it byte for byte.
     with tempfile.TemporaryDirectory() as tmp:
