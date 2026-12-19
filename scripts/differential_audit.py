@@ -145,7 +145,9 @@ LEDGER_HEADER = """# Reviewed grammar changes since the legacy parser (BASE in s
 # legacy and the current parser. An entry that no longer differs, or differs in
 # any other way, fails the audit. Add entries only with the change that causes
 # them (`--record-ledger ISSUE`), so that they are reviewed with it.
-# issue\trule\thex\tlegacy\tcurrent\tlegacy_sha256\tcurrent_sha256
+# The last column is the input in readable form (\\, \\t, \\n, \\r and \\xNN
+# escapes); it must equal the hex input, which is what is compared.
+# issue\trule\thex\tlegacy\tcurrent\tlegacy_sha256\tcurrent_sha256\ttext
 """
 
 def summary(output):
@@ -154,6 +156,13 @@ def summary(output):
 
 def digest(output):
     return hashlib.sha256(output.encode("utf-8")).hexdigest()[:16]
+
+def readable(value):
+    """The input as text for the ledger's last column: printable ASCII as is,
+    with backslash, tab, newline, carriage return and other bytes escaped."""
+    escapes = {0x5c: "\\\\", 0x09: "\\t", 0x0a: "\\n", 0x0d: "\\r"}
+    return "".join(escapes.get(byte, chr(byte) if 0x20 <= byte < 0x7f else f"\\x{byte:02x}")
+                   for byte in value)
 
 def ledger_entry(issue, case, current, reference):
     rule, value = case
@@ -169,14 +178,16 @@ def load_ledger(path=LEDGER):
         if not line or line.startswith("# "):
             continue
         fields = line.split("\t")
-        if len(fields) != 7:
-            raise ValueError(f"{path.name}:{number}: expected 7 fields")
-        issue, rule, value, legacy, current, legacy_sha, current_sha = fields
+        if len(fields) != 8:
+            raise ValueError(f"{path.name}:{number}: expected 8 fields")
+        issue, rule, value, legacy, current, legacy_sha, current_sha, text = fields
         if not re.fullmatch(r"#\d+(,#\d+)*", issue):
             raise ValueError(f"{path.name}:{number}: issue must look like #75 or #75,#77")
         if rule != "0":
             raise ValueError(f"{path.name}:{number}: only lojban_text (rule 0) may change")
         case = (0, bytes.fromhex(value))
+        if text != readable(case[1]):
+            raise ValueError(f"{path.name}:{number}: text does not match the hex input")
         if case in ledger:
             raise ValueError(f"{path.name}:{number}: duplicate entry")
         ledger[case] = (issue, 0, case[1], legacy, current, legacy_sha, current_sha)
@@ -185,7 +196,8 @@ def load_ledger(path=LEDGER):
 def write_ledger(ledger, path=LEDGER):
     rows = sorted(ledger.values(), key=lambda entry: (entry[1], entry[2]))
     path.write_text(LEDGER_HEADER + "".join(
-        f"{issue}\t{rule}\t{value.hex()}\t{legacy}\t{current}\t{legacy_sha}\t{current_sha}\n"
+        f"{issue}\t{rule}\t{value.hex()}\t{legacy}\t{current}\t{legacy_sha}\t{current_sha}"
+        f"\t{readable(value)}\n"
         for issue, rule, value, legacy, current, legacy_sha, current_sha in rows),
         encoding="utf-8")
 
@@ -215,6 +227,17 @@ def check_ledger(results, ledger):
         if case not in results:
             errors.append(f"listed but not compared: {case!r}")
     return listed, errors
+
+def record_entries(differences, ledger, issue, wrong):
+    """Add to `ledger` the unlisted lojban_text differences ((case, current,
+    legacy) triples) whose input is not in `wrong`, the inputs on which the
+    current parser disagrees with the PEG interpreter. Returns how many."""
+    added = 0
+    for case, current, reference in differences:
+        if case[0] == 0 and case not in ledger and case[1] not in wrong:
+            ledger[case] = ledger_entry(issue, case, current, reference)
+            added += 1
+    return added
 
 def oracle_rejects(texts):
     """Inputs among `texts` ((case, current output) pairs) on which the current
@@ -257,15 +280,51 @@ def self_test():
         path = pathlib.Path(tmp) / "ledger.tsv"
         write_ledger(ledger, path)
         assert load_ledger(path) == ledger, "ledger must round-trip"
-        for bad in ("#75\t6\t7369\ta\tb\tc\td", "75\t0\t7369\ta\tb\tc\td", "#75\t0\t7369"):
+        for bad in ("#75\t6\t7369\ta\tb\tc\td\tsi", "75\t0\t7369\ta\tb\tc\td\tsi", "#75\t0\t7369",
+                    "#75\t0\t7369\ta\tb\tc\td"):
             path.write_text(bad + "\n", encoding="utf-8")
             try:
                 load_ledger(path)
             except ValueError:
                 continue
             raise AssertionError(f"malformed ledger line must fail: {bad!r}")
-    load_ledger()
-    print(f"ledger self-test: {len(controls)} negative controls failed as expected")
+        for bad in ("#75\t0\t7369\ta\tb\tc\td\tsx", "#75\t0\t0969\ta\tb\tc\td\tti"):
+            path.write_text(bad + "\n", encoding="utf-8")
+            try:
+                load_ledger(path)
+            except ValueError:
+                continue
+            raise AssertionError(f"text that does not match the hex input must fail: {bad!r}")
+    assert readable(b"a\\b\tc\nd\re\x00\xe2") == "a\\\\b\\tc\\nd\\re\\x00\\xe2", "readable escapes"
+    # --record-ledger: only unlisted lojban_text differences that the PEG
+    # interpreter confirms are added.
+    entries = dict(ledger)
+    new_case, refuted, start_rule = (0, b"zo"), (0, b"mi"), (6, b"zo")
+    added = record_entries([(ok_case, current, legacy), (new_case, current, legacy),
+                            (refuted, current, legacy), (start_rule, current, legacy)],
+                           entries, "#99", {refuted[1]})
+    assert added == 1 and set(entries) == {ok_case, new_case}, "record must skip listed, refuted and other start rules"
+    assert entries[ok_case] == ledger[ok_case], "record must keep listed entries"
+    # The PEG interpreter check: a rejected input passes only as a rejection
+    # without a resource limit; an accepted input needs its AST events.
+    rejected = "-1\tNone\t-1\tNone\tfalse\t[]"
+    assert oracle_rejects([((0, b"zo"), rejected)]) == set(), "PEG-confirmed rejection must pass"
+    oracle_controls = {
+        "wrong verdict": (b"mi klama", rejected),
+        "wrong limit": (b"zo", rejected.replace("None", "Some(RecursionLimit)")),
+        "wrong AST": (b"mi klama", "8\tNone\t8\tNone\tfalse\t[]"),
+    }
+    for name, (value, output) in oracle_controls.items():
+        assert oracle_rejects([((0, value), output)]) == {value}, f"PEG check: {name} must fail"
+    # The checked-in ledger must be exactly what --record-ledger writes, so
+    # that recording again (for example after a merge) reproduces it byte for byte.
+    with tempfile.TemporaryDirectory() as tmp:
+        path = pathlib.Path(tmp) / "ledger.tsv"
+        write_ledger(load_ledger(), path)
+        if path.read_bytes() != LEDGER.read_bytes():
+            raise AssertionError(f"{LEDGER.name} is not in the form --record-ledger writes; "
+                                 "sort it by input and rewrite the text column")
+    print(f"ledger self-test: {len(controls) + len(oracle_controls)} negative controls failed as expected")
 
 def main():
     ap = argparse.ArgumentParser()
@@ -371,12 +430,9 @@ def main():
                 ap.error("--record-ledger takes an issue such as #75 or #75,#77")
             new = [(case, a) for case, a, b in differences
                    if case[0] == 0 and case not in ledger]
-            wrong = oracle_rejects(new)
-            for case, a, b in differences:
-                if case[0] == 0 and case not in ledger and case[1] not in wrong:
-                    ledger[case] = ledger_entry(args.record_ledger, case, a, b)
+            added = record_entries(differences, ledger, args.record_ledger, oracle_rejects(new))
             write_ledger(ledger)
-            print(f"Recorded {len(new) - len(wrong)} entries for {args.record_ledger} in {LEDGER.name}")
+            print(f"Recorded {added} entries for {args.record_ledger} in {LEDGER.name}")
         listed, errors = check_ledger(results, ledger)
         wrong = oracle_rejects(listed)
         errors += [f"current parser disagrees with the PEG interpreter: {case!r}"
@@ -386,9 +442,8 @@ def main():
         print(f"Reviewed grammar changes since the legacy parser ({LEDGER.name}): "
               f"{len(listed) - len(wrong)} confirmed, {len(errors)} errors")
         listed_ok = {case for case, _ in listed if case[1] not in wrong}
+        # Unlisted differences are shown below; the other errors were printed above.
         differences = [d for d in differences if d[0] not in listed_ok]
-        if errors and not differences:
-            differences = [(None, error, "") for error in errors]
     if contextual:
         # Check plain/AST result and limit parity in the actual public parser.
         # This comparison uses the gate-disabled Rust implementation, not
@@ -402,18 +457,25 @@ def main():
     for case, a, b in differences[:30]:
         print(f"{case!r}\n  current: {a[:500]}\n  reference: {b[:500]}")
     if args.snapshot and not differences:
-        errors = {"None": 0, "Some(InputTooLong)": 1, "Some(RecursionLimit)": 2}
+        limit_codes = {"None": 0, "Some(InputTooLong)": 1, "Some(RecursionLimit)": 2}
         records = []
         for (rule, value), output in zip(cases, outputs[1]):
             plain, plain_limit, ast, ast_limit, truncated, events = output.split("\t")
             records.append({"rule": rule, "hex": value.hex(),
-                            "plain": [int(plain), errors[plain_limit]],
-                            "ast": [int(ast), errors[ast_limit]],
+                            "plain": [int(plain), limit_codes[plain_limit]],
+                            "ast": [int(ast), limit_codes[ast_limit]],
                             "truncated": int(truncated == "true"),
                             "events": json.loads(events)})
         args.snapshot.write_text(json.dumps(records), encoding="utf-8")
-    print(f"{args.mode}: {len(cases)} cases; {len(differences)} differences")
-    return 0 if args.report_only or not differences else 1
+    failures = len(differences)
+    if args.mode == "legacy":
+        # An unlisted difference counts in both: it is shown and is a ledger error.
+        print(f"{args.mode}: {len(cases)} cases; {len(differences)} differences; "
+              f"{len(errors)} ledger errors (unlisted differences included)")
+        failures += len(errors)
+    else:
+        print(f"{args.mode}: {len(cases)} cases; {len(differences)} differences")
+    return 0 if args.report_only or not failures else 1
 
 if __name__ == "__main__":
     raise SystemExit(main())
