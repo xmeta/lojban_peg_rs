@@ -1,0 +1,40 @@
+# 変更履歴
+
+この文書は利用者に見える変更（API・ABI・CLI・判定・配布物）を記録します。版番号は [Semantic Versioning](https://semver.org/lang/ja/) に従います。公開 API・Wasm ABI・AST の規則 ID とイベント形式を壊す変更は、メジャー版を上げ、ここに移行方法を書きます。文法の修正で判定や AST が変わる場合は、互換性を壊さない追加でもここに明記します。
+
+## [未リリース]
+
+### 追加
+- 作業予算（#45）: `LojbanParser::set_work_budget`・`work_budget`・`work_used`、`ParseLimit::WorkBudget`。CLI の `--work-budget N`、Wasm の `set_work_budget(u64)`・`work_used()` と `parse_error()` の 4（予算切れ）。予算を設定しなければ動作は変わりません。
+- `LICENSE`（MIT）と `THIRD_PARTY_NOTICES.md`（ilmentufa・Tailwind CSS）。CLI アーカイブとリリースの Wasm 資産に同梱します（#38）。
+- 検証: Native・Wasm・CLI の共通適合性コーパス（#46）、ファジングと回帰コーパス（#44）、規則・分岐カバレッジ台帳（#42）、外部コーパスと camxes との差の記録（#43）。
+- 文書: クイックスタート（日本語・英語）、配布の検討（`docs/DISTRIBUTION.md`）、この変更履歴。
+
+### 変更
+- プレイグラウンドの解析をすべて Web Worker で行い、時間上限と取り消しを付けました（#57）。
+
+## [1.1.0] - 2026-12-09
+
+### 追加
+- AST の規則 ID を規則名に変換する公開 API: `AST_RULE_NAMES`・`ast_rule_name`・`ast_rule_id`・`AstEvent`・`LojbanParser::ast_events`。ID は AST を記録する 187 規則の名前の ASCII 順で、既存の AST 形式・ID は変えていません。
+- CLI の `--ast`。受理時に構文木を規則名・バイト範囲・原文付きで出力します。
+- Wasm の `ast_rule_count`・`ast_rule_name_ptr`・`ast_rule_name_len`。
+- 多機能プレイグラウンド `web/playground.html` と単一ファイル版の生成スクリプト `scripts/build_playground.py`。
+
+### 変更
+- release プロファイルの `panic = "abort"` を外しました（cargo#6313 の警告の解消）。Wasm 出力は同じです。
+
+## [1.0.2]
+
+タグなし。
+
+### 修正
+- `lujvo`・`gismu`・`fuhivla`・`CMEVLA`・`any_word`・`zoi_open`・`zoi_word`・`zoi_close` を不可分の AST 葉にしました。これら 8 規則の子ノードはなくなります（イベント形式・規則 ID・Wasm ABI は不変）。
+- `ZO_clause` と `erasable_clause` の `ZO` の直後を `initial_spaces?` にし、ためらい音 `y` を引用対象の前で読み飛ばさないようにしました。
+
+## [1.0.0] 〜 [1.0.1]
+
+タグなし。初期の AOT パーサー、Wasm ビルド、リリースワークフロー。
+
+[未リリース]: https://github.com/xmeta/lojban_peg_rs/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/xmeta/lojban_peg_rs/releases/tag/v1.1.0

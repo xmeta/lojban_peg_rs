@@ -140,13 +140,6 @@
    "category": "unreached"
   },
   {
-   "rule": "fragment",
-   "outcomes": [
-    "0:5"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "free",
    "outcomes": [
     "0:8",

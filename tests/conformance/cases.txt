@@ -122,3 +122,7 @@ lojban_text	y
 lojban_text	.y. mi klama
 lojban_text	yki'a
 lojban_text	ybu cu xekri
+# Fragments that need the upstream order of fragment (#76).
+lojban_text	ro da
+lojban_text	naku
+lojban_text	re gerku

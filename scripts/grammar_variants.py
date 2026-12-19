@@ -22,21 +22,6 @@ PATCHES = {
         "nothing (upstream intro_si_clause <- si_clause? SI_clause*).",
         [("su_clause* (SI spaces?)*\n",
           "su_clause* si_clause? (SI spaces?)*\n")]),
-    "fragment_order": (
-        "fragment tries prenex and terms before ek/gihek/quantifier/NA "
-        "(upstream order), so `ro da` and `naku` are fragments.",
-        [("""fragment        <- ek free*
-                 / gihek free*
-                 / quantifier
-                 / NA_clause !JA_clause free*
-                 / terms VAU_elidable? free*
-                 / prenex""",
-          """fragment        <- prenex
-                 / terms VAU_elidable? free*
-                 / ek free*
-                 / gihek free*
-                 / quantifier
-                 / NA_clause !JA_clause free*""")]),
     "niho_only": (
         "NIhO may end a text without a following paragraph (upstream paragraphs?).",
         [("                 / NIhO_clause+ free* su_clause* paragraphs\n",

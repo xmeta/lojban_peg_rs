@@ -8,9 +8,6 @@
 # `python3 scripts/external_diff.py --ilmentufa DIR --check-corpus`.
 grammar:intro_si_erasure	0	1	mi si si
 grammar:intro_si_erasure	0	1	lo'u mi le'u si si si mi
-grammar:fragment_order	0	1	ro da
-grammar:fragment_order	0	1	naku
-grammar:fragment_order	0	1	re gerku
 grammar:niho_only	0	1	ni'o
 grammar:eof_comma	0	1	mi klama,
 grammar:eof_comma	0	1	so,
@@ -51,5 +48,8 @@ agree	1	1	si mi klama
 agree	1	1	y
 agree	1	1	.y.
 agree	1	1	yki'a
+agree	1	1	ro da
+agree	1	1	naku
+agree	1	1	re gerku
 agree	0	0	shapr
 agree	0	0	la .thed.
