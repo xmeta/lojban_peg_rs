@@ -8,6 +8,7 @@ Results compare consumed byte positions, resource limits and complete AST events
 The legacy parser is a regression reference, not a grammar oracle.
 """
 import argparse
+import hashlib
 import itertools
 import json
 import pathlib
@@ -15,6 +16,7 @@ import random
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -135,14 +137,154 @@ def corpus(mode, pairs):
     return sorted({(rule, value.encode("utf-8") if isinstance(value, str) else value)
                    for rule, value in cases})
 
+LEDGER = ROOT / "tests/corpus/legacy_grammar_changes.tsv"
+LEDGER_HEADER = """# Reviewed grammar changes since the legacy parser (BASE in scripts/differential_audit.py).
+# Every lojban_text difference in `--mode legacy` must be listed here, with the
+# verdict and the SHA-256 (first 16 hex digits) of the whole runner output line
+# (verdict, limit, AST verdict, AST limit, truncation and every AST event) for the
+# legacy and the current parser. An entry that no longer differs, or differs in
+# any other way, fails the audit. Add entries only with the change that causes
+# them (`--record-ledger ISSUE`), so that they are reviewed with it.
+# issue\trule\thex\tlegacy\tcurrent\tlegacy_sha256\tcurrent_sha256
+"""
+
+def summary(output):
+    plain, plain_limit = output.split("\t")[:2]
+    return f"{plain} {plain_limit}"
+
+def digest(output):
+    return hashlib.sha256(output.encode("utf-8")).hexdigest()[:16]
+
+def ledger_entry(issue, case, current, reference):
+    rule, value = case
+    return (issue, rule, value, summary(reference), summary(current),
+            digest(reference), digest(current))
+
+def load_ledger(path=LEDGER):
+    """Map (rule, input) to its reviewed ledger entry."""
+    ledger = {}
+    if not path.exists():
+        return ledger
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line or line.startswith("# "):
+            continue
+        fields = line.split("\t")
+        if len(fields) != 7:
+            raise ValueError(f"{path.name}:{number}: expected 7 fields")
+        issue, rule, value, legacy, current, legacy_sha, current_sha = fields
+        if not re.fullmatch(r"#\d+(,#\d+)*", issue):
+            raise ValueError(f"{path.name}:{number}: issue must look like #75 or #75,#77")
+        if rule != "0":
+            raise ValueError(f"{path.name}:{number}: only lojban_text (rule 0) may change")
+        case = (0, bytes.fromhex(value))
+        if case in ledger:
+            raise ValueError(f"{path.name}:{number}: duplicate entry")
+        ledger[case] = (issue, 0, case[1], legacy, current, legacy_sha, current_sha)
+    return ledger
+
+def write_ledger(ledger, path=LEDGER):
+    rows = sorted(ledger.values(), key=lambda entry: (entry[1], entry[2]))
+    path.write_text(LEDGER_HEADER + "".join(
+        f"{issue}\t{rule}\t{value.hex()}\t{legacy}\t{current}\t{legacy_sha}\t{current_sha}\n"
+        for issue, rule, value, legacy, current, legacy_sha, current_sha in rows),
+        encoding="utf-8")
+
+def check_ledger(results, ledger):
+    """Check legacy differences against the reviewed ledger.
+
+    `results` maps every compared case to (current output, legacy output).
+    Returns (listed differences, errors). A difference that is not listed,
+    is for another start rule, or whose verdict, limit or AST differs from the
+    listed one is an error, and so is a listed entry that was not compared or
+    no longer differs."""
+    listed, errors = [], []
+    for case, (current, reference) in results.items():
+        if current == reference:
+            if case in ledger:
+                errors.append(f"listed but no longer differs: {case!r}")
+            continue
+        if case[0] != 0:
+            errors.append(f"difference for start rule {case[0]}: {case!r}")
+        elif case not in ledger:
+            errors.append(f"difference not in {LEDGER.name}: {case!r}")
+        elif ledger[case][3:] != ledger_entry("", case, current, reference)[3:]:
+            errors.append(f"difference does not match {LEDGER.name}: {case!r}")
+        else:
+            listed.append((case, current))
+    for case in ledger:
+        if case not in results:
+            errors.append(f"listed but not compared: {case!r}")
+    return listed, errors
+
+def oracle_rejects(texts):
+    """Inputs among `texts` ((case, current output) pairs) on which the current
+    parser disagrees with the independent PEG interpreter on grammar/lojban.peg
+    (whole verdict, resource limit and every AST event, as audit_text_peg.py)."""
+    if not texts:
+        return set()
+    from audit_text_peg import AstSpec, compare
+    from peg_oracle import Grammar
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), 100000))
+    source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
+    grammar = Grammar(source)
+    values = [value for (_, value), _ in texts]
+    outputs = [current.split("\t") for _, current in texts]
+    mismatches, _, _, _ = compare(grammar, values, outputs, AstSpec(grammar, source))
+    return {value for value, _, _ in mismatches}
+
+def self_test():
+    """Negative controls for the ledger check (no compilation)."""
+    ok_case, other = (0, b"si mi klama"), (0, b"y mi klama")
+    legacy = "-1\tNone\t-1\tNone\tfalse\t[]"
+    current = "11\tNone\t11\tNone\tfalse\t[(0, 0, 11)]"
+    ledger = {ok_case: ledger_entry("#75", ok_case, current, legacy)}
+    def errors(results, entries=ledger):
+        return check_ledger(results, entries)[1]
+    assert errors({ok_case: (current, legacy)}) == [], "listed difference must pass"
+    controls = {
+        "unlisted difference": {ok_case: (current, legacy), other: (current, legacy)},
+        "AST-only change": {ok_case: (current.replace("11)]", "10)]"), legacy)},
+        "verdict change": {ok_case: (legacy, current)},
+        "limit change": {ok_case: (current.replace("None", "Some(RecursionLimit)", 1), legacy)},
+        "legacy output change": {ok_case: (current, legacy.replace("false", "true"))},
+        "other start rule": {ok_case: (current, legacy), (6, b"si"): (current, legacy)},
+        "listed but equal": {ok_case: (legacy, legacy)},
+        "listed but not compared": {},
+    }
+    for name, results in controls.items():
+        assert errors(results), f"{name} must fail"
+    with tempfile.TemporaryDirectory() as tmp:
+        path = pathlib.Path(tmp) / "ledger.tsv"
+        write_ledger(ledger, path)
+        assert load_ledger(path) == ledger, "ledger must round-trip"
+        for bad in ("#75\t6\t7369\ta\tb\tc\td", "75\t0\t7369\ta\tb\tc\td", "#75\t0\t7369"):
+            path.write_text(bad + "\n", encoding="utf-8")
+            try:
+                load_ledger(path)
+            except ValueError:
+                continue
+            raise AssertionError(f"malformed ledger line must fail: {bad!r}")
+    load_ledger()
+    print(f"ledger self-test: {len(controls)} negative controls failed as expected")
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["legacy", "unpruned", "pr10-base", "gate-limits"], required=True)
+    ap.add_argument("--mode", choices=["legacy", "unpruned", "pr10-base", "gate-limits"])
+    ap.add_argument("--self-test", action="store_true", help="run the ledger negative controls only")
+    ap.add_argument("--record-ledger", metavar="ISSUE",
+                    help="legacy mode: add unlisted lojban_text differences confirmed by the PEG interpreter")
     ap.add_argument("--pairs", type=int, default=1000)
     ap.add_argument("--report-only", action="store_true", help="report differences without failing CI")
     ap.add_argument("--snapshot", type=pathlib.Path, help="write pre-PR native reference results for Wasm validation")
     ap.add_argument("--lexical-report", type=pathlib.Path, help="contextualize corrected lexical cases in unpruned comparison")
     args = ap.parse_args()
+    if args.self_test:
+        self_test()
+        return 0
+    if args.mode is None:
+        ap.error("--mode is required")
+    if args.record_ledger and args.mode != "legacy":
+        ap.error("--record-ledger requires legacy mode")
     if args.lexical_report and args.mode != "unpruned":
         ap.error("--lexical-report requires unpruned mode")
     if args.snapshot and args.mode != "pr10-base":
@@ -157,6 +299,10 @@ def main():
         cases = [(0, line) for line in (ROOT / "scripts/vy_public_cases.txt").read_bytes().splitlines()]
     else:
         cases = corpus(args.mode, args.pairs)
+    ledger = load_ledger() if args.mode == "legacy" else {}
+    if ledger:
+        # Always compare the reviewed inputs, whatever the generated corpus holds.
+        cases = sorted(set(cases) | set(ledger))
     contextual = set()
     if args.lexical_report:
         report = json.loads(args.lexical_report.read_text(encoding="utf-8"))
@@ -218,6 +364,31 @@ def main():
     if any(len(out) != len(cases) for out in outputs):
         raise RuntimeError("Unexpected runner output count")
     differences = [(case, a, b) for case, a, b in zip(cases, *outputs) if a != b]
+    if args.mode == "legacy":
+        results = {case: (a, b) for case, a, b in zip(cases, *outputs)}
+        if args.record_ledger:
+            if not re.fullmatch(r"#\d+(,#\d+)*", args.record_ledger):
+                ap.error("--record-ledger takes an issue such as #75 or #75,#77")
+            new = [(case, a) for case, a, b in differences
+                   if case[0] == 0 and case not in ledger]
+            wrong = oracle_rejects(new)
+            for case, a, b in differences:
+                if case[0] == 0 and case not in ledger and case[1] not in wrong:
+                    ledger[case] = ledger_entry(args.record_ledger, case, a, b)
+            write_ledger(ledger)
+            print(f"Recorded {len(new) - len(wrong)} entries for {args.record_ledger} in {LEDGER.name}")
+        listed, errors = check_ledger(results, ledger)
+        wrong = oracle_rejects(listed)
+        errors += [f"current parser disagrees with the PEG interpreter: {case!r}"
+                   for case, _ in listed if case[1] in wrong]
+        for error in errors[:30]:
+            print(error)
+        print(f"Reviewed grammar changes since the legacy parser ({LEDGER.name}): "
+              f"{len(listed) - len(wrong)} confirmed, {len(errors)} errors")
+        listed_ok = {case for case, _ in listed if case[1] not in wrong}
+        differences = [d for d in differences if d[0] not in listed_ok]
+        if errors and not differences:
+            differences = [(None, error, "") for error in errors]
     if contextual:
         # Check plain/AST result and limit parity in the actual public parser.
         # This comparison uses the gate-disabled Rust implementation, not

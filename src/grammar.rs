@@ -498,12 +498,25 @@ impl LojbanParser {
     pub(crate) fn r_fragment_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 162);
         let ast_mark = self.ast_begin(130, pos);
-        let mut res: i32 = -1;
-        seq_start!(self, q299 = pos, sv300);
-        q299 = self.r_ek(s, q299);
-        step!(q299 = self.repeat(s, q299, Self::r_free).0);
-        restore_if_failed!(self, q299, sv300);
-        res = q299;
+        let sv353 = self.ast_checkpoint();
+        let a352 = self.r_prenex(s, pos);
+        restore_if_failed!(self, a352, sv353);
+        let mut res: i32 = a352;
+        if res < 0 {
+            seq_start!(self, q338 = pos, sv339);
+            q338 = self.r_terms(s, q338);
+            step!(q338 = optional!(self, s, q338, r_VAU_elidable));
+            step!(q338 = self.repeat(s, q338, Self::r_free).0);
+            restore_if_failed!(self, q338, sv339);
+            res = q338;
+        }
+        if res < 0 {
+            seq_start!(self, q299 = pos, sv300);
+            q299 = self.r_ek(s, q299);
+            step!(q299 = self.repeat(s, q299, Self::r_free).0);
+            restore_if_failed!(self, q299, sv300);
+            res = q299;
+        }
         if res < 0 {
             seq_start!(self, q310 = pos, sv311);
             q310 = self.r_gihek(s, q310);
@@ -524,20 +537,6 @@ impl LojbanParser {
             step!(q323 = self.repeat(s, q323, Self::r_free).0);
             restore_if_failed!(self, q323, sv324);
             res = q323;
-        }
-        if res < 0 {
-            seq_start!(self, q338 = pos, sv339);
-            q338 = self.r_terms(s, q338);
-            step!(q338 = optional!(self, s, q338, r_VAU_elidable));
-            step!(q338 = self.repeat(s, q338, Self::r_free).0);
-            restore_if_failed!(self, q338, sv339);
-            res = q338;
-        }
-        if res < 0 {
-            let sv353 = self.ast_checkpoint();
-            let a352 = self.r_prenex(s, pos);
-            restore_if_failed!(self, a352, sv353);
-            res = a352;
         }
         if res < 0 {
             let sv355 = self.ast_checkpoint();

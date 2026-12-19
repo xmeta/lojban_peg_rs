@@ -104,7 +104,9 @@ jobs:
       - name: Compare gate optimization across eight recursion limits
         run: python3 scripts/differential_audit.py --mode gate-limits
       - name: Differential audit (legacy)
-        run: python3 scripts/differential_audit.py --mode legacy
+        run: |
+          python3 scripts/differential_audit.py --self-test
+          python3 scripts/differential_audit.py --mode legacy
       - name: Differential audit (public multi-run vs pre-PR main)
         run: python3 scripts/differential_audit.py --mode pr10-base --snapshot "$RUNNER_TEMP/vy-public-reference.json"
       - name: Differential audit (unpruned)
