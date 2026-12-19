@@ -7,7 +7,7 @@
 ### 追加
 - 作業予算（#45）: `LojbanParser::set_work_budget`・`work_budget`・`work_used`、`ParseLimit::WorkBudget`。CLI の `--work-budget N`、Wasm の `set_work_budget(u64)`・`work_used()` と `parse_error()` の 4（予算切れ）。予算を設定しなければ動作は変わりません。
 - `LICENSE`（MIT）と `THIRD_PARTY_NOTICES.md`（ilmentufa・Tailwind CSS）。CLI アーカイブとリリースの Wasm 資産に同梱します（#38）。
-- 検証: Native・Wasm・CLI の共通適合性コーパス（#46）、ファジングと回帰コーパス（#44）、規則・分岐カバレッジ台帳（#42）、外部コーパスと camxes との差の記録（#43）、音韻の規則関数と独立 PEG 参照器の有界全数照合（#104）。
+- 検証: Native・Wasm・CLI の共通適合性コーパス（#46）、ファジングと回帰コーパス（#44）、規則・分岐カバレッジ台帳（#42）、外部コーパスと camxes との差の記録（#43）、音韻・語境界の規則関数と独立 PEG 参照器の有界全数照合（#104）。
 - 文書: クイックスタート（日本語・英語）、配布の検討（`docs/DISTRIBUTION.md`）、この変更履歴。
 
 ### 変更

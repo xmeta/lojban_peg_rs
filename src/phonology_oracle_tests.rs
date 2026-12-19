@@ -36,6 +36,19 @@ const RULES: &[(&str, RuleFn)] = &[
     ("cmavo_form", LojbanParser::r_cmavo_form),
     ("CVV_rafsi", LojbanParser::r_CVV_rafsi),
     ("CVV_final_rafsi", LojbanParser::r_CVV_final_rafsi),
+    ("unstressed_syllable", LojbanParser::r_unstressed_syllable),
+    ("y_or_h", LojbanParser::r_y_or_h),
+    ("c_or_v", LojbanParser::r_c_or_v),
+    ("has_cluster_in_5", LojbanParser::r_has_cluster_in_5),
+    ("cmevla_char", LojbanParser::r_cmevla_char),
+    ("cmevla_forbidden", LojbanParser::r_cmevla_forbidden),
+    ("cmevla", LojbanParser::r_cmevla),
+    ("pause", LojbanParser::r_pause),
+    ("space_char", LojbanParser::r_space_char),
+    ("spaces", LojbanParser::r_spaces),
+    ("initial_spaces", LojbanParser::r_initial_spaces),
+    ("post_word", LojbanParser::r_post_word),
+    ("EOF", LojbanParser::r_EOF),
 ];
 
 /// 入力（`PHONOLOGY_DUMP_IN`、1 行 1 入力）ごとに、1 行目に規則名を、

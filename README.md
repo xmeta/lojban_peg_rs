@@ -250,7 +250,7 @@ python3 scripts/audit_text_peg.py --cases 25000 --seed 1
 python3 scripts/audit_text_peg.py --self-test
 ```
 
-音韻の規則関数（`nucleus`・`glide`・二重母音・`y`・音節・`onset`・`coda`・`stress`・`cmavo_form`・CVV rafsi など28規則）は、手書きの高速経路やDPを含むため、独立PEG参照器とも直接比較します（#104）。無視指定のテスト `phonology_rule_dump`（`src/phonology_oracle_tests.rs`）が各規則を全位置で単独に呼び、`scripts/audit_phonology_peg.py` が同じ規則・位置の終了位置を参照器と照合します。入力は小さな字母（母音と `y`、大文字・`'`・`h`・カンマ、子音、空白）上の長さ上限までの全文字列（90,862件）で、この有界な範囲では全数検査です。`--self-test` は参照器側の文法に5種の変異（`glide` の `&nucleus`、`falling_diphthong` の `!nucleus`、`y` の先読み、`onset` の `comma?`、`initial_pair` の `k l` を外す）を加え、それぞれ差分が検出されることを確かめます。
+音韻・語境界の規則関数（`nucleus`・`glide`・二重母音・`y`・音節・`onset`・`coda`・`stress`・`cmavo_form`・CVV rafsi・`cmevla`・`pause`・`post_word` など41規則）は、手書きの高速経路やDPを含むため、独立PEG参照器とも直接比較します（#104）。無視指定のテスト `phonology_rule_dump`（`src/phonology_oracle_tests.rs`）が各規則を全位置で単独に呼び、`scripts/audit_phonology_peg.py` が同じ規則・位置の終了位置を参照器と照合します。入力は5種の小さな字母（母音と `y`、大文字・`'`・`h`・カンマ、子音、空白、有声・無声子音と禁止三重子音）上の長さ上限までの全文字列（98,006件）で、この有界な範囲では全数検査です。母音列が32バイト以上のときの索引付きキャッシュは対象外で、`prop_vowel_run_cache_matches_dp` が検査します。`--self-test` は、参照器側の文法への6種の変異（`glide` の `&nucleus`、`falling_diphthong` の `!nucleus`、`y` の先読み、`onset` の `comma?`、`initial_pair` の `k l`、`forbidden_triple` の `n d z` を外す）と、Rust の高速経路への2種の変異（母音列DPの `vowel` の `!nucleus`、子音判定の `ndz`。クレートの複製を `target/phonology-mutants` で別にビルドする）のそれぞれで差分が検出されることを確かめます。
 
 ```bash
 python3 scripts/audit_phonology_peg.py

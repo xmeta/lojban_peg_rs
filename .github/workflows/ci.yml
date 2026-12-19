@@ -90,7 +90,7 @@ jobs:
           python3 scripts/audit_text_peg.py
           python3 scripts/audit_text_peg.py --self-test
       - name: Phonology rule functions against the independent PEG interpreter (#104)
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           python3 scripts/audit_phonology_peg.py
           python3 scripts/audit_phonology_peg.py --self-test
