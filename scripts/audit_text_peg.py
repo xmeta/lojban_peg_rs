@@ -82,6 +82,7 @@ FIXED_CASES = (
     ("zei", False), ("mi zei", False), ("li'u", False),
     ("mi a bu klama", True), ("bu", False),
     ("mi ba'e klama", True), ("ba'e", False),
+    ("li re ku'a ci", True), ("li ku'a re ci", False), ("li pa su'i ku'a re ci", False),
     ("ro da zo'u da klama", True), ("zo'u da klama", False),
     ("mi klama vau ui", True), ("mi klama lo nu do cadzu kei ui", True),
     ("zoi gy hello gy", True), ("zoi gy hello GY", True),

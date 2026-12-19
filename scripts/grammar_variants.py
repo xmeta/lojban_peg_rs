@@ -22,10 +22,6 @@ PATCHES = {
         "nothing (upstream intro_si_clause <- si_clause? SI_clause*).",
         [("su_clause* (SI spaces?)*\n",
           "su_clause* si_clause? (SI spaces?)*\n")]),
-    "niho_only": (
-        "NIhO may end a text without a following paragraph (upstream paragraphs?).",
-        [("                 / NIhO_clause+ free* su_clause* paragraphs\n",
-          "                 / NIhO_clause+ free* su_clause* paragraphs?\n")]),
     "eof_comma": (
         "Commas may precede the end of input (upstream EOF <- comma* !.).",
         [("EOF             <- !.", "EOF             <- comma* !.")]),

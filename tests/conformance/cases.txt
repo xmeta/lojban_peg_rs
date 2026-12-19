@@ -142,3 +142,11 @@ lojban_text	ybu cu xekri
 lojban_text	ro da
 lojban_text	naku
 lojban_text	re gerku
+# NIhO without a following paragraph and ku'a as JOI, as in CLL (#78).
+lojban_text	ni'o
+lojban_text	ni'o ni'o
+lojban_text	mi ku'a do
+lojban_text	lo'i ricfu ku ku'a lo'i dotco cu cmalu
+# ku'a is no longer VUhU: a prefix operator use is rejected, an infix use stays (#78).
+lojban_text	li ku'a re ci
+lojban_text	li re ku'a ci

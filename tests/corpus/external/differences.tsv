@@ -8,14 +8,11 @@
 # `python3 scripts/external_diff.py --ilmentufa DIR --check-corpus`.
 grammar:intro_si_erasure	0	1	mi si si
 grammar:intro_si_erasure	0	1	lo'u mi le'u si si si mi
-grammar:niho_only	0	1	ni'o
 grammar:eof_comma	0	1	mi klama,
 grammar:eof_comma	0	1	so,
 grammar:tag_selbri	1	0	nu broda pu brode
 grammar:gek_termset	0	1	ge le gerku le mlatu gi le mlatu le gerku
 grammar:gek_termset	0	1	ganai la .djan. le zarci ginai la .alis. le zdani
-selmao:kuha	0	1	mi ku'a do
-selmao:kuha	0	1	ku'a
 morph:digit_pa	0	1	li 2
 morph:digit_pa	0	1	3
 morph:consonant_glide	1	0	la pier.
@@ -43,6 +40,9 @@ quote:zo_y	1	0	zo y
 quote:zo_y	0	1	zo y co
 agree	1	1	mi klama le zarci
 agree	0	0	klama klama klama le
+agree	1	1	ni'o
+agree	1	1	mi ku'a do
+agree	1	1	ku'a
 agree	1	1	si
 agree	1	1	si mi klama
 agree	1	1	y

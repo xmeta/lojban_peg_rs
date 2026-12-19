@@ -826,7 +826,7 @@ pub(crate) const TRIE_NODES: [TrieNode; 701] = [
     TrieNode { next: [0, 0, 0, 0, 0, 0, 0], selmao: 111, has_child: 0 },
     TrieNode { next: [0, 0, 0, 0, 0, 0, 0], selmao: 112, has_child: 0 },
     TrieNode { next: [0, 0, 0, 0, 0, 0, 0], selmao: 112, has_child: 0 },
-    TrieNode { next: [0, 0, 0, 0, 0, 0, 0], selmao: 112, has_child: 0 },
+    TrieNode { next: [0, 0, 0, 0, 0, 0, 0], selmao: 45, has_child: 0 },
     TrieNode { next: [0, 0, 0, 0, 0, 0, 0], selmao: 112, has_child: 0 },
     TrieNode { next: [0, 0, 0, 0, 0, 0, 0], selmao: 112, has_child: 0 },
     TrieNode { next: [0, 0, 0, 0, 0, 0, 0], selmao: 112, has_child: 0 },
