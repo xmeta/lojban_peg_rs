@@ -19,8 +19,6 @@ morph:consonant_glide	1	0	la pier.
 morph:consonant_glide	1	0	coi .juel.
 morph:comma_in_word	0	1	la nu,iork.
 morph:comma_in_word	0	1	ki,uis
-morph:vowel_glide	0	1	kouan
-morph:vowel_glide	0	1	la .ouikis.
 morph:leading_comma	0	1	,i
 morph:leading_comma	0	1	,oi
 morph:brivla_form	0	1	also
@@ -56,3 +54,6 @@ agree	1	1	naku
 agree	1	1	re gerku
 agree	0	0	shapr
 agree	0	0	la .thed.
+agree	1	1	kouan
+agree	1	1	la .ouikis.
+agree	1	1	meiin

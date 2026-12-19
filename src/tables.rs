@@ -64,17 +64,6 @@ pub(crate) const fn is_fd_pair(c0: u8, c1: u8) -> bool {
     (b == b'i' && (a == b'a' || a == b'e' || a == b'o')) || (a == b'a' && b == b'u')
 }
 
-/// 全二重母音判定。
-#[inline(always)]
-pub(crate) fn is_d_pair(c0: u8, c1: u8) -> bool {
-    let a = c0 | 32;
-    let b = c1 | 32;
-    let b_is_v = (cf(b) & F_VOWEL) != 0;
-    ((a == b'i' || a == b'u') && b_is_v)
-        || (b == b'i' && (a == b'a' || a == b'e' || a == b'o'))
-        || (a == b'a' && b == b'u')
-}
-
 /// 歯擦音 (`c`, `s`, `j`, `z`) 判定。
 #[inline(always)]
 pub(crate) const fn is_sibilant_byte(b: u8) -> bool {
@@ -98,8 +87,6 @@ pub(crate) fn eval_vy_run(
     }
     let mut n1 = false;
     let mut n2 = false;
-    let mut g1 = false;
-    let mut g2 = false;
     let mut y1 = false;
     let mut cur_v = false;
     let mut cur_y = false;
@@ -117,8 +104,11 @@ pub(crate) fn eval_vy_run(
         let b1 = if has_next { at(s, q + 1) } else { 0 };
         cur_y = c0 == b'y' && (y1 || !n1);
         cur_v = c0 != b'y' && !n1;
-        cur_fd = has_next && is_fd_pair(b0, b1) && !n2 && !g2;
-        cur_d = cur_fd || (has_next && is_d_pair(b0, b1) && !n2 && !g2);
+        // `a i !i / a u !u / e i !i / o i !i`: the byte after the pair
+        // must not repeat its second letter.
+        let repeated = q + 2 < end && (at(s, q + 2) | 32) == (b1 | 32);
+        cur_fd = has_next && is_fd_pair(b0, b1) && !repeated && !n2;
+        cur_d = cur_fd;
         cur_nuc_len = if cur_v {
             1
         } else if cur_d {
@@ -129,11 +119,9 @@ pub(crate) fn eval_vy_run(
             0
         };
         let cur_nuc = cur_nuc_len != 0;
-        cur_g = (c0 == b'i' || c0 == b'u') && n1 && !g1;
+        cur_g = (c0 == b'i' || c0 == b'u') && n1;
         n2 = n1;
         n1 = cur_nuc;
-        g2 = g1;
-        g1 = cur_g;
         y1 = cur_y;
     }
     (cur_v, cur_y, cur_fd, cur_d, cur_nuc_len, cur_g)

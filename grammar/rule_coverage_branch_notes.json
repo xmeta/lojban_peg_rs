@@ -424,14 +424,6 @@
    "category": "unreached"
   },
   {
-   "rule": "stressed_syllable",
-   "outcomes": [
-    "0:0",
-    "1:satisfied"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "stressed_y_less_rafsi",
    "outcomes": [
     "1:unsatisfied"
