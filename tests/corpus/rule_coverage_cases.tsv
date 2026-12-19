@@ -445,3 +445,133 @@
 0	broda zei zoi gy da
 # falling_diphthong#3:unsatisfied
 1	meiin
+# Hand-written for #86: constructions the searches above never generated
+# (free modifiers such as `xi pa`, `pa mai`, `to ... toi` inside KE/BO/GIhA
+# connectives, terms and math; ME/NU/NUhA tanru units; mex operators and
+# operands; forbidden consonant triples). Candidates were each base text with
+# one free modifier inserted at every word boundary; a greedy pass kept the
+# case that added the most still-unreached outcomes.
+# operator#0:taken operator#1:1 operator#2:taken operator#3:skipped operator#4:taken operator#5:skipped
+1	li ci su'i joi bai ke su'i vo
+# bridi_tail#0:taken bridi_tail#2:skipped bridi_tail#3:taken bridi_tail#4:skipped bridi_tail_1#3:unsatisfied
+1	mi klama gi'e ke klama ke'e do
+# operator#0:taken operator#1:0 operator_2#0:1 operator_2#1:taken operator_2#2:taken operator_2#3:skipped
+1	li ci su'i je'i ke xi pa su'i ke'e vo
+# operand#0:taken operand#2:taken operand#3:taken operand#4:skipped
+1	li ci .e ke pa mai vo ke'e
+# sumti_1#0:taken sumti_1#2:taken sumti_1#3:taken sumti_1#4:skipped
+1	mi .e ke xi pa do ke'e klama
+# mex_operator#0:3 mex_operator#6:taken mex_operator#7:taken mex_operator#8:skipped
+1	li ci na'u xi pa broda te'u vo
+# operand_3#0:2 operand_3#4:taken operand_3#5:taken operand_3#6:skipped
+1	li ni'e xi pa broda te'u su'i vo
+# selbri_4#1:1 selbri_4#3:taken selbri_4#4:taken selbri_4#5:skipped
+1	mi broda joi bai ke xi pa brode ke'e
+# free#0:8 free#25:skipped free#26:taken
+1	mi xi vei pa klama
+# tanru_unit_2#11:taken tanru_unit_2#12:taken tanru_unit_2#8:1
+1	mi me by moi xi pa
+# tanru_unit_2#22:taken tanru_unit_2#23:skipped tanru_unit_2#24:skipped
+1	mi nu je ka mi klama kei
+# gek_sentence#0:1 gek_sentence#3:taken gek_sentence#4:skipped
+1	ke ga mi klama gi do klama ke'e
+# bridi_tail_1#1:unsatisfied bridi_tail_2#2:skipped
+0	mi broda gi'e bo
+# mex_operator#0:0 mex_operator#1:taken
+1	li ci se xi pa su'i vo
+# selbri_2#0:taken selbri_2#1:taken
+1	mi broda co xi pa klama
+# mex_operator#0:1 mex_operator#2:taken
+1	li ci na'e xi pa su'i vo
+# selbri_5#0:taken selbri_5#3:taken
+1	mi broda je bo xi pa klama
+# gek#4:taken sumti_4#0:1
+1	joi gi xi pa mi gi do klama
+# bridi_tail_1#0:taken bridi_tail_1#5:taken
+1	mi klama gi'e xi pa klama do
+# sumti#0:taken sumti#1:taken
+1	lo broda vu'o xi pa poi klama
+# bridi_tail_2#0:taken bridi_tail_2#2:taken
+1	mi klama gi'e bo xi pa klama do
+# tanru_unit_2#22:taken tanru_unit_2#23:taken tanru_unit_2#24:taken
+1	mi nu je nu nai xi pa mi klama kei
+# sumti_5#4:taken sumti_5#5:taken
+1	ci broda ku xi pa poi klama cu klama
+# operator#0:taken operator#1:1 operator#2:taken operator#3:taken operator#4:taken operator#5:taken
+0	li ci su'i joi bai ke xi pa su'i ke'e xi pa vo
+# initial_pair#0:42
+1	mi xrula
+# forbidden_triple#0:0
+0	mi bandja
+# forbidden_triple#0:2
+0	mi pentce
+# forbidden_triple#0:3
+0	mi mintsa
+# operand_3#1:unsatisfied
+0	li by moi
+# DOhU#1:unsatisfied
+0	coi do do'u'a
+# operand_2#0:taken
+1	li ci .e bo vo
+# operand_3#0:5
+1	li ga ci gi vo
+# LUhU#1:unsatisfied
+0	la'e do lu'u'a
+# NIhE#1:unsatisfied
+0	li ni'e'a broda
+# sumti_3#0:taken
+1	mi .e bo do klama
+# tanru_unit_2#15:taken
+1	mi nu'a xi pa su'i
+# selbri_6#0:1
+1	gu'e broda gi brode
+# operand_3#15:taken
+0	li la'e xi pa ny lu'u
+# operand_3#18:taken
+1	li la'e ny lu'u xi pa
+# bridi_tail#2:taken bridi_tail_1#3:unsatisfied
+0	mi broda gi'e ke xi pa
+# operand_3#16:taken
+0	li na'e bo xi pa ny lu'u
+# free#25:taken
+0	mi xi vei xi pa pa klama
+# sumti_6#8:taken
+1	lu mi li'u xi pa cu valsi
+# sumti_6#11:taken
+1	na'e bo xi pa mi cu klama
+# operand#0:taken operand#3:taken operand#4:taken
+1	li ci .e ke vo ke'e xi pa
+# KUhO#1:unsatisfied
+0	lo broda poi klama ku'o'a
+# gek_sentence#0:2
+1	na ga mi klama gi do klama
+# operator_1#0:1
+1	li ci gu'e su'i gi pi'i vo
+# mex_operator#3:taken
+0	li ci ma'o xi pa fy te'u vo
+# mex_operator#5:taken
+0	li ci ma'o fy te'u xi pa vo
+# operator_2#0:1 operator_2#2:taken operator_2#3:taken
+0	li ci ke su'i ke'e xi pa vo
+# sumti_1#0:taken sumti_1#3:taken sumti_1#4:taken
+1	mi .e ke do ke'e xi pa klama
+# mex_operator#0:3 mex_operator#7:taken mex_operator#8:taken
+0	li ci na'u broda te'u xi pa vo
+# sumti_tail_1#2:taken
+1	lo ci broda poi klama cu klama
+# sumti_6#12:taken
+1	la'e poi klama ku'o do cu broda
+# operand_3#0:2 operand_3#5:taken operand_3#6:taken
+1	li ni'e broda te'u xi pa su'i vo
+# sumti_tail#0:1
+1	lo poi klama ku'o broda cu klama
+# termset#5:taken
+1	nu'i ga mi gi do nu'u xi pa klama
+# subsentence#0:1
+1	lo nu da zo'u da klama kei cu broda
+# bridi_tail#0:taken bridi_tail#2:skipped bridi_tail#3:taken bridi_tail#4:taken bridi_tail_1#3:unsatisfied
+1	mi klama gi'e ke klama ke'e xi pa do
+# selbri_4#1:1 selbri_4#4:taken selbri_4#5:taken
+1	mi broda joi bai ke brode ke'e xi pa
+# gek_sentence#0:1 gek_sentence#3:taken gek_sentence#4:taken
+1	ke ga mi klama gi do klama ke'e xi pa
