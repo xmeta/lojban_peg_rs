@@ -370,7 +370,9 @@ BRIVLA          <- gismu / lujvo / fuhivla
 
 gismu           <- (initial_pair stressed_vowel / consonant stressed_vowel consonant) &final_syllable consonant vowel &post_word
 
-lujvo           <- !gismu !fuhivla !cmavo initial_rafsi* (brivla_core / stressed_brivla_rafsi (brivla_core / short_final_rafsi)) &post_word
+# 最後の rafsi の並びは brivla_core だけ（上流と同じ）。強勢のある rafsi の後に gismu・CVV rafsi を続けると、
+# 強勢が最後から 2 番目にない語（`zbAxe'o`・`tanxOixe'o`）を受理していた（CLL 4.3、#81）
+lujvo           <- !gismu !fuhivla !cmavo initial_rafsi* brivla_core &post_word
 
 fuhivla         <- &has_cluster_in_5 fuhivla_head stressed_syllable consonantal_syllable* final_syllable &post_word
 has_cluster_in_5 <- y_or_h* (cluster / c_or_v y_or_h* (cluster / c_or_v y_or_h* (cluster / c_or_v y_or_h* cluster)))
@@ -381,8 +383,10 @@ fuhivla_head    <- !rafsi_string brivla_head
 brivla_head     <- !cmavo !slinkuhi !h &onset unstressed_syllable*
 brivla_core     <- fuhivla / gismu / CVV_final_rafsi / stressed_brivla_rafsi short_final_rafsi
 
+# 最後の短い rafsi は、強勢のある rafsi の後にだけ置く（上流と同じ）。単独では、後ろの語と切れた CVV（`klaisa` の `lai`）を
+# rafsi の並びと誤り、slinku'i の判定で正しい fu'ivla（`clause`）を拒否していた（CLL 4.7、#81）
 slinkuhi        <- !rafsi_string consonant rafsi_string
-rafsi_string    <- (y_rafsi / y_less_rafsi)* (gismu / CVV_final_rafsi / stressed_brivla_rafsi (gismu / CVV_final_rafsi / short_final_rafsi) / short_final_rafsi) &post_word
+rafsi_string    <- (y_rafsi / y_less_rafsi)* (gismu / CVV_final_rafsi / stressed_brivla_rafsi (gismu / CVV_final_rafsi / short_final_rafsi)) &post_word
 
 stressed_brivla_rafsi <- stressed_y_rafsi / stressed_y_less_rafsi
 stressed_y_rafsi      <- (stressed_long_rafsi / stressed_CVC_rafsi) y
@@ -399,7 +403,9 @@ long_rafsi      <- initial_pair unstressed_vowel consonant / consonant unstresse
 CVC_rafsi       <- consonant unstressed_vowel consonant
 CCV_rafsi       <- initial_pair unstressed_vowel
 CVV_rafsi       <- consonant (unstressed_vowel h unstressed_vowel / unstressed_diphthong) r_hyphen?
-CVV_final_rafsi <- consonant (stressed_vowel h unstressed_vowel / stressed_diphthong) &post_word
+# 最後の CVV rafsi は CV'V の形だけ（上流と同じ）。二重母音の形は stressed_brivla_rafsi short_final_rafsi で読む。
+# 二重母音の形を許すと、`bisyjoijau` が `bisyjoi` で、`.maindleis.` が `mai` で語として切れていた（#81）
+CVV_final_rafsi <- consonant stressed_vowel h unstressed_vowel &post_word
 
 r_hyphen        <- r !r &consonant / n &r
 

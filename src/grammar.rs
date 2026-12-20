@@ -5147,26 +5147,6 @@ impl LojbanParser {
             let a4424 = self.r_brivla_core(s, q4403);
             restore_if_failed!(self, a4424, sv4425);
             t4423 = a4424;
-            if t4423 < 0 {
-                seq_start!(self, q4428 = q4403, sv4429);
-                q4428 = self.r_stressed_brivla_rafsi(s, q4428);
-                if q4428 >= 0 {
-                    let mut t4431: i32 = -1;
-                    let sv4433 = self.ast_checkpoint();
-                    let a4432 = self.r_brivla_core(s, q4428);
-                    restore_if_failed!(self, a4432, sv4433);
-                    t4431 = a4432;
-                    if t4431 < 0 {
-                        let sv4435 = self.ast_checkpoint();
-                        let a4434 = self.r_short_final_rafsi(s, q4428);
-                        restore_if_failed!(self, a4434, sv4435);
-                        t4431 = a4434;
-                    }
-                    q4428 = t4431;
-                }
-                restore_if_failed!(self, q4428, sv4429);
-                t4423 = q4428;
-            }
             q4403 = t4423;
         }
         step!(q4403 = self.and_ahead(s, q4403, Self::r_post_word));
@@ -5341,12 +5321,6 @@ impl LojbanParser {
                 }
                 restore_if_failed!(self, q4590, sv4591);
                 t4583 = q4590;
-            }
-            if t4583 < 0 {
-                let sv4601 = self.ast_checkpoint();
-                let a4600 = self.r_short_final_rafsi(s, q4571);
-                restore_if_failed!(self, a4600, sv4601);
-                t4583 = a4600;
             }
             q4571 = t4583;
         }
@@ -5603,12 +5577,6 @@ impl LojbanParser {
             step!(q4755 = self.r_unstressed_vowel(s, q4755));
             restore_if_failed!(self, q4755, sv4756);
             t4752 = q4755;
-            if t4752 < 0 {
-                let sv4761 = self.ast_checkpoint();
-                let a4760 = self.r_stressed_diphthong(s, q4749);
-                restore_if_failed!(self, a4760, sv4761);
-                t4752 = a4760;
-            }
             q4749 = t4752;
         }
         step!(q4749 = self.and_ahead(s, q4749, Self::r_post_word));
