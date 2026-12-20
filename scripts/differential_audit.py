@@ -63,6 +63,68 @@ def compile_runner(source, directory):
          "--extern", f"lojban_peg_rs={lib}", "-o", str(exe)])
     return exe
 
+GATE_LIMITS = (1, 2, 4, 8, 16, 32, 64, 256)
+
+def gate_cases():
+    """Inputs of --mode gate-limits: gate words in a few contexts."""
+    return [(0, (prefix + gate + suffix).encode()) for prefix, gate, suffix in itertools.product(
+        ("", "mi ", "lo nu ", "mi klama .i "),
+        ("sa", "si", "su", "bu", "BU"),
+        ("i", "i ", "i mi", "I?", "iy", "Iy", "iu", "u!su", "e.sa", "a\nklama"),
+    )]
+
+def force_gates_open(src_dir):
+    """In the copy of src at src_dir, force the gates open after the scan.
+    This bypasses FIRST-set and magic-word gate pruning, but retains Trie and
+    phonology optimizations. It is not an independent PEG."""
+    path = src_dir / "lib.rs"
+    source = path.read_text(encoding="utf-8")
+    marker = "        self.ast_mode = record_ast;"
+    if source.count(marker) != 1:
+        raise RuntimeError("Cannot locate parse initialization")
+    fields = ("last_sa", "last_si", "last_su", "last_bahe", "last_pre",
+              "last_zei", "last_bu", "last_guard", "last_zohu")
+    override = "".join(f"        self.{field} = i32::MAX;\n" for field in fields)
+    path.write_text(source.replace(marker, override + marker), encoding="utf-8")
+
+def gate_limit_errors(cases, current, reference, opened, ledger):
+    """Check --mode gate-limits outputs ((rule, input, limit) cases; outputs of
+    the current parser, the pre-gate base and the current parser with gates
+    forced open). A difference from the pre-gate base is allowed only in two
+    cases:
+    - the input's grammar change is reviewed in the legacy ledger, and the
+      gated result equals the gates-open one; or the gates-open parser stops
+      at the recursion limit and the gated result equals the gated result at
+      the highest limit (the gates skip only attempts that fail, so the gated
+      parser may finish within a limit that the gates-open one exceeds);
+    - the pre-gate base stopped at the recursion limit, the current parser did
+      not, and the gated result equals the gates-open one (a grammar change
+      that ends the parse earlier).
+    Every other case must satisfy INV-11 (docs/INVARIANTS.md): the gated
+    result equals the gates-open one unless the gates-open parser alone stops
+    at the recursion limit (R-5).
+    Returns (differences, attributed)."""
+    limit = "Some(RecursionLimit)"
+    listed = {value for _, value in ledger}
+    top = max(GATE_LIMITS)
+    full = {(case[0], case[1]): a for case, a in zip(cases, current) if case[2] == top}
+    differences, attributed = [], 0
+    for case, a, b, c in zip(cases, current, reference, opened):
+        a_limit, b_limit, c_limit = (x.split("\t")[1] == limit for x in (a, b, c))
+        if a == b:
+            if not (a == c or (c_limit and not a_limit)):
+                differences.append((case, a, c))
+            continue
+        if case[1] in listed:
+            ok = a == c or (c_limit and not a_limit and a == full.get((case[0], case[1])))
+        else:
+            ok = b_limit and not a_limit and a == c
+        if ok:
+            attributed += 1
+        else:
+            differences.append((case, a, b if case[1] not in listed else c))
+    return differences, attributed
+
 def corpus(mode, pairs):
     grammar = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
     words = sorted({re.sub(r"\s+", "", word).replace("h", "'")
@@ -316,6 +378,33 @@ def self_test():
     }
     for name, (value, output) in oracle_controls.items():
         assert oracle_rejects([((0, value), output)]) == {value}, f"PEG check: {name} must fail"
+    # --mode gate-limits: a difference from the pre-gate base needs a reviewed
+    # input (or a base that stopped at the limit) and the gates-open result;
+    # every other case must equal the gates-open result (INV-11, R-5).
+    deep = "-1\tSome(RecursionLimit)\t-1\tSome(RecursionLimit)\tfalse\t[]"
+    gate_ok = {
+        "listed, equal to gates-open": [((0, ok_case[1], 16), current, legacy, current)],
+        "listed, gates-open at the limit, gated as at the top limit": [
+            ((0, ok_case[1], 16), current, legacy, deep), ((0, ok_case[1], 256), current, current, current)],
+        "base at the limit, equal to gates-open": [((0, b"zo", 16), legacy, deep, legacy)],
+        "equal to base, gates-open alone at the limit (R-5)": [((0, b"zo", 16), legacy, legacy, deep)],
+    }
+    gate_controls = {
+        "unlisted difference": [((0, b"zo", 16), current, legacy, current)],
+        "listed, gates-open differs": [((0, ok_case[1], 16), current, legacy, legacy)],
+        "listed, gates-open at the limit, gated not as at the top limit": [
+            ((0, ok_case[1], 16), current, legacy, deep), ((0, ok_case[1], 256), legacy, legacy, legacy)],
+        "base at the limit, gates-open differs": [((0, b"zo", 16), legacy, deep, current)],
+        "base at the limit, gates-open at the limit": [((0, b"zo", 16), legacy, deep, deep)],
+        "both at the limit, outputs differ": [((0, b"zo", 16), deep, deep.replace("[]", "[1]"), deep)],
+        "current at the limit, base not": [((0, b"zo", 16), deep, legacy, deep)],
+        "equal to base, gates-open differs (INV-11)": [((0, b"zo", 16), legacy, legacy, current)],
+        "equal to base, gated alone at the limit (INV-11)": [((0, b"zo", 16), deep, deep, legacy)],
+    }
+    for name, rows in gate_ok.items():
+        assert gate_limit_errors(*map(list, zip(*rows)), ledger)[0] == [], f"gate-limits: {name} must pass"
+    for name, rows in gate_controls.items():
+        assert gate_limit_errors(*map(list, zip(*rows)), ledger)[0], f"gate-limits: {name} must fail"
     # The checked-in ledger must be exactly what --record-ledger writes, so
     # that recording again (for example after a merge) reproduces it byte for byte.
     with tempfile.TemporaryDirectory() as tmp:
@@ -324,7 +413,7 @@ def self_test():
         if path.read_bytes() != LEDGER.read_bytes():
             raise AssertionError(f"{LEDGER.name} is not in the form --record-ledger writes; "
                                  "sort it by input and rewrite the text column")
-    print(f"ledger self-test: {len(controls) + len(oracle_controls)} negative controls failed as expected")
+    print(f"ledger self-test: {len(controls) + len(oracle_controls) + len(gate_controls)} negative controls failed as expected")
 
 def main():
     ap = argparse.ArgumentParser()
@@ -349,19 +438,17 @@ def main():
     if args.snapshot and args.mode != "pr10-base":
         ap.error("--snapshot requires pr10-base")
     if args.mode == "gate-limits":
-        cases = [(0, (prefix + gate + suffix).encode()) for prefix, gate, suffix in itertools.product(
-            ("", "mi ", "lo nu ", "mi klama .i "),
-            ("sa", "si", "su", "bu", "BU"),
-            ("i", "i ", "i mi", "I?", "iy", "Iy", "iu", "u!su", "e.sa", "a\nklama"),
-        )]
+        cases = gate_cases()
     elif args.mode == "pr10-base":
         cases = [(0, line) for line in (ROOT / "scripts/vy_public_cases.txt").read_bytes().splitlines()]
     else:
         cases = corpus(args.mode, args.pairs)
-    ledger = load_ledger() if args.mode == "legacy" else {}
-    if ledger:
-        # Always compare the reviewed inputs, whatever the generated corpus holds.
-        cases = sorted(set(cases) | set(ledger))
+    ledger = load_ledger() if args.mode in ("legacy", "gate-limits") else {}
+    if args.mode == "legacy":
+        # Always compare the reviewed inputs, whatever the generated corpus
+        # holds, and the gate-limits inputs without a limit: a grammar change
+        # that reaches them is reviewed here before gate-limits accepts it.
+        cases = sorted(set(cases) | set(ledger) | set(gate_cases()))
     contextual = set()
     if args.lexical_report:
         report = json.loads(args.lexical_report.read_text(encoding="utf-8"))
@@ -379,7 +466,7 @@ def main():
         cases = sorted(set(cases) | contextual)
         print(f"Contextualized {len(corrected)} lexical corrections: {len(contextual)} public API cases")
     if args.mode == "gate-limits":
-        cases = [(rule, value, limit) for rule, value in cases for limit in (1, 2, 4, 8, 16, 32, 64, 256)]
+        cases = [(rule, value, limit) for rule, value in cases for limit in GATE_LIMITS]
         payload = "".join(f"{rule}\t{value.hex()}\t{limit}\n" for rule, value, limit in cases)
     else:
         payload = "".join(f"{rule}\t{value.hex()}\n" for rule, value in cases)
@@ -405,24 +492,29 @@ def main():
                                     stdout=subprocess.PIPE).stdout, encoding="utf-8")
         else:
             shutil.copytree(ROOT / "src", ref_src)
-            # Force gates open after the scan, in the temporary copy only.
-            # This bypasses FIRST-set and magic-word gate pruning, but retains
-            # Trie and phonology optimizations. It is not an independent PEG.
-            path = ref_src / "lib.rs"
-            source = path.read_text(encoding="utf-8")
-            marker = "        self.ast_mode = record_ast;"
-            if source.count(marker) != 1:
-                raise RuntimeError("Cannot locate parse initialization")
-            fields = ("last_sa", "last_si", "last_su", "last_bahe", "last_pre",
-                      "last_zei", "last_bu", "last_guard", "last_zohu")
-            override = "".join(f"        self.{field} = i32::MAX;\n" for field in fields)
-            path.write_text(source.replace(marker, override + marker), encoding="utf-8")
+            force_gates_open(ref_src)
         reference = compile_runner(ref_src / "lib.rs", tmp / "ref-bin")
+        runners = [current, reference]
+        if args.mode == "gate-limits":
+            open_src = tmp / "open"
+            shutil.copytree(ROOT / "src", open_src)
+            force_gates_open(open_src)
+            runners.append(compile_runner(open_src / "lib.rs", tmp / "open-bin"))
         outputs = [run([str(exe)], input=payload, stdout=subprocess.PIPE,
-                       timeout=180).stdout.splitlines() for exe in (current, reference)]
+                       timeout=180).stdout.splitlines() for exe in runners]
     if any(len(out) != len(cases) for out in outputs):
         raise RuntimeError("Unexpected runner output count")
-    differences = [(case, a, b) for case, a, b in zip(cases, *outputs) if a != b]
+    if args.mode == "gate-limits":
+        differences, attributed = gate_limit_errors(cases, *outputs, ledger)
+        print(f"Reviewed grammar changes ({LEDGER.name}) on gate-limits inputs: "
+              f"{attributed} differences from the pre-gate base checked against the gates-open parser")
+        alone = sum(1 for a, _, c in zip(*outputs) if a != c
+                    and c.split("\t")[1] == "Some(RecursionLimit)" and a.split("\t")[1] != "Some(RecursionLimit)")
+        print(f"INV-11 on gate-limits inputs: {len(cases)} cases compared with the gates-open parser; "
+              f"{alone} where only the gates-open parser stops at the recursion limit (R-5)")
+        outputs = outputs[:2]
+    else:
+        differences = [(case, a, b) for case, a, b in zip(cases, *outputs) if a != b]
     if args.mode == "legacy":
         results = {case: (a, b) for case, a, b in zip(cases, *outputs)}
         if args.record_ledger:

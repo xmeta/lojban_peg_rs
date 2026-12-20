@@ -3,9 +3,9 @@
 #![allow(non_snake_case)]
 
 use crate::tables::{
-    at, cf, could_start_indicator, has_2_vowels_in_word, is_d_pair, is_fd_pair, is_sibilant_byte,
-    pair_mask, selmao::*, FORBIDDEN_PAIR_MASK, F_CONS, F_H, F_SPACE, F_STRESSED, F_SYLLABIC,
-    F_VOWEL, F_VY, INITIAL_PAIR_MASK, TRIE_NODES, TRIE_ROOT, TRIE_SYM,
+    at, cf, could_start_indicator, has_2_vowels_in_word, is_fd_pair, is_sibilant_byte, pair_mask,
+    selmao::*, FORBIDDEN_PAIR_MASK, F_CONS, F_H, F_SPACE, F_STRESSED, F_SYLLABIC, F_VOWEL, F_VY,
+    INITIAL_PAIR_MASK, TRIE_NODES, TRIE_ROOT, TRIE_SYM,
 };
 use crate::LojbanParser;
 
@@ -698,7 +698,7 @@ impl LojbanParser {
             return pos + 1;
         }
         if p.saturating_add(2) >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
-            return if is_d_pair(at(s, p), at(s, p + 1)) {
+            return if is_fd_pair(at(s, p), at(s, p + 1)) {
                 pos + 2
             } else {
                 -1

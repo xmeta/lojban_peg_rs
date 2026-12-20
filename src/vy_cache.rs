@@ -6,7 +6,7 @@
 //! Native inputs above that cap use a wider stride. No heap allocation.
 use core::num::NonZeroUsize;
 
-use crate::tables::{at, cf, eval_vy_run, is_d_pair, is_fd_pair, F_VY};
+use crate::tables::{at, cf, eval_vy_run, is_fd_pair, F_VY};
 
 const BLOCK: usize = 256;
 /// `BLOCK` を非零型で表したもの。`stride` は常にこれ以上なので、除数が 0 になることは型で排除される。
@@ -195,7 +195,7 @@ impl VyRunCache {
 }
 
 // Same right-to-left recurrence as eval_vy_run. State bits are
-// (n1, n2, g1, g2, y1); value bits encode the six public DP outputs.
+// (n1, n2, y1); value bits encode the six public DP outputs.
 #[inline(always)]
 fn step<const MIXED: bool>(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8) {
     // At a run separator, discard all suffix state. A run's right
@@ -205,17 +205,17 @@ fn step<const MIXED: bool>(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8
     }
     let n1 = state & 1 != 0;
     let n2 = state & 2 != 0;
-    let g1 = state & 4 != 0;
-    let g2 = state & 8 != 0;
-    let y1 = state & 16 != 0;
+    let y1 = state & 4 != 0;
     let b0 = at(s, q);
     let c0 = b0 | 32;
     let has_next = q + 1 < end && (!MIXED || cf(at(s, q + 1)) & F_VY != 0);
     let b1 = if has_next { at(s, q + 1) } else { 0 };
     let y = c0 == b'y' && (y1 || !n1);
     let v = c0 != b'y' && !n1;
-    let fd = has_next && is_fd_pair(b0, b1) && !n2 && !g2;
-    let d = fd || (has_next && is_d_pair(b0, b1) && !n2 && !g2);
+    let repeated =
+        q + 2 < end && (!MIXED || cf(at(s, q + 2)) & F_VY != 0) && (at(s, q + 2) | 32) == (b1 | 32);
+    let fd = has_next && is_fd_pair(b0, b1) && !repeated && !n2;
+    let d = fd;
     let nuc = if v {
         1u8
     } else if d {
@@ -225,12 +225,8 @@ fn step<const MIXED: bool>(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8
     } else {
         0
     };
-    let g = (c0 == b'i' || c0 == b'u') && n1 && !g1;
-    let next = u8::from(nuc != 0)
-        | (u8::from(n1) << 1)
-        | (u8::from(g) << 2)
-        | (u8::from(g1) << 3)
-        | (u8::from(y) << 4);
+    let g = (c0 == b'i' || c0 == b'u') && n1;
+    let next = u8::from(nuc != 0) | (u8::from(n1) << 1) | (u8::from(y) << 2);
     let value = u8::from(v)
         | (u8::from(y) << 1)
         | (u8::from(fd) << 2)

@@ -441,10 +441,9 @@ initial_pair    <- ( b l / b r / c f / c k / c l / c m / c n / c p / c r / c t
                    / z b / z d / z g / z m / z v ) !consonant
 
 nucleus         <- vowel / diphthong / y !nucleus
-glide           <- (i / u) &nucleus !glide
-falling_diphthong <- (a i / a u / e i / o i) !nucleus !glide
+glide           <- (i / u) &nucleus
+falling_diphthong <- (a i !i / a u !u / e i !i / o i !i) !nucleus
 diphthong       <- falling_diphthong
-                 / (i a / i e / i i / i o / i u / u a / u e / u i / u o / u u) !nucleus !glide
 
 vowel           <- (a / e / i / o / u) !nucleus
 a               <- [aA]

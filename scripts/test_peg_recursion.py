@@ -62,7 +62,7 @@ class RecursionTests(unittest.TestCase):
         # Reviewed against the source grammar, not generated from the analyzer.
         expected_edges = {
             "a": [], "comma": [], "e": [], "i": [], "o": [], "u": [], "y": [],
-            "diphthong": ["falling_diphthong", "i", "u"],
+            "diphthong": ["falling_diphthong"],
             "falling_diphthong": ["a", "e", "o"],
             "glide": ["i", "u"], "h": ["comma"],
             "nucleus": ["diphthong", "vowel", "y"],

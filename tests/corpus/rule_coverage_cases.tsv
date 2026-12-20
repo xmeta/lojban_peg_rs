@@ -12,6 +12,8 @@
 # The last block (after the runs) was picked by hand from "CONTEXT WORD'a"
 # inputs: a selma'o word made into a longer CMAVO-shaped non-word, so that
 # the selma'o rule's &post_word fails.
+# After #81 removed the rising diphthongs, the eight cases whose selma'o word
+# relied on one (mi'ii, gi'ui, ...) were changed by hand to the WORD'a form.
 # ek#2:taken sa_clause#1:9 sa_clause#24:taken sa_clause#25:unsatisfied sa_clause#41:satisfied text_1#1:taken text_1#2:0 text_1#3:taken text_1#4:taken
 1	i na ju ki bo i no'u sa po la. meris ni'o ni'o ja'a e nai
 # gihek#2:taken sa_clause#1:15 sa_clause#65:satisfied
@@ -83,7 +85,7 @@
 # ROI#1:0 fragment#5:unsatisfied interval#1:taken jek#2:taken joik#0:2 space_interval#0:1 space_offset#0:taken text_1#1:taken text_1#2:1 time#10:skipped time#8:taken time#9:taken time_offset#0:taken time_offset#1:taken
 0	nai nai ja'a ja nai i ke'i xe mi'i ke'i fi'o te ja'e ga'o te bi'i nai ga'o se di'o nai na ca za pu nai ze'i ba pu'i jo nai no'e pa'o nai vu zu'a nai fe'e no re'u bi'o ki ja'a ja'a no'e te ji'u nai na fi'o fi'o fi'o ja'a se je nai ki bo ni'o bei ge'i nai vu'o gi se e nai bo na te ji nai ja'a xe a bo i xo my i ni'o ni'o fi'o fi'o fe'u ce'e ke pe'e je'i jo nai ki ce'e ke ke'e i
 # BIhI#2:unsatisfied
-0	mi'ii ja'a je nai ni'o be nu'i na ku ce'e ja'a ku ce'e pe'e na je'i ce'e ja'a ku ce'e ce'e pe'e ja'a je ce'e na ku pe'e ja'a ja nai ce'e no'i no'i ja'a i ni'o ce'e na ku zo'u ce'e pe'e ke'i mi'i nai ke'i fi ce'e zo'u ke ni'o no'u fi'o vu'o zi'e zi'e i i ni'o no'i pe'e ce'e pe'e ju zo'u i bo i bo i bo i se bi'o tu'e tu'u i bo i ni'o ni'o be vu'o be'o gi'o sa gi'o nai
+0	mi'i'a ja'a je nai ni'o be nu'i na ku ce'e ja'a ku ce'e pe'e na je'i ce'e ja'a ku ce'e ce'e pe'e ja'a je ce'e na ku pe'e ja'a ja nai ce'e no'i no'i ja'a i ni'o ce'e na ku zo'u ce'e pe'e ke'i mi'i nai ke'i fi ce'e zo'u ke ni'o no'u fi'o vu'o zi'e zi'e i i ni'o no'i pe'e ce'e pe'e ju zo'u i bo i bo i bo i se bi'o tu'e tu'u i bo i ni'o ni'o be vu'o be'o gi'o sa gi'o nai
 # joik#0:2 space_offset#0:taken text_1#1:taken text_1#2:1 time#14:taken time#15:skipped
 0	nai nai i ju'e nai ni'o no'e ca'a ga'o mi'i ga'o ca'a tu'e ja'a i nu'o jo je'a ze'i ca di'a zu'a ne'u nai fe'e roi nai fe'e ba'o mo'i te'e nai va nu'o bo ce'e pe'e pe'e ga'o ke'i ce'e te gi'u nai vau i te mi'i nai bo na gi'u nai ke i ja'a se je bo ja'a gi'o nai ke ke'e i je nai i i ni'o ja'a gi'o i zoi ga joi sa zoi nai bi'o
 # joik#0:2 sa_clause#1:19 sa_clause#81:satisfied sumti_6#19:taken
@@ -103,7 +105,7 @@
 # fragment#4:taken gihek#2:taken sa_clause#1:19 sa_clause#24:taken sa_clause#25:unsatisfied sa_clause#28:taken sa_clause#29:unsatisfied sa_clause#81:satisfied
 0	nai da'a ma'u boi i no'i na gi'u nai to'i sa to'i la. joi
 # GIhA#2:unsatisfied
-0	gi'ui
+0	gi'u'a
 # jek#2:taken statement_2#0:taken statement_2#4:skipped text_1#3:taken
 0	nai nai no'i tu'e i tu'u i ja'a ja nai bo tu'e i bo i bo ce'e pe'e ga'o ga'o ce'e ce'e cu ja'a se gi'a nai i xe ju nai bo gi'u gi'u no'i no'i fu ku pe'e se bi'o nai na ku ce'e ki bo bo ja'a se u nai ki ke'i ga'o to'e pu'i ke ke ke'e i u zo sa e .alis. na ju nai
 # operator_2#1:skipped sa_clause#116:taken sa_clause#117:unsatisfied sa_clause#120:taken sa_clause#121:unsatisfied sa_clause#28:taken sa_clause#29:unsatisfied sa_clause#76:taken sa_clause#77:unsatisfied
@@ -159,7 +161,7 @@
 # NAI#1:unsatisfied
 0	nai'y .alis. pu mi prenu sa ca nai
 # LEhU#1:unsatisfied
-0	lo'u mi le'ui cu valsiy
+0	lo'u mi le'u'a cu valsiy
 # TUhE#1:unsatisfied
 0	ni'oza ca za ze'a re'o nai ve'u vi'i fe'e di'i nai ja'a ju nai no'e te koi ki tu'e tu'e'u i tu'e i jo'e nai bo i bo ni'o ni'o ja'a i i je'i i bei nau i no'i tu'e i i zo ni'o fi'o sa zo nai .alis.
 # SEI#2:unsatisfied
@@ -173,7 +175,7 @@
 # ROI#2:unsatisfied
 0	mi klama pa roi'a
 # GAhO#2:unsatisfied
-0	djan. ga'o te bi'o nai ke'ii ga fe'o fe'o ja sa go nai
+0	djan. ga'o te bi'o nai ke'i'a ga fe'o fe'o ja sa go nai
 # ZOI#2:unsatisfied
 0	zoiy gy hello GY
 # PEhO#1:unsatisfied
@@ -183,7 +185,7 @@
 # NUhI#1:unsatisfied
 0	la. nu'i'u pe'o di'o sa nu'i nai la. bi'o i
 # VUhU#2:unsatisfied
-0	li fu'a pa boi re boi su'ii
+0	li fu'a pa boi re boi su'i'a
 # LOhU#1:unsatisfied
 0	nai ve joi nu'i be'e lo'u'u sa nu'i nai nai
 # GEhU#1:unsatisfied
@@ -227,7 +229,7 @@
 # TAhE#2:unsatisfied
 0	i no'e ze'o nai fe'e na'o'y fe'e du'e no'o pi'e roi nai mo'i to'o va zi ba nai ba nai ze'a su'e tau to'a re'u nai no su'e roi nai nu'o bo
 # LIhU#1:unsatisfied
-0	lu mi klama li'ui'y cu valsi
+0	lu mi klama li'u'a cu valsi
 # VAU#1:unsatisfied
 0	mi vau'y vau
 # TEhU#1:unsatisfied
@@ -239,9 +241,9 @@
 # JOhI#1:unsatisfied
 0	nai je'i ni'o vei fu'a ky mi'i nai bo jo'i'a te'u e to'e vi ga'u vi pu nai za ze'i pu'i bi'i fi'o fi'o ke mo'e ke'e i i
 # ZOhU#1:unsatisfied
-0	ro da zo'ui klama
+0	ro da zo'u'a klama
 # MEhU#1:unsatisfied
-0	mi me la djan. me'ui
+0	mi me la djan. me'u'a
 # BIhE#1:unsatisfied
 0	me'o pa bi'e'a su'i re du li ci
 # LOhO#1:unsatisfied
@@ -272,7 +274,7 @@
 0	li pe'o de'o pa'u re ku'e du li ci
 # NAhE#2:unsatisfied
 0	nai nai ja'a ja nai i ke'i xe mi'i ke'i fi'o te ja'e ga'o te bi'i nai ga'o se di'o nai na ca za pu nai ze'i ba pu'i jo nai no'ei pa'o nai vu zu'a nai fe'e no re'u bi'o ki ja'a ja'a no'e te ji'u nai na fi'o fi'o fi'o ja'a se je nai ki bo ni'o bei ge'i nai vu'o gi se e nai bo na te ji nai ja'a xe a bo i xo my i ni'o ni'o fi'o fi'o fe'u ce'e ke pe'e je'i jo nai ki ce'e ke ke'e i
-# falling_diphthong#2:unsatisfied
+# falling_diphthong#4:unsatisfied
 0	mi klama lo pairsoiiy
 # VUhU#1:15
 1	li fu'a pa boi re boi fe'a
@@ -441,6 +443,8 @@
 1	ybu cu lerfu
 # zei_tail#5:unsatisfied (#82)
 0	broda zei zoi gy da
+# falling_diphthong#3:unsatisfied
+1	meiin
 # Hand-written for #86: constructions the searches above never generated
 # (free modifiers such as `xi pa`, `pa mai`, `to ... toi` inside KE/BO/GIhA
 # connectives, terms and math; ME/NU/NUhA tanru units; mex operators and

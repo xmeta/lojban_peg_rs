@@ -150,6 +150,19 @@ lojban_text	lo'i ricfu ku ku'a lo'i dotco cu cmalu
 # ku'a is no longer VUhU: a prefix operator use is rejected, an infix use stays (#78).
 lojban_text	li ku'a re ci
 lojban_text	li re ku'a ci
+# Rising diphthongs are glide + vowel, as upstream: a vowel before i/u + vowel
+# is a vowel, and ii, iii are glides before a vowel (#81).
+lojban_text	kouan
+lojban_text	la .ouikis.
+lojban_text	meiin
+lojban_text	iii
+*	ua
+*	ii
+cmavo,lojban_text	i'ia
+lojban_text	pai,ia
+# An apostrophe before a rising diphthong is now rejected, as upstream (#81).
+lojban_text	la .a'iak.
+lojban_text	mi snugi'ui
 # BAhE marks the next word without taking indicators itself, and an SI erasure may follow it (#82).
 lojban_text	ba'e .ui
 lojban_text	ba'e da si da

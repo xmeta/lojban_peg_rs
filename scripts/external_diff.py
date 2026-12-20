@@ -43,6 +43,8 @@ process.stdout.write(lines.map(t => { try { camxes.parse(t); return 'OK'; }
 
 
 def run_cli(cli, texts):
+    if not texts:
+        return []
     out = subprocess.run([cli, "--stdin"], input="".join(t + "\n" for t in texts),
                          capture_output=True, text=True, check=False).stdout.splitlines()
     if len(out) != len(texts):
@@ -52,6 +54,9 @@ def run_cli(cli, texts):
 
 
 def run_js(ilmentufa, texts):
+    # With no input the runner still prints one line for the empty text.
+    if not texts:
+        return []
     out = subprocess.run(["node", "-e", JS_RUNNER, str(pathlib.Path(ilmentufa, "camxes.js").resolve())],
                          input="".join(t + "\n" for t in texts),
                          capture_output=True, text=True, check=True).stdout.splitlines()
@@ -179,6 +184,8 @@ def reduce_all(cli, ilmentufa, texts, wants):
 CONSONANT = "bcdfgjklmnprstvxz"
 # Classes that classify() assigns when no earlier rule matches; analyse()
 # checks them on the word alone.
+# morph:vowel_glide no longer occurs after #81 (rising diphthongs follow the
+# upstream glide rule); it is kept to classify a regression.
 FALLBACK_CLASSES = ("morph:vowel_glide", "morph:brivla_form")
 VOWEL = "aeiou"
 

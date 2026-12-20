@@ -219,14 +219,6 @@
    "reason": "Same shape as time: the first alternative succeeds whenever VA_clause matches, so `VA_clause?` in the later alternatives (4, 8, 11) is skipped. The second fails only when space_offset+ fails, so `space_offset*` in the third and fourth (9, 12) matches nothing; the third fails only when space_interval fails, so the fourth's `space_interval?` (13) is skipped. Argument by inspection, not machine-checked (#86)."
   },
   {
-   "rule": "stressed_syllable",
-   "outcomes": [
-    "0:0",
-    "1:satisfied"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "stressed_y_less_rafsi",
    "outcomes": [
     "1:unsatisfied"
