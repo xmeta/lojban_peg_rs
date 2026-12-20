@@ -10,6 +10,9 @@ use crate::tables::{at, first::*, has_2_vowels_in_word, mask128_has, selmao::*, 
 /// commas before it as `comma* [xX]` does (#81); -1 when it is not there.
 #[inline]
 fn letter_after_commas(s: &[u8], pos: i32, lower: u8) -> i32 {
+    if pos < 0 {
+        return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+    }
     let p = skip_commas(s, pos as usize);
     if (at(s, p) | 32) == lower {
         p as i32 + 1

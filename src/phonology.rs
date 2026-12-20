@@ -371,6 +371,9 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn r_cmevla_forbidden(&mut self, s: &[u8], pos: i32) -> i32 {
         // (l a i / l a / d o i) !nucleus。文字の前のコンマは飛ばす。
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p0 = skip_commas(s, pos as usize);
         let p1 = skip_commas(s, p0 + 1);
         let p2 = skip_commas(s, p1 + 1);
@@ -600,6 +603,9 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_onset(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p = skip_commas(s, pos as usize);
         if p >= s.len() {
             return -1;
@@ -624,6 +630,9 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn r_initial(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         if (cf(at(s, skip_commas(s, pos as usize))) & F_CONS) == 0 {
             return -1;
         }
@@ -643,6 +652,9 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn r_initial_triple(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p = skip_commas(s, pos as usize);
         if p.saturating_add(2) >= s.len() || !is_sibilant_byte(at(s, p)) {
             return -1;
@@ -663,6 +675,9 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn r_initial_pair(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p0 = skip_commas(s, pos as usize);
         let mut p1 = p0 + 1;
         if at(s, p1) == b',' {
@@ -686,6 +701,9 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn r_nucleus(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p = skip_commas(s, pos as usize);
         let len = s.len();
         if p >= len || (cf(at(s, p)) & F_VY) == 0 {
@@ -711,6 +729,9 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn r_glide(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p = skip_commas(s, pos as usize);
         let c0 = at(s, p) | 32;
         if c0 != b'i' && c0 != b'u' {
@@ -732,6 +753,9 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn r_falling_diphthong(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p = skip_commas(s, pos as usize);
         let q = skip_commas(s, p + 1);
         if !is_fd_pair(at(s, p), at(s, q)) {
@@ -750,6 +774,9 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn r_vowel(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p = skip_commas(s, pos as usize);
         if (cf(at(s, p)) & F_VOWEL) == 0 {
             return -1;
@@ -771,6 +798,9 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn r_y(&mut self, s: &[u8], pos: i32) -> i32 {
         self.vy_cache.count(1);
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p = skip_commas(s, pos as usize);
         if (at(s, p) | 32) != b'y' {
             return -1;
@@ -814,6 +844,9 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_consonant(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p = skip_commas(s, pos as usize);
         let b0 = at(s, p);
         if (cf(b0) & F_CONS) == 0 {
@@ -841,6 +874,9 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn r_syllabic(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p = skip_commas(s, pos as usize);
         if (cf(at(s, p)) & F_SYLLABIC) != 0 {
             p as i32 + 1
@@ -851,6 +887,9 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn r_h(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p = skip_commas(s, pos as usize);
         if (cf(at(s, p)) & F_H) == 0 {
             return -1;
@@ -865,6 +904,9 @@ impl LojbanParser {
 
     #[inline(always)]
     pub(crate) fn r_stressed(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p = skip_commas(s, pos as usize);
         if (cf(at(s, p)) & F_STRESSED) != 0 {
             p as i32 + 1
@@ -1050,6 +1092,9 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_Y_clause(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+        }
         let p = skip_commas(s, pos as usize);
         if p >= s.len() || (at(s, p) | 32) != b'y' {
             return -1;
