@@ -100,6 +100,9 @@ def gate_limit_errors(cases, current, reference, opened, ledger):
     - the pre-gate base stopped at the recursion limit, the current parser did
       not, and the gated result equals the gates-open one (a grammar change
       that ends the parse earlier).
+    Every other case must satisfy INV-11 (docs/INVARIANTS.md): the gated
+    result equals the gates-open one unless the gates-open parser alone stops
+    at the recursion limit (R-5).
     Returns (differences, attributed)."""
     limit = "Some(RecursionLimit)"
     listed = {value for _, value in ledger}
@@ -107,9 +110,11 @@ def gate_limit_errors(cases, current, reference, opened, ledger):
     full = {(case[0], case[1]): a for case, a in zip(cases, current) if case[2] == top}
     differences, attributed = [], 0
     for case, a, b, c in zip(cases, current, reference, opened):
-        if a == b:
-            continue
         a_limit, b_limit, c_limit = (x.split("\t")[1] == limit for x in (a, b, c))
+        if a == b:
+            if not (a == c or (c_limit and not a_limit)):
+                differences.append((case, a, c))
+            continue
         if case[1] in listed:
             ok = a == c or (c_limit and not a_limit and a == full.get((case[0], case[1])))
         else:
@@ -374,13 +379,15 @@ def self_test():
     for name, (value, output) in oracle_controls.items():
         assert oracle_rejects([((0, value), output)]) == {value}, f"PEG check: {name} must fail"
     # --mode gate-limits: a difference from the pre-gate base needs a reviewed
-    # input (or a base that stopped at the limit) and the gates-open result.
+    # input (or a base that stopped at the limit) and the gates-open result;
+    # every other case must equal the gates-open result (INV-11, R-5).
     deep = "-1\tSome(RecursionLimit)\t-1\tSome(RecursionLimit)\tfalse\t[]"
     gate_ok = {
         "listed, equal to gates-open": [((0, ok_case[1], 16), current, legacy, current)],
         "listed, gates-open at the limit, gated as at the top limit": [
             ((0, ok_case[1], 16), current, legacy, deep), ((0, ok_case[1], 256), current, current, current)],
         "base at the limit, equal to gates-open": [((0, b"zo", 16), legacy, deep, legacy)],
+        "equal to base, gates-open alone at the limit (R-5)": [((0, b"zo", 16), legacy, legacy, deep)],
     }
     gate_controls = {
         "unlisted difference": [((0, b"zo", 16), current, legacy, current)],
@@ -391,6 +398,8 @@ def self_test():
         "base at the limit, gates-open at the limit": [((0, b"zo", 16), legacy, deep, deep)],
         "both at the limit, outputs differ": [((0, b"zo", 16), deep, deep.replace("[]", "[1]"), deep)],
         "current at the limit, base not": [((0, b"zo", 16), deep, legacy, deep)],
+        "equal to base, gates-open differs (INV-11)": [((0, b"zo", 16), legacy, legacy, current)],
+        "equal to base, gated alone at the limit (INV-11)": [((0, b"zo", 16), deep, deep, legacy)],
     }
     for name, rows in gate_ok.items():
         assert gate_limit_errors(*map(list, zip(*rows)), ledger)[0] == [], f"gate-limits: {name} must pass"
@@ -499,6 +508,10 @@ def main():
         differences, attributed = gate_limit_errors(cases, *outputs, ledger)
         print(f"Reviewed grammar changes ({LEDGER.name}) on gate-limits inputs: "
               f"{attributed} differences from the pre-gate base checked against the gates-open parser")
+        alone = sum(1 for a, _, c in zip(*outputs) if a != c
+                    and c.split("\t")[1] == "Some(RecursionLimit)" and a.split("\t")[1] != "Some(RecursionLimit)")
+        print(f"INV-11 on gate-limits inputs: {len(cases)} cases compared with the gates-open parser; "
+              f"{alone} where only the gates-open parser stops at the recursion limit (R-5)")
         outputs = outputs[:2]
     else:
         differences = [(case, a, b) for case, a, b in zip(cases, *outputs) if a != b]

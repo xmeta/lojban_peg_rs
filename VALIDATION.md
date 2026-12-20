@@ -375,7 +375,7 @@ camxes-py の試験文 22,569 文と CLL の例文 2,155 件を、本パーサ�
 ## プロパティベーステストと不変条件
 
 - `src/prop_tests.rs`: 修正済みバグ（#3, #4, #7, #17, #18、ZOI/ZO、負の位置での葉関数のパニック、AST容量など）をそれぞれ性質として書き、依存なしの生成器と縮小器で検査する。各候補は新規状態から同一 seed の先行ケースを再生し、障害キー（assertion 位置と意味上の文脈）が一致した場合だけ採用する。元の検出は縮小前に記録し、入力は可逆 hex、再実行値は `LOJBAN_PROP_SEED`・`LOJBAN_PROP_SCALE`・`LOJBAN_PROP_REPLAY_BUDGET`（既定40,000ケース分）で報告する。予算内の最終再確認に成功した候補のみ報告し、最小性は主張しない。
-- `src/invariant_tests.rs` と `docs/INVARIANTS.md`: 暗黙の不変条件の一覧。全数検査や構成上の検査で示したもの、反例を見つけたもの（INV-9, INV-11）を記録する。
+- `src/invariant_tests.rs` と `docs/INVARIANTS.md`: 暗黙の不変条件の一覧。全数検査や構成上の検査で示したもの、反例を見つけたもの（R-1〜R-5）を記録する。
 - 有界全数検証: `exhaustive_parse_invariants_on_short_inputs`（INV-7〜12、30 記号・長さ 5 以下の全 25,137,931 入力）、`exhaustive_zoi_delimiter_equality_on_short_words`（INV-13、7,845,601 対）、`exhaustive_vowel_run_work_bound_on_short_inputs`（INV-14、長さ 10 以下の全 12,207,031 入力で処理量 ≤ 128n + 256）、`exhaustive_contract_on_all_short_inputs`（INV-15〜17、長さ 4 以下の全 837,931 入力、手動）。CI では長さを小さくして実行する。
 - パニックしうる構文の禁止（INV-21、全域証明ではない）: ライブラリ本体は `clippy::indexing_slicing`・`unwrap_used`・`expect_used`・`panic`・`unreachable` などを deny し、範囲外アクセスを `get` 系で失敗値に倒す。lint は指定した構文の不在を検査するだけで、裏付けは有界検査・fuzz・プロパティテストによる。範囲内の挙動は変わらない（全テスト・変異 13/13 が通過）。命令数と release Wasm サイズは PR #62 の基準以下（CI の `performance-pr62`）。
 - `src/rule_contract_tests.rs`: 全 459 規則関数を直接呼び、位置・AST の事後条件を検査する（位置 −1..=len で違反・パニック 0）。再帰上限に達した呼び出しも AST の巻き戻し（INV-17）は検査し、位置の事後条件だけを除外する。違反は（種類・規則・AST モード）を持つ構造体で返し、ランダム入力版の縮小はこのキーが一致する候補だけを採用する（`contract_shrinking_keeps_the_rule_and_violation_kind`）。かつて位置 −1 でパニックした 28 関数は、入力読み出しを範囲外で 0 を返す `tables::at` に統一したため（INV-21）、呼び出し側の静的検査は不要になった。
