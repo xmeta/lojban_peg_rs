@@ -296,7 +296,7 @@
     "l": "comma* [lL]",
     "lojban_word": "CMEVLA / CMAVO / BRIVLA",
     "long_rafsi": "initial_pair unstressed_vowel consonant / consonant unstressed_vowel consonant consonant",
-    "lujvo": "!gismu !fuhivla !cmavo initial_rafsi* (brivla_core / stressed_brivla_rafsi (brivla_core / short_final_rafsi)) &post_word",
+    "lujvo": "!gismu !fuhivla !cmavo initial_rafsi* brivla_core &post_word",
     "m": "comma* [mM]",
     "n": "comma* [nN]",
     "nucleus": "vowel / diphthong / y !nucleus",

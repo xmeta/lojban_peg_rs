@@ -202,3 +202,9 @@ lojban_text	mi zbaSAI
 lojban_text	mi blomOi
 lojban_text	mi stucailaj
 lojban_text	clalaiLap
+# A lujvo ends in brivla_core only, as upstream (#81): the written stress must be penultimate.
+lojban_text	mi zbAxe'o
+lojban_text	mi klAmyxe'o
+lojban_text	mi tanxOixe'o
+lojban_text	mi cnejEibaxy
+lojban_text	coi .xlecaudoir.

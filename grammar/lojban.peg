@@ -370,7 +370,9 @@ BRIVLA          <- gismu / lujvo / fuhivla
 
 gismu           <- (initial_pair stressed_vowel / consonant stressed_vowel consonant) &final_syllable consonant vowel &post_word
 
-lujvo           <- !gismu !fuhivla !cmavo initial_rafsi* (brivla_core / stressed_brivla_rafsi (brivla_core / short_final_rafsi)) &post_word
+# 最後の rafsi の並びは brivla_core だけ（上流と同じ）。強勢のある rafsi の後に gismu・CVV rafsi を続けると、
+# 強勢が最後から 2 番目にない語（`zbAxe'o`・`tanxOixe'o`）を受理していた（CLL 4.3、#81）
+lujvo           <- !gismu !fuhivla !cmavo initial_rafsi* brivla_core &post_word
 
 fuhivla         <- &has_cluster_in_5 fuhivla_head stressed_syllable consonantal_syllable* final_syllable &post_word
 has_cluster_in_5 <- y_or_h* (cluster / c_or_v y_or_h* (cluster / c_or_v y_or_h* (cluster / c_or_v y_or_h* cluster)))

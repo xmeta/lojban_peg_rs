@@ -145,22 +145,31 @@ CLL 3.4 は 16 の二重母音を挙げる。そのうち `ia`〜`uu` の 10 個
 
 ### rafsi の並びの終わり（#81）
 
-**上流に合わせた。** 本文法は、上流にない 2 つの形を rafsi の並びの終わりとして認めていた。
+**上流に合わせた。** 本文法は、上流にない 3 つの形を rafsi の並びの終わりとして認めていた。
 
 - `CVV_final_rafsi` の二重母音の形（`consonant stressed_diphthong`）。
 - `rafsi_string` の、単独の `short_final_rafsi`。
+- `lujvo` の `stressed_brivla_rafsi (brivla_core / short_final_rafsi)`。強勢のある rafsi の後に、gismu や CVV rafsi を続ける形である。
 
-どちらも、後ろの語と切れた CVV を語の終わりとして読む。
+前の 2 つは、後ろの語と切れた CVV を語の終わりとして読む。
 
 - `lai` を rafsi の並びと読むので、`clause`・`klaisa` は slinku'i の判定（`k` と `lai`）で拒否されていた。
 - `bisyjoijau` は `bisyjoi` で、`.maindleis.` は `mai` で語として切れていた。
 
+3 つ目の形は、強勢が最後から 2 番目にない語を lujvo として受理していた（`mi zbAxe'o`・`mi klAmyxe'o`）。CLL 4.3 では、brivla の強勢は最後から 2 番目の音節に置く。前の 2 つを除くと、この形が `mi tanxOixe'o` などにも届くようになるので、一緒に除いた。
+
 CLL 4.7 によると、slinku'i の判定は「CV の cmavo を前に付けた形が lujvo の形にならない」ことである。`pa` と `klaisa` を付けた `paklaisa` は lujvo と cmavo の並びで、lujvo の形ではない。そのため `klaisa` は正しい fu'ivla である。
 
-上流 camxes の各版は、最後の CVV rafsi を `consonant stressed_vowel h &final_syllable vowel` の形だけにしている。最後の短い rafsi も、強勢のある rafsi の後にだけ置く。本文法も同じにした。二重母音で終わる lujvo（`zbasai`・`bavgaupei`）は、これまでどおり `stressed_brivla_rafsi short_final_rafsi` で読む。
+上流 camxes の各版では、変えた 3 点は次のとおりである。本文法もこの 3 点を同じにした（`rafsi_string` の残りの形は上流と違う）。
+
+- 最後の CVV rafsi は `consonant stressed_vowel h &final_syllable vowel` の形だけ。
+- 最後の短い rafsi は、強勢のある rafsi の後にだけ置く。
+- `lujvo` の最後は `brivla_core` だけ。
+
+二重母音で終わる lujvo（`zbasai`・`bavgaupei`）は、これまでどおり `brivla_core` の `stressed_brivla_rafsi short_final_rafsi` で読む。
 
 - camxes-py では 3 文が拒否から受理に変わった（`relative clause`・`bisyjoijau`・`coi .maindleis.`）。受理から拒否に変わった文はない。CLL の例文の判定は変わらない。
-- jbovlaste の 22,776 語で、main と判定を比べた。受理から拒否に変わった語はなかった。拒否から受理に変わった語は次のとおりで、上の 2 つの形が先に語を切っていた lujvo である（`bavgaupei`・`cmeveigau`・`dubmaurai` など）。
+- jbovlaste の 22,776 語で、main と判定を比べた。受理から拒否に変わった語はなかった。拒否から受理に変わった語は次のとおりで、前の 2 つの形が先に語を切っていた lujvo である（`bavgaupei`・`cmeveigau`・`dubmaurai` など）。
 
   | 開始規則 | 拒否から受理 |
   |---|---:|
@@ -169,8 +178,16 @@ CLL 4.7 によると、slinku'i の判定は「CV の cmavo を前に付けた�
   | `lujvo` | 29 |
   | `fuhivla` | 60 |
 
-- **受理から拒否に変わる入力がある。** 最後の音節に強勢を書いた `zbaSAI` は、lujvo としても文（`mi zbaSAI`）としても拒否に変わった（上流と同じ）。CLL 4.1 では brivla の強勢は最後から 2 番目の音節に置く。
-- 母音で始まる fu'ivla（`also`、`morph:brivla_form` に残る 3 文）は、別の差として扱う。CLL 4.2 は、母音で始まる語は cmavo・fu'ivla・cmene のいずれかであるとし、母音で始まる fu'ivla を認める。本文法の `onset` は空になれないので、母音で始まる fu'ivla をまったく受理しない。
+- **受理から拒否に変わる入力がある。**
+  - 強勢の位置を書いた語で、強勢が最後から 2 番目にないもの: `zbaSAI`・`mi zbaSAI`・`mi blomOi`・`mi zbAxe'o`・`mi tanxOixe'o` など（上流と同じ）。
+  - 前の形で語の途中が切れていて受理していたが、CLL に基づく既存の方針で拒否されるもの:
+    - fu'ivla に `y` を含めない（CLL 4.7）: `mi cnejEibaxy`。
+    - cmevla に、母音の後の `la`・`lai`・`doi` を含めない（CLL 4.8）: `clalaiLap`・`coi .xlecaudoir.`。
+
+    上流はこれらを受理する。
+  - 無作為の 60,000 語で main と比べると、受理から拒否は 123 件だった。上流が受理するのは `clalaiLap` の 1 件だけである。
+- 拒否から受理に変わった入力には、`mi doicaidox` のように `doi` と、間を置かない cmevla に分かれるものがある（上流は拒否）。これは `mi doidox` を受理する既存の差と同じ種類である。
+- 母音で始まる fu'ivla（`also`、`morph:brivla_form` に残る 3 文）は、別の差として扱う。CLL 4.9 は、母音で始まる語は cmavo・fu'ivla・cmene のいずれかであるとし、母音で始まる fu'ivla を認める。本文法の `onset` は空になれないので、母音で始まる fu'ivla をまったく受理しない。
 
 ### `fragment` の選択肢の順序（#76）
 
