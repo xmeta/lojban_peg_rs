@@ -491,7 +491,8 @@ EOF             <- !.
 
 A_clause        <- pre_clause A post_clause
 BAI_clause      <- pre_clause BAI post_clause
-BAhE_clause     <- BAhE post_clause
+# BAhE は次の語を印づける（CLL 19 章）。自身は指標語を持たず、直後の SI による消去を挟める（camxes と同じ）。
+BAhE_clause     <- BAhE spaces? si_clause? !ZEI_clause !(pre_clause BU)
 BE_clause       <- pre_clause BE post_clause
 BEI_clause      <- pre_clause BEI post_clause
 BEhO_clause     <- pre_clause BEhO post_clause

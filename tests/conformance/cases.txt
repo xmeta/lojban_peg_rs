@@ -150,3 +150,7 @@ lojban_text	lo'i ricfu ku ku'a lo'i dotco cu cmalu
 # ku'a is no longer VUhU: a prefix operator use is rejected, an infix use stays (#78).
 lojban_text	li ku'a re ci
 lojban_text	li re ku'a ci
+# BAhE marks the next word without taking indicators itself, and an SI erasure may follow it (#82).
+lojban_text	ba'e .ui
+lojban_text	ba'e da si da
+lojban_text	mi ba'e .ui .ui klama
