@@ -163,3 +163,7 @@ lojban_text	pai,ia
 # An apostrophe before a rising diphthong is now rejected, as upstream (#81).
 lojban_text	la .a'iak.
 lojban_text	mi snugi'ui
+# BAhE marks the next word without taking indicators itself, and an SI erasure may follow it (#82).
+lojban_text	ba'e .ui
+lojban_text	ba'e da si da
+lojban_text	mi ba'e .ui .ui klama

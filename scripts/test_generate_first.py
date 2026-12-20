@@ -69,17 +69,20 @@ class FirstAnalysis(unittest.TestCase):
         source = GRAMMAR.read_text(encoding="utf-8")
         contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
         ids = json.loads(LAYOUT.read_text(encoding="utf-8"))["ids"]
-        clause = "BAhE_clause     <- BAhE post_clause"
+        clause = "BAhE_clause     <- BAhE spaces? si_clause? !ZEI_clause !(pre_clause BU)"
         self.assertIn(clause, source)
         for replacement, error in (
-            ("BAhE_clause <- KOhA post_clause", "guard dependency changed: BAhE_clause"),
-            ("BAhE_clause <- fresh_rule post_clause\nfresh_rule <- BAhE", "dependency set changed.*fresh_rule"),
+            ("BAhE_clause <- KOhA spaces? si_clause? !ZEI_clause !(pre_clause BU)",
+             "guard dependency changed: BAhE_clause"),
+            ("BAhE_clause <- fresh_rule spaces? si_clause? !ZEI_clause !(pre_clause BU)\nfresh_rule <- BAhE",
+             "dependency set changed.*fresh_rule"),
         ):
             with self.subTest(replacement=replacement), self.assertRaisesRegex(ValueError, error):
                 render(source.replace(clause, replacement), contract, ids)
         with self.assertRaisesRegex(ValueError, "dependency annotations changed"):
             render(source.replace("#: PUSH\n", "#: POP-EQ\n"), contract, ids)
-        commented = source.replace(clause, "BAhE_clause <- (BAhE) post_clause # comment")
+        commented = source.replace(
+            clause, "BAhE_clause <- (BAhE) spaces? (si_clause)? !ZEI_clause !(pre_clause BU) # comment")
         self.assertEqual(render(commented, contract, ids), OUTPUT.read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
