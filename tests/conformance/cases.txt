@@ -167,3 +167,17 @@ lojban_text	mi snugi'ui
 lojban_text	ba'e .ui
 lojban_text	ba'e da si da
 lojban_text	mi ba'e .ui .ui klama
+# A comma may precede any letter of a word, as upstream (#81): la nu,iork. is la nuiork.
+lojban_text	la nu,iork.
+lojban_text	la me,iin.
+lojban_text	cidj,r,spageti
+*	ka,ar
+*	k,l,a,ma
+*	c,u
+lojban_text	mi c,u klama
+lojban_text	,oi mi cortu
+lojban_text	mi ji'a ,ei denpa
+lojban_text	mi klama s,i
+lojban_text	ba,'e da
+lojban_text	zoi ba'e x b,a'e
+lojban_text	brod,a

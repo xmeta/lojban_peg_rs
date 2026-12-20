@@ -3,9 +3,9 @@
 #![allow(non_snake_case)]
 
 use crate::tables::{
-    at, cf, could_start_indicator, has_2_vowels_in_word, is_fd_pair, is_sibilant_byte, pair_mask,
-    selmao::*, FORBIDDEN_PAIR_MASK, F_CONS, F_H, F_SPACE, F_STRESSED, F_SYLLABIC, F_VOWEL, F_VY,
-    INITIAL_PAIR_MASK, TRIE_NODES, TRIE_ROOT, TRIE_SYM,
+    at, cf, could_start_indicator, has_2_vowels_in_word, is_fd_pair, is_sibilant_byte,
+    is_vy_run_byte, pair_mask, selmao::*, skip_commas, FORBIDDEN_PAIR_MASK, F_CONS, F_H, F_SPACE,
+    F_STRESSED, F_SYLLABIC, F_VOWEL, F_VY, INITIAL_PAIR_MASK, TRIE_NODES, TRIE_ROOT, TRIE_SYM,
 };
 use crate::LojbanParser;
 
@@ -33,7 +33,9 @@ impl LojbanParser {
             self.tok_store(pos, 0, -1);
             return (0, -1);
         }
-        let b0 = at(s, p);
+        // 語の中の文字の前にはコンマを置ける（`comma* [x]`、#81）。
+        let p0 = skip_commas(s, p);
+        let b0 = at(s, p0);
         let mut node = TRIE_ROOT.get(usize::from(b0)).map_or(0, |&n| n.into());
         let mut res_sid: u8 = 0;
         let mut res_end: i32 = -1;
@@ -42,7 +44,7 @@ impl LojbanParser {
             let mut cur = if (b0 | 32) == b'y' {
                 self.r_y(s, pos)
             } else {
-                pos + 1
+                p0 as i32 + 1
             };
             if cur >= 0 {
                 // 同一開始位置の候補を短い順に積み、最長候補から順に post_word + cmavo を検証する
@@ -58,7 +60,7 @@ impl LojbanParser {
                     if tn.has_child == 0 {
                         break;
                     }
-                    let cp = cur as usize;
+                    let cp = skip_commas(s, cur as usize);
                     if cp >= len {
                         break;
                     }
@@ -73,7 +75,7 @@ impl LojbanParser {
                         break;
                     }
                     let next_cur = if sym < 5 {
-                        cur + 1
+                        cp as i32 + 1
                     } else if sym == 5 {
                         self.r_y(s, cur)
                     } else {
@@ -131,22 +133,25 @@ impl LojbanParser {
         }
 
         // GOhA の例外 5 語: &gismu (broda / brode / brodi / brodo / brodu) &post_word
-        if res_sid == 0
-            && (b0 | 32) == b'b'
-            && p + 4 < len
-            && (at(s, p + 1) | 32) == b'r'
-            && (at(s, p + 2) | 32) == b'o'
-            && (at(s, p + 3) | 32) == b'd'
-            && (cf(at(s, p + 4)) & F_VOWEL) != 0
-        {
-            let end = pos + 5;
-            let saved_ast = self.ast_mode;
-            self.ast_mode = false;
-            let ok = self.r_gismu(s, pos) >= 0 && self.r_post_word(s, end) >= 0;
-            self.ast_mode = saved_ast;
-            if ok {
-                res_sid = SELMAO_GOhA;
-                res_end = end;
+        if res_sid == 0 && (b0 | 32) == b'b' {
+            let p1 = skip_commas(s, p0 + 1);
+            let p2 = skip_commas(s, p1 + 1);
+            let p3 = skip_commas(s, p2 + 1);
+            let p4 = skip_commas(s, p3 + 1);
+            if (at(s, p1) | 32) == b'r'
+                && (at(s, p2) | 32) == b'o'
+                && (at(s, p3) | 32) == b'd'
+                && (cf(at(s, p4)) & F_VOWEL) != 0
+            {
+                let end = p4 as i32 + 1;
+                let saved_ast = self.ast_mode;
+                self.ast_mode = false;
+                let ok = self.r_gismu(s, pos) >= 0 && self.r_post_word(s, end) >= 0;
+                self.ast_mode = saved_ast;
+                if ok {
+                    res_sid = SELMAO_GOhA;
+                    res_end = end;
+                }
             }
         }
 
@@ -279,6 +284,7 @@ impl LojbanParser {
             let n = self.r_initial_spaces(s, pos);
             let cur = if n > pos { n } else { pos };
             if cur > self.last_pre && cur > self.last_zei && cur > self.last_bu {
+                // 先頭のコンマは could_start_indicator が可能と判定する（#81）。
                 let p = cur as usize;
                 if p >= s.len() || ((at(s, p) | 32) != b'y' && !could_start_indicator(s, cur)) {
                     if cur > self.max_pos {
@@ -364,29 +370,32 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_cmevla_forbidden(&mut self, s: &[u8], pos: i32) -> i32 {
-        let p = pos as usize;
-        let len = s.len();
-        if p.saturating_add(1) >= len {
+        // (l a i / l a / d o i) !nucleus。文字の前のコンマは飛ばす。
+        let p0 = skip_commas(s, pos as usize);
+        let p1 = skip_commas(s, p0 + 1);
+        let p2 = skip_commas(s, p1 + 1);
+        let c0 = at(s, p0) | 32;
+        let c1 = at(s, p1) | 32;
+        let c2 = at(s, p2) | 32;
+        let end = if c0 == b'l' && c1 == b'a' {
+            if c2 == b'i' {
+                p2 + 1
+            } else {
+                p1 + 1
+            }
+        } else if c0 == b'd' && c1 == b'o' && c2 == b'i' {
+            p2 + 1
+        } else {
             return -1;
+        };
+        let end = end as i32;
+        if self.r_nucleus(s, end) < 0 {
+            end
+        } else {
+            -1
         }
-        let c0 = at(s, p) | 32;
-        if c0 == b'l' && (at(s, p + 1) | 32) == b'a' {
-            let end = if p.saturating_add(2) < len && (at(s, p + 2) | 32) == b'i' {
-                pos + 3
-            } else {
-                pos + 2
-            };
-            return if self.r_nucleus(s, end) < 0 { end } else { -1 };
-        }
-        if c0 == b'd' && p + 2 < len && (at(s, p + 1) | 32) == b'o' && (at(s, p + 2) | 32) == b'i' {
-            return if self.r_nucleus(s, pos + 3) < 0 {
-                pos + 3
-            } else {
-                -1
-            };
-        }
-        -1
     }
+
     #[inline(always)]
     pub(crate) fn r_zei_clause(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_zei {
@@ -489,17 +498,9 @@ impl LojbanParser {
         if r >= 0 {
             return r;
         }
-        let r = self.r_h(s, pos);
-        if r >= 0 {
-            return r;
-        }
-        let p = pos as usize;
-        if p < s.len() && at(s, p) == b',' {
-            pos + 1
-        } else {
-            -1
-        }
+        self.r_h(s, pos)
     }
+
     #[inline(always)]
     pub(crate) fn r_c_or_v(&mut self, s: &[u8], pos: i32) -> i32 {
         let r = self.r_consonant(s, pos);
@@ -572,7 +573,9 @@ impl LojbanParser {
                     continue;
                 }
                 // !stressed nucleus / nucleus !cluster
-                if (cf(at(s, cur as usize)) & F_STRESSED) == 0 || self.r_cluster(s, n) < 0 {
+                if (cf(at(s, skip_commas(s, cur as usize))) & F_STRESSED) == 0
+                    || self.r_cluster(s, n) < 0
+                {
                     return n;
                 }
                 break;
@@ -597,20 +600,13 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_onset(&mut self, s: &[u8], pos: i32) -> i32 {
-        let len = s.len();
-        let mut p = pos as usize;
-        if p >= len {
+        let p = skip_commas(s, pos as usize);
+        if p >= s.len() {
             return -1;
-        }
-        if at(s, p) == b',' {
-            p += 1;
-            if p >= len {
-                return -1;
-            }
         }
         let pi = p as i32;
         let b = at(s, p);
-        if b == b',' || (cf(b) & F_H) != 0 {
+        if (cf(b) & F_H) != 0 {
             let r = self.r_h(s, pi);
             if r >= 0 {
                 return r;
@@ -625,14 +621,10 @@ impl LojbanParser {
         }
         self.r_initial(s, pi)
     }
+
     #[inline(always)]
     pub(crate) fn r_initial(&mut self, s: &[u8], pos: i32) -> i32 {
-        let p = pos as usize;
-        if p >= s.len() {
-            return -1;
-        }
-        let b = at(s, p);
-        if b != b',' && (cf(b) & F_CONS) == 0 {
+        if (cf(at(s, skip_commas(s, pos as usize))) & F_CONS) == 0 {
             return -1;
         }
         let mut r = self.r_initial_triple(s, pos);
@@ -648,16 +640,17 @@ impl LojbanParser {
             -1
         }
     }
+
     #[inline(always)]
     pub(crate) fn r_initial_triple(&mut self, s: &[u8], pos: i32) -> i32 {
-        let p = pos as usize;
+        let p = skip_commas(s, pos as usize);
         if p.saturating_add(2) >= s.len() || !is_sibilant_byte(at(s, p)) {
             return -1;
         }
-        if self.r_consonant(s, pos) < 0 {
+        let p1 = self.r_consonant(s, pos);
+        if p1 < 0 {
             return -1;
         }
-        let p1 = pos + 1;
         if self.r_initial_pair(s, p1) < 0 {
             return -1;
         }
@@ -667,133 +660,140 @@ impl LojbanParser {
         }
         self.r_consonant(s, p2)
     }
+
     #[inline(always)]
     pub(crate) fn r_initial_pair(&mut self, s: &[u8], pos: i32) -> i32 {
-        let p = pos as usize;
-        if p.saturating_add(1) >= s.len() {
-            return -1;
+        let p0 = skip_commas(s, pos as usize);
+        let mut p1 = p0 + 1;
+        if at(s, p1) == b',' {
+            p1 = skip_commas(s, p1);
         }
-        let b0 = at(s, p);
-        let b1 = at(s, p + 1);
+        let b0 = at(s, p0);
+        let b1 = at(s, p1);
         if (cf(b0) & F_CONS) == 0 || (cf(b1) & F_CONS) == 0 {
             return -1;
         }
         if (pair_mask(&INITIAL_PAIR_MASK, b0) & (1u32 << (b1 & 31))) == 0 {
             return -1;
         }
-        if self.r_consonant(s, pos + 2) < 0 {
-            pos + 2
+        let end = p1 as i32 + 1;
+        if self.r_consonant(s, end) < 0 {
+            end
         } else {
             -1
         }
     }
+
     #[inline(always)]
     pub(crate) fn r_nucleus(&mut self, s: &[u8], pos: i32) -> i32 {
-        let p = pos as usize;
+        let p = skip_commas(s, pos as usize);
         let len = s.len();
         if p >= len || (cf(at(s, p)) & F_VY) == 0 {
             return -1;
         }
-        if p.saturating_add(1) >= len || (cf(at(s, p + 1)) & F_VY) == 0 {
-            return pos + 1;
+        let b1 = at(s, p + 1);
+        if !is_vy_run_byte(b1) {
+            return p as i32 + 1;
         }
-        if p.saturating_add(2) >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
-            return if is_fd_pair(at(s, p), at(s, p + 1)) {
-                pos + 2
+        if b1 != b',' && !is_vy_run_byte(at(s, p + 2)) {
+            return if is_fd_pair(at(s, p), b1) {
+                p as i32 + 2
             } else {
                 -1
             };
         }
-        let n = self.vy_cache.eval(s, p).4;
-        if n != 0 {
-            pos + n
-        } else {
-            -1
+        match self.vy_cache.eval(s, p).4 {
+            1 => p as i32 + 1,
+            2 => skip_commas(s, p + 1) as i32 + 1,
+            _ => -1,
         }
     }
+
     #[inline(always)]
     pub(crate) fn r_glide(&mut self, s: &[u8], pos: i32) -> i32 {
-        let p = pos as usize;
-        let len = s.len();
-        if p.saturating_add(1) >= len {
-            return -1;
-        }
+        let p = skip_commas(s, pos as usize);
         let c0 = at(s, p) | 32;
         if c0 != b'i' && c0 != b'u' {
             return -1;
         }
-        if (cf(at(s, p + 1)) & F_VY) == 0 {
+        let b1 = at(s, p + 1);
+        if !is_vy_run_byte(b1) {
             return -1;
         }
-        if p.saturating_add(2) >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
-            return pos + 1;
+        if b1 != b',' && !is_vy_run_byte(at(s, p + 2)) {
+            return p as i32 + 1;
         }
         if self.vy_cache.eval(s, p).5 {
-            pos + 1
+            p as i32 + 1
         } else {
             -1
         }
     }
+
     #[inline(always)]
     pub(crate) fn r_falling_diphthong(&mut self, s: &[u8], pos: i32) -> i32 {
-        let p = pos as usize;
-        let len = s.len();
-        if p.saturating_add(1) >= len || !is_fd_pair(at(s, p), at(s, p + 1)) {
+        let p = skip_commas(s, pos as usize);
+        let q = skip_commas(s, p + 1);
+        if !is_fd_pair(at(s, p), at(s, q)) {
             return -1;
         }
-        if p.saturating_add(2) >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
-            return pos + 2;
+        let end = q as i32 + 1;
+        if !is_vy_run_byte(at(s, q + 1)) {
+            return end;
         }
         if self.vy_cache.eval(s, p).2 {
-            pos + 2
+            end
         } else {
             -1
         }
     }
+
     #[inline(always)]
     pub(crate) fn r_vowel(&mut self, s: &[u8], pos: i32) -> i32 {
-        let p = pos as usize;
-        let len = s.len();
-        if p >= len || (cf(at(s, p)) & F_VOWEL) == 0 {
+        let p = skip_commas(s, pos as usize);
+        if (cf(at(s, p)) & F_VOWEL) == 0 {
             return -1;
         }
-        if p.saturating_add(1) >= len || (cf(at(s, p + 1)) & F_VY) == 0 {
-            return pos + 1;
+        let b1 = at(s, p + 1);
+        if !is_vy_run_byte(b1) {
+            return p as i32 + 1;
         }
-        if p.saturating_add(2) >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
+        if b1 != b',' && !is_vy_run_byte(at(s, p + 2)) {
             return -1;
         }
         if self.vy_cache.eval(s, p).0 {
-            pos + 1
+            p as i32 + 1
         } else {
             -1
         }
     }
+
     #[inline(always)]
     pub(crate) fn r_y(&mut self, s: &[u8], pos: i32) -> i32 {
         self.vy_cache.count(1);
-        let p = pos as usize;
-        let len = s.len();
-        if p >= len || (at(s, p) | 32) != b'y' {
+        let p = skip_commas(s, pos as usize);
+        if (at(s, p) | 32) != b'y' {
             return -1;
         }
-        if p.saturating_add(1) >= len || (cf(at(s, p + 1)) & F_VY) == 0 {
-            return pos + 1;
+        let b1 = at(s, p + 1);
+        if !is_vy_run_byte(b1) {
+            return p as i32 + 1;
         }
         // A following y always satisfies !(!y nucleus): if that y
         // fails, its nucleus must fail too. No suffix DP is needed.
-        if (at(s, p + 1) | 32) == b'y' {
-            return pos + 1;
+        if (b1 | 32) == b'y' {
+            return p as i32 + 1;
         }
-        if p.saturating_add(2) >= len || (cf(at(s, p + 2)) & F_VY) == 0 {
+        if b1 != b',' && !is_vy_run_byte(at(s, p + 2)) {
             return -1;
         }
         if self.vy_cache.eval(s, p).1 {
-            pos + 1
+            p as i32 + 1
         } else {
             -1
         }
     }
+
     #[inline(always)]
     pub(crate) fn r_cluster(&mut self, s: &[u8], pos: i32) -> i32 {
         let c1 = self.r_consonant(s, pos);
@@ -814,62 +814,44 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_consonant(&mut self, s: &[u8], pos: i32) -> i32 {
-        let len = s.len();
-        let mut p = pos as usize;
-        if p >= len {
-            return -1;
-        }
-        if at(s, p) == b',' {
-            p += 1;
-            if p >= len {
-                return -1;
-            }
-        }
+        let p = skip_commas(s, pos as usize);
         let b0 = at(s, p);
         if (cf(b0) & F_CONS) == 0 {
             return -1;
         }
-        if p.saturating_add(1) < len {
-            let b1 = at(s, p + 1);
-            if (cf(b1) & F_CONS) != 0 {
-                if (pair_mask(&FORBIDDEN_PAIR_MASK, b0) & (1u32 << (b1 & 31))) != 0 {
+        // !forbidden_triple !forbidden_pair: 次の文字（コンマを飛ばす）との対と三つ組。
+        let p1 = skip_commas(s, p + 1);
+        let b1 = at(s, p1);
+        if (cf(b1) & F_CONS) != 0 {
+            if (pair_mask(&FORBIDDEN_PAIR_MASK, b0) & (1u32 << (b1 & 31))) != 0 {
+                return -1;
+            }
+            if (b0 | 32) == b'n' {
+                let c1 = b1 | 32;
+                let c2 = at(s, skip_commas(s, p1 + 1)) | 32;
+                if (c1 == b'd' && (c2 == b'j' || c2 == b'z'))
+                    || (c1 == b't' && (c2 == b'c' || c2 == b's'))
+                {
                     return -1;
-                }
-                if (b0 | 32) == b'n' && p + 2 < len {
-                    let c1 = b1 | 32;
-                    let c2 = at(s, p + 2) | 32;
-                    if (c1 == b'd' && (c2 == b'j' || c2 == b'z'))
-                        || (c1 == b't' && (c2 == b'c' || c2 == b's'))
-                    {
-                        return -1;
-                    }
                 }
             }
         }
-        (p + 1) as i32
+        p as i32 + 1
     }
+
     #[inline(always)]
     pub(crate) fn r_syllabic(&mut self, s: &[u8], pos: i32) -> i32 {
-        let p = pos as usize;
-        if p < s.len() && (cf(at(s, p)) & F_SYLLABIC) != 0 {
-            pos + 1
+        let p = skip_commas(s, pos as usize);
+        if (cf(at(s, p)) & F_SYLLABIC) != 0 {
+            p as i32 + 1
         } else {
             -1
         }
     }
+
     #[inline(always)]
     pub(crate) fn r_h(&mut self, s: &[u8], pos: i32) -> i32 {
-        let len = s.len();
-        let mut p = pos as usize;
-        if p >= len {
-            return -1;
-        }
-        if at(s, p) == b',' {
-            p += 1;
-            if p >= len {
-                return -1;
-            }
-        }
+        let p = skip_commas(s, pos as usize);
         if (cf(at(s, p)) & F_H) == 0 {
             return -1;
         }
@@ -880,15 +862,17 @@ impl LojbanParser {
             -1
         }
     }
+
     #[inline(always)]
     pub(crate) fn r_stressed(&mut self, s: &[u8], pos: i32) -> i32 {
-        let p = pos as usize;
-        if p < s.len() && (cf(at(s, p)) & F_STRESSED) != 0 {
-            pos + 1
+        let p = skip_commas(s, pos as usize);
+        if (cf(at(s, p)) & F_STRESSED) != 0 {
+            p as i32 + 1
         } else {
             -1
         }
     }
+
     #[inline(always)]
     pub(crate) fn r_post_word(&mut self, s: &[u8], pos: i32) -> i32 {
         let p = pos as usize;
@@ -1004,17 +988,21 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_spaces(&mut self, s: &[u8], pos: i32) -> i32 {
+        // y（その前にはコンマを置ける、#81）が続くときだけ Y_clause を試す。
+        fn y_follows(s: &[u8], p: usize) -> bool {
+            match at(s, p) | 32 {
+                b'y' => true,
+                b',' => (at(s, skip_commas(s, p)) | 32) == b'y',
+                _ => false,
+            }
+        }
         let n = self.r_initial_spaces(s, pos);
         if n > pos {
-            let p = n as usize;
-            if p >= s.len() || (at(s, p) | 32) != b'y' {
+            if !y_follows(s, n as usize) {
                 return n;
             }
-        } else {
-            let p = pos as usize;
-            if p >= s.len() || (at(s, p) | 32) != b'y' {
-                return -1;
-            }
+        } else if !y_follows(s, pos as usize) {
+            return -1;
         }
         self.r_spaces_slow(s, pos)
     }
@@ -1062,7 +1050,7 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_Y_clause(&mut self, s: &[u8], pos: i32) -> i32 {
-        let p = pos as usize;
+        let p = skip_commas(s, pos as usize);
         if p >= s.len() || (at(s, p) | 32) != b'y' {
             return -1;
         }

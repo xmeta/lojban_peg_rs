@@ -204,6 +204,8 @@ def classify(direction, witness):
         return "morph:digit_pa"
     if direction == "ours_accepts" and re.search(f"[{CONSONANT}][iu][{VOWEL}y]", flat):
         return "morph:consonant_glide"
+    # The two comma classes no longer occur after #81 (a comma may precede any
+    # letter, as upstream); they are kept to classify a regression.
     if re.search(r"[a-z],[a-z]", witness.lower()):
         return "morph:comma_in_word"
     if any(w.startswith(",") for w in witness.split()):

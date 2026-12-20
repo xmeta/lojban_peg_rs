@@ -4,7 +4,7 @@
 
 #![allow(non_snake_case, unused_variables, unused_mut, unused_assignments)]
 
-use crate::tables::{at, first::*, has_2_vowels_in_word, mask128_has, selmao::*};
+use crate::tables::{at, first::*, has_2_vowels_in_word, mask128_has, selmao::*, skip_commas};
 use crate::LojbanParser;
 
 /// PEG の連接の 1 要素：直前までが成功していれば次の要素を評価する。
@@ -139,7 +139,7 @@ impl LojbanParser {
         if n >= 0 {
             return n;
         }
-        let p = pos as usize;
+        let p = skip_commas(s, pos as usize);
         if p >= s.len() || (at(s, p) | 32) != b'y' {
             return -1;
         }
@@ -5605,8 +5605,8 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 219);
         let mut res: i32 = -1;
         seq_start!(self, q4768 = pos, sv4769);
-        let t4770: i32 = if (at(s, q4768 as usize) | 32) == 114 {
-            q4768 + 1
+        let t4770: i32 = if (at(s, skip_commas(s, q4768 as usize)) | 32) == 114 {
+            skip_commas(s, q4768 as usize) as i32 + 1
         } else {
             -1
         };
@@ -5615,8 +5615,8 @@ impl LojbanParser {
             let sv4773 = self.ast_checkpoint();
             let sm4774 = self.ast_mode;
             self.ast_mode = false;
-            let l4772: i32 = if (at(s, q4768 as usize) | 32) == 114 {
-                q4768 + 1
+            let l4772: i32 = if (at(s, skip_commas(s, q4768 as usize)) | 32) == 114 {
+                skip_commas(s, q4768 as usize) as i32 + 1
             } else {
                 -1
             };
@@ -5629,8 +5629,8 @@ impl LojbanParser {
         res = q4768;
         if res < 0 {
             seq_start!(self, q4781 = pos, sv4782);
-            let t4783: i32 = if (at(s, q4781 as usize) | 32) == 110 {
-                q4781 + 1
+            let t4783: i32 = if (at(s, skip_commas(s, q4781 as usize)) | 32) == 110 {
+                skip_commas(s, q4781 as usize) as i32 + 1
             } else {
                 -1
             };
@@ -5639,8 +5639,8 @@ impl LojbanParser {
                 let sv4786 = self.ast_checkpoint();
                 let sm4787 = self.ast_mode;
                 self.ast_mode = false;
-                let l4785: i32 = if (at(s, q4781 as usize) | 32) == 114 {
-                    q4781 + 1
+                let l4785: i32 = if (at(s, skip_commas(s, q4781 as usize)) | 32) == 114 {
+                    skip_commas(s, q4781 as usize) as i32 + 1
                 } else {
                     -1
                 };
