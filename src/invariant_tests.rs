@@ -349,6 +349,33 @@ fn inv9_refuted_recursion_limit_depends_on_memo_state() {
     assert_eq!(bare.limit_error(), Some(ParseLimit::RecursionLimit));
 }
 
+/// R-5（反証、#81）: 「ゲートによる枝刈りは再帰上限に達するかを変えない」は偽。
+/// ゲートが閉じていると、起こりえない分岐を評価しないぶん再降下が浅くなる。
+/// 反例：上限 16 の "mi klama .i buiu" は、ゲートありで受理、ゲートを開くと上限到達。
+/// 成立する弱い性質（INV-11）：枝刈りなしで上限に達しなければ、結果・上限・AST は一致する。
+#[test]
+fn r5_refuted_pruning_can_avoid_the_recursion_limit() {
+    for text in ["mi klama .i buiu", "mi klama .i BUiu"] {
+        let mut gated = Box::new(LojbanParser::new());
+        let mut open = Box::new(LojbanParser::new());
+        open.no_pruning = true;
+        gated.set_recursion_limit(16);
+        open.set_recursion_limit(16);
+        assert_eq!(
+            gated.parse(text, StartRule::LojbanText),
+            text.len() as i32,
+            "{text}"
+        );
+        assert_eq!(gated.limit_error(), None, "{text}");
+        assert_eq!(open.parse(text, StartRule::LojbanText), -1, "{text}");
+        assert_eq!(
+            open.limit_error(),
+            Some(ParseLimit::RecursionLimit),
+            "{text}"
+        );
+    }
+}
+
 /// INV-10: `max_pos` はメモ化の有無に依存しない（メモヒットは同世代で既に評価済みの
 /// 結果を返すため、そのときの最遠位置は既に反映されている）。
 #[test]
