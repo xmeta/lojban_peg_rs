@@ -5342,12 +5342,6 @@ impl LojbanParser {
                 restore_if_failed!(self, q4590, sv4591);
                 t4583 = q4590;
             }
-            if t4583 < 0 {
-                let sv4601 = self.ast_checkpoint();
-                let a4600 = self.r_short_final_rafsi(s, q4571);
-                restore_if_failed!(self, a4600, sv4601);
-                t4583 = a4600;
-            }
             q4571 = t4583;
         }
         step!(q4571 = self.and_ahead(s, q4571, Self::r_post_word));
@@ -5603,12 +5597,6 @@ impl LojbanParser {
             step!(q4755 = self.r_unstressed_vowel(s, q4755));
             restore_if_failed!(self, q4755, sv4756);
             t4752 = q4755;
-            if t4752 < 0 {
-                let sv4761 = self.ast_checkpoint();
-                let a4760 = self.r_stressed_diphthong(s, q4749);
-                restore_if_failed!(self, a4760, sv4761);
-                t4752 = a4760;
-            }
             q4749 = t4752;
         }
         step!(q4749 = self.and_ahead(s, q4749, Self::r_post_word));

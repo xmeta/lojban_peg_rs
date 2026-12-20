@@ -187,3 +187,18 @@ lojban_text	brod,a
 lojban_text	oi non,dja
 lojban_text	la ban,tc.
 brivla,lujvo	tosmab,ru
+# The last short rafsi follows a stressed rafsi, and a final CVV rafsi is CV'V only, as upstream (#81):
+# clause and klaisa are fu'ivla, bisyjoijau and bavgaupei are lujvo, .maindleis. is one cmevla.
+*	clause
+*	klaisa
+*	bisyjoijau
+*	bavgaupei
+*	zbasai
+lojban_text	relative clause
+lojban_text	coi .maindleis.
+lojban_text	doi .maindlis.
+*	zbaSAI
+lojban_text	mi zbaSAI
+lojban_text	mi blomOi
+lojban_text	mi stucailaj
+lojban_text	clalaiLap
