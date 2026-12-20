@@ -181,3 +181,9 @@ lojban_text	mi klama s,i
 lojban_text	ba,'e da
 lojban_text	zoi ba'e x b,a'e
 lojban_text	brod,a
+# A comma no longer splits a forbidden pair, triple or cluster (#81): main accepted these.
+*	s,s
+*	nond,ja
+lojban_text	oi non,dja
+lojban_text	la ban,tc.
+brivla,lujvo	tosmab,ru

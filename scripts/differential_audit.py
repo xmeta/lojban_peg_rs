@@ -346,11 +346,21 @@ def self_test():
         "limit change": {ok_case: (current.replace("None", "Some(RecursionLimit)", 1), legacy)},
         "legacy output change": {ok_case: (current, legacy.replace("false", "true"))},
         "unlisted other start rule": {ok_case: (current, legacy), (6, b"si"): (current, legacy)},
+        "same input under another start rule": {ok_case: (current, legacy),
+                                                (6, b"si mi klama"): (current, legacy)},
         "listed but equal": {ok_case: (legacy, legacy)},
         "listed but not compared": {},
     }
     for name, results in controls.items():
         assert errors(results), f"{name} must fail"
+    # A listed word-rule entry is held to its outputs like a rule-0 entry.
+    word_case = (6, b"si")
+    word_ledger = {**ledger, word_case: ledger_entry("#81", word_case, current, legacy)}
+    both = {ok_case: (current, legacy), word_case: (current, legacy)}
+    assert errors(both, word_ledger) == [], "listed word-rule difference must pass"
+    for name, changed in {"word-rule current change": (current.replace("11)]", "10)]"), legacy),
+                          "word-rule legacy change": (current, legacy.replace("false", "true"))}.items():
+        assert errors({**both, word_case: changed}, word_ledger), f"{name} must fail"
     with tempfile.TemporaryDirectory() as tmp:
         path = pathlib.Path(tmp) / "ledger.tsv"
         write_ledger(ledger, path)
@@ -434,7 +444,7 @@ def self_test():
         if path.read_bytes() != LEDGER.read_bytes():
             raise AssertionError(f"{LEDGER.name} is not in the form --record-ledger writes; "
                                  "sort it by input and rewrite the text column")
-    print(f"ledger self-test: {len(controls) + len(oracle_controls) + len(gate_controls)} negative controls failed as expected")
+    print(f"ledger self-test: {len(controls) + 2 + len(oracle_controls) + len(gate_controls)} negative controls failed as expected")
 
 def main():
     ap = argparse.ArgumentParser()

@@ -5,6 +5,18 @@
 #![allow(non_snake_case, unused_variables, unused_mut, unused_assignments)]
 
 use crate::tables::{at, first::*, has_2_vowels_in_word, mask128_has, selmao::*, skip_commas};
+
+/// Position after the letter `lower` (ASCII lowercase) at `pos`, skipping the
+/// commas before it as `comma* [xX]` does (#81); -1 when it is not there.
+#[inline]
+fn letter_after_commas(s: &[u8], pos: i32, lower: u8) -> i32 {
+    let p = skip_commas(s, pos as usize);
+    if (at(s, p) | 32) == lower {
+        p as i32 + 1
+    } else {
+        -1
+    }
+}
 use crate::LojbanParser;
 
 /// PEG の連接の 1 要素：直前までが成功していれば次の要素を評価する。
@@ -5605,21 +5617,13 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 219);
         let mut res: i32 = -1;
         seq_start!(self, q4768 = pos, sv4769);
-        let t4770: i32 = if (at(s, skip_commas(s, q4768 as usize)) | 32) == 114 {
-            skip_commas(s, q4768 as usize) as i32 + 1
-        } else {
-            -1
-        };
+        let t4770: i32 = letter_after_commas(s, q4768, b'r');
         q4768 = t4770;
         if q4768 >= 0 {
             let sv4773 = self.ast_checkpoint();
             let sm4774 = self.ast_mode;
             self.ast_mode = false;
-            let l4772: i32 = if (at(s, skip_commas(s, q4768 as usize)) | 32) == 114 {
-                skip_commas(s, q4768 as usize) as i32 + 1
-            } else {
-                -1
-            };
+            let l4772: i32 = letter_after_commas(s, q4768, b'r');
             self.ast_mode = sm4774;
             self.ast_restore(sv4773);
             q4768 = if l4772 < 0 { q4768 } else { -1 };
@@ -5629,21 +5633,13 @@ impl LojbanParser {
         res = q4768;
         if res < 0 {
             seq_start!(self, q4781 = pos, sv4782);
-            let t4783: i32 = if (at(s, skip_commas(s, q4781 as usize)) | 32) == 110 {
-                skip_commas(s, q4781 as usize) as i32 + 1
-            } else {
-                -1
-            };
+            let t4783: i32 = letter_after_commas(s, q4781, b'n');
             q4781 = t4783;
             if q4781 >= 0 {
                 let sv4786 = self.ast_checkpoint();
                 let sm4787 = self.ast_mode;
                 self.ast_mode = false;
-                let l4785: i32 = if (at(s, skip_commas(s, q4781 as usize)) | 32) == 114 {
-                    skip_commas(s, q4781 as usize) as i32 + 1
-                } else {
-                    -1
-                };
+                let l4785: i32 = letter_after_commas(s, q4781, b'r');
                 self.ast_mode = sm4787;
                 self.ast_restore(sv4786);
                 q4781 = if l4785 >= 0 { q4781 } else { -1 };
