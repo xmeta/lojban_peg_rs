@@ -19,7 +19,10 @@ MUTANTS = [
   ("out-of-range byte reads as r", "src/tables.rs",
    "    s.get(i).copied().unwrap_or(0)\n",
    "    s.get(i).copied().unwrap_or(b'r')\n",
-   ["prop_rules_are_total_at_negative_positions"]),
+   # Since #81 the comma-skipping rules return -1 at a negative position before
+   # reading, so reads past the end of the input catch this mutant.
+   ["prop_rules_are_total_at_negative_positions",
+    "prop_every_rule_satisfies_the_contract_on_random_inputs"]),
   ("#18 vowel/h follower prefilter", "src/lib.rs",
    "(b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) =>",
    "(b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) && !suffix.first().is_some_and(|c| b\"aeiouhAEIOUH'\".contains(c)) =>",

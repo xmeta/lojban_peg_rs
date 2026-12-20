@@ -7,7 +7,7 @@
     10
    ],
    "branches": [],
-   "failure": 39889,
+   "failure": 40059,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -16,7 +16,7 @@
   "A_clause": {
    "ast": false,
    "branches": [],
-   "failure": 11424,
+   "failure": 11513,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -29,20 +29,20 @@
     70
    ],
    "branches": [],
-   "failure": 39221,
+   "failure": 39390,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 913
+   "success": 914
   },
   "BAI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21837,
+   "failure": 21976,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 839
+   "success": 840
   },
   "BAhE": {
    "ast": true,
@@ -51,7 +51,7 @@
     7
    ],
    "branches": [],
-   "failure": 39796,
+   "failure": 39950,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -64,7 +64,7 @@
     8
    ],
    "branches": [],
-   "failure": 39798,
+   "failure": 39952,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -77,7 +77,7 @@
     4
    ],
    "branches": [],
-   "failure": 8630,
+   "failure": 8610,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -90,7 +90,7 @@
     4
    ],
    "branches": [],
-   "failure": 3608,
+   "failure": 3544,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -99,7 +99,7 @@
   "BEI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 3608,
+   "failure": 3544,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -108,7 +108,7 @@
   "BE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 8630,
+   "failure": 8610,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -156,7 +156,7 @@
     4
    ],
    "branches": [],
-   "failure": 150,
+   "failure": 153,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -165,7 +165,7 @@
   "BIhE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 150,
+   "failure": 153,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -178,7 +178,7 @@
     8
    ],
    "branches": [],
-   "failure": 20113,
+   "failure": 20250,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -187,7 +187,7 @@
   "BIhI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 20136,
+   "failure": 20277,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -200,7 +200,7 @@
     4
    ],
    "branches": [],
-   "failure": 5505,
+   "failure": 5553,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -213,7 +213,7 @@
     4
    ],
    "branches": [],
-   "failure": 1484,
+   "failure": 1491,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -222,7 +222,7 @@
   "BOI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 1484,
+   "failure": 1491,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -239,12 +239,12 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 1503
+   "success": 1510
   },
   "BO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 5505,
+   "failure": 5553,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -257,11 +257,11 @@
     4
    ],
    "branches": [],
-   "failure": 54161,
+   "failure": 54156,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 7578
+   "success": 7650
   },
   "BRIVLA_clause": {
    "ast": false,
@@ -270,11 +270,11 @@
     3
    ],
    "branches": [],
-   "failure": 13088,
+   "failure": 13117,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 4285
+   "success": 4327
   },
   "BU": {
    "ast": true,
@@ -283,7 +283,7 @@
     4
    ],
    "branches": [],
-   "failure": 51630,
+   "failure": 51747,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -305,11 +305,11 @@
     32
    ],
    "branches": [],
-   "failure": 28507,
+   "failure": 28735,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 425
+   "success": 427
   },
   "BY_clause": {
    "ast": false,
@@ -326,11 +326,11 @@
      ]
     }
    ],
-   "failure": 28534,
+   "failure": 28766,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 730
+   "success": 732
   },
   "CAI": {
    "ast": true,
@@ -339,7 +339,7 @@
     10
    ],
    "branches": [],
-   "failure": 31642,
+   "failure": 31879,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -348,7 +348,7 @@
   "CAI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 31644,
+   "failure": 31881,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -361,7 +361,7 @@
     9
    ],
    "branches": [],
-   "failure": 21310,
+   "failure": 21442,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -370,7 +370,7 @@
   "CAhA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21334,
+   "failure": 21470,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -379,11 +379,11 @@
   "CCV_rafsi": {
    "ast": false,
    "branches": [],
-   "failure": 38437,
+   "failure": 38150,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 2303
+   "success": 2328
   },
   "CEI": {
    "ast": true,
@@ -392,7 +392,7 @@
     4
    ],
    "branches": [],
-   "failure": 5099,
+   "failure": 5143,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -401,7 +401,7 @@
   "CEI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 5099,
+   "failure": 5143,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -414,7 +414,7 @@
     4
    ],
    "branches": [],
-   "failure": 9034,
+   "failure": 9150,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -423,7 +423,7 @@
   "CEhE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 9036,
+   "failure": 9152,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -436,38 +436,38 @@
     6
    ],
    "branches": [],
-   "failure": 41530,
+   "failure": 41465,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 44630
+   "success": 44878
   },
   "CMENE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 10517,
+   "failure": 10518,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 420
+   "success": 425
   },
   "CMEVLA": {
    "ast": true,
    "branches": [],
-   "failure": 76739,
+   "failure": 76941,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1866
+   "success": 1869
   },
   "CMEVLA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 10517,
+   "failure": 10518,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 420
+   "success": 425
   },
   "CO": {
    "ast": true,
@@ -476,7 +476,7 @@
     4
    ],
    "branches": [],
-   "failure": 4819,
+   "failure": 4863,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -489,7 +489,7 @@
     21
    ],
    "branches": [],
-   "failure": 39898,
+   "failure": 40068,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -498,7 +498,7 @@
   "COI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 29976,
+   "failure": 30215,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -507,7 +507,7 @@
   "CO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 4819,
+   "failure": 4863,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -520,20 +520,20 @@
     4
    ],
    "branches": [],
-   "failure": 5530,
+   "failure": 5562,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 700
+   "success": 726
   },
   "CU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 5533,
+   "failure": 5565,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 699
+   "success": 725
   },
   "CU_elidable": {
    "ast": false,
@@ -546,7 +546,7 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 6232
+   "success": 6290
   },
   "CUhE": {
    "ast": true,
@@ -555,7 +555,7 @@
     7
    ],
    "branches": [],
-   "failure": 20981,
+   "failure": 21113,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -564,7 +564,7 @@
   "CUhE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21006,
+   "failure": 21142,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -573,11 +573,11 @@
   "CVC_rafsi": {
    "ast": false,
    "branches": [],
-   "failure": 96718,
+   "failure": 96761,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3517
+   "success": 3539
   },
   "CVCy_lujvo": {
    "ast": false,
@@ -594,7 +594,7 @@
      ]
     }
    ],
-   "failure": 84511,
+   "failure": 84695,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -607,7 +607,7 @@
     5
    ],
    "branches": [],
-   "failure": 42917,
+   "failure": 42639,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -620,7 +620,7 @@
     5
    ],
    "branches": [],
-   "failure": 38229,
+   "failure": 37942,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -633,7 +633,7 @@
     4
    ],
    "branches": [],
-   "failure": 31634,
+   "failure": 31871,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -642,7 +642,7 @@
   "DAhO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 31634,
+   "failure": 31871,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -655,7 +655,7 @@
     4
    ],
    "branches": [],
-   "failure": 29930,
+   "failure": 30165,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -664,7 +664,7 @@
   "DOI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 29954,
+   "failure": 30193,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -712,11 +712,11 @@
     2
    ],
    "branches": [],
-   "failure": 118381,
+   "failure": 118697,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 8051
+   "success": 8157
   },
   "FA": {
    "ast": true,
@@ -725,7 +725,7 @@
     12
    ],
    "branches": [],
-   "failure": 39980,
+   "failure": 40150,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -734,7 +734,7 @@
   "FA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 14644,
+   "failure": 14711,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -747,20 +747,20 @@
     27
    ],
    "branches": [],
-   "failure": 21489,
+   "failure": 21621,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 300
+   "success": 301
   },
   "FAhA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21516,
+   "failure": 21652,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 296
+   "success": 297
   },
   "FAhO": {
    "ast": true,
@@ -769,7 +769,7 @@
     4
    ],
    "branches": [],
-   "failure": 9656,
+   "failure": 9662,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -778,7 +778,7 @@
   "FAhO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 9656,
+   "failure": 9662,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -791,7 +791,7 @@
     4
    ],
    "branches": [],
-   "failure": 21378,
+   "failure": 21510,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -800,7 +800,7 @@
   "FEhE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21401,
+   "failure": 21537,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -848,7 +848,7 @@
     4
    ],
    "branches": [],
-   "failure": 40030,
+   "failure": 40200,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -857,7 +857,7 @@
   "FIhO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 20962,
+   "failure": 21098,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -892,7 +892,7 @@
     4
    ],
    "branches": [],
-   "failure": 236,
+   "failure": 235,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -901,7 +901,7 @@
   "FUhA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 236,
+   "failure": 235,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -914,7 +914,7 @@
     4
    ],
    "branches": [],
-   "failure": 34839,
+   "failure": 35077,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -927,7 +927,7 @@
     2
    ],
    "branches": [],
-   "failure": 34839,
+   "failure": 35077,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -940,7 +940,7 @@
     4
    ],
    "branches": [],
-   "failure": 31623,
+   "failure": 31860,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -949,7 +949,7 @@
   "FUhO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 31624,
+   "failure": 31861,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -962,20 +962,20 @@
     10
    ],
    "branches": [],
-   "failure": 40027,
+   "failure": 40196,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 84
+   "success": 85
   },
   "GA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 16902,
+   "failure": 16974,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 73
+   "success": 74
   },
   "GAhO": {
    "ast": true,
@@ -984,7 +984,7 @@
     7
    ],
    "branches": [],
-   "failure": 20049,
+   "failure": 20186,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -993,7 +993,7 @@
   "GAhO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 20073,
+   "failure": 20214,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1041,20 +1041,20 @@
     4
    ],
    "branches": [],
-   "failure": 1705,
+   "failure": 1710,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 26
+   "success": 27
   },
   "GI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 1705,
+   "failure": 1710,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 26
+   "success": 27
   },
   "GIhA": {
    "ast": true,
@@ -1063,7 +1063,7 @@
     10
    ],
    "branches": [],
-   "failure": 39998,
+   "failure": 40168,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1072,7 +1072,7 @@
   "GIhA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 7444,
+   "failure": 7423,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1085,7 +1085,7 @@
     12
    ],
    "branches": [],
-   "failure": 40008,
+   "failure": 40178,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1094,7 +1094,7 @@
   "GOI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 12486,
+   "failure": 12574,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1115,20 +1115,20 @@
      ]
     }
    ],
-   "failure": 17328,
+   "failure": 17395,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 687
+   "success": 688
   },
   "GOhA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 17373,
+   "failure": 17444,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 665
+   "success": 666
   },
   "GUhA": {
    "ast": true,
@@ -1137,7 +1137,7 @@
     10
    ],
    "branches": [],
-   "failure": 12984,
+   "failure": 13009,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1146,7 +1146,7 @@
   "GUhA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 13007,
+   "failure": 13036,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1159,20 +1159,20 @@
     4
    ],
    "branches": [],
-   "failure": 39837,
+   "failure": 39996,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 351
+   "success": 362
   },
   "I_clause": {
    "ast": false,
    "branches": [],
-   "failure": 16404,
+   "failure": 16479,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 312
+   "success": 323
   },
   "JA": {
    "ast": true,
@@ -1181,7 +1181,7 @@
     10
    ],
    "branches": [],
-   "failure": 39998,
+   "failure": 40168,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1194,7 +1194,7 @@
     4
    ],
    "branches": [],
-   "failure": 12998,
+   "failure": 13022,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1203,7 +1203,7 @@
   "JAI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 13021,
+   "failure": 13049,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1212,7 +1212,7 @@
   "JA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 10810,
+   "failure": 10808,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1225,7 +1225,7 @@
     14
    ],
    "branches": [],
-   "failure": 39984,
+   "failure": 40154,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1234,7 +1234,7 @@
   "JOI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 20193,
+   "failure": 20334,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1247,7 +1247,7 @@
     4
    ],
    "branches": [],
-   "failure": 326,
+   "failure": 327,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1256,7 +1256,7 @@
   "JOhI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 326,
+   "failure": 327,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1269,7 +1269,7 @@
     4
    ],
    "branches": [],
-   "failure": 40070,
+   "failure": 40240,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1282,7 +1282,7 @@
     4
    ],
    "branches": [],
-   "failure": 34,
+   "failure": 35,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1291,7 +1291,7 @@
   "KEI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 34,
+   "failure": 35,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1308,12 +1308,12 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 166
+   "success": 167
   },
   "KE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 13494,
+   "failure": 13525,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1361,7 +1361,7 @@
     4
    ],
    "branches": [],
-   "failure": 21344,
+   "failure": 21477,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1370,7 +1370,7 @@
   "KI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21367,
+   "failure": 21504,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1383,20 +1383,20 @@
     50
    ],
    "branches": [],
-   "failure": 35294,
+   "failure": 35450,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 4993
+   "success": 5007
   },
   "KOhA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 18826,
+   "failure": 18901,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 4840
+   "success": 4854
   },
   "KU": {
    "ast": true,
@@ -1405,7 +1405,7 @@
     4
    ],
    "branches": [],
-   "failure": 2209,
+   "failure": 2213,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1414,7 +1414,7 @@
   "KU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 2209,
+   "failure": 2213,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1431,7 +1431,7 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 2241
+   "success": 2245
   },
   "KUhE": {
    "ast": true,
@@ -1440,7 +1440,7 @@
     4
    ],
    "branches": [],
-   "failure": 2,
+   "failure": 3,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1449,7 +1449,7 @@
   "KUhE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 2,
+   "failure": 3,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1466,7 +1466,7 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 7
+   "success": 8
   },
   "KUhO": {
    "ast": true,
@@ -1510,7 +1510,7 @@
     8
    ],
    "branches": [],
-   "failure": 39863,
+   "failure": 40033,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1523,7 +1523,7 @@
     9
    ],
    "branches": [],
-   "failure": 28455,
+   "failure": 28683,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1532,7 +1532,7 @@
   "LAU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 28478,
+   "failure": 28710,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1541,7 +1541,7 @@
   "LA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 18576,
+   "failure": 18651,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1554,7 +1554,7 @@
     12
    ],
    "branches": [],
-   "failure": 23868,
+   "failure": 23954,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1563,7 +1563,7 @@
   "LAhE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 23892,
+   "failure": 23982,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1576,7 +1576,7 @@
     13
    ],
    "branches": [],
-   "failure": 39019,
+   "failure": 39189,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1585,7 +1585,7 @@
   "LE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 17485,
+   "failure": 17560,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1598,20 +1598,20 @@
     4
    ],
    "branches": [],
-   "failure": 1685,
+   "failure": 1746,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 117
+   "success": 119
   },
   "LEhU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 287,
+   "failure": 285,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 114
+   "success": 116
   },
   "LI": {
    "ast": true,
@@ -1620,20 +1620,20 @@
     7
    ],
    "branches": [],
-   "failure": 39781,
+   "failure": 39950,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 310
+   "success": 311
   },
   "LI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 17649,
+   "failure": 17723,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 283
+   "success": 284
   },
   "LIhU": {
    "ast": true,
@@ -1642,20 +1642,20 @@
     4
    ],
    "branches": [],
-   "failure": 314,
+   "failure": 309,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 163
+   "success": 168
   },
   "LIhU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 314,
+   "failure": 309,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 163
+   "success": 168
   },
   "LIhU_elidable": {
    "ast": false,
@@ -1677,7 +1677,7 @@
     4
    ],
    "branches": [],
-   "failure": 113,
+   "failure": 115,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1686,7 +1686,7 @@
   "LOhO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 113,
+   "failure": 115,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1703,7 +1703,7 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 115
+   "success": 117
   },
   "LOhU": {
    "ast": true,
@@ -1712,7 +1712,7 @@
     4
    ],
    "branches": [],
-   "failure": 50473,
+   "failure": 50617,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1725,11 +1725,11 @@
     6
    ],
    "branches": [],
-   "failure": 24707,
+   "failure": 24798,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 114
+   "success": 116
   },
   "LU": {
    "ast": true,
@@ -1738,7 +1738,7 @@
     4
    ],
    "branches": [],
-   "failure": 39708,
+   "failure": 39878,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1747,7 +1747,7 @@
   "LU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 23680,
+   "failure": 23769,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1795,7 +1795,7 @@
     7
    ],
    "branches": [],
-   "failure": 1578,
+   "failure": 1585,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1804,7 +1804,7 @@
   "MAI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 1578,
+   "failure": 1585,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1817,7 +1817,7 @@
     4
    ],
    "branches": [],
-   "failure": 486,
+   "failure": 489,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1826,7 +1826,7 @@
   "MAhO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 486,
+   "failure": 489,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1839,7 +1839,7 @@
     4
    ],
    "branches": [],
-   "failure": 13030,
+   "failure": 13055,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1848,7 +1848,7 @@
   "ME_clause": {
    "ast": false,
    "branches": [],
-   "failure": 13053,
+   "failure": 13082,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1896,7 +1896,7 @@
     10
    ],
    "branches": [],
-   "failure": 1512,
+   "failure": 1519,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1905,7 +1905,7 @@
   "MOI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 1512,
+   "failure": 1519,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1918,7 +1918,7 @@
     4
    ],
    "branches": [],
-   "failure": 330,
+   "failure": 331,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1927,7 +1927,7 @@
   "MOhE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 330,
+   "failure": 331,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1940,7 +1940,7 @@
     4
    ],
    "branches": [],
-   "failure": 21373,
+   "failure": 21505,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1949,7 +1949,7 @@
   "MOhI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21396,
+   "failure": 21532,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1962,7 +1962,7 @@
     7
    ],
    "branches": [],
-   "failure": 20096,
+   "failure": 20235,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -1975,25 +1975,25 @@
     4
    ],
    "branches": [],
-   "failure": 13748,
+   "failure": 13756,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 295
+   "success": 296
   },
   "NAI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 13748,
+   "failure": 13756,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 295
+   "success": 296
   },
   "NA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 20120,
+   "failure": 20263,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2006,7 +2006,7 @@
     9
    ],
    "branches": [],
-   "failure": 27386,
+   "failure": 27559,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2015,7 +2015,7 @@
   "NAhE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 27409,
+   "failure": 27586,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2028,7 +2028,7 @@
     4
    ],
    "branches": [],
-   "failure": 484,
+   "failure": 487,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2037,7 +2037,7 @@
   "NAhU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 484,
+   "failure": 487,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2050,7 +2050,7 @@
     4
    ],
    "branches": [],
-   "failure": 335,
+   "failure": 336,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2059,7 +2059,7 @@
   "NIhE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 335,
+   "failure": 336,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2072,7 +2072,7 @@
     7
    ],
    "branches": [],
-   "failure": 40077,
+   "failure": 40247,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2081,7 +2081,7 @@
   "NIhO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 16407,
+   "failure": 16482,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2094,7 +2094,7 @@
     8
    ],
    "branches": [],
-   "failure": 39938,
+   "failure": 40108,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2103,7 +2103,7 @@
   "NOI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 12387,
+   "failure": 12475,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2116,20 +2116,20 @@
     17
    ],
    "branches": [],
-   "failure": 39739,
+   "failure": 39907,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 393
+   "success": 395
   },
   "NU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 12662,
+   "failure": 12688,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 362
+   "success": 364
   },
   "NUhA": {
    "ast": true,
@@ -2138,7 +2138,7 @@
     4
    ],
    "branches": [],
-   "failure": 13026,
+   "failure": 13051,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2147,7 +2147,7 @@
   "NUhA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 13049,
+   "failure": 13078,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2160,7 +2160,7 @@
     4
    ],
    "branches": [],
-   "failure": 40036,
+   "failure": 40206,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2169,7 +2169,7 @@
   "NUhI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 14688,
+   "failure": 14756,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2217,20 +2217,20 @@
     51
    ],
    "branches": [],
-   "failure": 39102,
+   "failure": 39267,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1114
+   "success": 1119
   },
   "PA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 29393,
+   "failure": 29627,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1067
+   "success": 1072
   },
   "PEhE": {
    "ast": true,
@@ -2239,7 +2239,7 @@
     4
    ],
    "branches": [],
-   "failure": 9027,
+   "failure": 9143,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2248,7 +2248,7 @@
   "PEhE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 9029,
+   "failure": 9145,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2261,7 +2261,7 @@
     4
    ],
    "branches": [],
-   "failure": 40043,
+   "failure": 40213,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2270,7 +2270,7 @@
   "PEhO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 274,
+   "failure": 275,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2283,7 +2283,7 @@
     8
    ],
    "branches": [],
-   "failure": 40011,
+   "failure": 40181,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2292,7 +2292,7 @@
   "PU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21962,
+   "failure": 22100,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2305,7 +2305,7 @@
     4
    ],
    "branches": [],
-   "failure": 663,
+   "failure": 664,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2314,7 +2314,7 @@
   "RAhO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 663,
+   "failure": 664,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2327,7 +2327,7 @@
     7
    ],
    "branches": [],
-   "failure": 624,
+   "failure": 625,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2336,7 +2336,7 @@
   "ROI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 624,
+   "failure": 625,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2349,7 +2349,7 @@
     4
    ],
    "branches": [],
-   "failure": 41707,
+   "failure": 42011,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2362,11 +2362,11 @@
     9
    ],
    "branches": [],
-   "failure": 26122,
+   "failure": 26321,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 165
+   "success": 166
   },
   "SEI": {
    "ast": true,
@@ -2375,7 +2375,7 @@
     7
    ],
    "branches": [],
-   "failure": 40164,
+   "failure": 40334,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2384,7 +2384,7 @@
   "SEI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 30186,
+   "failure": 30425,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2393,11 +2393,11 @@
   "SE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 26147,
+   "failure": 26350,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 163
+   "success": 164
   },
   "SEhU": {
    "ast": true,
@@ -2441,11 +2441,11 @@
     4
    ],
    "branches": [],
-   "failure": 50690,
+   "failure": 50850,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 329
+   "success": 348
   },
   "SOI": {
    "ast": true,
@@ -2454,7 +2454,7 @@
     4
    ],
    "branches": [],
-   "failure": 30182,
+   "failure": 30417,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2463,7 +2463,7 @@
   "SOI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 30206,
+   "failure": 30445,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2476,20 +2476,20 @@
     4
    ],
    "branches": [],
-   "failure": 50790,
+   "failure": 50968,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 229
+   "success": 230
   },
   "SU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 10493,
+   "failure": 10352,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 228
+   "success": 229
   },
   "TAhE": {
    "ast": true,
@@ -2498,7 +2498,7 @@
     9
    ],
    "branches": [],
-   "failure": 21924,
+   "failure": 22058,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2507,7 +2507,7 @@
   "TAhE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21947,
+   "failure": 22085,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2520,7 +2520,7 @@
     4
    ],
    "branches": [],
-   "failure": 28492,
+   "failure": 28720,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2529,7 +2529,7 @@
   "TEI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 28515,
+   "failure": 28747,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2577,7 +2577,7 @@
     7
    ],
    "branches": [],
-   "failure": 40063,
+   "failure": 40233,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2621,7 +2621,7 @@
   "TO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 29745,
+   "failure": 29984,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2634,7 +2634,7 @@
     4
    ],
    "branches": [],
-   "failure": 40037,
+   "failure": 40207,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2643,7 +2643,7 @@
   "TUhE_clause": {
    "ast": false,
    "branches": [],
-   "failure": 6965,
+   "failure": 6936,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2691,20 +2691,20 @@
     106
    ],
    "branches": [],
-   "failure": 31660,
+   "failure": 31897,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3195
+   "success": 3196
   },
   "UI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 31712,
+   "failure": 31949,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3143
+   "success": 3144
   },
   "VA": {
    "ast": true,
@@ -2713,7 +2713,7 @@
     8
    ],
    "branches": [],
-   "failure": 21708,
+   "failure": 21841,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2726,7 +2726,7 @@
     4
    ],
    "branches": [],
-   "failure": 6499,
+   "failure": 6549,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2735,7 +2735,7 @@
   "VAU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 6501,
+   "failure": 6551,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2752,12 +2752,12 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 6595
+   "success": 6645
   },
   "VA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21731,
+   "failure": 21868,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2770,20 +2770,20 @@
     4
    ],
    "branches": [],
-   "failure": 40044,
+   "failure": 40213,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 140
+   "success": 141
   },
   "VEI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 24518,
+   "failure": 24721,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 107
+   "success": 108
   },
   "VEhA": {
    "ast": true,
@@ -2792,7 +2792,7 @@
     9
    ],
    "branches": [],
-   "failure": 21394,
+   "failure": 21526,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2801,7 +2801,7 @@
   "VEhA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21417,
+   "failure": 21553,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2818,7 +2818,7 @@
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 14
+   "success": 15
   },
   "VEhO_clause": {
    "ast": false,
@@ -2827,7 +2827,7 @@
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 14
+   "success": 15
   },
   "VEhO_elidable": {
    "ast": false,
@@ -2840,7 +2840,7 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 38
+   "success": 39
   },
   "VIhA": {
    "ast": true,
@@ -2849,7 +2849,7 @@
     9
    ],
    "branches": [],
-   "failure": 21370,
+   "failure": 21502,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2858,7 +2858,7 @@
   "VIhA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21393,
+   "failure": 21529,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2871,7 +2871,7 @@
     4
    ],
    "branches": [],
-   "failure": 7851,
+   "failure": 7965,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2880,7 +2880,7 @@
   "VUhO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 7853,
+   "failure": 7967,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2893,20 +2893,20 @@
     27
    ],
    "branches": [],
-   "failure": 424,
+   "failure": 426,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 61
+   "success": 62
   },
   "VUhU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 424,
+   "failure": 426,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 61
+   "success": 62
   },
   "XI": {
    "ast": true,
@@ -2915,7 +2915,7 @@
     4
    ],
    "branches": [],
-   "failure": 29666,
+   "failure": 29901,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2924,7 +2924,7 @@
   "XI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 29689,
+   "failure": 29928,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2937,11 +2937,11 @@
     10
    ],
    "branches": [],
-   "failure": 57861,
+   "failure": 58215,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1347
+   "success": 1348
   },
   "ZAhO": {
    "ast": true,
@@ -2950,20 +2950,20 @@
     15
    ],
    "branches": [],
-   "failure": 21792,
+   "failure": 21925,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 132
+   "success": 133
   },
   "ZAhO_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21818,
+   "failure": 21955,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 129
+   "success": 130
   },
   "ZEI": {
    "ast": true,
@@ -2972,7 +2972,7 @@
     4
    ],
    "branches": [],
-   "failure": 50513,
+   "failure": 50629,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2981,7 +2981,7 @@
   "ZEI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 26242,
+   "failure": 26484,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -2994,7 +2994,7 @@
     9
    ],
    "branches": [],
-   "failure": 21845,
+   "failure": 21979,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3003,7 +3003,7 @@
   "ZEhA_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21869,
+   "failure": 22007,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3016,20 +3016,20 @@
     8
    ],
    "branches": [],
-   "failure": 21962,
+   "failure": 22096,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 61
+   "success": 62
   },
   "ZI_clause": {
    "ast": false,
    "branches": [],
-   "failure": 21985,
+   "failure": 22123,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 61
+   "success": 62
   },
   "ZIhE": {
    "ast": true,
@@ -3060,7 +3060,7 @@
     4
    ],
    "branches": [],
-   "failure": 50886,
+   "failure": 51065,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3073,11 +3073,11 @@
     7
    ],
    "branches": [],
-   "failure": 49568,
+   "failure": 49744,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1558
+   "success": 1561
   },
   "ZOI_clause": {
    "ast": true,
@@ -3086,11 +3086,11 @@
     4
    ],
    "branches": [],
-   "failure": 24821,
+   "failure": 24914,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 787
+   "success": 899
   },
   "ZO_clause": {
    "ast": true,
@@ -3099,7 +3099,7 @@
     2
    ],
    "branches": [],
-   "failure": 25608,
+   "failure": 25813,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3112,38 +3112,42 @@
     4
    ],
    "branches": [],
-   "failure": 2985,
+   "failure": 3002,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 119
+   "success": 120
   },
   "ZOhU_clause": {
    "ast": false,
    "branches": [],
-   "failure": 2987,
+   "failure": 3004,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 119
+   "success": 120
   },
   "a": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 259055,
+   "failure": 258617,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 29678
+   "success": 29776
   },
   "any_fuhivla_head": {
    "ast": false,
    "branches": [],
-   "failure": 26476,
+   "failure": 26575,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5329
+   "success": 5138
   },
   "any_syllable": {
    "ast": false,
@@ -3152,11 +3156,11 @@
     7
    ],
    "branches": [],
-   "failure": 27222,
+   "failure": 27416,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 8214
+   "success": 8259
   },
   "any_word": {
    "ast": true,
@@ -3180,20 +3184,24 @@
      ]
     }
    ],
-   "failure": 9471,
+   "failure": 9491,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 41137
+   "success": 41249
   },
   "b": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 254628,
+   "failure": 254341,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5948
+   "success": 5944
   },
   "bridi_tail": {
    "ast": true,
@@ -3211,11 +3219,11 @@
      "missing": []
     }
    ],
-   "failure": 7027,
+   "failure": 7019,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3815
+   "success": 3859
   },
   "bridi_tail_1": {
    "ast": false,
@@ -3224,11 +3232,11 @@
     12
    ],
    "branches": [],
-   "failure": 7027,
+   "failure": 7019,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3815
+   "success": 3859
   },
   "bridi_tail_2": {
    "ast": false,
@@ -3237,11 +3245,11 @@
     6
    ],
    "branches": [],
-   "failure": 7046,
+   "failure": 7038,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3817
+   "success": 3861
   },
   "bridi_tail_3": {
    "ast": false,
@@ -3250,11 +3258,11 @@
     3
    ],
    "branches": [],
-   "failure": 7046,
+   "failure": 7038,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3817
+   "success": 3861
   },
   "brivla_core": {
    "ast": false,
@@ -3263,11 +3271,11 @@
     5
    ],
    "branches": [],
-   "failure": 30256,
+   "failure": 30152,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1281
+   "success": 1292
   },
   "brivla_head": {
    "ast": false,
@@ -3276,11 +3284,11 @@
     10
    ],
    "branches": [],
-   "failure": 24750,
+   "failure": 24830,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 6437
+   "success": 6247
   },
   "bu_clause": {
    "ast": true,
@@ -3289,7 +3297,7 @@
     4
    ],
    "branches": [],
-   "failure": 50135,
+   "failure": 50294,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3302,7 +3310,7 @@
     4
    ],
    "branches": [],
-   "failure": 39660,
+   "failure": 39958,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3310,12 +3318,16 @@
   },
   "c": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 254652,
+   "failure": 254295,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 6016
+   "success": 6066
   },
   "c_or_v": {
    "ast": false,
@@ -3324,11 +3336,11 @@
     3
    ],
    "branches": [],
-   "failure": 38948,
+   "failure": 39036,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 69532
+   "success": 69238
   },
   "cluster": {
    "ast": false,
@@ -3337,20 +3349,20 @@
     2
    ],
    "branches": [],
-   "failure": 134769,
+   "failure": 134482,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 12365
+   "success": 12341
   },
   "cmavo": {
    "ast": false,
    "branches": [],
-   "failure": 39174,
+   "failure": 39135,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 37256
+   "success": 37441
   },
   "cmavo_form": {
    "ast": false,
@@ -3359,11 +3371,11 @@
     20
    ],
    "branches": [],
-   "failure": 33060,
+   "failure": 32939,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 51451
+   "success": 51756
   },
   "cmevla": {
    "ast": false,
@@ -3372,11 +3384,11 @@
     8
    ],
    "branches": [],
-   "failure": 98634,
+   "failure": 98873,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 2982
+   "success": 2999
   },
   "cmevla_char": {
    "ast": false,
@@ -3385,11 +3397,11 @@
     13
    ],
    "branches": [],
-   "failure": 61516,
+   "failure": 61600,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 191099
+   "success": 192299
   },
   "cmevla_forbidden": {
    "ast": false,
@@ -3398,11 +3410,11 @@
     6
    ],
    "branches": [],
-   "failure": 163677,
+   "failure": 164579,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1588
+   "success": 1589
   },
   "coda": {
    "ast": false,
@@ -3411,33 +3423,33 @@
     13
    ],
    "branches": [],
-   "failure": 7786,
+   "failure": 7807,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 24599
+   "success": 24803
   },
   "comma": {
    "ast": false,
    "branches": [],
-   "failure": 271992,
+   "failure": 304818,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3151
+   "success": 3222
   },
   "consonant": {
    "ast": false,
    "branch_outcomes": [
-    10,
-    10
+    8,
+    8
    ],
    "branches": [],
-   "failure": 165005,
+   "failure": 163273,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 92496
+   "success": 92575
   },
   "consonantal_syllable": {
    "ast": false,
@@ -3446,38 +3458,46 @@
     2
    ],
    "branches": [],
-   "failure": 31670,
+   "failure": 31686,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 707
+   "success": 711
   },
   "d": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 264899,
+   "failure": 262687,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5481
+   "success": 5491
   },
   "diphthong": {
    "ast": false,
    "branches": [],
-   "failure": 182713,
+   "failure": 183103,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5729
+   "success": 5763
   },
   "e": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 255755,
+   "failure": 255314,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 13249
+   "success": 13291
   },
   "ek": {
    "ast": true,
@@ -3486,7 +3506,7 @@
     6
    ],
    "branches": [],
-   "failure": 11424,
+   "failure": 11513,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3499,20 +3519,24 @@
     17
    ],
    "branches": [],
-   "failure": 10808,
+   "failure": 10687,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 40211
+   "success": 40511
   },
   "f": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 257440,
+   "failure": 257109,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1782
+   "success": 1793
   },
   "faho_clause": {
    "ast": false,
@@ -3525,7 +3549,7 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 9666
+   "success": 9672
   },
   "falling_diphthong": {
    "ast": false,
@@ -3534,11 +3558,11 @@
     15
    ],
    "branches": [],
-   "failure": 191520,
+   "failure": 191959,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5729
+   "success": 5763
   },
   "final_syllable": {
    "ast": false,
@@ -3547,11 +3571,11 @@
     8
    ],
    "branches": [],
-   "failure": 30221,
+   "failure": 29891,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 15378
+   "success": 15455
   },
   "forbidden_pair": {
    "ast": false,
@@ -3560,11 +3584,11 @@
     29
    ],
    "branches": [],
-   "failure": 253157,
+   "failure": 253634,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 2156
+   "success": 2205
   },
   "forbidden_triple": {
    "ast": false,
@@ -3573,7 +3597,7 @@
     5
    ],
    "branches": [],
-   "failure": 255313,
+   "failure": 255839,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3595,11 +3619,11 @@
      "missing": []
     }
    ],
-   "failure": 3567,
+   "failure": 3503,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3284
+   "success": 3319
   },
   "free": {
    "ast": true,
@@ -3688,7 +3712,7 @@
      "missing": []
     }
    ],
-   "failure": 29700,
+   "failure": 29939,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3709,11 +3733,11 @@
      ]
     }
    ],
-   "failure": 63144,
+   "failure": 63162,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 731
+   "success": 734
   },
   "fuhivla_head": {
    "ast": false,
@@ -3722,20 +3746,24 @@
     2
    ],
    "branches": [],
-   "failure": 27371,
+   "failure": 27472,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 6437
+   "success": 6247
   },
   "g": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 255027,
+   "failure": 254698,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 4972
+   "success": 5006
   },
   "gek": {
    "ast": true,
@@ -3744,11 +3772,11 @@
     12
    ],
    "branches": [],
-   "failure": 16891,
+   "failure": 16963,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 84
+   "success": 85
   },
   "gek_sentence": {
    "ast": true,
@@ -3766,11 +3794,11 @@
      "missing": []
     }
    ],
-   "failure": 7106,
+   "failure": 7098,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 9
+   "success": 10
   },
   "gihek": {
    "ast": true,
@@ -3779,7 +3807,7 @@
     6
    ],
    "branches": [],
-   "failure": 7444,
+   "failure": 7423,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3792,11 +3820,11 @@
     4
    ],
    "branches": [],
-   "failure": 1539,
+   "failure": 1544,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 24
+   "success": 25
   },
   "gismu": {
    "ast": true,
@@ -3813,11 +3841,11 @@
      ]
     }
    ],
-   "failure": 75235,
+   "failure": 75079,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 7168
+   "success": 7230
   },
   "glide": {
    "ast": false,
@@ -3826,11 +3854,11 @@
     5
    ],
    "branches": [],
-   "failure": 213854,
+   "failure": 212648,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 6374
+   "success": 6428
   },
   "guhek": {
    "ast": true,
@@ -3839,7 +3867,7 @@
     6
    ],
    "branches": [],
-   "failure": 13007,
+   "failure": 13036,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3852,11 +3880,11 @@
     4
    ],
    "branches": [],
-   "failure": 246686,
+   "failure": 245042,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 16423
+   "success": 16046
   },
   "has_cluster_in_5": {
    "ast": false,
@@ -3865,20 +3893,24 @@
     17
    ],
    "branches": [],
-   "failure": 52555,
+   "failure": 52583,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 11320
+   "success": 11313
   },
   "i": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 245934,
+   "failure": 244519,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 30685
+   "success": 30823
   },
   "indicator": {
    "ast": true,
@@ -3887,11 +3919,11 @@
     9
    ],
    "branches": [],
-   "failure": 31624,
+   "failure": 31861,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3231
+   "success": 3232
   },
   "indicators": {
    "ast": true,
@@ -3900,11 +3932,11 @@
     4
    ],
    "branches": [],
-   "failure": 31622,
+   "failure": 31859,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3231
+   "success": 3232
   },
   "initial": {
    "ast": false,
@@ -3913,11 +3945,11 @@
     8
    ],
    "branches": [],
-   "failure": 64606,
+   "failure": 64667,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 63625
+   "success": 63822
   },
   "initial_pair": {
    "ast": false,
@@ -3926,11 +3958,11 @@
     51
    ],
    "branches": [],
-   "failure": 150735,
+   "failure": 150633,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 8215
+   "success": 8270
   },
   "initial_rafsi": {
    "ast": false,
@@ -3939,11 +3971,11 @@
     5
    ],
    "branches": [],
-   "failure": 30934,
+   "failure": 30836,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1419
+   "success": 1428
   },
   "initial_spaces": {
    "ast": false,
@@ -3952,11 +3984,11 @@
     4
    ],
    "branches": [],
-   "failure": 59210,
+   "failure": 59565,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 34684
+   "success": 34798
   },
   "initial_triple": {
    "ast": false,
@@ -3965,7 +3997,7 @@
     4
    ],
    "branches": [],
-   "failure": 128208,
+   "failure": 128466,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3978,7 +4010,7 @@
     4
    ],
    "branches": [],
-   "failure": 20136,
+   "failure": 20277,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3991,11 +4023,11 @@
     10
    ],
    "branches": [],
-   "failure": 21818,
+   "failure": 21955,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 200
+   "success": 201
   },
   "intro_null": {
    "ast": false,
@@ -4016,16 +4048,20 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 10012
+   "success": 10013
   },
   "j": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 256947,
+   "failure": 256660,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3011
+   "success": 3013
   },
   "jek": {
    "ast": true,
@@ -4034,7 +4070,7 @@
     6
    ],
    "branches": [],
-   "failure": 10795,
+   "failure": 10793,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -4047,7 +4083,7 @@
     8
    ],
    "branches": [],
-   "failure": 20095,
+   "failure": 20236,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -4060,7 +4096,7 @@
     7
    ],
    "branches": [],
-   "failure": 7837,
+   "failure": 7952,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -4073,7 +4109,7 @@
     7
    ],
    "branches": [],
-   "failure": 10539,
+   "failure": 10537,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -4081,21 +4117,29 @@
   },
   "k": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 254000,
+   "failure": 253672,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5860
+   "success": 5871
   },
   "l": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 254896,
+   "failure": 252941,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 14467
+   "success": 14500
   },
   "lerfu_string": {
    "ast": true,
@@ -4104,11 +4148,11 @@
     5
    ],
    "branches": [],
-   "failure": 28343,
+   "failure": 28575,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 605
+   "success": 607
   },
   "lerfu_word": {
    "ast": true,
@@ -4117,11 +4161,11 @@
     4
    ],
    "branches": [],
-   "failure": 28531,
+   "failure": 28763,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 733
+   "success": 735
   },
   "linkargs": {
    "ast": true,
@@ -4139,7 +4183,7 @@
      "missing": []
     }
    ],
-   "failure": 8643,
+   "failure": 8623,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -4152,7 +4196,7 @@
     4
    ],
    "branches": [],
-   "failure": 3612,
+   "failure": 3548,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -4161,11 +4205,11 @@
   "lojban_text": {
    "ast": false,
    "branches": [],
-   "failure": 6027,
+   "failure": 5934,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3358
+   "success": 3452
   },
   "lojban_word": {
    "ast": false,
@@ -4174,11 +4218,11 @@
     4
    ],
    "branches": [],
-   "failure": 25600,
+   "failure": 25491,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 48571
+   "success": 48755
   },
   "long_rafsi": {
    "ast": false,
@@ -4187,11 +4231,11 @@
     3
    ],
    "branches": [],
-   "failure": 43892,
+   "failure": 43610,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3238
+   "success": 3284
   },
   "lujvo": {
    "ast": true,
@@ -4223,20 +4267,24 @@
      ]
     }
    ],
-   "failure": 57722,
+   "failure": 57719,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1278
+   "success": 1289
   },
   "m": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 248419,
+   "failure": 246978,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 10810
+   "success": 10831
   },
   "mex": {
    "ast": true,
@@ -4245,11 +4293,11 @@
     5
    ],
    "branches": [],
-   "failure": 238,
+   "failure": 237,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 155
+   "success": 158
   },
   "mex_1": {
    "ast": false,
@@ -4258,11 +4306,11 @@
     4
    ],
    "branches": [],
-   "failure": 261,
+   "failure": 260,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 169
+   "success": 172
   },
   "mex_2": {
    "ast": false,
@@ -4284,7 +4332,7 @@
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 181
+   "success": 185
   },
   "mex_operator": {
    "ast": true,
@@ -4310,20 +4358,24 @@
      "missing": []
     }
    ],
-   "failure": 424,
+   "failure": 426,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 67
+   "success": 68
   },
   "n": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 251348,
+   "failure": 250372,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 6355
+   "success": 6366
   },
   "nucleus": {
    "ast": false,
@@ -4332,11 +4384,11 @@
     6
    ],
    "branches": [],
-   "failure": 178323,
+   "failure": 178617,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 102998
+   "success": 103658
   },
   "number": {
    "ast": true,
@@ -4345,33 +4397,37 @@
     5
    ],
    "branches": [],
-   "failure": 29133,
+   "failure": 29367,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 989
+   "success": 994
   },
   "o": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 229422,
+   "failure": 228968,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 17227
+   "success": 17267
   },
   "onset": {
    "ast": false,
    "branch_outcomes": [
-    6,
-    6
+    4,
+    4
    ],
    "branches": [],
-   "failure": 64606,
+   "failure": 64667,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 83642
+   "success": 83991
   },
   "operand": {
    "ast": true,
@@ -4389,11 +4445,11 @@
      "missing": []
     }
    ],
-   "failure": 315,
+   "failure": 316,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 199
+   "success": 202
   },
   "operand_1": {
    "ast": false,
@@ -4402,11 +4458,11 @@
     2
    ],
    "branches": [],
-   "failure": 315,
+   "failure": 316,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 199
+   "success": 202
   },
   "operand_2": {
    "ast": false,
@@ -4415,11 +4471,11 @@
     6
    ],
    "branches": [],
-   "failure": 325,
+   "failure": 326,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 202
+   "success": 205
   },
   "operand_3": {
    "ast": false,
@@ -4469,11 +4525,11 @@
      "missing": []
     }
    ],
-   "failure": 325,
+   "failure": 326,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 203
+   "success": 206
   },
   "operator": {
    "ast": true,
@@ -4491,11 +4547,11 @@
      "missing": []
     }
    ],
-   "failure": 393,
+   "failure": 395,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 61
+   "success": 62
   },
   "operator_1": {
    "ast": false,
@@ -4537,11 +4593,11 @@
      ]
     }
    ],
-   "failure": 402,
+   "failure": 404,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 63
+   "success": 64
   },
   "operator_2": {
    "ast": false,
@@ -4559,20 +4615,24 @@
      "missing": []
     }
    ],
-   "failure": 403,
+   "failure": 405,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 63
+   "success": 64
   },
   "p": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 255593,
+   "failure": 255253,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3328
+   "success": 3339
   },
   "paragraph": {
    "ast": true,
@@ -4589,11 +4649,11 @@
      ]
     }
    ],
-   "failure": 3523,
+   "failure": 3459,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 6626
+   "success": 6691
   },
   "paragraphs": {
    "ast": true,
@@ -4610,11 +4670,11 @@
      ]
     }
    ],
-   "failure": 3523,
+   "failure": 3459,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 6626
+   "success": 6691
   },
   "pause": {
    "ast": false,
@@ -4623,11 +4683,11 @@
     7
    ],
    "branches": [],
-   "failure": 112522,
+   "failure": 112930,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 51916
+   "success": 52184
   },
   "post_clause": {
    "ast": false,
@@ -4640,7 +4700,7 @@
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 26127
+   "success": 26371
   },
   "post_word": {
    "ast": false,
@@ -4649,11 +4709,11 @@
     5
    ],
    "branches": [],
-   "failure": 19247,
+   "failure": 19330,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 53098
+   "success": 53405
   },
   "pre_clause": {
    "ast": false,
@@ -4666,7 +4726,7 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 40059
+   "success": 40229
   },
   "prenex": {
    "ast": true,
@@ -4675,11 +4735,11 @@
     2
    ],
    "branches": [],
-   "failure": 7112,
+   "failure": 7084,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 119
+   "success": 120
   },
   "quantifier": {
    "ast": true,
@@ -4705,11 +4765,11 @@
      "missing": []
     }
    ],
-   "failure": 24576,
+   "failure": 24779,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 931
+   "success": 937
   },
   "quote_word": {
    "ast": false,
@@ -4718,20 +4778,24 @@
     18
    ],
    "branches": [],
-   "failure": 49128,
+   "failure": 49123,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1461
+   "success": 1625
   },
   "r": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 251840,
+   "failure": 250847,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 6687
+   "success": 6694
   },
   "r_hyphen": {
    "ast": false,
@@ -4791,11 +4855,11 @@
      ]
     }
    ],
-   "failure": 41232,
+   "failure": 40950,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 2800
+   "success": 2813
   },
   "relative_clause": {
    "ast": true,
@@ -4821,7 +4885,7 @@
      "missing": []
     }
    ],
-   "failure": 12417,
+   "failure": 12505,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -4834,7 +4898,7 @@
     4
    ],
    "branches": [],
-   "failure": 12416,
+   "failure": 12504,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -4847,7 +4911,7 @@
     2
    ],
    "branches": [],
-   "failure": 238,
+   "failure": 237,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -4868,12 +4932,16 @@
   },
   "s": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 253071,
+   "failure": 252718,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 6390
+   "success": 6417
   },
   "sa_clause": {
    "ast": true,
@@ -5228,7 +5296,7 @@
      ]
     }
    ],
-   "failure": 39979,
+   "failure": 40149,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -5241,11 +5309,11 @@
     4
    ],
    "branches": [],
-   "failure": 7702,
+   "failure": 7661,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 34201
+   "success": 34546
   },
   "selbri": {
    "ast": true,
@@ -5254,11 +5322,11 @@
     2
    ],
    "branches": [],
-   "failure": 8205,
+   "failure": 8199,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 4864
+   "success": 4908
   },
   "selbri_1": {
    "ast": false,
@@ -5267,11 +5335,11 @@
     5
    ],
    "branches": [],
-   "failure": 8186,
+   "failure": 8180,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 4864
+   "success": 4908
   },
   "selbri_2": {
    "ast": false,
@@ -5280,11 +5348,11 @@
     4
    ],
    "branches": [],
-   "failure": 8192,
+   "failure": 8186,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 4863
+   "success": 4907
   },
   "selbri_3": {
    "ast": false,
@@ -5293,11 +5361,11 @@
     2
    ],
    "branches": [],
-   "failure": 8212,
+   "failure": 8206,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 4871
+   "success": 4915
   },
   "selbri_4": {
    "ast": false,
@@ -5315,11 +5383,11 @@
      "missing": []
     }
    ],
-   "failure": 12693,
+   "failure": 12720,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5143
+   "success": 5187
   },
   "selbri_5": {
    "ast": false,
@@ -5328,11 +5396,11 @@
     9
    ],
    "branches": [],
-   "failure": 12734,
+   "failure": 12761,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5145
+   "success": 5189
   },
   "selbri_6": {
    "ast": false,
@@ -5341,11 +5409,11 @@
     11
    ],
    "branches": [],
-   "failure": 12736,
+   "failure": 12763,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5147
+   "success": 5191
   },
   "sentence": {
    "ast": true,
@@ -5363,11 +5431,11 @@
      "missing": []
     }
    ],
-   "failure": 7251,
+   "failure": 7224,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3813
+   "success": 3857
   },
   "short_final_rafsi": {
    "ast": false,
@@ -5384,11 +5452,11 @@
      ]
     }
    ],
-   "failure": 40343,
+   "failure": 40051,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 98
+   "success": 102
   },
   "si_clause": {
    "ast": true,
@@ -5397,11 +5465,11 @@
     6
    ],
    "branches": [],
-   "failure": 48575,
+   "failure": 48786,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 288
+   "success": 305
   },
   "sibilant": {
    "ast": false,
@@ -5410,11 +5478,11 @@
     5
    ],
    "branches": [],
-   "failure": 54501,
+   "failure": 54630,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 16549
+   "success": 16639
   },
   "simple_tense_modal": {
    "ast": false,
@@ -5455,11 +5523,11 @@
      ]
     }
    ],
-   "failure": 21006,
+   "failure": 21142,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1670
+   "success": 1674
   },
   "slinkuhi": {
    "ast": false,
@@ -5476,11 +5544,11 @@
      ]
     }
    ],
-   "failure": 30145,
+   "failure": 30037,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 901
+   "success": 899
   },
   "space": {
    "ast": true,
@@ -5532,20 +5600,20 @@
      ]
     }
    ],
-   "failure": 21248,
+   "failure": 21384,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 408
+   "success": 409
   },
   "space_char": {
    "ast": false,
    "branches": [],
-   "failure": 180753,
+   "failure": 181242,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 45558
+   "success": 45770
   },
   "space_int_props": {
    "ast": false,
@@ -5554,7 +5622,7 @@
     2
    ],
    "branches": [],
-   "failure": 21407,
+   "failure": 21543,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -5567,7 +5635,7 @@
     14
    ],
    "branches": [],
-   "failure": 21372,
+   "failure": 21508,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -5580,11 +5648,11 @@
     4
    ],
    "branches": [],
-   "failure": 21482,
+   "failure": 21618,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 290
+   "success": 291
   },
   "spaces": {
    "ast": false,
@@ -5593,11 +5661,11 @@
     5
    ],
    "branches": [],
-   "failure": 16559,
+   "failure": 16723,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 33451
+   "success": 33565
   },
   "stag": {
    "ast": true,
@@ -5606,11 +5674,11 @@
     10
    ],
    "branches": [],
-   "failure": 15559,
+   "failure": 15631,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1518
+   "success": 1522
   },
   "statement": {
    "ast": true,
@@ -5619,11 +5687,11 @@
     3
    ],
    "branches": [],
-   "failure": 6898,
+   "failure": 6869,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3591
+   "success": 3632
   },
   "statement_1": {
    "ast": false,
@@ -5632,11 +5700,11 @@
     4
    ],
    "branches": [],
-   "failure": 6969,
+   "failure": 6940,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3520
+   "success": 3561
   },
   "statement_2": {
    "ast": false,
@@ -5645,11 +5713,11 @@
     11
    ],
    "branches": [],
-   "failure": 6972,
+   "failure": 6943,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3523
+   "success": 3564
   },
   "statement_3": {
    "ast": false,
@@ -5667,11 +5735,11 @@
      "missing": []
     }
    ],
-   "failure": 6972,
+   "failure": 6943,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3523
+   "success": 3564
   },
   "stress": {
    "ast": false,
@@ -5680,38 +5748,42 @@
     9
    ],
    "branches": [],
-   "failure": 27993,
+   "failure": 28095,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 21779
+   "success": 21964
   },
   "stressed": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 113338,
+   "failure": 113696,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3733
+   "success": 3803
   },
   "stressed_CCV_rafsi": {
    "ast": false,
    "branches": [],
-   "failure": 44081,
+   "failure": 43844,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 803
+   "success": 809
   },
   "stressed_CVC_rafsi": {
    "ast": false,
    "branches": [],
-   "failure": 95014,
+   "failure": 95057,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5450
+   "success": 5477
   },
   "stressed_CVV_rafsi": {
    "ast": false,
@@ -5720,7 +5792,7 @@
     5
    ],
    "branches": [],
-   "failure": 44049,
+   "failure": 43812,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -5733,11 +5805,11 @@
     3
    ],
    "branches": [],
-   "failure": 40947,
+   "failure": 40669,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1441
+   "success": 1444
   },
   "stressed_diphthong": {
    "ast": false,
@@ -5746,7 +5818,7 @@
     7
    ],
    "branches": [],
-   "failure": 19776,
+   "failure": 19667,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -5759,11 +5831,11 @@
     3
    ],
    "branches": [],
-   "failure": 44697,
+   "failure": 44457,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 2127
+   "success": 2134
   },
   "stressed_syllable": {
    "ast": false,
@@ -5772,11 +5844,11 @@
     7
    ],
    "branches": [],
-   "failure": 2738,
+   "failure": 2699,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1159
+   "success": 1164
   },
   "stressed_vowel": {
    "ast": false,
@@ -5785,11 +5857,11 @@
     7
    ],
    "branches": [],
-   "failure": 48295,
+   "failure": 48324,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 22839
+   "success": 23042
   },
   "stressed_y_less_rafsi": {
    "ast": false,
@@ -5806,11 +5878,11 @@
      ]
     }
    ],
-   "failure": 44049,
+   "failure": 43812,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 2703
+   "success": 2706
   },
   "stressed_y_rafsi": {
    "ast": false,
@@ -5819,11 +5891,11 @@
     3
    ],
    "branches": [],
-   "failure": 46752,
+   "failure": 46518,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 72
+   "success": 73
   },
   "su_clause": {
    "ast": true,
@@ -5832,11 +5904,11 @@
     7
    ],
    "branches": [],
-   "failure": 10103,
+   "failure": 10104,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 228
+   "success": 229
   },
   "subsentence": {
    "ast": true,
@@ -5845,11 +5917,11 @@
     3
    ],
    "branches": [],
-   "failure": 261,
+   "failure": 262,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 308
+   "success": 312
   },
   "sumti": {
    "ast": true,
@@ -5858,11 +5930,11 @@
     4
    ],
    "branches": [],
-   "failure": 16414,
+   "failure": 16486,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 8002
+   "success": 8135
   },
   "sumti_1": {
    "ast": false,
@@ -5880,11 +5952,11 @@
      "missing": []
     }
    ],
-   "failure": 16414,
+   "failure": 16486,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 8002
+   "success": 8135
   },
   "sumti_2": {
    "ast": false,
@@ -5893,11 +5965,11 @@
     2
    ],
    "branches": [],
-   "failure": 16414,
+   "failure": 16486,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 8002
+   "success": 8135
   },
   "sumti_3": {
    "ast": false,
@@ -5906,11 +5978,11 @@
     6
    ],
    "branches": [],
-   "failure": 16510,
+   "failure": 16582,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 8030
+   "success": 8163
   },
   "sumti_4": {
    "ast": false,
@@ -5919,11 +5991,11 @@
     3
    ],
    "branches": [],
-   "failure": 16510,
+   "failure": 16582,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 8031
+   "success": 8164
   },
   "sumti_5": {
    "ast": false,
@@ -5941,11 +6013,11 @@
      "missing": []
     }
    ],
-   "failure": 16511,
+   "failure": 16583,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 8030
+   "success": 8163
   },
   "sumti_6": {
    "ast": true,
@@ -6002,11 +6074,11 @@
      "missing": []
     }
    ],
-   "failure": 17817,
+   "failure": 17890,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 7931
+   "success": 8063
   },
   "sumti_tail": {
    "ast": true,
@@ -6041,11 +6113,11 @@
     5
    ],
    "branches": [],
-   "failure": 169248,
+   "failure": 168139,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 37018
+   "success": 37085
   },
   "syllable": {
    "ast": false,
@@ -6054,20 +6126,24 @@
     4
    ],
    "branches": [],
-   "failure": 31100,
+   "failure": 31203,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 27699
+   "success": 27911
   },
   "t": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 255140,
+   "failure": 254784,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 4199
+   "success": 4219
   },
   "tag": {
    "ast": true,
@@ -6076,11 +6152,11 @@
     2
    ],
    "branches": [],
-   "failure": 20341,
+   "failure": 20472,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1565
+   "success": 1569
   },
   "tail_terms": {
    "ast": true,
@@ -6102,7 +6178,7 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 3799
+   "success": 3843
   },
   "tanru_unit": {
    "ast": true,
@@ -6111,11 +6187,11 @@
     4
    ],
    "branches": [],
-   "failure": 12737,
+   "failure": 12764,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5146
+   "success": 5190
   },
   "tanru_unit_1": {
    "ast": false,
@@ -6124,11 +6200,11 @@
     2
    ],
    "branches": [],
-   "failure": 12741,
+   "failure": 12768,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5149
+   "success": 5193
   },
   "tanru_unit_2": {
    "ast": true,
@@ -6162,11 +6238,11 @@
      "missing": []
     }
    ],
-   "failure": 12853,
+   "failure": 12880,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5185
+   "success": 5230
   },
   "tense_modal": {
    "ast": true,
@@ -6184,20 +6260,20 @@
      "missing": []
     }
    ],
-   "failure": 20986,
+   "failure": 21122,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1589
+   "success": 1593
   },
   "term": {
    "ast": true,
    "branches": [],
-   "failure": 14665,
+   "failure": 14733,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 9234
+   "success": 9370
   },
   "term_1": {
    "ast": false,
@@ -6223,11 +6299,11 @@
      "missing": []
     }
    ],
-   "failure": 14665,
+   "failure": 14733,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 9234
+   "success": 9370
   },
   "terms": {
    "ast": true,
@@ -6236,11 +6312,11 @@
     2
    ],
    "branches": [],
-   "failure": 7372,
+   "failure": 7334,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 7569
+   "success": 7668
   },
   "terms_1": {
    "ast": false,
@@ -6249,11 +6325,11 @@
     4
    ],
    "branches": [],
-   "failure": 14595,
+   "failure": 14663,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 9150
+   "success": 9286
   },
   "terms_2": {
    "ast": false,
@@ -6262,11 +6338,11 @@
     4
    ],
    "branches": [],
-   "failure": 14596,
+   "failure": 14664,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 9155
+   "success": 9291
   },
   "termset": {
    "ast": true,
@@ -6300,7 +6376,7 @@
      "missing": []
     }
    ],
-   "failure": 14710,
+   "failure": 14778,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -6317,7 +6393,7 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 10012
+   "success": 10013
   },
   "text_1": {
    "ast": false,
@@ -6334,11 +6410,11 @@
      ]
     }
    ],
-   "failure": 3497,
+   "failure": 3433,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 6699
+   "success": 6764
   },
   "text_part_2": {
    "ast": false,
@@ -6360,7 +6436,7 @@
    "gaps": [],
    "infallible": true,
    "statically_reachable": true,
-   "success": 10012
+   "success": 10013
   },
   "time": {
    "ast": true,
@@ -6428,11 +6504,11 @@
      ]
     }
    ],
-   "failure": 21656,
+   "failure": 21793,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 338
+   "success": 340
   },
   "time_offset": {
    "ast": false,
@@ -6441,7 +6517,7 @@
     4
    ],
    "branches": [],
-   "failure": 21932,
+   "failure": 22070,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -6449,12 +6525,16 @@
   },
   "u": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 228092,
+   "failure": 226602,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 21198
+   "success": 21283
   },
   "unstressed_diphthong": {
    "ast": false,
@@ -6471,7 +6551,7 @@
      ]
     }
    ],
-   "failure": 12426,
+   "failure": 12260,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -6484,11 +6564,11 @@
     11
    ],
    "branches": [],
-   "failure": 6100,
+   "failure": 5909,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 6031
+   "success": 6050
   },
   "unstressed_vowel": {
    "ast": false,
@@ -6497,11 +6577,11 @@
     4
    ],
    "branches": [],
-   "failure": 40876,
+   "failure": 40970,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 25449
+   "success": 25549
   },
   "unvoiced": {
    "ast": false,
@@ -6510,20 +6590,24 @@
     8
    ],
    "branches": [],
-   "failure": 227662,
+   "failure": 227909,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 28959
+   "success": 29084
   },
   "v": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 254584,
+   "failure": 254264,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 4750
+   "success": 4781
   },
   "vocative": {
    "ast": true,
@@ -6548,7 +6632,7 @@
      ]
     }
    ],
-   "failure": 29898,
+   "failure": 30137,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -6561,11 +6645,11 @@
     7
    ],
    "branches": [],
-   "failure": 228819,
+   "failure": 229161,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 29172
+   "success": 29251
   },
   "vowel": {
    "ast": false,
@@ -6574,33 +6658,37 @@
     8
    ],
    "branches": [],
-   "failure": 191455,
+   "failure": 190853,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 95968
+   "success": 96247
   },
   "x": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 257273,
+   "failure": 256943,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1900
+   "success": 1916
   },
   "y": {
    "ast": false,
    "branch_outcomes": [
-    4,
-    4
+    6,
+    6
    ],
    "branches": [],
-   "failure": 245466,
+   "failure": 244718,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 8147
+   "success": 8209
   },
   "y_less_rafsi": {
    "ast": false,
@@ -6617,24 +6705,24 @@
      ]
     }
    ],
-   "failure": 40995,
+   "failure": 40712,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5397
+   "success": 5445
   },
   "y_or_h": {
    "ast": false,
    "branch_outcomes": [
-    4,
-    4
+    3,
+    3
    ],
    "branches": [],
-   "failure": 120269,
+   "failure": 119940,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 13757
+   "success": 12136
   },
   "y_rafsi": {
    "ast": false,
@@ -6643,16 +6731,16 @@
     5
    ],
    "branches": [],
-   "failure": 46392,
+   "failure": 46157,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 738
+   "success": 737
   },
   "ybu": {
    "ast": false,
    "branches": [],
-   "failure": 30414,
+   "failure": 30654,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -6660,12 +6748,16 @@
   },
   "z": {
    "ast": false,
+   "branch_outcomes": [
+    2,
+    2
+   ],
    "branches": [],
-   "failure": 255218,
+   "failure": 254910,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 5337
+   "success": 5345
   },
   "zei_base": {
    "ast": false,
@@ -6674,11 +6766,11 @@
     13
    ],
    "branches": [],
-   "failure": 10452,
+   "failure": 10311,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 40010
+   "success": 40310
   },
   "zei_clause": {
    "ast": true,
@@ -6687,7 +6779,7 @@
     4
    ],
    "branches": [],
-   "failure": 50250,
+   "failure": 50409,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -6700,7 +6792,7 @@
     15
    ],
    "branches": [],
-   "failure": 39765,
+   "failure": 40063,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -6713,11 +6805,11 @@
     2
    ],
    "branches": [],
-   "failure": 3644,
+   "failure": 3242,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1099
+   "success": 1261
   },
   "zoi_open": {
    "ast": true,
@@ -6726,11 +6818,11 @@
     2
    ],
    "branches": [],
-   "failure": 89,
+   "failure": 42,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 1469
+   "success": 1519
   },
   "zoi_word": {
    "ast": true,
@@ -6739,24 +6831,24 @@
     8
    ],
    "branches": [],
-   "failure": 1469,
+   "failure": 1519,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 3274
+   "success": 2984
   }
  },
  "summary": {
   "ast_rules": 187,
   "ast_rules_with_success": 187,
   "branch_outcomes": {
-   "observed": 2960,
+   "observed": 3003,
    "structurally_impossible": 49,
-   "total": 3122,
+   "total": 3165,
    "unobserved": 113
   },
   "corpus": {
-   "evaluations": 27385,
+   "evaluations": 27386,
    "lojban_text": [
     6000,
     20261208

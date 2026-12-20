@@ -35,13 +35,16 @@ DOMAINS = (
     ("aiuyklsr',", 4),    # syllables, onsets, codas and clusters
     ("aeoiumnty ", 4),    # word boundaries
     ("ndjztcsa,", 4),     # voiced/unvoiced pairs and forbidden triples (ndj ndz ntc nts)
+    ("aiuy,", 6),         # commas inside vowel runs (comma* before every letter, #81)
+    ("nktrai,", 5),       # commas inside consonant pairs, onsets and codas (#81)
 )
 # Grammar mutations that the comparison must detect (negative controls).
 MUTATIONS = (
     ("glide", r"(?m)^(glide\s*<-.*?)&nucleus", r"\1"),
     ("falling_diphthong", r"(?m)^(falling_diphthong\s*<-.*?)\s*!nucleus", r"\1"),
     ("y", r"(?m)^(y\s*<-.*?)!\(!y nucleus\)", r"\1"),
-    ("onset", r"(?m)^(onset\s*<-\s*)comma\?\s*", r"\1"),
+    ("comma before a vowel", r"(?m)^(i\s*<-\s*)comma\*\s*", r"\1"),
+    ("comma before a consonant", r"(; t <-\s*)comma\*\s*", r"\1"),
     ("initial_pair", r"(?m)^(initial_pair\s*<-[^<]*?)/ k l ", r"\1"),
     ("forbidden_triple", r"(?m)^(forbidden_triple\s*<-.*?)/ n d z ", r"\1"),
 )
@@ -53,6 +56,12 @@ RUST_MUTATIONS = (
      "cur_v = c0 != b'y' && !n1;", "cur_v = c0 != b'y';"),
     ("forbidden triple ndz", "src/phonology.rs",
      "(c1 == b'd' && (c2 == b'j' || c2 == b'z'))", "(c1 == b'd' && c2 == b'j')"),
+    ("comma keeps the vowel-run DP state", "src/tables.rs",
+     "        if b0 == b',' {\n            continue;\n        }",
+     "        if b0 == b',' {\n            n1 = false;\n            continue;\n        }"),
+    ("consonant pair across a comma", "src/phonology.rs",
+     "let p1 = skip_commas(s, p + 1);\n        let b1 = at(s, p1);\n        if (cf(b1) & F_CONS) != 0 {",
+     "let p1 = p + 1;\n        let b1 = at(s, p1);\n        if (cf(b1) & F_CONS) != 0 {"),
 )
 CRATE_FILES = ("Cargo.toml", "Cargo.lock", "src", "grammar/lojban.peg",
                "scripts/vy_public_cases.txt")

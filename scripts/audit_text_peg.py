@@ -92,7 +92,8 @@ FIXED_CASES = (
     # Delimiter normalization: comma, h for ', case; mismatches stay rejected.
     ("zoi ba'e x ba,'e", True), ("zoi ba,'e x ba'e", True), ("zoi ba'e x bahe", True),
     ("zoi bahe x ba'e", True), ("zoi ba'e x BA'E", True), ("zoi ba'e x ba'u", False),
-    ("zoi ba'e x b,a'e", False), ("la'o djan. x DJAN.", True), ("la'o djan. x djin.", False),
+    # A comma before any letter of a word (#81): b,a'e is the word ba'e.
+    ("zoi ba'e x b,a'e", True), ("zoi ba'e x b,a'u", False), ("la'o djan. x DJAN.", True), ("la'o djan. x djin.", False),
     # The first word equal to the delimiter closes the quotation.
     ("zoi gy x gy gy", True), ("zoi mi x mi zoi do y do", True),
     ("zoi gy x gy si zoi by y by", True),

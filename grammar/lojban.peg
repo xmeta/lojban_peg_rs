@@ -374,7 +374,7 @@ lujvo           <- !gismu !fuhivla !cmavo initial_rafsi* (brivla_core / stressed
 
 fuhivla         <- &has_cluster_in_5 fuhivla_head stressed_syllable consonantal_syllable* final_syllable &post_word
 has_cluster_in_5 <- y_or_h* (cluster / c_or_v y_or_h* (cluster / c_or_v y_or_h* (cluster / c_or_v y_or_h* cluster)))
-y_or_h          <- y / h / comma
+y_or_h          <- y / h
 c_or_v          <- consonant / vowel
 fuhivla_head    <- !rafsi_string brivla_head
 
@@ -430,7 +430,7 @@ syllable        <- onset !y nucleus coda?
 consonantal_syllable <- consonant &syllabic coda
 coda            <- !any_syllable consonant &any_syllable / syllabic? consonant? &pause
 
-onset           <- comma? (h / glide / initial)
+onset           <- h / glide / initial
 initial         <- (initial_triple / initial_pair / consonant) !consonant !glide
 initial_triple  <- &consonant sibilant &initial_pair consonant consonant
 initial_pair    <- ( b l / b r / c f / c k / c l / c m / c n / c p / c r / c t
@@ -446,12 +446,13 @@ falling_diphthong <- (a i !i / a u !u / e i !i / o i !i) !nucleus
 diphthong       <- falling_diphthong
 
 vowel           <- (a / e / i / o / u) !nucleus
-a               <- [aA]
-e               <- [eE]
-i               <- [iI]
-o               <- [oO]
-u               <- [uU]
-y               <- [yY] !(!y nucleus)
+# 各文字の前のコンマは読み飛ばす（CLL 3.3。音節の区切りで語の形を変えない。上流 camxes と同じ、#81）
+a               <- comma* [aA]
+e               <- comma* [eE]
+i               <- comma* [iI]
+o               <- comma* [oO]
+u               <- comma* [uU]
+y               <- comma* [yY] !(!y nucleus)
 
 # 子音クラスタと禁止パターン
 cluster         <- consonant consonant+
@@ -460,19 +461,19 @@ forbidden_pair  <- b b / c c / d d / f f / g g / j j / k k / l l / m m / n n / p
                  / c x / k x / x c / x k / m z
                  / c s / s c / j z / z j
 forbidden_triple <- n d j / n d z / n t c / n t s
-consonant       <- comma? !forbidden_triple !forbidden_pair (voiced / unvoiced / syllabic)
+consonant       <- !forbidden_triple !forbidden_pair (voiced / unvoiced / syllabic)
 syllabic        <- l / m / n / r
 voiced          <- b / d / g / j / v / z
 unvoiced        <- c / f / k / p / s / t / x
 sibilant        <- c / s / j / z
 
-b <- [bB] ; c <- [cC] ; d <- [dD] ; f <- [fF] ; g <- [gG]
-j <- [jJ] ; k <- [kK] ; l <- [lL] ; m <- [mM] ; n <- [nN]
-p <- [pP] ; r <- [rR] ; s <- [sS] ; t <- [tT] ; v <- [vV]
-x <- [xX] ; z <- [zZ]
+b <- comma* [bB] ; c <- comma* [cC] ; d <- comma* [dD] ; f <- comma* [fF] ; g <- comma* [gG]
+j <- comma* [jJ] ; k <- comma* [kK] ; l <- comma* [lL] ; m <- comma* [mM] ; n <- comma* [nN]
+p <- comma* [pP] ; r <- comma* [rR] ; s <- comma* [sS] ; t <- comma* [tT] ; v <- comma* [vV]
+x <- comma* [xX] ; z <- comma* [zZ]
 
-h               <- comma? ['hH] &nucleus
-stressed        <- [AEIOU]
+h               <- comma* ['hH] &nucleus
+stressed        <- comma* [AEIOU]
 
 post_word       <- pause / !nucleus lojban_word
 pause           <- comma* space_char+ / EOF

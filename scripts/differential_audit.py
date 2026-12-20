@@ -201,7 +201,8 @@ def corpus(mode, pairs):
 
 LEDGER = ROOT / "tests/corpus/legacy_grammar_changes.tsv"
 LEDGER_HEADER = """# Reviewed grammar changes since the legacy parser (BASE in scripts/differential_audit.py).
-# Every lojban_text difference in `--mode legacy` must be listed here, with the
+# Every difference in `--mode legacy` must be listed here (rule: the StartRule id,
+# 0 lojban_text to 6 CMAVO; word rules since #81), with the
 # verdict and the SHA-256 (first 16 hex digits) of the whole runner output line
 # (verdict, limit, AST verdict, AST limit, truncation and every AST event) for the
 # legacy and the current parser. An entry that no longer differs, or differs in
@@ -245,14 +246,14 @@ def load_ledger(path=LEDGER):
         issue, rule, value, legacy, current, legacy_sha, current_sha, text = fields
         if not re.fullmatch(r"#\d+(,#\d+)*", issue):
             raise ValueError(f"{path.name}:{number}: issue must look like #75 or #75,#77")
-        if rule != "0":
-            raise ValueError(f"{path.name}:{number}: only lojban_text (rule 0) may change")
-        case = (0, bytes.fromhex(value))
+        if rule not in ("0", "1", "2", "3", "4", "5", "6"):
+            raise ValueError(f"{path.name}:{number}: rule must be a StartRule id (0 to 6)")
+        case = (int(rule), bytes.fromhex(value))
         if text != readable(case[1]):
             raise ValueError(f"{path.name}:{number}: text does not match the hex input")
         if case in ledger:
             raise ValueError(f"{path.name}:{number}: duplicate entry")
-        ledger[case] = (issue, 0, case[1], legacy, current, legacy_sha, current_sha)
+        ledger[case] = (issue, case[0], case[1], legacy, current, legacy_sha, current_sha)
     return ledger
 
 def write_ledger(ledger, path=LEDGER):
@@ -277,9 +278,7 @@ def check_ledger(results, ledger):
             if case in ledger:
                 errors.append(f"listed but no longer differs: {case!r}")
             continue
-        if case[0] != 0:
-            errors.append(f"difference for start rule {case[0]}: {case!r}")
-        elif case not in ledger:
+        if case not in ledger:
             errors.append(f"difference not in {LEDGER.name}: {case!r}")
         elif ledger[case][3:] != ledger_entry("", case, current, reference)[3:]:
             errors.append(f"difference does not match {LEDGER.name}: {case!r}")
@@ -291,12 +290,12 @@ def check_ledger(results, ledger):
     return listed, errors
 
 def record_entries(differences, ledger, issue, wrong):
-    """Add to `ledger` the unlisted lojban_text differences ((case, current,
-    legacy) triples) whose input is not in `wrong`, the inputs on which the
-    current parser disagrees with the PEG interpreter. Returns how many."""
+    """Add to `ledger` the unlisted differences ((case, current, legacy)
+    triples, any start rule) whose case is not in `wrong`, the cases on which
+    the current parser disagrees with the PEG interpreter. Returns how many."""
     added = 0
     for case, current, reference in differences:
-        if case[0] == 0 and case not in ledger and case[1] not in wrong:
+        if case not in ledger and case not in wrong:
             ledger[case] = ledger_entry(issue, case, current, reference)
             added += 1
     return added
@@ -304,18 +303,32 @@ def record_entries(differences, ledger, issue, wrong):
 def oracle_rejects(texts):
     """Inputs among `texts` ((case, current output) pairs) on which the current
     parser disagrees with the independent PEG interpreter on grammar/lojban.peg
-    (whole verdict, resource limit and every AST event, as audit_text_peg.py)."""
+    for the case's start rule (whole verdict, resource limit and every AST
+    event, as audit_text_peg.py and audit_arbitrary_peg.py)."""
     if not texts:
         return set()
-    from audit_text_peg import AstSpec, compare
+    from audit_arbitrary_peg import RULES, oracle
+    from audit_text_peg import AstSpec, ast_events, compare
     from peg_oracle import Grammar
     sys.setrecursionlimit(max(sys.getrecursionlimit(), 100000))
     source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
     grammar = Grammar(source)
-    values = [value for (_, value), _ in texts]
-    outputs = [current.split("\t") for _, current in texts]
-    mismatches, _, _, _ = compare(grammar, values, outputs, AstSpec(grammar, source))
-    return {value for value, _, _ in mismatches}
+    spec = AstSpec(grammar, source)
+    text = [(value, current) for (rule, value), current in texts if rule == 0]
+    mismatches, _, _, _ = compare(grammar, [v for v, _ in text],
+                                  [current.split("\t") for _, current in text], spec)
+    wrong = {(0, value) for value, _, _ in mismatches}
+    names = dict(RULES)
+    for (rule, value), current in texts:
+        if rule == 0:
+            continue
+        plain, plain_limit, ast, ast_limit, truncated, events = current.split("\t")
+        end, nodes = oracle(grammar, spec, value, names[rule])
+        expected = str(end if end >= 0 else -1)
+        if ((plain, plain_limit, ast, ast_limit, truncated) != (expected, "None", expected, "None", "false")
+                or (end >= 0 and json.loads(events) != ast_events(nodes, spec.ids))):
+            wrong.add((rule, value))
+    return wrong
 
 def self_test():
     """Negative controls for the ledger check (no compilation)."""
@@ -332,17 +345,27 @@ def self_test():
         "verdict change": {ok_case: (legacy, current)},
         "limit change": {ok_case: (current.replace("None", "Some(RecursionLimit)", 1), legacy)},
         "legacy output change": {ok_case: (current, legacy.replace("false", "true"))},
-        "other start rule": {ok_case: (current, legacy), (6, b"si"): (current, legacy)},
+        "unlisted other start rule": {ok_case: (current, legacy), (6, b"si"): (current, legacy)},
+        "same input under another start rule": {ok_case: (current, legacy),
+                                                (6, b"si mi klama"): (current, legacy)},
         "listed but equal": {ok_case: (legacy, legacy)},
         "listed but not compared": {},
     }
     for name, results in controls.items():
         assert errors(results), f"{name} must fail"
+    # A listed word-rule entry is held to its outputs like a rule-0 entry.
+    word_case = (6, b"si")
+    word_ledger = {**ledger, word_case: ledger_entry("#81", word_case, current, legacy)}
+    both = {ok_case: (current, legacy), word_case: (current, legacy)}
+    assert errors(both, word_ledger) == [], "listed word-rule difference must pass"
+    for name, changed in {"word-rule current change": (current.replace("11)]", "10)]"), legacy),
+                          "word-rule legacy change": (current, legacy.replace("false", "true"))}.items():
+        assert errors({**both, word_case: changed}, word_ledger), f"{name} must fail"
     with tempfile.TemporaryDirectory() as tmp:
         path = pathlib.Path(tmp) / "ledger.tsv"
         write_ledger(ledger, path)
         assert load_ledger(path) == ledger, "ledger must round-trip"
-        for bad in ("#75\t6\t7369\ta\tb\tc\td\tsi", "75\t0\t7369\ta\tb\tc\td\tsi", "#75\t0\t7369",
+        for bad in ("#75\t7\t7369\ta\tb\tc\td\tsi", "75\t0\t7369\ta\tb\tc\td\tsi", "#75\t0\t7369",
                     "#75\t0\t7369\ta\tb\tc\td"):
             path.write_text(bad + "\n", encoding="utf-8")
             try:
@@ -358,26 +381,34 @@ def self_test():
                 continue
             raise AssertionError(f"text that does not match the hex input must fail: {bad!r}")
     assert readable(b"a\\b\tc\nd\re\x00\xe2") == "a\\\\b\\tc\\nd\\re\\x00\\xe2", "readable escapes"
-    # --record-ledger: only unlisted lojban_text differences that the PEG
-    # interpreter confirms are added.
+    # --record-ledger: only unlisted differences that the PEG interpreter
+    # confirms are added, for any start rule; a refuted case of one rule does
+    # not refute the same input under another rule.
     entries = dict(ledger)
-    new_case, refuted, start_rule = (0, b"zo"), (0, b"mi"), (6, b"zo")
+    new_case, refuted, start_rule = (0, b"zo"), (0, b"mi"), (6, b"mi")
     added = record_entries([(ok_case, current, legacy), (new_case, current, legacy),
                             (refuted, current, legacy), (start_rule, current, legacy)],
-                           entries, "#99", {refuted[1]})
-    assert added == 1 and set(entries) == {ok_case, new_case}, "record must skip listed, refuted and other start rules"
+                           entries, "#99", {refuted})
+    assert added == 2 and set(entries) == {ok_case, new_case, start_rule}, \
+        "record must skip listed and refuted cases"
     assert entries[ok_case] == ledger[ok_case], "record must keep listed entries"
+    with tempfile.TemporaryDirectory() as tmp:
+        path = pathlib.Path(tmp) / "ledger.tsv"
+        write_ledger(entries, path)
+        assert load_ledger(path) == entries, "a word-rule entry must round-trip"
     # The PEG interpreter check: a rejected input passes only as a rejection
     # without a resource limit; an accepted input needs its AST events.
     rejected = "-1\tNone\t-1\tNone\tfalse\t[]"
     assert oracle_rejects([((0, b"zo"), rejected)]) == set(), "PEG-confirmed rejection must pass"
+    assert oracle_rejects([((6, b"klama"), rejected)]) == set(), "PEG-confirmed word-rule rejection must pass"
+    assert oracle_rejects([((6, b"mi"), rejected)]) == {(6, b"mi")}, "PEG check: word-rule verdict must fail"
     oracle_controls = {
         "wrong verdict": (b"mi klama", rejected),
         "wrong limit": (b"zo", rejected.replace("None", "Some(RecursionLimit)")),
         "wrong AST": (b"mi klama", "8\tNone\t8\tNone\tfalse\t[]"),
     }
     for name, (value, output) in oracle_controls.items():
-        assert oracle_rejects([((0, value), output)]) == {value}, f"PEG check: {name} must fail"
+        assert oracle_rejects([((0, value), output)]) == {(0, value)}, f"PEG check: {name} must fail"
     # --mode gate-limits: a difference from the pre-gate base needs a reviewed
     # input (or a base that stopped at the limit) and the gates-open result;
     # every other case must equal the gates-open result (INV-11, R-5).
@@ -413,7 +444,7 @@ def self_test():
         if path.read_bytes() != LEDGER.read_bytes():
             raise AssertionError(f"{LEDGER.name} is not in the form --record-ledger writes; "
                                  "sort it by input and rewrite the text column")
-    print(f"ledger self-test: {len(controls) + len(oracle_controls) + len(gate_controls)} negative controls failed as expected")
+    print(f"ledger self-test: {len(controls) + 2 + len(oracle_controls) + len(gate_controls)} negative controls failed as expected")
 
 def main():
     ap = argparse.ArgumentParser()
@@ -520,8 +551,7 @@ def main():
         if args.record_ledger:
             if not re.fullmatch(r"#\d+(,#\d+)*", args.record_ledger):
                 ap.error("--record-ledger takes an issue such as #75 or #75,#77")
-            new = [(case, a) for case, a, b in differences
-                   if case[0] == 0 and case not in ledger]
+            new = [(case, a) for case, a, b in differences if case not in ledger]
             added = record_entries(differences, ledger, args.record_ledger, oracle_rejects(new))
             write_ledger(ledger)
             print(f"Recorded {added} entries for {args.record_ledger} in {LEDGER.name}")

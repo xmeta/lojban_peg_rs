@@ -6,7 +6,7 @@
 //! Native inputs above that cap use a wider stride. No heap allocation.
 use core::num::NonZeroUsize;
 
-use crate::tables::{at, cf, eval_vy_run, is_fd_pair, F_VY};
+use crate::tables::{at, cf, eval_vy_run, is_fd_pair, is_vy_run_byte, F_VY};
 
 const BLOCK: usize = 256;
 /// `BLOCK` を非零型で表したもの。`stride` は常にこれ以上なので、除数が 0 になることは型で排除される。
@@ -92,7 +92,7 @@ impl VyRunCache {
             // Short suffixes must remain cheap even after promotion.
             // Probe only on a miss; a cached value costs one query.
             let mut end = pos;
-            while end < s.len() && end - pos < 32 && cf(at(s, end)) & F_VY != 0 {
+            while end < s.len() && end - pos < 32 && is_vy_run_byte(at(s, end)) {
                 self.count(1);
                 end += 1;
             }
@@ -126,12 +126,12 @@ impl VyRunCache {
     #[cold]
     fn build_run(&mut self, s: &[u8], pos: usize) {
         let mut start = pos;
-        while start > 0 && cf(at(s, start - 1)) & F_VY != 0 {
+        while start > 0 && is_vy_run_byte(at(s, start - 1)) {
             self.count(1);
             start -= 1;
         }
         let mut end = pos + 1;
-        while end < s.len() && cf(at(s, end)) & F_VY != 0 {
+        while end < s.len() && is_vy_run_byte(at(s, end)) {
             self.count(1);
             end += 1;
         }
@@ -165,7 +165,7 @@ impl VyRunCache {
             let right = end.min(left + self.stride.get());
             for q in (left..right).rev() {
                 self.count(1);
-                state = step::<MIXED>(s, q, end, state).0;
+                state = step::<MIXED>(s, q, state).0;
             }
         }
     }
@@ -179,11 +179,11 @@ impl VyRunCache {
         let mut state = self.states.get(block).copied().unwrap_or(0);
         for q in (chunk_end..right).rev() {
             self.count(1);
-            state = step::<MIXED>(s, q, self.end, state).0;
+            state = step::<MIXED>(s, q, state).0;
         }
         for q in (chunk_start..chunk_end).rev() {
             self.count(1);
-            let (next, value) = step::<MIXED>(s, q, self.end, state);
+            let (next, value) = step::<MIXED>(s, q, state);
             state = next;
             if let Some(slot) = self.values.get_mut(q - chunk_start) {
                 *slot = value;
@@ -195,26 +195,37 @@ impl VyRunCache {
 }
 
 // Same right-to-left recurrence as eval_vy_run. State bits are
-// (n1, n2, y1); value bits encode the six public DP outputs.
+// (n1, n2, y1, next letter is i, next letter is u, the letter after the
+// next one repeats it); value bits encode the six public DP outputs.
+// A comma keeps the state and has no value, as in eval_vy_run.
 #[inline(always)]
-fn step<const MIXED: bool>(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8) {
+fn step<const MIXED: bool>(s: &[u8], q: usize, state: u8) -> (u8, u8) {
+    let b0 = at(s, q);
     // At a run separator, discard all suffix state. A run's right
     // boundary is therefore indistinguishable from the isolated DP.
-    if MIXED && cf(at(s, q)) & F_VY == 0 {
+    if MIXED && !is_vy_run_byte(b0) {
         return (0, 0);
+    }
+    if b0 == b',' {
+        return (state, 0);
     }
     let n1 = state & 1 != 0;
     let n2 = state & 2 != 0;
     let y1 = state & 4 != 0;
-    let b0 = at(s, q);
+    let i1 = state & 8 != 0;
+    let u1 = state & 16 != 0;
+    let rep1 = state & 32 != 0;
     let c0 = b0 | 32;
-    let has_next = q + 1 < end && (!MIXED || cf(at(s, q + 1)) & F_VY != 0);
-    let b1 = if has_next { at(s, q + 1) } else { 0 };
     let y = c0 == b'y' && (y1 || !n1);
     let v = c0 != b'y' && !n1;
-    let repeated =
-        q + 2 < end && (!MIXED || cf(at(s, q + 2)) & F_VY != 0) && (at(s, q + 2) | 32) == (b1 | 32);
-    let fd = has_next && is_fd_pair(b0, b1) && !repeated && !n2;
+    let next_letter = if i1 {
+        b'i'
+    } else if u1 {
+        b'u'
+    } else {
+        0
+    };
+    let fd = next_letter != 0 && is_fd_pair(b0, next_letter) && !rep1 && !n2;
     let d = fd;
     let nuc = if v {
         1u8
@@ -226,7 +237,13 @@ fn step<const MIXED: bool>(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8
         0
     };
     let g = (c0 == b'i' || c0 == b'u') && n1;
-    let next = u8::from(nuc != 0) | (u8::from(n1) << 1) | (u8::from(y) << 2);
+    let rep = (c0 == b'i' && i1) || (c0 == b'u' && u1);
+    let next = u8::from(nuc != 0)
+        | (u8::from(n1) << 1)
+        | (u8::from(y) << 2)
+        | (u8::from(c0 == b'i') << 3)
+        | (u8::from(c0 == b'u') << 4)
+        | (u8::from(rep) << 5);
     let value = u8::from(v)
         | (u8::from(y) << 1)
         | (u8::from(fd) << 2)
@@ -235,7 +252,6 @@ fn step<const MIXED: bool>(s: &[u8], q: usize, end: usize, state: u8) -> (u8, u8
         | (u8::from(g) << 6);
     (next, value)
 }
-
 #[inline(always)]
 fn decode(value: u8) -> Result {
     (

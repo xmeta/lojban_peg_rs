@@ -62,7 +62,7 @@ mod vy_cache;
 mod wasm;
 
 pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
-use crate::tables::{at, cf, F_H, F_SPACE, F_VOWEL};
+use crate::tables::{at, cf, skip_commas, F_H, F_SPACE, F_VOWEL};
 
 /// 字句分類キャッシュの 1 スロット：(世代, 位置, selma'o, 終了位置)。
 pub(crate) type TokSlot = (u32, i32, u8, i32);
@@ -630,6 +630,7 @@ impl LojbanParser {
     // post_word <- pause / !nucleus lojban_word. A vowel immediately
     // before whitespace or EOF is a nucleus and cannot start a pause.
     // Longer vowel runs (e.g. the 'iy' in 'saiy') need the full probe.
+    // A comma before the vowel (`si,a`) needs the full probe.
     fn isolated_vowel(suffix: &[u8]) -> bool {
         match suffix {
             [vowel] => cf(*vowel) & F_VOWEL != 0,
@@ -638,11 +639,11 @@ impl LojbanParser {
         }
     }
 
+    /// `suffix` が（文字の前のコンマを飛ばして）h と母音 `vowel` で始まるか。
     fn matches_h_vowel(suffix: &[u8], vowel: u8) -> bool {
-        match suffix {
-            [b',', h, v, ..] | [h, v, ..] => cf(*h) & F_H != 0 && (*v | 32) == vowel,
-            _ => false,
-        }
+        let h = skip_commas(suffix, 0);
+        let v = skip_commas(suffix, h + 1);
+        cf(at(suffix, h)) & F_H != 0 && (at(suffix, v) | 32) == vowel
     }
 
     fn keep_gate_probe(&mut self, end: i32) -> bool {
@@ -665,9 +666,11 @@ impl LojbanParser {
             if !matches!(first, b's' | b'b' | b'z') {
                 continue;
             }
-            let suffix = s.get(i + 2..).unwrap_or_default();
+            // 語の中の文字の前にはコンマを置ける（`s,i`、#81）。2 文字目はコンマを飛ばして見る。
+            let second = skip_commas(s, i + 1);
+            let suffix = s.get(second + 1..).unwrap_or_default();
             let pos = i as i32;
-            match (first, at(s, i + 1) | 32) {
+            match (first, at(s, second) | 32) {
                 (b's', b'a') if self.last_sa < 0 && !Self::isolated_vowel(suffix) => {
                     let end = self.r_SA(s, pos);
                     if self.keep_gate_probe(end) {
@@ -701,7 +704,7 @@ impl LojbanParser {
                     }
                 }
                 (b'z', b'e')
-                    if self.last_zei < 0 && suffix.first().is_some_and(|b| b | 32 == b'i') =>
+                    if self.last_zei < 0 && at(suffix, skip_commas(suffix, 0)) | 32 == b'i' =>
                 {
                     let end = self.r_ZEI(s, pos);
                     if self.keep_gate_probe(end) {
