@@ -461,7 +461,8 @@ class RecursiveAotTests(unittest.TestCase):
         fixed = fixed_rules(self.grammar, closure)
         self.assertTrue(fixed and fixed < set(closure))
         # Pinned independently of fixed_rules(): update with the grammar.
-        self.assertEqual((len(closure), len(fixed), self.rules), (103, 36, 67))
+        # Since #81 every letter is `comma* [x]` (a repetition), so letters keep a memo row.
+        self.assertEqual((len(closure), len(fixed), self.rules), (103, 3, 100))
         self.assertIn(f"pub const RULES: usize = {self.rules};",
                       render_recursive(self.grammar, RECURSIVE_ROOTS))
 

@@ -43,6 +43,8 @@ process.stdout.write(lines.map(t => { try { camxes.parse(t); return 'OK'; }
 
 
 def run_cli(cli, texts):
+    if not texts:
+        return []
     out = subprocess.run([cli, "--stdin"], input="".join(t + "\n" for t in texts),
                          capture_output=True, text=True, check=False).stdout.splitlines()
     if len(out) != len(texts):
@@ -52,6 +54,9 @@ def run_cli(cli, texts):
 
 
 def run_js(ilmentufa, texts):
+    # With no input the runner still prints one line for the empty text.
+    if not texts:
+        return []
     out = subprocess.run(["node", "-e", JS_RUNNER, str(pathlib.Path(ilmentufa, "camxes.js").resolve())],
                          input="".join(t + "\n" for t in texts),
                          capture_output=True, text=True, check=True).stdout.splitlines()
@@ -179,6 +184,8 @@ def reduce_all(cli, ilmentufa, texts, wants):
 CONSONANT = "bcdfgjklmnprstvxz"
 # Classes that classify() assigns when no earlier rule matches; analyse()
 # checks them on the word alone.
+# Neither class occurs after #81 (rising diphthongs, the rafsi endings and the
+# vowel-initial fu'ivla follow upstream); they are kept to classify a regression.
 FALLBACK_CLASSES = ("morph:vowel_glide", "morph:brivla_form")
 VOWEL = "aeiou"
 
@@ -193,14 +200,12 @@ def classify(direction, witness):
     grammar patch; the last two (FALLBACK_CLASSES) are confirmed by analyse()."""
     norm = [w.replace(",", "").replace("h", "'").strip(".") for w in witness.lower().split()]
     flat = witness.lower().replace(",", "")
-    if "ku'a" in norm:
-        return "selmao:kuha"
     if re.search(r"\d", witness):
         return "morph:digit_pa"
     if direction == "ours_accepts" and re.search(f"[{CONSONANT}][iu][{VOWEL}y]", flat):
         return "morph:consonant_glide"
-    if direction == "ours_accepts" and re.search(f"[{CONSONANT}]h", witness.lower()):
-        return "morph:consonant_h"
+    # The two comma classes no longer occur after #81 (a comma may precede any
+    # letter, as upstream); they are kept to classify a regression.
     if re.search(r"[a-z],[a-z]", witness.lower()):
         return "morph:comma_in_word"
     if any(w.startswith(",") for w in witness.split()):

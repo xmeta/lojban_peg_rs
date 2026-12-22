@@ -690,7 +690,8 @@ fn vowel_cache_promotes_once_across_many_runs() {
     let mut oracle = VyRunCache::new();
     // Mixed case, punctuation, h, apostrophe, NUL, non-UTF8, whitespace,
     // and separators on both sides of global checkpoint boundaries.
-    let separators = [b' ', b',', b'h', b'\'', b'\0', 0xff, b'\n', b'k'];
+    // A comma is not a separator: it continues the run (#81).
+    let separators = [b' ', b'-', b'h', b'\'', b'\0', 0xff, b'\n', b'k'];
     let alphabet = b"aeiouyAEIOUY";
     for (runs, run_len) in [(2, 32767), (8, 4095), (128, 1023), (4, 262143)] {
         let mut input = vec![b' '; 3];

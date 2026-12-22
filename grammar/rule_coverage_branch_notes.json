@@ -47,7 +47,7 @@
     "0:2"
    ],
    "category": "context_impossible",
-   "reason": "The third alternative ybu is shadowed by bu_clause (see the rule note on ybu in rule_coverage_notes.json): by inspection, every input ybu matches is matched first by bu_clause."
+   "reason": "The third alternative ybu is shadowed by bu_clause: bu_clause is tried first and its any_word accepts y+ &pause, so by inspection every input that ybu matches here (such as \"y bu\") is consumed by bu_clause first. ybu itself succeeds elsewhere (the !ybu predicate of intro_null). Argument by inspection, not machine-checked."
   },
   {
    "rule": "CVCy_lujvo",
@@ -57,44 +57,9 @@
    "category": "unreached"
   },
   {
-   "rule": "DOhU",
-   "outcomes": [
-    "1:unsatisfied"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "GOhA",
    "outcomes": [
     "6:unsatisfied"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "KUhO",
-   "outcomes": [
-    "1:unsatisfied"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "LUhU",
-   "outcomes": [
-    "1:unsatisfied"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "NIhE",
-   "outcomes": [
-    "1:unsatisfied"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "Y_clause",
-   "outcomes": [
-    "2:unsatisfied"
    ],
    "category": "unreached"
   },
@@ -107,67 +72,9 @@
    "category": "unreached"
   },
   {
-   "rule": "bridi_tail",
-   "outcomes": [
-    "0:taken",
-    "2:taken",
-    "2:skipped",
-    "3:taken",
-    "4:taken",
-    "4:skipped"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "bridi_tail_1",
-   "outcomes": [
-    "0:taken",
-    "1:unsatisfied",
-    "3:unsatisfied",
-    "5:taken"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "bridi_tail_2",
-   "outcomes": [
-    "0:taken",
-    "2:taken",
-    "2:skipped"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "cmevla",
-   "outcomes": [
-    "3:unsatisfied"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "forbidden_triple",
-   "outcomes": [
-    "0:0",
-    "0:2",
-    "0:3"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "fragment",
-   "outcomes": [
-    "0:5"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "free",
    "outcomes": [
-    "0:8",
-    "4:taken",
-    "25:taken",
-    "25:skipped",
-    "26:taken"
+    "4:taken"
    ],
    "category": "unreached"
   },
@@ -179,24 +86,6 @@
    "category": "unreached"
   },
   {
-   "rule": "gek",
-   "outcomes": [
-    "4:taken"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "gek_sentence",
-   "outcomes": [
-    "0:1",
-    "0:2",
-    "3:taken",
-    "4:taken",
-    "4:skipped"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "gismu",
    "outcomes": [
     "2:unsatisfied"
@@ -204,93 +93,15 @@
    "category": "unreached"
   },
   {
-   "rule": "initial_pair",
-   "outcomes": [
-    "0:42"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "lujvo",
    "outcomes": [
-    "4:1",
-    "5:0",
-    "5:1",
-    "6:unsatisfied"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "mex_operator",
-   "outcomes": [
-    "0:0",
-    "0:1",
-    "0:3",
-    "1:taken",
-    "2:taken",
-    "3:taken",
-    "5:taken",
-    "6:taken",
-    "7:taken",
-    "8:taken",
-    "8:skipped"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "operand",
-   "outcomes": [
-    "0:taken",
-    "2:taken",
-    "3:taken",
-    "4:taken",
-    "4:skipped"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "operand_2",
-   "outcomes": [
-    "0:taken"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "operand_3",
-   "outcomes": [
-    "0:2",
-    "0:5",
-    "1:unsatisfied",
-    "4:taken",
-    "5:taken",
-    "6:taken",
-    "6:skipped",
-    "15:taken",
-    "16:taken",
-    "18:taken"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "operator",
-   "outcomes": [
-    "0:taken",
-    "1:0",
-    "1:1",
-    "2:taken",
-    "2:skipped",
-    "3:taken",
-    "3:skipped",
-    "4:taken",
-    "5:taken",
-    "5:skipped"
+    "4:unsatisfied"
    ],
    "category": "unreached"
   },
   {
    "rule": "operator_1",
    "outcomes": [
-    "0:1",
     "0:2",
     "1:0",
     "1:1",
@@ -300,25 +111,16 @@
     "3:taken",
     "3:skipped"
    ],
-   "category": "unreached"
-  },
-  {
-   "rule": "operator_2",
-   "outcomes": [
-    "0:1",
-    "1:taken",
-    "2:taken",
-    "3:taken",
-    "3:skipped"
-   ],
-   "category": "unreached"
+   "category": "context_impossible",
+   "reason": "The third alternative `operator_2 (jek / joik) stag? BO_clause free* operator_1` is tried only when the first, `operator_2`, fails, and then its own first element fails at the same position. So it never succeeds (0:2) and the elements after operator_2 (1, 2, 3) are never evaluated. The same dead alternative is in the camxes grammar this one follows. Argument by inspection, not machine-checked (#86)."
   },
   {
    "rule": "paragraph",
    "outcomes": [
     "4:unsatisfied"
    ],
-   "category": "unreached"
+   "category": "context_impossible",
+   "reason": "`!joik_jek` follows `!jek !joik` in the same sequence, and joik_jek is `joik free* / jek free*`. When both earlier predicates are satisfied, joik and jek fail here, so joik_jek fails and `!joik_jek` is always satisfied. Argument by inspection, not machine-checked (#86)."
   },
   {
    "rule": "paragraphs",
@@ -373,40 +175,6 @@
    "category": "unreached"
   },
   {
-   "rule": "selbri_2",
-   "outcomes": [
-    "0:taken",
-    "1:taken"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "selbri_4",
-   "outcomes": [
-    "1:1",
-    "3:taken",
-    "4:taken",
-    "5:taken",
-    "5:skipped"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "selbri_5",
-   "outcomes": [
-    "0:taken",
-    "3:taken"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "selbri_6",
-   "outcomes": [
-    "0:1"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "short_final_rafsi",
    "outcomes": [
     "2:unsatisfied"
@@ -424,7 +192,8 @@
     "14:taken",
     "14:skipped"
    ],
-   "category": "unreached"
+   "category": "context_impossible",
+   "reason": "The third alternative is tried only when the second fails. Both start with the same NAhE_clause?; the second then requires `(time space? / space time?)` and makes CAhA_clause optional, so it fails only when that choice fails. In the third, the optional copy of the choice (11) is therefore skipped, and the choice and optionals inside it (12, 13, 14) are never evaluated. Argument by inspection, not machine-checked (#86)."
   },
   {
    "rule": "slinkuhi",
@@ -443,15 +212,8 @@
     "12:taken",
     "13:taken"
    ],
-   "category": "unreached"
-  },
-  {
-   "rule": "stressed_syllable",
-   "outcomes": [
-    "0:0",
-    "1:satisfied"
-   ],
-   "category": "unreached"
+   "category": "context_impossible",
+   "reason": "Same shape as time: the first alternative succeeds whenever VA_clause matches, so `VA_clause?` in the later alternatives (4, 8, 11) is skipped. The second fails only when space_offset+ fails, so `space_offset*` in the third and fourth (9, 12) matches nothing; the third fails only when space_interval fails, so the fourth's `space_interval?` (13) is skipped. Argument by inspection, not machine-checked (#86)."
   },
   {
    "rule": "stressed_y_less_rafsi",
@@ -461,96 +223,9 @@
    "category": "unreached"
   },
   {
-   "rule": "subsentence",
-   "outcomes": [
-    "0:1"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "sumti",
-   "outcomes": [
-    "0:taken",
-    "1:taken"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "sumti_1",
-   "outcomes": [
-    "0:taken",
-    "2:taken",
-    "3:taken",
-    "4:taken",
-    "4:skipped"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "sumti_3",
-   "outcomes": [
-    "0:taken"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "sumti_4",
-   "outcomes": [
-    "0:1"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "sumti_5",
-   "outcomes": [
-    "4:taken",
-    "5:taken"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "sumti_6",
    "outcomes": [
-    "8:taken",
-    "11:taken",
-    "12:taken",
     "14:taken"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "sumti_tail",
-   "outcomes": [
-    "0:1"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "sumti_tail_1",
-   "outcomes": [
-    "2:taken"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "tanru_unit_2",
-   "outcomes": [
-    "8:1",
-    "11:taken",
-    "12:taken",
-    "15:taken",
-    "22:taken",
-    "23:taken",
-    "23:skipped",
-    "24:taken",
-    "24:skipped"
-   ],
-   "category": "unreached"
-  },
-  {
-   "rule": "termset",
-   "outcomes": [
-    "5:taken"
    ],
    "category": "unreached"
   },
@@ -575,7 +250,8 @@
     "21:taken",
     "21:skipped"
    ],
-   "category": "unreached"
+   "category": "context_impossible",
+   "reason": "The alternatives after the first are tried only when the first fails. The first, `ZI_clause time_offset* (...)? interval_property*`, succeeds whenever ZI_clause matches, so `ZI_clause?` in the later alternatives (6, 12, 17) is always skipped. The second fails only when time_offset+ fails, so `time_offset*` in the third and fourth (13, 18) matches nothing; the third fails only when ZEhA_clause fails, so the fourth's `(ZEhA_clause ...)?` (19) is skipped and the optionals inside it (20, 21) are never evaluated. Argument by inspection, not machine-checked (#86)."
   },
   {
    "rule": "unstressed_diphthong",
@@ -591,7 +267,8 @@
     "5:taken",
     "5:skipped"
    ],
-   "category": "unreached"
+   "category": "context_impossible",
+   "reason": "The second alternative `(COI_clause NAI_clause?)* DOI_clause` is tried only when the first, `(COI_clause NAI_clause?)+ DOI_clause?`, fails, which happens only when COI_clause fails at that position. So the repetition (4) matches nothing and NAI_clause? inside it (5) is never evaluated. Argument by inspection, not machine-checked (#86)."
   },
   {
    "rule": "y_less_rafsi",
@@ -601,11 +278,20 @@
    "category": "unreached"
   },
   {
-   "rule": "zei_tail",
+   "rule": "intro_null",
    "outcomes": [
-    "3:unsatisfied"
+    "6:unsatisfied"
    ],
-   "category": "unreached"
+   "category": "context_impossible",
+   "reason": "In `!ybu y+ !BU !h !nucleus`, y+ has just stopped. y <- [yY] !(!y nucleus) fails only when the next letter is y followed by a nucleus or a nucleus other than y; a nucleus other than y after the last matched y would have made that y fail, and a following y that y+ did not take is followed by a non-y nucleus, so nucleus (vowel, diphthong or `y !nucleus`) cannot match there. Hence !nucleus is always satisfied. Argument by inspection, not machine-checked."
+  },
+  {
+   "rule": "onset",
+   "outcomes": [
+    "2:unsatisfied"
+   ],
+   "category": "context_impossible",
+   "reason": "The alternative `glide` has just failed at the same position, so `!glide` in the last alternative always holds."
   }
  ]
 }

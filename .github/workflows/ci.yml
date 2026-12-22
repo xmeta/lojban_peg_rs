@@ -41,6 +41,9 @@ jobs:
           cargo +stable package --list --locked > "$RUNNER_TEMP/package-files.txt"
           grep -qx LICENSE "$RUNNER_TEMP/package-files.txt"
           grep -qx THIRD_PARTY_NOTICES.md "$RUNNER_TEMP/package-files.txt"
+      - name: Packaged crate installs and runs the quick start offline (#52)
+        timeout-minutes: 10
+        run: python3 scripts/test_package_smoke.py
       - name: Experimental PEG AOT compiler differential tests
         run: python3 scripts/test_peg_aot.py
       - name: Recursive PEG AOT eligibility checks
@@ -106,7 +109,9 @@ jobs:
       - name: Compare gate optimization across eight recursion limits
         run: python3 scripts/differential_audit.py --mode gate-limits
       - name: Differential audit (legacy)
-        run: python3 scripts/differential_audit.py --mode legacy
+        run: |
+          python3 scripts/differential_audit.py --self-test
+          python3 scripts/differential_audit.py --mode legacy
       - name: Differential audit (public multi-run vs pre-PR main)
         run: python3 scripts/differential_audit.py --mode pr10-base --snapshot "$RUNNER_TEMP/vy-public-reference.json"
       - name: Differential audit (unpruned)
@@ -175,6 +180,22 @@ jobs:
       - name: Baseline and twelve mutation controls
         run: python3 scripts/mutation_controls.py
       - name: Verify sources restored
+        if: always()
+        run: git diff --exit-code
+  phonology-peg:
+    # #104: separate job so the exhaustive comparison runs in parallel with `tests`.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Phonology rule functions against the independent PEG interpreter
+        run: python3 scripts/audit_phonology_peg.py
+      - name: Grammar and Rust mutations are detected
+        run: python3 scripts/audit_phonology_peg.py --self-test
+      - name: Verify sources unchanged
         if: always()
         run: git diff --exit-code
   debug-tests:

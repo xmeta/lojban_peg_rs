@@ -791,10 +791,14 @@ pub(crate) fn reference_selmao_for_tests(
             cur = match c {
                 b'h' => p.r_h(s, cur),
                 b'y' => p.r_y(s, cur),
-                _ => match s.get(cur as usize) {
-                    Some(&b) if b.to_ascii_lowercase() == c => cur + 1,
-                    _ => -1,
-                },
+                // 文字規則は `comma* [x]`（#81）
+                _ => {
+                    let q = crate::tables::skip_commas(s, cur as usize);
+                    match s.get(q) {
+                        Some(&b) if b.to_ascii_lowercase() == c => q as i32 + 1,
+                        _ => -1,
+                    }
+                }
             };
             if cur < 0 {
                 return -1;

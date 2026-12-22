@@ -102,8 +102,135 @@ lojban_text	mi klama\( ni'o mi klama\)*399
 *	@file:tests/corpus/regression/ast_overflow_then_small.bin
 lojban_text	mi klama
 
+# #82: quotes are single tokens before ZEI/BU, and ZEI joins before BU
+# (CLL 21, steps 2 and 4).
+lojban_text	zo da bu
+lojban_text	lo'u le'u bu
+lojban_text	zoi zoi zoi bu
+lojban_text	da zei bu
+lojban_text	da bu zei da
+lojban_text	zo irk zei seljmaji
+lojban_text	zo da bu si
+lojban_text	da zei zei
+lojban_text	broda zei zo bu
+lojban_text	broda zei lo'u da le'u
+lojban_text	broda zei lo'u da
+lojban_text	mi co zei co bu si do
+
+# #79: h (apostrophe) only between vowels; a consonant is never followed by h,
+# while a consonant followed by a glide stays accepted (CLL uses .kuark.).
+lojban_text	shapr
+lojban_text	la .thed.
+lojban_text	la .ca'ar.
+lojban_text	la .pier.
+cmevla	shapr
+
 # Wasm input buffer boundary (256 KiB): last fitting length and one more.
 lojban_text	\(mi klama \)*29127y
 lojban_text	\(mi klama \)*29127yy
 cmavo	\(y\)*262144
 cmavo	\(y\)*262145
+# Text start: SI that erases nothing (#75) and hesitation y (#77), but ybu
+# at the start stays a BY word.
+lojban_text	si mi klama
+lojban_text	si si mi
+lojban_text	y
+lojban_text	.y. mi klama
+lojban_text	yki'a
+lojban_text	ybu cu xekri
+# Fragments that need the upstream order of fragment (#76).
+lojban_text	ro da
+lojban_text	naku
+lojban_text	re gerku
+# NIhO without a following paragraph and ku'a as JOI, as in CLL (#78).
+lojban_text	ni'o
+lojban_text	ni'o ni'o
+lojban_text	mi ku'a do
+lojban_text	lo'i ricfu ku ku'a lo'i dotco cu cmalu
+# ku'a is no longer VUhU: a prefix operator use is rejected, an infix use stays (#78).
+lojban_text	li ku'a re ci
+lojban_text	li re ku'a ci
+# Rising diphthongs are glide + vowel, as upstream: a vowel before i/u + vowel
+# is a vowel, and ii, iii are glides before a vowel (#81).
+lojban_text	kouan
+lojban_text	la .ouikis.
+lojban_text	meiin
+lojban_text	iii
+*	ua
+*	ii
+cmavo,lojban_text	i'ia
+lojban_text	pai,ia
+# An apostrophe before a rising diphthong is now rejected, as upstream (#81).
+lojban_text	la .a'iak.
+lojban_text	mi snugi'ui
+# BAhE marks the next word without taking indicators itself, and an SI erasure may follow it (#82).
+lojban_text	ba'e .ui
+lojban_text	ba'e da si da
+lojban_text	mi ba'e .ui .ui klama
+# A comma may precede any letter of a word, as upstream (#81): la nu,iork. is la nuiork.
+lojban_text	la nu,iork.
+lojban_text	la me,iin.
+lojban_text	cidj,r,spageti
+*	ka,ar
+*	k,l,a,ma
+*	c,u
+lojban_text	mi c,u klama
+lojban_text	,oi mi cortu
+lojban_text	mi ji'a ,ei denpa
+lojban_text	mi klama s,i
+lojban_text	ba,'e da
+lojban_text	zoi ba'e x b,a'e
+lojban_text	brod,a
+# A comma no longer splits a forbidden pair, triple or cluster (#81): main accepted these.
+*	s,s
+*	nond,ja
+lojban_text	oi non,dja
+lojban_text	la ban,tc.
+brivla,lujvo	tosmab,ru
+# The last short rafsi follows a stressed rafsi, and a final CVV rafsi is CV'V only, as upstream (#81):
+# clause and klaisa are fu'ivla, bisyjoijau and bavgaupei are lujvo, .maindleis. is one cmevla.
+*	clause
+*	klaisa
+*	bisyjoijau
+*	bavgaupei
+*	zbasai
+lojban_text	relative clause
+lojban_text	coi .maindleis.
+lojban_text	doi .maindlis.
+*	zbaSAI
+lojban_text	mi zbaSAI
+lojban_text	mi blomOi
+lojban_text	mi stucailaj
+lojban_text	clalaiLap
+# A lujvo ends in brivla_core only, as upstream (#81): the written stress must be penultimate.
+lojban_text	mi zbAxe'o
+lojban_text	mi klAmyxe'o
+lojban_text	mi tanxOixe'o
+lojban_text	mi cnejEibaxy
+lojban_text	coi .xlecaudoir.
+# A fu'ivla needs a cluster in its first five letters; each letter of a diphthong counts (CLL 4.7, #81).
+*	kautsni
+*	caungau
+# Controls: a lujvo, cmavo + gismu, and an impermissible cluster keep their verdicts.
+*	taiske
+*	kauskeka
+lojban_text	mi baiskeka
+*	tauzbaka
+*	baunklama
+lojban_text	mi nAIspocaungau
+# A y-less rafsi right before a fu'ivla does not start a lujvo (as in camxes; CLL 4.6, #81).
+*	tinytifraidloi
+lojban_text	mi goi tinytifraidloi
+*	tocycaukautsni
+*	kiryceikautsni
+*	kiryceispageti
+# A fu'ivla may begin with a vowel (CLL 4.9, #81); it needs a pause before it, and gismu and lujvo do not begin with one.
+*	also
+*	uidje
+lojban_text	mi alsa
+lojban_text	mialsa
+lojban_text	mi klama ,ankla
+*	aisklama
+lojban_text	la also
+lojban_text	aia
+lojban_text	keasna

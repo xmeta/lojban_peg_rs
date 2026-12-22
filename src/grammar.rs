@@ -4,7 +4,22 @@
 
 #![allow(non_snake_case, unused_variables, unused_mut, unused_assignments)]
 
-use crate::tables::{at, first::*, has_2_vowels_in_word, mask128_has, selmao::*};
+use crate::tables::{at, first::*, has_2_vowels_in_word, mask128_has, selmao::*, skip_commas};
+
+/// Position after the letter `lower` (ASCII lowercase) at `pos`, skipping the
+/// commas before it as `comma* [xX]` does (#81); -1 when it is not there.
+#[inline]
+fn letter_after_commas(s: &[u8], pos: i32, lower: u8) -> i32 {
+    if pos < 0 {
+        return -1; // 負の位置は失敗（INV-15）。usize への変換後の +1 を溢れさせない
+    }
+    let p = skip_commas(s, pos as usize);
+    if (at(s, p) | 32) == lower {
+        p as i32 + 1
+    } else {
+        -1
+    }
+}
 use crate::LojbanParser;
 
 /// PEG の連接の 1 要素：直前までが成功していれば次の要素を評価する。
@@ -119,11 +134,47 @@ impl LojbanParser {
     pub(crate) fn r_intro_null(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 184);
         seq_start!(self, q38 = pos, sv39);
-        q38 = optional!(self, s, q38, r_initial_spaces);
+        // 繰り返しの1回目が失敗する通常の文では、作業単位を消費しない。
+        let n = self.intro_space(s, q38);
+        if n > q38 {
+            q38 = self.repeat(s, n, Self::intro_space).0;
+        }
         step!(q38 = self.repeat(s, q38, Self::r_su_clause).0);
+        // SI は、走査で見つけた最後の SI（last_si）より後では一致しない。
+        if q38 >= 0 && q38 <= self.last_si {
+            q38 = self.repeat(s, q38, Self::intro_si_word).0;
+        }
         restore_if_failed!(self, q38, sv39);
         let res = q38;
         self.memo_finish(memo_idx, memo_key, res)
+    }
+    /// `intro_null` の `(initial_spaces / !ybu y+ !BU !h !nucleus)` の1回分（#77）。
+    fn intro_space(&mut self, s: &[u8], pos: i32) -> i32 {
+        let n = self.r_initial_spaces(s, pos);
+        if n >= 0 {
+            return n;
+        }
+        let p = skip_commas(s, pos as usize);
+        if p >= s.len() || (at(s, p) | 32) != b'y' {
+            return -1;
+        }
+        let mut q = self.not_ahead(s, pos, Self::r_ybu);
+        step!(q = self.repeat(s, q, Self::r_y).0);
+        if q == pos {
+            return -1;
+        }
+        step!(q = self.not_ahead(s, q, Self::r_BU));
+        step!(q = self.not_ahead(s, q, Self::r_h));
+        step!(q = self.not_ahead(s, q, Self::r_nucleus));
+        q
+    }
+    /// `intro_null` の `(SI spaces?)` の1回分（#75）。
+    fn intro_si_word(&mut self, s: &[u8], pos: i32) -> i32 {
+        let q = self.r_SI(s, pos);
+        if q < 0 {
+            return -1;
+        }
+        optional!(self, s, q, r_spaces)
     }
     pub(crate) fn r_text_part_2(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 286);
@@ -208,7 +259,7 @@ impl LojbanParser {
             q113 = if k117 >= 1 { r116 } else { -1 };
             step!(q113 = self.repeat(s, q113, Self::r_free).0);
             step!(q113 = self.repeat(s, q113, Self::r_su_clause).0);
-            step!(q113 = self.r_paragraphs(s, q113));
+            step!(q113 = optional!(self, s, q113, r_paragraphs));
             restore_if_failed!(self, q113, sv114);
             res = q113;
         }
@@ -498,12 +549,25 @@ impl LojbanParser {
     pub(crate) fn r_fragment_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 162);
         let ast_mark = self.ast_begin(130, pos);
-        let mut res: i32 = -1;
-        seq_start!(self, q299 = pos, sv300);
-        q299 = self.r_ek(s, q299);
-        step!(q299 = self.repeat(s, q299, Self::r_free).0);
-        restore_if_failed!(self, q299, sv300);
-        res = q299;
+        let sv353 = self.ast_checkpoint();
+        let a352 = self.r_prenex(s, pos);
+        restore_if_failed!(self, a352, sv353);
+        let mut res: i32 = a352;
+        if res < 0 {
+            seq_start!(self, q338 = pos, sv339);
+            q338 = self.r_terms(s, q338);
+            step!(q338 = optional!(self, s, q338, r_VAU_elidable));
+            step!(q338 = self.repeat(s, q338, Self::r_free).0);
+            restore_if_failed!(self, q338, sv339);
+            res = q338;
+        }
+        if res < 0 {
+            seq_start!(self, q299 = pos, sv300);
+            q299 = self.r_ek(s, q299);
+            step!(q299 = self.repeat(s, q299, Self::r_free).0);
+            restore_if_failed!(self, q299, sv300);
+            res = q299;
+        }
         if res < 0 {
             seq_start!(self, q310 = pos, sv311);
             q310 = self.r_gihek(s, q310);
@@ -524,20 +588,6 @@ impl LojbanParser {
             step!(q323 = self.repeat(s, q323, Self::r_free).0);
             restore_if_failed!(self, q323, sv324);
             res = q323;
-        }
-        if res < 0 {
-            seq_start!(self, q338 = pos, sv339);
-            q338 = self.r_terms(s, q338);
-            step!(q338 = optional!(self, s, q338, r_VAU_elidable));
-            step!(q338 = self.repeat(s, q338, Self::r_free).0);
-            restore_if_failed!(self, q338, sv339);
-            res = q338;
-        }
-        if res < 0 {
-            let sv353 = self.ast_checkpoint();
-            let a352 = self.r_prenex(s, pos);
-            restore_if_failed!(self, a352, sv353);
-            res = a352;
         }
         if res < 0 {
             let sv355 = self.ast_checkpoint();
@@ -3920,7 +3970,7 @@ impl LojbanParser {
         seq_start!(self, q3235 = pos, sv3236);
         q3235 = optional!(self, s, q3235, r_spaces);
         step!(q3235 = self.not_ahead(s, q3235, Self::r_ZEI_clause));
-        step!(q3235 = self.not_ahead(s, q3235, Self::r_BU_clause));
+        step!(q3235 = self.not_ahead(s, q3235, Self::bu_word_ahead));
         step!(q3235 = self.repeat(s, q3235, Self::r_indicators).0);
         restore_if_failed!(self, q3235, sv3236);
         let res = q3235;
@@ -4607,74 +4657,13 @@ impl LojbanParser {
         step!(q4103 = self.not_ahead(s, q4103, Self::r_SU));
         if q4103 >= 0 {
             let mut t4113: i32 = -1;
-            seq_start!(self, q4116 = q4103, sv4117);
-            q4116 = self.r_ZO(s, q4116);
-            step!(q4116 = optional!(self, s, q4116, r_initial_spaces));
-            step!(q4116 = self.r_any_word(s, q4116));
-            restore_if_failed!(self, q4116, sv4117);
-            t4113 = q4116;
-            if t4113 < 0 {
-                seq_start!(self, q4127 = q4103, sv4128);
-                q4127 = self.r_ZOI(s, q4127);
-                step!(q4127 = optional!(self, s, q4127, r_spaces));
-                let mut zoi_delim: &[u8] = &[];
-                if q4127 >= 0 {
-                    let (t4135, delim) = self.r_zoi_open(s, q4127);
-                    zoi_delim = delim;
-                    q4127 = t4135;
-                }
-                if q4127 >= 0 {
-                    let mut r4137: i32 = q4127;
-                    let sa4141 = self.ast_checkpoint();
-                    let mut k4138: i32 = 0;
-                    loop {
-                        let sv4140 = self.ast_checkpoint();
-                        let n4139 = self.r_zoi_word(s, r4137, zoi_delim);
-                        if n4139 < 0 || n4139 == r4137 {
-                            self.ast_restore(sv4140);
-                            break;
-                        }
-                        r4137 = n4139;
-                        k4138 += 1;
-                    }
-                    q4127 = r4137;
-                }
-                step!(q4127 = self.r_zoi_close(s, q4127, zoi_delim));
-                restore_if_failed!(self, q4127, sv4128);
-                t4113 = q4127;
-            }
-            if t4113 < 0 {
-                seq_start!(self, q4145 = q4103, sv4146);
-                q4145 = self.r_LOhU(s, q4145);
-                step!(q4145 = optional!(self, s, q4145, r_spaces));
-                if q4145 >= 0 {
-                    let mut r4154: i32 = q4145;
-                    let sa4158 = self.ast_checkpoint();
-                    let mut k4155: i32 = 0;
-                    loop {
-                        let sv4157 = self.ast_checkpoint();
-                        seq_start!(self, q4159 = r4154, sv4160);
-                        q4159 = self.not_ahead(s, q4159, Self::r_LEhU);
-                        step!(q4159 = self.r_any_word(s, q4159));
-                        restore_if_failed!(self, q4159, sv4160);
-                        let n4156 = q4159;
-                        if n4156 < 0 || n4156 == r4154 {
-                            self.ast_restore(sv4157);
-                            break;
-                        }
-                        r4154 = n4156;
-                        k4155 += 1;
-                    }
-                    q4145 = r4154;
-                }
-                step!(q4145 = self.r_LEhU(s, q4145));
-                step!(q4145 = optional!(self, s, q4145, r_spaces));
-                restore_if_failed!(self, q4145, sv4146);
-                t4113 = q4145;
-            }
-            if t4113 < 0 {
+            {
                 let sv4173 = self.ast_checkpoint();
-                let a4172 = self.r_zei_clause(s, q4103);
+                let mut a4172 = self.r_zei_clause(s, q4103);
+                if a4172 >= 0 {
+                    // `zei_clause !BU`: a ZEI compound before BU belongs to `bu_clause`.
+                    a4172 = self.not_ahead(s, a4172, Self::r_BU);
+                }
                 restore_if_failed!(self, a4172, sv4173);
                 t4113 = a4172;
             }
@@ -4683,6 +4672,12 @@ impl LojbanParser {
                 let a4174 = self.r_bu_clause(s, q4103);
                 restore_if_failed!(self, a4174, sv4175);
                 t4113 = a4174;
+            }
+            if t4113 < 0 {
+                let sv4177 = self.ast_checkpoint();
+                let a4176 = self.r_quote_word(s, q4103);
+                restore_if_failed!(self, a4176, sv4177);
+                t4113 = a4176;
             }
             if t4113 < 0 {
                 seq_start!(self, q4178 = q4103, sv4179);
@@ -4698,6 +4693,122 @@ impl LojbanParser {
         restore_if_failed!(self, q4103, sv4104);
         let res = q4103;
         self.memo_finish(memo_idx, memo_key, res)
+    }
+    /// quote_word <- ZO initial_spaces? any_word / ZOI spaces? zoi_open zoi_word* zoi_close
+    ///             / LOhU spaces? (!LEhU any_word)* LEhU spaces?
+    pub(crate) fn r_quote_word(&mut self, s: &[u8], pos: i32) -> i32 {
+        let mut t4113: i32 = -1;
+        seq_start!(self, q4116 = pos, sv4117);
+        q4116 = self.r_ZO(s, q4116);
+        step!(q4116 = optional!(self, s, q4116, r_initial_spaces));
+        step!(q4116 = self.r_any_word(s, q4116));
+        restore_if_failed!(self, q4116, sv4117);
+        t4113 = q4116;
+        if t4113 < 0 {
+            seq_start!(self, q4127 = pos, sv4128);
+            q4127 = self.r_ZOI(s, q4127);
+            step!(q4127 = optional!(self, s, q4127, r_spaces));
+            let mut zoi_delim: &[u8] = &[];
+            if q4127 >= 0 {
+                let (t4135, delim) = self.r_zoi_open(s, q4127);
+                zoi_delim = delim;
+                q4127 = t4135;
+            }
+            if q4127 >= 0 {
+                let mut r4137: i32 = q4127;
+                let sa4141 = self.ast_checkpoint();
+                let mut k4138: i32 = 0;
+                loop {
+                    let sv4140 = self.ast_checkpoint();
+                    let n4139 = self.r_zoi_word(s, r4137, zoi_delim);
+                    if n4139 < 0 || n4139 == r4137 {
+                        self.ast_restore(sv4140);
+                        break;
+                    }
+                    r4137 = n4139;
+                    k4138 += 1;
+                }
+                q4127 = r4137;
+            }
+            step!(q4127 = self.r_zoi_close(s, q4127, zoi_delim));
+            restore_if_failed!(self, q4127, sv4128);
+            t4113 = q4127;
+        }
+        if t4113 < 0 {
+            seq_start!(self, q4145 = pos, sv4146);
+            q4145 = self.r_LOhU(s, q4145);
+            step!(q4145 = optional!(self, s, q4145, r_spaces));
+            if q4145 >= 0 {
+                let mut r4154: i32 = q4145;
+                let sa4158 = self.ast_checkpoint();
+                let mut k4155: i32 = 0;
+                loop {
+                    let sv4157 = self.ast_checkpoint();
+                    seq_start!(self, q4159 = r4154, sv4160);
+                    q4159 = self.not_ahead(s, q4159, Self::r_LEhU);
+                    step!(q4159 = self.r_any_word(s, q4159));
+                    restore_if_failed!(self, q4159, sv4160);
+                    let n4156 = q4159;
+                    if n4156 < 0 || n4156 == r4154 {
+                        self.ast_restore(sv4157);
+                        break;
+                    }
+                    r4154 = n4156;
+                    k4155 += 1;
+                }
+                q4145 = r4154;
+            }
+            step!(q4145 = self.r_LEhU(s, q4145));
+            step!(q4145 = optional!(self, s, q4145, r_spaces));
+            restore_if_failed!(self, q4145, sv4146);
+            t4113 = q4145;
+        }
+        t4113
+    }
+    /// zei_base <- quote_word / !ZEI !BU !ZO !ZOI !LOhU any_word
+    pub(crate) fn r_zei_base(&mut self, s: &[u8], pos: i32) -> i32 {
+        let sv = self.ast_checkpoint();
+        let q = self.r_quote_word(s, pos);
+        if q >= 0 {
+            return q;
+        }
+        self.ast_restore(sv);
+        seq_start!(self, q2 = pos, sv2);
+        q2 = self.not_ahead(s, q2, Self::r_ZEI);
+        step!(q2 = self.not_ahead(s, q2, Self::r_BU));
+        step!(q2 = self.not_ahead(s, q2, Self::r_ZO));
+        step!(q2 = self.not_ahead(s, q2, Self::r_ZOI));
+        step!(q2 = self.not_ahead(s, q2, Self::r_LOhU));
+        step!(q2 = self.r_any_word(s, q2));
+        restore_if_failed!(self, q2, sv2);
+        q2
+    }
+    /// post_clause の `pre_clause BU`。
+    pub(crate) fn bu_word_ahead(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos > self.last_bu {
+            return -1;
+        }
+        let q = self.r_pre_clause(s, pos);
+        if q < 0 {
+            return -1;
+        }
+        self.r_BU(s, q)
+    }
+    /// zei_clause の繰り返し要素 `bu_tail? zei_tail`。
+    fn zei_step(&mut self, s: &[u8], pos: i32) -> i32 {
+        seq_start!(self, q = pos, sv);
+        q = optional!(self, s, q, r_bu_tail);
+        step!(q = self.r_zei_tail(s, q));
+        restore_if_failed!(self, q, sv);
+        q
+    }
+    /// bu_clause の繰り返し要素 `zei_tail? bu_tail`。
+    fn bu_step(&mut self, s: &[u8], pos: i32) -> i32 {
+        seq_start!(self, q = pos, sv);
+        q = optional!(self, s, q, r_zei_tail);
+        step!(q = self.r_bu_tail(s, q));
+        restore_if_failed!(self, q, sv);
+        q
     }
     pub(crate) fn r_faho_clause(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 157);
@@ -4859,12 +4970,22 @@ impl LojbanParser {
             q4318 = self.r_ZEI(s, q4318);
             step!(q4318 = optional!(self, s, q4318, r_spaces));
             if q4318 >= 0 {
-                seq_start!(self, q4327 = q4318, sv4328);
-                q4327 = self.not_ahead(s, q4327, Self::r_ZEI);
-                step!(q4327 = self.not_ahead(s, q4327, Self::r_BU));
-                step!(q4327 = self.r_any_word(s, q4327));
-                restore_if_failed!(self, q4327, sv4328);
-                q4318 = q4327;
+                // 右側の語も引用なら引用全体を 1 語とする（CLL 21 章 第 2 段階）。
+                let sv4329 = self.ast_checkpoint();
+                let q4330 = self.r_quote_word(s, q4318);
+                if q4330 >= 0 {
+                    q4318 = q4330;
+                } else {
+                    self.ast_restore(sv4329);
+                    seq_start!(self, q4327 = q4318, sv4328);
+                    q4327 = self.not_ahead(s, q4327, Self::r_ZEI);
+                    step!(q4327 = self.not_ahead(s, q4327, Self::r_ZO));
+                    step!(q4327 = self.not_ahead(s, q4327, Self::r_ZOI));
+                    step!(q4327 = self.not_ahead(s, q4327, Self::r_LOhU));
+                    step!(q4327 = self.r_any_word(s, q4327));
+                    restore_if_failed!(self, q4327, sv4328);
+                    q4318 = q4327;
+                }
             }
             restore_if_failed!(self, q4318, sv4319);
             let n4315 = q4318;
@@ -4911,14 +5032,11 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 299);
         let ast_mark = self.ast_begin(183, pos);
         seq_start!(self, q4351 = pos, sv4352);
-        seq_start!(self, q4354 = q4351, sv4355);
-        q4354 = self.not_ahead(s, q4354, Self::r_ZEI);
-        step!(q4354 = self.not_ahead(s, q4354, Self::r_BU));
-        step!(q4354 = self.r_any_word(s, q4354));
-        restore_if_failed!(self, q4354, sv4355);
-        q4351 = q4354;
-        step!(q4351 = optional!(self, s, q4351, r_bu_tail));
-        step!(q4351 = self.r_zei_tail(s, q4351));
+        q4351 = self.r_zei_base(s, q4351);
+        if q4351 >= 0 {
+            let (end, count) = self.repeat(s, q4351, Self::zei_step);
+            q4351 = if count >= 1 { end } else { -1 };
+        }
         restore_if_failed!(self, q4351, sv4352);
         let res = q4351;
         self.ast_finish(183, res, ast_mark);
@@ -5029,26 +5147,6 @@ impl LojbanParser {
             let a4424 = self.r_brivla_core(s, q4403);
             restore_if_failed!(self, a4424, sv4425);
             t4423 = a4424;
-            if t4423 < 0 {
-                seq_start!(self, q4428 = q4403, sv4429);
-                q4428 = self.r_stressed_brivla_rafsi(s, q4428);
-                if q4428 >= 0 {
-                    let mut t4431: i32 = -1;
-                    let sv4433 = self.ast_checkpoint();
-                    let a4432 = self.r_brivla_core(s, q4428);
-                    restore_if_failed!(self, a4432, sv4433);
-                    t4431 = a4432;
-                    if t4431 < 0 {
-                        let sv4435 = self.ast_checkpoint();
-                        let a4434 = self.r_short_final_rafsi(s, q4428);
-                        restore_if_failed!(self, a4434, sv4435);
-                        t4431 = a4434;
-                    }
-                    q4428 = t4431;
-                }
-                restore_if_failed!(self, q4428, sv4429);
-                t4423 = q4428;
-            }
             q4403 = t4423;
         }
         step!(q4403 = self.and_ahead(s, q4403, Self::r_post_word));
@@ -5223,12 +5321,6 @@ impl LojbanParser {
                 }
                 restore_if_failed!(self, q4590, sv4591);
                 t4583 = q4590;
-            }
-            if t4583 < 0 {
-                let sv4601 = self.ast_checkpoint();
-                let a4600 = self.r_short_final_rafsi(s, q4571);
-                restore_if_failed!(self, a4600, sv4601);
-                t4583 = a4600;
             }
             q4571 = t4583;
         }
@@ -5485,12 +5577,6 @@ impl LojbanParser {
             step!(q4755 = self.r_unstressed_vowel(s, q4755));
             restore_if_failed!(self, q4755, sv4756);
             t4752 = q4755;
-            if t4752 < 0 {
-                let sv4761 = self.ast_checkpoint();
-                let a4760 = self.r_stressed_diphthong(s, q4749);
-                restore_if_failed!(self, a4760, sv4761);
-                t4752 = a4760;
-            }
             q4749 = t4752;
         }
         step!(q4749 = self.and_ahead(s, q4749, Self::r_post_word));
@@ -5502,21 +5588,13 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 219);
         let mut res: i32 = -1;
         seq_start!(self, q4768 = pos, sv4769);
-        let t4770: i32 = if (at(s, q4768 as usize) | 32) == 114 {
-            q4768 + 1
-        } else {
-            -1
-        };
+        let t4770: i32 = letter_after_commas(s, q4768, b'r');
         q4768 = t4770;
         if q4768 >= 0 {
             let sv4773 = self.ast_checkpoint();
             let sm4774 = self.ast_mode;
             self.ast_mode = false;
-            let l4772: i32 = if (at(s, q4768 as usize) | 32) == 114 {
-                q4768 + 1
-            } else {
-                -1
-            };
+            let l4772: i32 = letter_after_commas(s, q4768, b'r');
             self.ast_mode = sm4774;
             self.ast_restore(sv4773);
             q4768 = if l4772 < 0 { q4768 } else { -1 };
@@ -5526,21 +5604,13 @@ impl LojbanParser {
         res = q4768;
         if res < 0 {
             seq_start!(self, q4781 = pos, sv4782);
-            let t4783: i32 = if (at(s, q4781 as usize) | 32) == 110 {
-                q4781 + 1
-            } else {
-                -1
-            };
+            let t4783: i32 = letter_after_commas(s, q4781, b'n');
             q4781 = t4783;
             if q4781 >= 0 {
                 let sv4786 = self.ast_checkpoint();
                 let sm4787 = self.ast_mode;
                 self.ast_mode = false;
-                let l4785: i32 = if (at(s, q4781 as usize) | 32) == 114 {
-                    q4781 + 1
-                } else {
-                    -1
-                };
+                let l4785: i32 = letter_after_commas(s, q4781, b'r');
                 self.ast_mode = sm4787;
                 self.ast_restore(sv4786);
                 q4781 = if l4785 >= 0 { q4781 } else { -1 };
@@ -5606,6 +5676,7 @@ impl LojbanParser {
             seq_start!(self, q4885 = pos, sv4886);
             q4885 = self.not_ahead(s, q4885, Self::r_any_fuhivla_head);
             step!(q4885 = self.r_y_less_rafsi(s, q4885));
+            step!(q4885 = self.not_ahead(s, q4885, Self::r_fuhivla));
             restore_if_failed!(self, q4885, sv4886);
             res = q4885;
         }
@@ -5906,7 +5977,12 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 2);
         seq_start!(self, q5985 = pos, sv5986);
         q5985 = self.r_BAhE(s, q5985);
-        step!(q5985 = self.r_post_clause(s, q5985));
+        if q5985 >= 0 {
+            q5985 = optional!(self, s, q5985, r_spaces);
+            q5985 = optional!(self, s, q5985, r_si_clause);
+        }
+        step!(q5985 = self.not_ahead(s, q5985, Self::r_ZEI_clause));
+        step!(q5985 = self.not_ahead(s, q5985, Self::bu_word_ahead));
         restore_if_failed!(self, q5985, sv5986);
         let res = q5985;
         self.memo_finish(memo_idx, memo_key, res)
@@ -5981,14 +6057,11 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 142);
         let ast_mark = self.ast_begin(128, pos);
         seq_start!(self, q6040 = pos, sv6041);
-        seq_start!(self, q6043 = q6040, sv6044);
-        q6043 = self.not_ahead(s, q6043, Self::r_ZEI);
-        step!(q6043 = self.not_ahead(s, q6043, Self::r_BU));
-        step!(q6043 = self.r_any_word(s, q6043));
-        restore_if_failed!(self, q6043, sv6044);
-        q6040 = q6043;
-        step!(q6040 = optional!(self, s, q6040, r_zei_tail));
-        step!(q6040 = self.r_bu_tail(s, q6040));
+        q6040 = self.r_zei_base(s, q6040);
+        if q6040 >= 0 {
+            let (end, count) = self.repeat(s, q6040, Self::bu_step);
+            q6040 = if count >= 1 { end } else { -1 };
+        }
         restore_if_failed!(self, q6040, sv6041);
         let res = q6040;
         self.ast_finish(128, res, ast_mark);
@@ -6473,11 +6546,16 @@ impl LojbanParser {
         self.eval_selmao_clause(s, pos, SELMAO_ZAhO, 116, 125)
     }
     #[inline(always)]
+    /// ZEI_clause <- pre_clause ZEI（後ろの post_clause は付けない。`da zei bu` の ZEI は BU を次の語にとる）。
     pub(crate) fn r_ZEI_clause(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_zei {
             return -1;
         }
-        self.eval_selmao_clause(s, pos, SELMAO_ZEI, 117, 126)
+        let q = self.r_pre_clause(s, pos);
+        if q < 0 {
+            return -1;
+        }
+        self.eval_selmao(s, q, SELMAO_ZEI, 117)
     }
     #[inline(always)]
     pub(crate) fn r_ZEhA_clause(&mut self, s: &[u8], pos: i32) -> i32 {

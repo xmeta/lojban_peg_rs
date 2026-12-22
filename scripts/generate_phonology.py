@@ -67,14 +67,18 @@ def derive(source):
 
     # Fast paths rely on literal ASCII letter aliases and these contextual
     # predicates. A change requires revisiting the specialized recognizers.
+    # Every letter rule is `comma* [xX]` (#81): the Rust recognizers skip
+    # the commas before each letter (tables::skip_commas).
+    def letter_class(name, pattern=r"comma\* (\[[^]]+\])"):
+        return byte_class(shape(name, pattern).group(1))
     letters = {}
     for c in LETTERS:
-        chars = byte_class(rules[c])
+        chars = letter_class(c)
         if chars != {ord(c), ord(c.upper())}:
             raise ValueError(f"unsupported letter aliases: {c}")
         letters[c] = chars
-    y = byte_class(shape("y", r"(\[[^]]+\]) !\(!y nucleus\)").group(1))
-    h = byte_class(shape("h", r"comma\? (\[[^]]+\]) &nucleus").group(1))
+    y = letter_class("y", r"comma\* (\[[^]]+\]) !\(!y nucleus\)")
+    h = letter_class("h", r"comma\* (\[[^]]+\]) &nucleus")
     if y != {ord("y"), ord("Y")} or h != set(b"'hH"):
         raise ValueError("update the specialized y/h recognizers before changing aliases")
     vowel_names = shape("vowel", r"\(([^()]*)\) !nucleus").group(1)
@@ -85,7 +89,7 @@ def derive(source):
         return set().union(*(letters[name] for name in names))
     vowels = union(vowel_names)
     voiced, unvoiced, syllabic = (union(rules[name]) for name in ("voiced", "unvoiced", "syllabic"))
-    stressed = byte_class(rules["stressed"])
+    stressed = letter_class("stressed")
     spaces = byte_class(rules["space_char"])
     if vowels != set(b"aeiouAEIOU") or stressed != set(b"AEIOU"):
         raise ValueError("update specialized vowel/stress fast paths before changing aliases")
@@ -98,7 +102,9 @@ def derive(source):
         raise ValueError("space class overlaps the lexical alphabet")
     if byte_class(rules["comma"]) != {ord(",")}:
         raise ValueError("unsupported comma aliases")
-    shape("consonant", r"comma\? !forbidden_triple !forbidden_pair \(voiced / unvoiced / syllabic\)")
+    shape("consonant", r"!forbidden_triple !forbidden_pair \(voiced / unvoiced / syllabic\)")
+    shape("onset", r"h / glide / initial / !consonant !glide")
+    shape("y_or_h", r"y / h")
     # These are not lowered here. Reject changes to their specialized
     # contracts instead of silently leaving hard-coded Rust out of sync.
     shape("forbidden_triple", r"n d j / n d z / n t c / n t s")

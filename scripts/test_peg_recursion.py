@@ -61,8 +61,10 @@ class RecursionTests(unittest.TestCase):
         report = analyze(grammar, PHONOLOGY_ROOTS)
         # Reviewed against the source grammar, not generated from the analyzer.
         expected_edges = {
-            "a": [], "comma": [], "e": [], "i": [], "o": [], "u": [], "y": [],
-            "diphthong": ["falling_diphthong", "i", "u"],
+            # Every letter starts with comma* (#81).
+            "a": ["comma"], "comma": [], "e": ["comma"], "i": ["comma"],
+            "o": ["comma"], "u": ["comma"], "y": ["comma"],
+            "diphthong": ["falling_diphthong"],
             "falling_diphthong": ["a", "e", "o"],
             "glide": ["i", "u"], "h": ["comma"],
             "nucleus": ["diphthong", "vowel", "y"],

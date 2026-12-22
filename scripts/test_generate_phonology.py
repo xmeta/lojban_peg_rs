@@ -40,7 +40,13 @@ class PhonologyTables(unittest.TestCase):
         source = self.source
         mutations = [
             (" ) !consonant", " ) &consonant"),
-            ("y               <- [yY] !(!y nucleus)", "y               <- [yY]"),
+            ("y               <- comma* [yY] !(!y nucleus)", "y               <- comma* [yY]"),
+            # The Rust recognizers skip the commas before every letter (#81).
+            ("a               <- comma* [aA]", "a               <- [aA]"),
+            ("k <- comma* [kK]", "k <- [kK]"),
+            ("h               <- comma* ['hH] &nucleus", "h               <- comma? ['hH] &nucleus"),
+            ("onset           <- h / glide / initial / !consonant !glide",
+             "onset           <- h / glide / initial"),
             ("forbidden_triple <- n d j / n d z / n t c / n t s",
              "forbidden_triple <- n d j"),
         ]

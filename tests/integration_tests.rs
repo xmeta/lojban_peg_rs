@@ -219,8 +219,8 @@ const ALL_283_CASES: &[(&str, &str, bool, &str)] = &[
     ("SI08. SI inside LU...LIhU", "lu mi klama si cadzu li'u", true, "lojban_text"),
     ("SI09. SI after .y. hesitation", "mi .y. klama si cadzu", true, "lojban_text"),
     ("SI10. SI erasing first word", "klama si mi cadzu", true, "lojban_text"),
-    ("SI11. Bare SI at start", "si mi klama", false, "lojban_text"),
-    ("SI12. Bare SI alone", "si", false, "lojban_text"),
+    ("SI11. Bare SI at start erases nothing (#75)", "si mi klama", true, "lojban_text"),
+    ("SI12. Bare SI alone erases nothing (#75)", "si", true, "lojban_text"),
     ("SI13. Too many SIs (mi si si)", "mi si si", false, "lojban_text"),
     ("SI14. SI erasing .i", "mi klama .i si le zarci", true, "lojban_text"),
     ("G01. Leading .i", ".i mi klama le zarci", true, "lojban_text"),
@@ -254,7 +254,7 @@ const ALL_283_CASES: &[(&str, &str, bool, &str)] = &[
     ("H08. Lujvo CVV+r-hyphen", "mi baurklama", true, "lojban_text"),
     ("H09. Lujvo CVV+n-hyphen before r", "mi baunrinka", true, "lojban_text"),
     ("H10. INVALID: r-hyphen before r", "mi baurrinka", false, "lojban_text"),
-    ("H11. INVALID: n-hyphen before non-r", "mi baunklama", false, "lojban_text"),
+    ("H11. INVALID lujvo: n-hyphen before non-r", "baunklama", false, "lujvo"),
     ("H12. INVALID: y-lujvo ending in bare CV", "mi citka lo spagyti", false, "lojban_text"),
     ("H13. INVALID: cmevla y+la", "la .mylan. cu prenu", false, "lojban_text"),
     ("H14. Valid cmevla C+la", "la .blan. cu prenu", true, "lojban_text"),
@@ -263,7 +263,7 @@ const ALL_283_CASES: &[(&str, &str, bool, &str)] = &[
     ("H17. ZEI after BU", "mi viska lo a bu zei gerku", true, "lojban_text"),
     ("H18. BU after ZEI", "blanu zei gerku bu cu lerfu", true, "lojban_text"),
     ("H19. ZEI with cmevla", "mi viska lo .djan. zei prenu", true, "lojban_text"),
-    ("H20. INVALID: SI erasing SU", "mi klama su si", false, "lojban_text"),
+    ("H20. SI after SU erased everything erases nothing (#75)", "mi klama su si", true, "lojban_text"),
     ("H21. SU erasing across .i", "mi klama .i do cadzu su mi bajra", true, "lojban_text"),
     ("H22. Relative clause after KU", "mi viska lo gerku ku poi barda", true, "lojban_text"),
     ("H23. Relative clause before KU", "mi viska lo gerku poi barda ku", true, "lojban_text"),
@@ -334,6 +334,10 @@ fn test_bugfix_regressions() {
     assert_ne!(p.parse("vlamdei", StartRule::LojbanText), 7);
     assert_ne!(p.parse("slinkuhi", StartRule::LojbanText), 8);
     assert_ne!(p.parse("tosmabru", StartRule::Lujvo), 8);
+    // `baunklama` is no lujvo (the n-hyphen only goes before r, H11) but a fu'ivla:
+    // `nk` lies in its first five letters (CLL 4.7), as camxes also reads it (#81).
+    assert_eq!(p.parse("baunklama", StartRule::Fuhivla), 9);
+    assert_eq!(p.parse("mi baunklama", StartRule::LojbanText), 12);
     // 2. .i zo si cu cmavo & UTF-8 zoi
     assert!(p.accepts(".i zo si cu cmavo"));
     assert!(p.accepts("zoi gy. こんにちは世界 .gy. cu valsi"));

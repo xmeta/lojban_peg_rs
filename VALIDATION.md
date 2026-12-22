@@ -332,6 +332,7 @@ Native・Wasmで通常解析とAST記録を比較した結果、および比較�
     - `RecursionLimit` 以外の停止
     - 期待した停止が起きないこと
   - 確認として深さ上限を 3 にすると、不一致 25,791 件で失敗した。
+  - 追記（#81、2026-12-22）: fu'ivla の「最初の 5 文字」を 1 文字ずつ数えるようにした後は、`fuhivla` の `a`×4000 と `ai`×2000 が深さ上限に達する前に拒否になり、本番と一致する。生成コードだけの停止は 10 件に減り、期待値もそう改めた。
 - 速度の差と改善: 当初の生成コード（#40 第1単位）は全規則をメモ化していた。今回、反復も再帰も下に持たない規則（98 規則中 36）は、メモ表を使わずに直接評価するよう変えた。これらの手間は入力長によらないので、メモ化した規則の評価回数は入力長に比例したままである。入口の規則は常にメモ化する。メモ表は 98 行から 62 行に減った。全規則メモ化の版は、生成器の `memoize_all=True` で今も作れ、`--bench` が同時に測る。
 - 速度（`--bench`、Linux x86-64、リリースビルド、英字の入力 4,217 件、200 回 × 5 試行の最良値、ns/入力）:
 
@@ -409,10 +410,11 @@ camxes-py の試験文 22,569 文と CLL の例文 2,155 件を、本パーサ�
 ## プロパティベーステストと不変条件
 
 - `src/prop_tests.rs`: 修正済みバグ（#3, #4, #7, #17, #18、ZOI/ZO、負の位置での葉関数のパニック、AST容量など）をそれぞれ性質として書き、依存なしの生成器と縮小器で検査する。各候補は新規状態から同一 seed の先行ケースを再生し、障害キー（assertion 位置と意味上の文脈）が一致した場合だけ採用する。元の検出は縮小前に記録し、入力は可逆 hex、再実行値は `LOJBAN_PROP_SEED`・`LOJBAN_PROP_SCALE`・`LOJBAN_PROP_REPLAY_BUDGET`（既定40,000ケース分）で報告する。予算内の最終再確認に成功した候補のみ報告し、最小性は主張しない。
-- `src/invariant_tests.rs` と `docs/INVARIANTS.md`: 暗黙の不変条件の一覧。全数検査や構成上の検査で示したもの、反例を見つけたもの（INV-9, INV-11）を記録する。
+- `src/invariant_tests.rs` と `docs/INVARIANTS.md`: 暗黙の不変条件の一覧。全数検査や構成上の検査で示したもの、反例を見つけたもの（R-1〜R-5）を記録する。
 - 有界全数検証: `exhaustive_parse_invariants_on_short_inputs`（INV-7〜12、30 記号・長さ 5 以下の全 25,137,931 入力）、`exhaustive_zoi_delimiter_equality_on_short_words`（INV-13、7,845,601 対）、`exhaustive_vowel_run_work_bound_on_short_inputs`（INV-14、長さ 10 以下の全 12,207,031 入力で処理量 ≤ 128n + 256）、`exhaustive_contract_on_all_short_inputs`（INV-15〜17、長さ 4 以下の全 837,931 入力、手動）。CI では長さを小さくして実行する。
 - パニックしうる構文の禁止（INV-21、全域証明ではない）: ライブラリ本体は `clippy::indexing_slicing`・`unwrap_used`・`expect_used`・`panic`・`unreachable` などを deny し、範囲外アクセスを `get` 系で失敗値に倒す。lint は指定した構文の不在を検査するだけで、裏付けは有界検査・fuzz・プロパティテストによる。範囲内の挙動は変わらない（全テスト・変異 13/13 が通過）。命令数と release Wasm サイズは PR #62 の基準以下（CI の `performance-pr62`）。
 - `src/rule_contract_tests.rs`: 全 459 規則関数を直接呼び、位置・AST の事後条件を検査する（位置 −1..=len で違反・パニック 0）。再帰上限に達した呼び出しも AST の巻き戻し（INV-17）は検査し、位置の事後条件だけを除外する。違反は（種類・規則・AST モード）を持つ構造体で返し、ランダム入力版の縮小はこのキーが一致する候補だけを採用する（`contract_shrinking_keeps_the_rule_and_violation_kind`）。かつて位置 −1 でパニックした 28 関数は、入力読み出しを範囲外で 0 を返す `tables::at` に統一したため（INV-21）、呼び出し側の静的検査は不要になった。
+- `src/phonology_oracle_tests.rs` と `scripts/audit_phonology_peg.py`（#104）: 音韻・語境界の41規則関数（手書きの高速経路・母音列DPを含む）を全位置で単独に呼び、独立PEG参照器の同じ規則と終了位置を照合する。入力は5種の小さな字母上の長さ上限までの全文字列 98,006 件（有界な全数検査）。最長6文字なので、32バイト以上の母音列で使う索引付きキャッシュ（`vy_cache.rs` の `build_index`・`step`）は通らず、`prop_vowel_run_cache_matches_dp` が受け持つ。大文字の子音の文字表は `test_generate_phonology.py` が全バイトで照合する。本番コードが main 9f159c0 と同じ PR HEAD 19818df で差分 0、所要はローカルで約 86 秒。CI では `tests` と並列の独立ジョブ `phonology-peg` で実行し、19818df では照合（ビルドを含む）と self-test を合わせて 184〜200 秒、ジョブ全体で約 3〜3.5 分だった。`--self-test` は参照器側の文法への変異6種と、Rust 側への変異2種（`tables.rs` の母音列DPから `vowel` の `!nucleus` を外す、`phonology.rs` の禁止三重子音から `ndz` を外す。クレートの複製を別にビルドする）がそれぞれ検出されることを確かめる（約 70 秒）。
 - `src/kani_proofs.rs`: メモキー・世代・AST テープ・再帰ガード・ZOI 区切り語の Kani による証明（`cargo kani`）。
 - `scripts/mutation_controls.py`: 13個の変異の負の対照（負の位置のガードを外す変異を含む）。無変異 baseline の全指定テスト成功と、変異後の正確な property failure を区別する判定器に変更した。統合 HEAD での全変異実行結果は CI で確認する。
 - `src/grammar.rs` の繰り返し部分はマクロと補助関数にまとめた。開発者は旧 HEAD で callgrind 命令数と Wasm サイズを報告した。統合 HEAD の同一条件の比較は未検証。
