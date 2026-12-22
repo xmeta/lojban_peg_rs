@@ -35,6 +35,9 @@ ZOI_CASES = [text.encode() for text in (
     "la'o gy x gy", "la'o .djan. x .djan.", "zoi gy x dy", "zoi gy x y gy",
     "zoi zoi x zoi", "mi zoi gy a b c gy .i zoi dy e dy", "zoi gy\nx\ngy",
     "zoi gy x gy zoi gy", "ZOI GY X GY", "zoi gy gy gy", "zoi gy x gyy gy",
+    # A quotation inside a quotation's text with another delimiter: memoizing
+    # zoi_word/zoi_close by position alone changes these verdicts.
+    "zoi zoi su su", "zoi x zoi su su", "zoi su zoi bu bu", "la'o su mi la'o x x",
 )]
 # Distinct valid delimiter names (.bakan. etc.) for many quotations in a row.
 NAMES = [b"%c%c%c%cn" % (c1, v1, c2, v2) for c1 in b"bdfgkmnprstvz" for v1 in b"aeiou"
@@ -148,11 +151,30 @@ class ZoiAotTests(unittest.TestCase):
             "delimiter is one byte": ("let d: &[u8] = &s[open..word];",
                                       "let d: &[u8] = &s[open..(open + 1).min(word)];"),
         }
+        # Memoize delimiter-dependent rules by (body, position) only, as a
+        # careless speed-up would (test-only std code, cleared per parse).
+        mutations["scoped rules memoized without the delimiter"] = (
+            "    let result = body(c, s, pos, d);\n    c.depth -= 1;\n    result\n}",
+            "    let key = (body as usize, pos);\n"
+            "    if let Some(r) = SCOPED_MEMO.with(|m| m.borrow().get(&key).copied()) {\n"
+            "        c.depth -= 1;\n        return Ok(r);\n    }\n"
+            "    let result = body(c, s, pos, d);\n    c.depth -= 1;\n"
+            "    if let Ok(r) = result {\n"
+            "        SCOPED_MEMO.with(|m| m.borrow_mut().insert(key, r));\n    }\n    result\n}\n"
+            "thread_local! {\n    static SCOPED_MEMO: std::cell::RefCell<std::collections::HashMap"
+            "<(usize, usize), Option<usize>>> = Default::default();\n}")
+        clear = ("    c.stride = s.len() + 1;\n    Ok(())\n}",
+                 "    c.stride = s.len() + 1;\n"
+                 "    SCOPED_MEMO.with(|m| m.borrow_mut().clear());\n    Ok(())\n}")
         for label, (old, new) in mutations.items():
             with self.subTest(label), tempfile.TemporaryDirectory() as tmp:
                 self.assertIn(old, self.source)
+                source = self.source.replace(old, new)
+                if "SCOPED_MEMO" in new:
+                    self.assertIn(clear[0], source)
+                    source = source.replace(clear[0], clear[1], 1)
                 mutant = Runner(self.grammar, ("lojban_text",), pathlib.Path(tmp),
-                                source=self.source.replace(old, new), wasm=False)
+                                source=source, wasm=False)
                 got = [code for code, _, _ in self.run_cases(mutant, sample, wasm=False)]
                 self.assertNotEqual(got, want, f"{label} not detected")
 

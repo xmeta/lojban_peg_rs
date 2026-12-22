@@ -162,8 +162,9 @@ pub struct Ctx<'m> {
 
 /// Depth limit for nesting of memoized and delimiter-dependent rules. Nesting grows with vowel and `y` runs
 /// (about 2 levels per byte), so long runs stop with `RecursionLimit` instead of
-/// overflowing the stack. Measured at this limit (VALIDATION.md): about 200 KiB
-/// of native stack, and in Wasm the engine's call stack is the binding limit.
+/// overflowing the stack. Measured at this limit on the word-start closures
+/// (VALIDATION.md, not `lojban_text`): about 200 KiB of native stack, and in
+/// Wasm the engine's call stack is the binding limit.
 pub const DEFAULT_MAX_DEPTH: u32 = 2048;
 
 /// Memo entries needed for an input of `len` bytes: one per rule and position.
