@@ -5919,6 +5919,7 @@ impl LojbanParser {
         seq_start!(self, q5102 = pos, sv5103);
         q5102 = self.not_ahead(s, q5102, Self::r_any_syllable);
         step!(q5102 = self.r_consonant(s, q5102));
+        step!(q5102 = self.not_ahead(s, q5102, Self::r_h));
         step!(q5102 = self.and_ahead(s, q5102, Self::r_any_syllable));
         restore_if_failed!(self, q5102, sv5103);
         res = q5102;

@@ -436,12 +436,14 @@ stress          <- (!syllable (consonant / glide))* y? syllable pause
 any_syllable    <- onset? nucleus coda? / consonantal_syllable
 syllable        <- onset !y nucleus coda?
 consonantal_syllable <- consonant &syllabic coda
-coda            <- !any_syllable consonant &any_syllable / syllabic? consonant? &pause
+# 子音の直後に `'` は来ない（CLL 3.3、`spal'ama`、#114）
+coda            <- !any_syllable consonant !h &any_syllable / syllabic? consonant? &pause
 
 # 母音の前では空になる（上流と同じ）。fu'ivla は母音で始まってよい（CLL 4.9、`also`、#81）
 onset           <- h / glide / initial / !consonant !glide
 initial         <- (initial_triple / initial_pair / consonant) !consonant !glide
-initial_triple  <- &consonant sibilant &initial_pair consonant consonant
+# 語頭の 3 連は、隣り合う 2 組がどちらも initial_pair（CLL 4.7）。後ろの組と禁止された組を除くと、残る例外は `sx` だけ（#114）
+initial_triple  <- !(s x) &consonant sibilant &initial_pair consonant consonant
 initial_pair    <- ( b l / b r / c f / c k / c l / c m / c n / c p / c r / c t
                    / d j / d r / d z / f l / f r / g l / g r
                    / j b / j d / j g / j m / j v / k l / k r / m l / m r / p l / p r
