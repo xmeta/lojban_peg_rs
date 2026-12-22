@@ -284,6 +284,14 @@
    ],
    "category": "context_impossible",
    "reason": "In `!ybu y+ !BU !h !nucleus`, y+ has just stopped. y <- [yY] !(!y nucleus) fails only when the next letter is y followed by a nucleus or a nucleus other than y; a nucleus other than y after the last matched y would have made that y fail, and a following y that y+ did not take is followed by a non-y nucleus, so nucleus (vowel, diphthong or `y !nucleus`) cannot match there. Hence !nucleus is always satisfied. Argument by inspection, not machine-checked."
+  },
+  {
+   "rule": "onset",
+   "outcomes": [
+    "2:unsatisfied"
+   ],
+   "category": "context_impossible",
+   "reason": "The alternative `glide` has just failed at the same position, so `!glide` in the last alternative always holds."
   }
  ]
 }

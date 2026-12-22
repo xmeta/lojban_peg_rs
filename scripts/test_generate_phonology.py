@@ -45,7 +45,8 @@ class PhonologyTables(unittest.TestCase):
             ("a               <- comma* [aA]", "a               <- [aA]"),
             ("k <- comma* [kK]", "k <- [kK]"),
             ("h               <- comma* ['hH] &nucleus", "h               <- comma? ['hH] &nucleus"),
-            ("onset           <- h / glide / initial", "onset           <- comma? (h / glide / initial)"),
+            ("onset           <- h / glide / initial / !consonant !glide",
+             "onset           <- h / glide / initial"),
             ("forbidden_triple <- n d j / n d z / n t c / n t s",
              "forbidden_triple <- n d j"),
         ]

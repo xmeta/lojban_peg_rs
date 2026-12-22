@@ -254,7 +254,7 @@ const ALL_283_CASES: &[(&str, &str, bool, &str)] = &[
     ("H08. Lujvo CVV+r-hyphen", "mi baurklama", true, "lojban_text"),
     ("H09. Lujvo CVV+n-hyphen before r", "mi baunrinka", true, "lojban_text"),
     ("H10. INVALID: r-hyphen before r", "mi baurrinka", false, "lojban_text"),
-    ("H11. INVALID: n-hyphen before non-r", "mi baunklama", false, "lojban_text"),
+    ("H11. INVALID lujvo: n-hyphen before non-r", "baunklama", false, "lujvo"),
     ("H12. INVALID: y-lujvo ending in bare CV", "mi citka lo spagyti", false, "lojban_text"),
     ("H13. INVALID: cmevla y+la", "la .mylan. cu prenu", false, "lojban_text"),
     ("H14. Valid cmevla C+la", "la .blan. cu prenu", true, "lojban_text"),
@@ -334,6 +334,10 @@ fn test_bugfix_regressions() {
     assert_ne!(p.parse("vlamdei", StartRule::LojbanText), 7);
     assert_ne!(p.parse("slinkuhi", StartRule::LojbanText), 8);
     assert_ne!(p.parse("tosmabru", StartRule::Lujvo), 8);
+    // `baunklama` is no lujvo (the n-hyphen only goes before r, H11) but a fu'ivla:
+    // `nk` lies in its first five letters (CLL 4.7), as camxes also reads it (#81).
+    assert_eq!(p.parse("baunklama", StartRule::Fuhivla), 9);
+    assert_eq!(p.parse("mi baunklama", StartRule::LojbanText), 12);
     // 2. .i zo si cu cmavo & UTF-8 zoi
     assert!(p.accepts(".i zo si cu cmavo"));
     assert!(p.accepts("zoi gy. こんにちは世界 .gy. cu valsi"));

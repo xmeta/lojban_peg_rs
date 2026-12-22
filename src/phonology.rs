@@ -508,9 +508,17 @@ impl LojbanParser {
     pub(crate) fn r_c_or_v(&mut self, s: &[u8], pos: i32) -> i32 {
         let r = self.r_consonant(s, pos);
         if r >= 0 {
-            r
+            return r;
+        }
+        // `a / e / i / o / u`: one vowel letter, without the `!nucleus` of `vowel` (#81).
+        if pos < 0 {
+            return -1;
+        }
+        let p = skip_commas(s, pos as usize);
+        if (cf(at(s, p)) & F_VOWEL) != 0 {
+            p as i32 + 1
         } else {
-            self.r_vowel(s, pos)
+            -1
         }
     }
     #[inline(always)]
@@ -608,7 +616,7 @@ impl LojbanParser {
         }
         let p = skip_commas(s, pos as usize);
         if p >= s.len() {
-            return -1;
+            return pos; // 空の onset（`!consonant !glide`）
         }
         let pi = p as i32;
         let b = at(s, p);
@@ -625,7 +633,16 @@ impl LojbanParser {
                 return r;
             }
         }
-        self.r_initial(s, pi)
+        let r = self.r_initial(s, pi);
+        if r >= 0 {
+            return r;
+        }
+        // 空の onset: `!consonant !glide`（わたり音は上で失敗している）。コンマは消費しない
+        if self.r_consonant(s, pi) < 0 {
+            pos
+        } else {
+            -1
+        }
     }
 
     #[inline(always)]
