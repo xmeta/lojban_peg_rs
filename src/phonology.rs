@@ -508,9 +508,17 @@ impl LojbanParser {
     pub(crate) fn r_c_or_v(&mut self, s: &[u8], pos: i32) -> i32 {
         let r = self.r_consonant(s, pos);
         if r >= 0 {
-            r
+            return r;
+        }
+        // `a / e / i / o / u`: one vowel letter, without the `!nucleus` of `vowel` (#81).
+        if pos < 0 {
+            return -1;
+        }
+        let p = skip_commas(s, pos as usize);
+        if (cf(at(s, p)) & F_VOWEL) != 0 {
+            p as i32 + 1
         } else {
-            self.r_vowel(s, pos)
+            -1
         }
     }
     #[inline(always)]

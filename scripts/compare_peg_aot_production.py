@@ -41,9 +41,10 @@ LONG = ([b"a" * n for n in (100, 1000, 4000)] + [b"y" * n for n in (100, 1000, 4
 # stop on another input, or a missing expected stop counts as "differ".
 _SHORT = ("lujvo", "fuhivla", "BRIVLA", "CMEVLA", "CMAVO")  # gismu rejects these early
 EXPECTED_STOPS = {
-    "generated": ({(root, b"a" * 4000) for root in _SHORT}
+    # fuhivla has no cluster in the first five letters of `a` or `ai` runs and fails at once.
+    "generated": ({(root, b"a" * 4000) for root in _SHORT if root != "fuhivla"}
                   | {(root, b"y" * 4000) for root in _SHORT}
-                  | {(root, b"ai" * 2000) for root in ("fuhivla", "CMEVLA")}),
+                  | {("CMEVLA", b"ai" * 2000)}),
     "production": {(root, b"ai" * 500) for root in ("lujvo", "BRIVLA", "CMAVO")},
     "both": {(root, b"ai" * 2000) for root in ("lujvo", "BRIVLA", "CMAVO")},
 }

@@ -377,7 +377,8 @@ lujvo           <- !gismu !fuhivla !cmavo initial_rafsi* brivla_core &post_word
 fuhivla         <- &has_cluster_in_5 fuhivla_head stressed_syllable consonantal_syllable* final_syllable &post_word
 has_cluster_in_5 <- y_or_h* (cluster / c_or_v y_or_h* (cluster / c_or_v y_or_h* (cluster / c_or_v y_or_h* cluster)))
 y_or_h          <- y / h
-c_or_v          <- consonant / vowel
+# 「最初の 5 文字」は文字で数える（CLL 4.7）。二重母音の 2 文字も 1 文字ずつ数える（`taiske` の `sk` は 4・5 文字目、#81）
+c_or_v          <- consonant / a / e / i / o / u
 fuhivla_head    <- !rafsi_string brivla_head
 
 brivla_head     <- !cmavo !slinkuhi !h &onset unstressed_syllable*

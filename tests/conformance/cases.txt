@@ -208,3 +208,10 @@ lojban_text	mi klAmyxe'o
 lojban_text	mi tanxOixe'o
 lojban_text	mi cnejEibaxy
 lojban_text	coi .xlecaudoir.
+# A fu'ivla needs a cluster in its first five letters; each letter of a diphthong counts (CLL 4.7, #81).
+*	taiske
+*	kauskeka
+lojban_text	mi baiskeka
+*	tauzbaka
+*	baunklama
+lojban_text	mi nAIspocaungau

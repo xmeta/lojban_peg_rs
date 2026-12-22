@@ -256,7 +256,7 @@
     "brivla_head": "!cmavo !slinkuhi !h &onset unstressed_syllable*",
     "bu_tail": "(BU spaces?)+",
     "c": "comma* [cC]",
-    "c_or_v": "consonant / vowel",
+    "c_or_v": "consonant / a / e / i / o / u",
     "cluster": "consonant consonant+",
     "cmavo": "CMAVO",
     "cmavo_form": "!h !cluster onset? (nucleus h)* (!stressed nucleus / nucleus !cluster) / y+",
