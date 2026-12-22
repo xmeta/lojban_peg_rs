@@ -5204,6 +5204,13 @@ impl LojbanParser {
         q4527 = self.not_ahead(s, q4527, Self::r_cmavo);
         step!(q4527 = self.not_ahead(s, q4527, Self::r_slinkuhi));
         step!(q4527 = self.not_ahead(s, q4527, Self::r_h));
+        // `!(s x)`: no word-initial sx- (#114). Commas may precede each letter.
+        if q4527 >= 0 {
+            let p = skip_commas(s, q4527 as usize);
+            if (at(s, p) | 32) == b's' && (at(s, skip_commas(s, p + 1)) | 32) == b'x' {
+                q4527 = -1;
+            }
+        }
         step!(q4527 = self.and_ahead(s, q4527, Self::r_onset));
         step!(q4527 = self.repeat(s, q4527, Self::r_unstressed_syllable).0);
         restore_if_failed!(self, q4527, sv4528);

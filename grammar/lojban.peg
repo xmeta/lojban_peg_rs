@@ -381,7 +381,9 @@ y_or_h          <- y / h
 c_or_v          <- consonant / a / e / i / o / u
 fuhivla_head    <- !rafsi_string brivla_head
 
-brivla_head     <- !cmavo !slinkuhi !h &onset unstressed_syllable*
+# 語頭の子音連続は、隣り合う各組が initial_pair（CLL 4.7）。`onset` が認める 3 連のうち、例外は `sx` で始まるものだけ。
+# 語中にはこの条件がない（`alsxla` は正しい）ので、`initial_triple` ではなくここで拒否する（#114）
+brivla_head     <- !cmavo !slinkuhi !h !(s x) &onset unstressed_syllable*
 brivla_core     <- fuhivla / gismu / CVV_final_rafsi / stressed_brivla_rafsi short_final_rafsi
 
 # 最後の短い rafsi は、強勢のある rafsi の後にだけ置く（上流と同じ）。単独では、後ろの語と切れた CVV（`klaisa` の `lai`）を
@@ -442,8 +444,7 @@ coda            <- !any_syllable consonant !h &any_syllable / syllabic? consonan
 # 母音の前では空になる（上流と同じ）。fu'ivla は母音で始まってよい（CLL 4.9、`also`、#81）
 onset           <- h / glide / initial / !consonant !glide
 initial         <- (initial_triple / initial_pair / consonant) !consonant !glide
-# 語頭の 3 連は、隣り合う 2 組がどちらも initial_pair（CLL 4.7）。後ろの組と禁止された組を除くと、残る例外は `sx` だけ（#114）
-initial_triple  <- !(s x) &consonant sibilant &initial_pair consonant consonant
+initial_triple  <- &consonant sibilant &initial_pair consonant consonant
 initial_pair    <- ( b l / b r / c f / c k / c l / c m / c n / c p / c r / c t
                    / d j / d r / d z / f l / f r / g l / g r
                    / j b / j d / j g / j m / j v / k l / k r / m l / m r / p l / p r

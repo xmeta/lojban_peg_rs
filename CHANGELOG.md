@@ -27,7 +27,7 @@ camxes（ilmentufa）との差のうち、上流に合わせた方がよいも�
 - fu'ivla の「最初の 5 文字に子音連続を含む」という条件（CLL 4.7）で、二重母音を 2 文字と数えます。`kautsni`・`caungau` などを受理します。`baunklama` は、lujvo としては不正（n の連結子は r の前だけ）のままですが、fu'ivla として受理に変わります（上流と同じ）（#81）。
 - 短い rafsi の直後が fu'ivla なら、lujvo と読みません（上流と同じ。CLL 4.6）。`kiryceispageti` のように、`y` を含み fu'ivla で終わる 1 語の lujvo として受理していた語は、拒否に変わります。cmavo と fu'ivla に分けて読めるものは、受理のまま AST が変わります（#81）。
 - 母音で始まる fu'ivla を受理します（上流と同じ。CLL 4.9）。`also`・`uidje`・`mi klama ankla` のほか、`gimy'inda` のように `y'` の後に母音で始まる fu'ivla が続く lujvo も受理します（#81）。
-- 語頭の `sxl`・`sxr` と、brivla の子音の直後の `'` を拒否します（`sxlaupfre`・`spal'ama`。CLL 4.7・3.3、上流と同じ）。語頭の `zdj`・`sts` などは、隣り合う組がどれも語頭に立てる組なので、上流と違って受理のままです（CLL 4.7、#114）。
+- `sxl`・`sxr` で始まる語と、brivla の子音の直後の `'` を拒否します（`sxlaupfre`・`spal'ama`。CLL 4.7・3.3、上流と同じ）。`basxrictso'axa` のように、`sx` で始まる語に分けなくなって語の分け方が変わる文もあります。語中の `sxl`（`alsxla`）と語頭の `zdj`・`sts` などは、CLL 4.7 に反しないので、上流と違って受理のままです（#114）。
 
 ## [1.1.0] - 2026-12-09
 

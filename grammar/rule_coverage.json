@@ -3280,8 +3280,8 @@
   "brivla_head": {
    "ast": false,
    "branch_outcomes": [
-    10,
-    10
+    12,
+    12
    ],
    "branches": [],
    "failure": 12027,
@@ -3945,7 +3945,7 @@
     8
    ],
    "branches": [],
-   "failure": 60818,
+   "failure": 60814,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -3993,11 +3993,11 @@
   "initial_triple": {
    "ast": false,
    "branch_outcomes": [
-    6,
-    6
+    4,
+    4
    ],
    "branches": [],
-   "failure": 124196,
+   "failure": 124192,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -4416,7 +4416,7 @@
      ]
     }
    ],
-   "failure": 7262,
+   "failure": 7258,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
@@ -5475,7 +5475,7 @@
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,
-   "success": 16628
+   "success": 16629
   },
   "simple_tense_modal": {
    "ast": false,
@@ -6664,7 +6664,7 @@
     2
    ],
    "branches": [],
-   "failure": 264378,
+   "failure": 264345,
    "gaps": [],
    "infallible": false,
    "statically_reachable": true,

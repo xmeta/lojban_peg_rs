@@ -239,6 +239,11 @@ lojban_text	keasna
 lojban_text	s,Xlaupfre
 *	zdjo'e
 *	gigyjusxlaupfre
+# The pair condition holds only at the beginning of a word (CLL 4.7).
+*	alsxla
+lojban_text	basxla
+lojban_text	basxrictso'axa
+lojban_text	tskaila
 # No ' right after a consonant (CLL 3.3, #114).
 *	spal'ama
 lojban_text	mi klam'a

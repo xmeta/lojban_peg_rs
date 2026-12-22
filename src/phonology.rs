@@ -680,11 +680,6 @@ impl LojbanParser {
         if p1 < 0 {
             return -1;
         }
-        // `!(s x)`: the only sibilant pair that `consonant` allows, whose second letter
-        // starts an initial pair, but which is not an initial pair itself (#114).
-        if (at(s, p) | 32) == b's' && (at(s, skip_commas(s, p1 as usize)) | 32) == b'x' {
-            return -1;
-        }
         if self.r_initial_pair(s, p1) < 0 {
             return -1;
         }
