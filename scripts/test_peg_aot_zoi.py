@@ -123,11 +123,16 @@ class ZoiAotTests(unittest.TestCase):
             print(f"  {len(value)} bytes, {value.count(b'zoi')} ZOI, end {code}: work {work}")
         closed, unclosed = [r[1] for r in results[4:7]], [r[1] for r in results[7:10]]
         self.assertTrue(all(code > 0 for code, _, _ in results[4:7]))  # parsed to the end
-        # 3x the quotations: about 3x the work when closed (linear), clearly
-        # more when never closed (quadratic part: 18,429 -> 99,729 measured).
+        # Work per quotation (n = 10, 50, 150): flat when closed (linear),
+        # rising when never closed (quadratic part). Measured on main c6be8ac:
+        # closed 706, 674, 672; unclosed 544, 637, 934. Ratios, not exact
+        # counts, so grammar changes elsewhere do not break the check.
         # Inputs stay below the 4,096-byte capacity of the Wasm runner.
-        self.assertLess(closed[2], 3.5 * closed[1])
-        self.assertGreater(unclosed[2], 4.5 * unclosed[1])
+        per_closed = [w / n for w, n in zip(closed, (10, 50, 150))]
+        per_unclosed = [w / n for w, n in zip(unclosed, (10, 50, 150))]
+        self.assertLess(per_closed[2], 1.1 * per_closed[1])
+        self.assertGreater(per_unclosed[2], 1.3 * per_unclosed[1])
+        self.assertGreater(per_unclosed[1], per_unclosed[0])
 
     def test_negative_controls(self):
         # Each mutation of the delimiter handling must change some verdict.
