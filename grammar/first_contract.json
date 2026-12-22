@@ -301,7 +301,7 @@
     "n": "comma* [nN]",
     "nucleus": "vowel / diphthong / y !nucleus",
     "o": "comma* [oO]",
-    "onset": "h / glide / initial",
+    "onset": "h / glide / initial / !consonant !glide",
     "p": "comma* [pP]",
     "pause": "comma* space_char+ / EOF",
     "post_clause": "spaces? !ZEI_clause !(pre_clause BU) indicators*",

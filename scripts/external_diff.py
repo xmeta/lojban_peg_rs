@@ -184,8 +184,8 @@ def reduce_all(cli, ilmentufa, texts, wants):
 CONSONANT = "bcdfgjklmnprstvxz"
 # Classes that classify() assigns when no earlier rule matches; analyse()
 # checks them on the word alone.
-# morph:vowel_glide no longer occurs after #81 (rising diphthongs follow the
-# upstream glide rule); it is kept to classify a regression.
+# Neither class occurs after #81 (rising diphthongs, the rafsi endings and the
+# vowel-initial fu'ivla follow upstream); they are kept to classify a regression.
 FALLBACK_CLASSES = ("morph:vowel_glide", "morph:brivla_form")
 VOWEL = "aeiou"
 

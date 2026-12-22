@@ -26,6 +26,7 @@ camxes（ilmentufa）との差のうち、上流に合わせた方がよいも�
 - rafsi の並びの終わりを上流と同じにしました。最後の CVV rafsi は CV'V の形だけで、最後の短い rafsi は強勢のある rafsi の後にだけ置き、lujvo の最後は brivla_core だけです。`clause`・`klaisa`（fu'ivla）、`bisyjoijau`・`bavgaupei`（lujvo）、`coi .maindleis.` を受理します。強勢の位置を書いた語で強勢が最後から 2 番目にないもの（`zbaSAI`・`mi zbAxe'o`）は、受理から拒否に変わります（上流と同じ）。また、語の途中が切れて受理していた `clalaiLap`・`coi .xlecaudoir.`（cmevla に `lai`・`doi`）、`mi cnejEibaxy`（fu'ivla に `y`）も拒否に変わります（#81）。
 - fu'ivla の「最初の 5 文字に子音連続を含む」という条件（CLL 4.7）で、二重母音を 2 文字と数えます。`kautsni`・`caungau` などを受理します。`baunklama` は、lujvo としては不正（n の連結子は r の前だけ）のままですが、fu'ivla として受理に変わります（上流と同じ）（#81）。
 - 短い rafsi の直後が fu'ivla なら、lujvo と読みません（上流と同じ。CLL 4.6）。`kiryceispageti` のように、`y` を含み fu'ivla で終わる 1 語の lujvo として受理していた語は、拒否に変わります。cmavo と fu'ivla に分けて読めるものは、受理のまま AST が変わります（#81）。
+- 母音で始まる fu'ivla を受理します（上流と同じ。CLL 4.9）。`also`・`uidje`・`mi klama ankla` のほか、`gimy'inda` のように `y'` の後に母音で始まる fu'ivla が続く lujvo も受理します（#81）。
 
 ## [1.1.0] - 2026-12-09
 

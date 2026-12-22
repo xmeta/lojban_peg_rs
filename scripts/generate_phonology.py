@@ -103,7 +103,7 @@ def derive(source):
     if byte_class(rules["comma"]) != {ord(",")}:
         raise ValueError("unsupported comma aliases")
     shape("consonant", r"!forbidden_triple !forbidden_pair \(voiced / unvoiced / syllabic\)")
-    shape("onset", r"h / glide / initial")
+    shape("onset", r"h / glide / initial / !consonant !glide")
     shape("y_or_h", r"y / h")
     # These are not lowered here. Reject changes to their specialized
     # contracts instead of silently leaving hard-coded Rust out of sync.

@@ -224,3 +224,13 @@ lojban_text	mi goi tinytifraidloi
 *	tocycaukautsni
 *	kiryceikautsni
 *	kiryceispageti
+# A fu'ivla may begin with a vowel (CLL 4.9, #81); it needs a pause before it, and gismu and lujvo do not begin with one.
+*	also
+*	uidje
+lojban_text	mi alsa
+lojban_text	mialsa
+lojban_text	mi klama ,ankla
+*	aisklama
+lojban_text	la also
+lojban_text	aia
+lojban_text	keasna

@@ -438,7 +438,8 @@ syllable        <- onset !y nucleus coda?
 consonantal_syllable <- consonant &syllabic coda
 coda            <- !any_syllable consonant &any_syllable / syllabic? consonant? &pause
 
-onset           <- h / glide / initial
+# 母音の前では空になる（上流と同じ）。fu'ivla は母音で始まってよい（CLL 4.9、`also`、#81）
+onset           <- h / glide / initial / !consonant !glide
 initial         <- (initial_triple / initial_pair / consonant) !consonant !glide
 initial_triple  <- &consonant sibilant &initial_pair consonant consonant
 initial_pair    <- ( b l / b r / c f / c k / c l / c m / c n / c p / c r / c t

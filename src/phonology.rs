@@ -616,7 +616,7 @@ impl LojbanParser {
         }
         let p = skip_commas(s, pos as usize);
         if p >= s.len() {
-            return -1;
+            return pos; // 空の onset（`!consonant !glide`）
         }
         let pi = p as i32;
         let b = at(s, p);
@@ -633,7 +633,16 @@ impl LojbanParser {
                 return r;
             }
         }
-        self.r_initial(s, pi)
+        let r = self.r_initial(s, pi);
+        if r >= 0 {
+            return r;
+        }
+        // 空の onset: `!consonant !glide`（わたり音は上で失敗している）。コンマは消費しない
+        if self.r_consonant(s, pi) < 0 {
+            pos
+        } else {
+            -1
+        }
     }
 
     #[inline(always)]
