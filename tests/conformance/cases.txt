@@ -234,3 +234,16 @@ lojban_text	mi klama ,ankla
 lojban_text	la also
 lojban_text	aia
 lojban_text	keasna
+# Word-initial triples: each adjacent pair must be a permissible initial pair, so sx- is out and zd+dj is in (CLL 4.7, #114).
+*	sxlaupfre
+lojban_text	s,Xlaupfre
+*	zdjo'e
+*	gigyjusxlaupfre
+# The pair condition holds only at the beginning of a word (CLL 4.7).
+*	alsxla
+lojban_text	basxla
+lojban_text	basxrictso'axa
+lojban_text	tskaila
+# No ' right after a consonant (CLL 3.3, #114).
+*	spal'ama
+lojban_text	mi klam'a
