@@ -579,3 +579,5 @@
 1	ba'e da si da
 # CVV_final_rafsi#0:unsatisfied (#81: the diphthong form is gone; a stressed CV'V before a non-letter fails &post_word)
 0	mi zbaSA'iq
+# initial_rafsi#2:unsatisfied (#81: a y-less rafsi right before a fu'ivla)
+0	kiryceispageti

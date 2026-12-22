@@ -5676,6 +5676,7 @@ impl LojbanParser {
             seq_start!(self, q4885 = pos, sv4886);
             q4885 = self.not_ahead(s, q4885, Self::r_any_fuhivla_head);
             step!(q4885 = self.r_y_less_rafsi(s, q4885));
+            step!(q4885 = self.not_ahead(s, q4885, Self::r_fuhivla));
             restore_if_failed!(self, q4885, sv4886);
             res = q4885;
         }

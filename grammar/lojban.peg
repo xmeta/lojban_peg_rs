@@ -377,7 +377,7 @@ lujvo           <- !gismu !fuhivla !cmavo initial_rafsi* brivla_core &post_word
 fuhivla         <- &has_cluster_in_5 fuhivla_head stressed_syllable consonantal_syllable* final_syllable &post_word
 has_cluster_in_5 <- y_or_h* (cluster / c_or_v y_or_h* (cluster / c_or_v y_or_h* (cluster / c_or_v y_or_h* cluster)))
 y_or_h          <- y / h
-# 「最初の 5 文字」は文字で数える（CLL 4.7）。二重母音の 2 文字も 1 文字ずつ数える（`taiske` の `sk` は 4・5 文字目、#81）
+# 「最初の 5 文字」は文字で数える（CLL 4.7）。二重母音の 2 文字も 1 文字ずつ数える（`kautsni` の `ts` は 4・5 文字目、#81）
 c_or_v          <- consonant / a / e / i / o / u
 fuhivla_head    <- !rafsi_string brivla_head
 
@@ -415,7 +415,8 @@ CMAVO           <- !cmevla !CVCy_lujvo cmavo_form &post_word
 cmavo_form      <- !h !cluster onset? (nucleus h)* (!stressed nucleus / nucleus !cluster) / y+
 CVCy_lujvo      <- CVC_rafsi y h? initial_rafsi* brivla_core / stressed_CVC_rafsi y short_final_rafsi
 
-initial_rafsi   <- y_rafsi / !any_fuhivla_head y_less_rafsi
+# 短い rafsi の直後が fu'ivla なら lujvo と読まない（上流と同じ。CLL 4.6 では fu'ivla は `zei` で複合する、#81）
+initial_rafsi   <- y_rafsi / !any_fuhivla_head y_less_rafsi !fuhivla
 any_fuhivla_head <- fuhivla_head
 short_final_rafsi <- &final_syllable (consonant falling_diphthong / initial_pair vowel) &post_word
 

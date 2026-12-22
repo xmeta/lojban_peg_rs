@@ -288,7 +288,7 @@
     "indicators": "FUhE_clause? indicator+",
     "initial": "(initial_triple / initial_pair / consonant) !consonant !glide",
     "initial_pair": "( b l / b r / c f / c k / c l / c m / c n / c p / c r / c t / d j / d r / d z / f l / f r / g l / g r / j b / j d / j g / j m / j v / k l / k r / m l / m r / p l / p r / s f / s k / s l / s m / s n / s p / s r / s t / t c / t r / t s / v l / v r / x l / x r / z b / z d / z g / z m / z v ) !consonant",
-    "initial_rafsi": "y_rafsi / !any_fuhivla_head y_less_rafsi",
+    "initial_rafsi": "y_rafsi / !any_fuhivla_head y_less_rafsi !fuhivla",
     "initial_spaces": "(comma* space_char)+",
     "initial_triple": "&consonant sibilant &initial_pair consonant consonant",
     "j": "comma* [jJ]",

@@ -209,9 +209,18 @@ lojban_text	mi tanxOixe'o
 lojban_text	mi cnejEibaxy
 lojban_text	coi .xlecaudoir.
 # A fu'ivla needs a cluster in its first five letters; each letter of a diphthong counts (CLL 4.7, #81).
+*	kautsni
+*	caungau
+# Controls: a lujvo, cmavo + gismu, and an impermissible cluster keep their verdicts.
 *	taiske
 *	kauskeka
 lojban_text	mi baiskeka
 *	tauzbaka
 *	baunklama
 lojban_text	mi nAIspocaungau
+# A y-less rafsi right before a fu'ivla does not start a lujvo (as in camxes; CLL 4.6, #81).
+*	tinytifraidloi
+lojban_text	mi goi tinytifraidloi
+*	tocycaukautsni
+*	kiryceikautsni
+*	kiryceispageti
