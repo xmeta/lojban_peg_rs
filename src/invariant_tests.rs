@@ -351,7 +351,7 @@ fn inv9_refuted_recursion_limit_depends_on_memo_state() {
 
 /// R-5（反証、#81）: 「ゲートによる枝刈りは再帰上限に達するかを変えない」は偽。
 /// ゲートが閉じていると、起こりえない分岐を評価しないぶん再降下が浅くなる。
-/// 反例：上限 16 の "mi klama .i buiu" は、ゲートありで受理、ゲートを開くと上限到達。
+/// 反例：上限 15 の "mi klama .i buiu" は、ゲートありで受理、ゲートを開くと上限到達。
 /// 成立する弱い性質（INV-11）：枝刈りなしで上限に達しなければ、結果・上限・AST は一致する。
 #[test]
 fn r5_refuted_pruning_can_avoid_the_recursion_limit() {
@@ -359,8 +359,8 @@ fn r5_refuted_pruning_can_avoid_the_recursion_limit() {
         let mut gated = Box::new(LojbanParser::new());
         let mut open = Box::new(LojbanParser::new());
         open.no_pruning = true;
-        gated.set_recursion_limit(16);
-        open.set_recursion_limit(16);
+        gated.set_recursion_limit(15);
+        open.set_recursion_limit(15);
         assert_eq!(
             gated.parse(text, StartRule::LojbanText),
             text.len() as i32,

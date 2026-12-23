@@ -28,6 +28,7 @@ camxes（ilmentufa）との差のうち、上流に合わせた方がよいも�
 - 短い rafsi の直後が fu'ivla なら、lujvo と読みません（上流と同じ。CLL 4.6）。`kiryceispageti` のように、`y` を含み fu'ivla で終わる 1 語の lujvo として受理していた語は、拒否に変わります。cmavo と fu'ivla に分けて読めるものは、受理のまま AST が変わります（#81）。
 - 母音で始まる fu'ivla を受理します（上流と同じ。CLL 4.9）。`also`・`uidje`・`mi klama ankla` のほか、`gimy'inda` のように `y'` の後に母音で始まる fu'ivla が続く lujvo も受理します（#81）。
 - `sxl`・`sxr` で始まる語と、brivla の子音の直後の `'` を拒否します（`sxlaupfre`・`spal'ama`。CLL 4.7・3.3、上流と同じ）。`basxrictso'axa` のように、`sx` で始まる語に分けなくなって語の分け方が変わる文もあります。語中の `sxl`（`alsxla`）と語頭の `zdj`・`sts` などは、CLL 4.7 に反しないので、上流と違って受理のままです（#114）。
+- SU による消去を、文の先頭までではなく、直前の NIhO・LU・TUhE・TO の後ろまでにしました（上流と同じ）。`to do klama su toi`・`mi cusku lu do su coi li'u` を受理し、`co ni'o su` を拒否します。NIhO・LU・TUhE・TO より後に SU がある文は、受理のままでも AST が変わります（#82）。
 
 ## [1.1.0] - 2026-12-09
 

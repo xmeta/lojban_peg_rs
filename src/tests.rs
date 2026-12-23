@@ -610,6 +610,28 @@ fn public_vowel_run_work_is_bounded() {
     }
 }
 
+/// SU の走査は、文のどこかに SA・SI があっても入力長に比例する（#82、PR #118 の査読 P2-1）。
+/// `su_clause` の各語で `sa_clause` を試す版は、1,244 バイトで 84,639 単位を使った。
+#[test]
+fn su_scan_work_is_linear_with_sa_and_si() {
+    let mut parser = Box::new(LojbanParser::new());
+    for n in [100, 400, 1600] {
+        let long = "mi klama .i ".repeat(n);
+        let erased = "to si ".repeat(n);
+        for text in [
+            format!("{long}mi klama su do cadzu .i mi klama sa mi cadzu"),
+            format!("{long}mi sa mi klama su do cadzu"),
+            format!("{long}mi si mi klama su do cadzu"),
+            format!("{erased}su mi klama"),
+        ] {
+            let len = text.len();
+            assert_eq!(parser.parse(&text, StartRule::LojbanText), len as i32);
+            let work = parser.work_used();
+            assert!(work <= 8 * len as u64 + 1000, "{len} bytes: {work}");
+        }
+    }
+}
+
 #[test]
 fn uncached_vowel_dp_work_counts_actual_iterations() {
     use crate::tables::eval_vy_run;

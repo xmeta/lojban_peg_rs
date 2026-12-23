@@ -20,11 +20,11 @@ morph:consonant_glide	1	0	coi .juel.
 agree	1	1	also
 agree	1	1	clause
 agree	1	1	doi .maindlis.
+agree	1	1	to su toi
+agree	0	0	co ni'o su
 erasure:sa	0	1	lo sa by
 erasure:sa	0	1	mi sa sa da
 erasure:sa	1	0	le brodi sa brodo
-erasure:su_scope	0	1	to su toi
-erasure:su_scope	1	0	co ni'o su
 quote:zei_bu	0	1	da zei zei
 quote:zei_bu	0	1	broda brode si bu
 quote:zei_bu	1	0	klama zei zo cu

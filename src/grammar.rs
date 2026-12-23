@@ -251,14 +251,8 @@ impl LojbanParser {
         res = q75;
         if res < 0 {
             seq_start!(self, q113 = pos, sv114);
-            let sa120 = self.ast_checkpoint();
-            let (r116, k117) = self.repeat(s, q113, Self::r_NIhO_clause);
-            if k117 < 1 {
-                self.ast_restore(sa120);
-            }
-            q113 = if k117 >= 1 { r116 } else { -1 };
-            step!(q113 = self.repeat(s, q113, Self::r_free).0);
-            step!(q113 = self.repeat(s, q113, Self::r_su_clause).0);
+            q113 = self.niho_free(s, q113);
+            step!(q113 = self.repeat(s, q113, Self::r_after_su).0);
             step!(q113 = optional!(self, s, q113, r_paragraphs));
             restore_if_failed!(self, q113, sv114);
             res = q113;
@@ -271,6 +265,28 @@ impl LojbanParser {
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
+    /// `NIhO_clause+ free*`
+    fn niho_free(&mut self, s: &[u8], pos: i32) -> i32 {
+        let mark = self.ast_checkpoint();
+        let mut next = self.r_NIhO_clause(s, pos);
+        if next < 0 {
+            self.ast_restore(mark);
+            return -1;
+        }
+        next = self.repeat(s, next, Self::r_NIhO_clause).0;
+        step!(next = self.repeat(s, next, Self::r_free).0);
+        next
+    }
+    /// `after_su <- su_clause+ NIhO_clause* free*`
+    pub(crate) fn r_after_su(&mut self, s: &[u8], pos: i32) -> i32 {
+        let (mut q, count) = self.repeat(s, pos, Self::r_su_clause);
+        if count == 0 {
+            return -1;
+        }
+        q = self.repeat(s, q, Self::r_NIhO_clause).0;
+        step!(q = self.repeat(s, q, Self::r_free).0);
+        q
+    }
     #[inline]
     pub(crate) fn r_paragraphs(&mut self, s: &[u8], pos: i32) -> i32 {
         if !self.enter_recursive_rule() {
@@ -280,7 +296,7 @@ impl LojbanParser {
         self.recursion_depth -= 1;
         res
     }
-    // paragraphs <- paragraph (NIhO_clause+ free* su_clause* paragraphs)?
+    // paragraphs <- paragraph (NIhO_clause+ free* (after_su+ paragraphs? / paragraphs))?
     // Flatten only the direct tail recursion. Embedded texts still use the
     // normal cycle guard; AST events retain the original nested rule shape.
     pub(crate) fn r_paragraphs_impl(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -296,44 +312,24 @@ impl LojbanParser {
             let mut open_count = 1usize;
             loop {
                 let mark = self.ast_checkpoint();
-                let mut next = self.r_NIhO_clause(s, end);
-                if next <= end {
+                let head = self.niho_free(s, end);
+                if head < 0 {
                     self.ast_restore(mark);
                     break;
                 }
-                loop {
-                    let checkpoint = self.ast_checkpoint();
-                    let n = self.r_NIhO_clause(s, next);
-                    if n <= next {
-                        self.ast_restore(checkpoint);
-                        break;
-                    }
-                    next = n;
-                }
-                loop {
-                    let checkpoint = self.ast_checkpoint();
-                    let n = self.r_free(s, next);
-                    if n <= next {
-                        self.ast_restore(checkpoint);
-                        break;
-                    }
-                    next = n;
-                }
-                loop {
-                    let checkpoint = self.ast_checkpoint();
-                    let n = self.r_su_clause(s, next);
-                    if n <= next {
-                        self.ast_restore(checkpoint);
-                        break;
-                    }
-                    next = n;
-                }
+                let (next, su_count) = self.repeat(s, head, Self::r_after_su);
+                let after_su = self.ast_checkpoint();
                 if self.ast_mode {
                     self.ast_push_enter(154, next);
                 }
                 let n = self.r_paragraph(s, next);
                 if n < next {
-                    self.ast_restore(mark);
+                    if su_count > 0 {
+                        self.ast_restore(after_su);
+                        end = next;
+                    } else {
+                        self.ast_restore(mark);
+                    }
                     break;
                 }
                 end = n;
@@ -525,8 +521,16 @@ impl LojbanParser {
             seq_start!(self, q271 = pos, sv272);
             q271 = optional!(self, s, q271, r_tag);
             step!(q271 = self.r_TUhE_clause(s, q271));
-            step!(q271 = self.repeat(s, q271, Self::r_free).0);
-            step!(q271 = self.r_text_1(s, q271));
+            // (su_clause+ free* text_1? / free* text_1)
+            if q271 >= 0 {
+                let (su_end, su_count) = self.repeat(s, q271, Self::r_su_clause);
+                q271 = self.repeat(s, su_end, Self::r_free).0;
+                q271 = if su_count > 0 {
+                    optional!(self, s, q271, r_text_1)
+                } else {
+                    self.r_text_1(s, q271)
+                };
+            }
             step!(q271 = optional!(self, s, q271, r_TUhU_elidable));
             step!(q271 = self.repeat(s, q271, Self::r_free).0);
             restore_if_failed!(self, q271, sv272);
@@ -3976,6 +3980,17 @@ impl LojbanParser {
         let res = q3235;
         self.memo_finish(memo_idx, memo_key, res)
     }
+    /// `su_stop <- &(NIhO / LU / TUhE / TO / FAhO) !zei_clause !bu_clause`:
+    /// a word that SU does not erase past (#82).
+    pub(crate) fn r_su_stop(&mut self, s: &[u8], pos: i32) -> i32 {
+        let sid = self.classify_selmao(s, pos).0;
+        if ![SELMAO_NIhO, SELMAO_LU, SELMAO_TUhE, SELMAO_TO, SELMAO_FAhO].contains(&sid) {
+            return -1;
+        }
+        let mut q = self.not_ahead(s, pos, Self::r_zei_clause);
+        step!(q = self.not_ahead(s, q, Self::r_bu_clause));
+        q
+    }
     pub(crate) fn r_su_clause(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_su {
             return -1;
@@ -3988,11 +4003,18 @@ impl LojbanParser {
         let mut k3260: i32 = 0;
         loop {
             let sv3262 = self.ast_checkpoint();
-            let mut n3261: i32 = -1;
-            let sv3265 = self.ast_checkpoint();
-            let a3264 = self.r_erasable_clause(s, r3259);
-            restore_if_failed!(self, a3264, sv3265);
-            n3261 = a3264;
+            let mut n3261: i32;
+            if self.lookahead(s, r3259, Self::r_su_stop) >= 0 {
+                // `&su_stop si_clause`: a stop word that SI erased does not stop SU.
+                n3261 = self.r_si_clause(s, r3259);
+                restore_if_failed!(self, n3261, sv3262);
+                if n3261 < 0 {
+                    break;
+                }
+            } else {
+                n3261 = self.r_erasable_clause(s, r3259);
+                restore_if_failed!(self, n3261, sv3262);
+            }
             if n3261 < 0 {
                 seq_start!(self, q3268 = r3259, sv3269);
                 q3268 = self.not_ahead(s, q3268, Self::r_SU_clause);
