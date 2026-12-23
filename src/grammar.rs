@@ -20,7 +20,7 @@ fn letter_after_commas(s: &[u8], pos: i32, lower: u8) -> i32 {
         -1
     }
 }
-use crate::landmarks::{Landmarks, WordRun, MARKS, RUN_LOHU, RUN_SA};
+use crate::landmarks::{Landmarks, WordRun, MARKS, RUN_AFTER_SA, RUN_LOHU, RUN_SA};
 use crate::{LojbanParser, ParseLimit};
 
 /// PEG の連接の 1 要素：直前までが成功していれば次の要素を評価する。
@@ -4237,7 +4237,12 @@ impl LojbanParser {
         if self.and_ahead(s, pos, class) < 0 {
             return -1;
         }
-        let end = self.lookahead(s, pos, |p, s, q| p.run_end(s, q, RUN_SA, Self::r_sa_word));
+        let run = if pos > self.last_sa {
+            RUN_AFTER_SA
+        } else {
+            RUN_SA
+        };
+        let end = self.lookahead(s, pos, |p, s, q| p.run_end(s, q, run, Self::r_sa_word));
         if end <= pos {
             return -1;
         }
