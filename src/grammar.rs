@@ -65,6 +65,17 @@ macro_rules! memo_lookup {
     }};
 }
 
+/// 入れ子を作る規則で、`memo_lookup!` の前に置く。手間のかかった結果の表にあれば、呼び出し元の規則関数から
+/// 返す。なければ、`memo_finish_costly` に渡す、評価を始めたときの作業量になる（#131）。
+macro_rules! costly_known {
+    ($self:ident, $pos:expr, $rule:expr) => {{
+        if let Some(v) = $self.costly_get($pos, $rule) {
+            return v;
+        }
+        $self.work_used
+    }};
+}
+
 /// PEG の `e?`（`e` は単一の規則呼び出し）：失敗時は AST を巻き戻し、位置を進めない。
 /// 関数ではなくマクロにして、展開後のコードを従来の生成コードと同一に保つ。
 macro_rules! optional {
@@ -220,6 +231,7 @@ impl LojbanParser {
     }
     pub(crate) fn r_text_1_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 285);
+        let start = costly_known!(self, pos, 285);
         let mut res: i32 = -1;
         seq_start!(self, q75 = pos, sv76);
         q75 = self.r_I_clause(s, q75);
@@ -267,7 +279,7 @@ impl LojbanParser {
             restore_if_failed!(self, a134, sv135);
             res = a134;
         }
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     /// `NIhO_clause+ free*`
     fn niho_free(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -675,6 +687,7 @@ impl LojbanParser {
     }
     pub(crate) fn r_subsentence_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 261);
+        let start = costly_known!(self, pos, 261);
         let ast_mark = self.ast_begin(168, pos);
         let mut res: i32 = -1;
         let sv393 = self.ast_checkpoint();
@@ -689,7 +702,7 @@ impl LojbanParser {
             res = q396;
         }
         self.ast_finish(168, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     #[inline(always)]
     pub(crate) fn r_bridi_tail(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -1304,6 +1317,7 @@ impl LojbanParser {
     }
     pub(crate) fn r_sumti_6_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 268);
+        let start = costly_known!(self, pos, 268);
         let ast_mark = self.ast_begin(170, pos);
         let mut res: i32 = -1;
         seq_start!(self, q879 = pos, sv880);
@@ -1423,7 +1437,7 @@ impl LojbanParser {
             res = q1060;
         }
         self.ast_finish(170, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     pub(crate) fn r_sumti_tail(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 269);
@@ -1573,6 +1587,7 @@ impl LojbanParser {
     }
     pub(crate) fn r_selbri_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 227);
+        let start = costly_known!(self, pos, 227);
         let ast_mark = self.ast_begin(161, pos);
         seq_start!(self, q1197 = pos, sv1198);
         q1197 = optional!(self, s, q1197, r_tag);
@@ -1580,7 +1595,7 @@ impl LojbanParser {
         restore_if_failed!(self, q1197, sv1198);
         let res = q1197;
         self.ast_finish(161, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     #[inline]
     pub(crate) fn r_selbri_1(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -3703,6 +3718,7 @@ impl LojbanParser {
     }
     pub(crate) fn r_free_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 163);
+        let start = costly_known!(self, pos, 163);
         let ast_mark = self.ast_begin(131, pos);
         let mut res: i32 = -1;
         seq_start!(self, q2954 = pos, sv2955);
@@ -3828,7 +3844,7 @@ impl LojbanParser {
             res = q3122;
         }
         self.ast_finish(131, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     #[inline(always)]
     pub(crate) fn r_vocative(&mut self, s: &[u8], pos: i32) -> i32 {

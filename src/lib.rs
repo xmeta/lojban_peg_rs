@@ -42,6 +42,7 @@
 )]
 
 mod ast_names;
+mod costly;
 mod grammar;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod invariant_tests;
@@ -76,14 +77,15 @@ struct Slot {
     // 上位 32 ビットに pos、下位 32 ビットに (gen << 10) | rule_id を格納し、1 回の u64 比較で判定する
     key: u64,
     val: i32,
-    _pad: u32,
+    /// `CostlyMemo` の枠だけで使う。
+    cost: u32,
 }
 
 impl Slot {
     const ZERO: Self = Self {
         key: 0,
         val: -1,
-        _pad: 0,
+        cost: 0,
     };
 }
 
@@ -228,6 +230,7 @@ pub struct LojbanParser {
     #[cfg(test)]
     pub(crate) no_memo: u8,
     cache: [Slot; 2048],
+    costly: costly::CostlyMemo,
     pub(crate) vy_cache: vy_cache::VyRunCache,
     pub(crate) ast_buf: [u32; AST_CAP],
 }
@@ -269,6 +272,7 @@ impl LojbanParser {
             #[cfg(test)]
             no_memo: 0,
             cache: [Slot::ZERO; 2048],
+            costly: costly::CostlyMemo::EMPTY,
             vy_cache: vy_cache::VyRunCache::new(),
             ast_buf: [0u32; AST_CAP],
         }
@@ -320,7 +324,7 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn memo_set(&mut self, idx: usize, key: u64, val: i32) {
         if let Some(slot) = self.cache.get_mut(idx & Self::CACHE_MASK) {
-            *slot = Slot { key, val, _pad: 0 };
+            *slot = Slot { key, val, cost: 0 };
         }
     }
 
@@ -338,6 +342,24 @@ impl LojbanParser {
         self.note_max_pos(res);
         self.memo_set(idx, key, res);
         res
+    }
+
+    /// 入れ子を作る規則の結果が、手間のかかった結果の表（[`costly`]）にあれば返す。
+    #[inline(always)]
+    pub(crate) fn costly_get(&self, pos: i32, rule: u32) -> Option<i32> {
+        self.costly
+            .get(pos, self.memo_key(pos, rule))
+            .filter(|&v| !self.ast_mode || v < 0)
+    }
+
+    /// `memo_finish` に加えて、作業量 `start` から始めた評価に手間がかかっていれば、別の表にも残す。
+    #[inline(always)]
+    pub(crate) fn memo_finish_costly(&mut self, start: u64, idx: usize, key: u64, res: i32) -> i32 {
+        let cost = self.work_used.saturating_sub(start);
+        if cost >= costly::MIN_COST {
+            self.costly.set(key, res, cost);
+        }
+        self.memo_finish(idx, key, res)
     }
 
     /// PEG の `e*`：`e` が失敗するか前進しなくなるまで繰り返す。
@@ -637,9 +659,11 @@ impl LojbanParser {
             for slot in self.cache.iter_mut() {
                 slot.key = 0;
             }
+            self.costly.clear();
             self.tok = [TOK_EMPTY; TOK_SLOTS];
         }
         self.gen_base = self.gen << 10;
+        self.costly.begin();
     }
 
     // post_word <- pause / !nucleus lojban_word. A vowel immediately

@@ -9,6 +9,7 @@
 | 入力長 | `MAX_INPUT_LEN`（`i32::MAX - 64` バイト） | 入力バッファ 256 KiB（`input_cap()`） | `InputTooLong`／`parse_error() == 1`。解析しない |
 | AST | `AST_CAP` = 32,768 個の `u32`（128 KiB） | 同じ | `ast_truncated()` が真、AST は空。消費位置は返す（資源制限ではない） |
 | メモ表 | 固定 2,048 枠（32 KiB） | 同じ | 上書きされるだけで、結果は変わらない。作業量の上限ではない |
+| 手間のかかった結果の表 | 固定 64 枠（1 KiB） | 同じ | 同上。入れ子を作る 5 規則（`text_1`・`subsentence`・`sumti_6`・`selbri`・`free`）で、評価に 64 作業単位以上かかった結果だけを残す（#131）。メモ表を上書きするほど長い並びが入れ子の後ろに続いても、段ごとに評価をやり直さない |
 | 再帰の深さ | 再帰ガード規則の入れ子 `DEFAULT_RECURSION_LIMIT` = 128（`set_recursion_limit`） | 128 固定 | `RecursionLimit`／`parse_error() == 2` |
 | 作業量 | 既定は無制限（`set_work_budget`） | 既定は無制限（`set_work_budget(0)`） | `WorkBudget`／`parse_error() == 4` |
 | ヒープ | 解析中は確保しない | 同じ | — |

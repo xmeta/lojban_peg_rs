@@ -707,6 +707,29 @@ fn long_text_before_si_parses_with_linear_work() {
     }
 }
 
+/// 入れ子の開きの後ろに、メモ表に収まらない長さの並びがあっても、段ごとに評価をやり直さない（#131）。
+/// やり直す版は、どの入力でも 5 千万単位を超えた（n=800）。
+#[test]
+fn nested_long_tail_work_is_linear() {
+    let mut parser = Box::new(LojbanParser::new());
+    for (open, depth, tail, last) in [
+        ("lu ", 12, "be si broda ", ""),
+        ("doi ", 13, "si broda cu ", "jai li'u"),
+        ("doi ", 11, "lo si broda ", "broda lu"),
+        ("doi ", 18, "za'e do si ", ""),
+        ("je fi'o go'i ", 16, "si broda li'u ", ""),
+        ("doi ", 16, "xi ba'e pa ", ""),
+    ] {
+        for n in [200, 800, 1600] {
+            let text = open.repeat(depth) + &tail.repeat(n) + last;
+            parser.parse(&text, StartRule::LojbanText);
+            let work = parser.work_used();
+            let limit = 200 * text.len() as u64;
+            assert!(work <= limit, "{open}{depth} {tail}{n}: {work}");
+        }
+    }
+}
+
 /// SA と `lo'u` の走査は、語ごとに同じ範囲をやり直さない（#122）。
 /// 前の版は、最後の形のほかは、n=800 で 300 万〜2 億単位を使った。最後の形は、SA が続く文でも
 /// 比例のままであることを確かめる。
