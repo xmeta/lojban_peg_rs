@@ -651,8 +651,10 @@ impl LojbanParser {
             // 印は「開始・終了」の 2 イベントで、どちらにも DEFERRED が付く。最後の印の終了イベントを探す。
             let tape = self.ast_slice();
             let last = tape
-                .chunks_exact(2)
-                .rposition(|e| matches!(e, [id, _] if id & (DEFERRED << 1) != 0));
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .rposition(|[id, _]| id & (DEFERRED << 1) != 0);
             let from = last.map_or(0, |i| 2 * i + 2);
             self.ast_limit -= self.ast_len - from;
             self.ast_buf.copy_within(from..self.ast_len, self.ast_limit);
