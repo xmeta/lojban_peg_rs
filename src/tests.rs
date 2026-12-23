@@ -672,6 +672,16 @@ fn long_text_before_si_parses_with_linear_work() {
     let end = parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
     assert_eq!(end, text.len() as i32);
     assert!(parser.work_used() <= 60 * text.len() as u64);
+    // BAhE の並びの各語から、残りの並びを読み直さない。読み直す版は、メモ表からあふれる
+    // 約 2 KB の文で 3 億単位を超えた（前の版では、先に再帰上限に達していた）。
+    for tail in ["si bu", "nu le'u sai zo valsi si bu"] {
+        let text = "ba'e ".repeat(1200) + tail;
+        assert_eq!(parser.parse(&text, StartRule::LojbanText), -1);
+        assert!(parser.work_used() <= 10 * text.len() as u64);
+        parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+        assert!(parser.work_used() <= 3000 * text.len() as u64);
+        assert_eq!(parser.limit_error(), None);
+    }
     // 入れ子の `ke` の後の `valsi` も、前の版と同じく上限に達しない。
     let text = "mi ".to_owned() + &"ke ".repeat(29) + "valsi";
     assert_eq!(
