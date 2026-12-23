@@ -403,7 +403,7 @@ fn inv10_max_pos_does_not_depend_on_memoization() {
 
 /// R-2（反証。旧番号 INV-11）: 「通常解析と AST 解析は同じ上限で同じ上限エラーになる」は偽。
 /// AST モードはメモ化した成功を再利用できず（部分木を記録し直すため）再降下が深くなる。
-/// 反例：上限 15 の "lo valsi cu cadzu" は通常解析で受理、AST 解析で上限到達。
+/// 反例：上限 12 の "kalsa" は通常解析で受理、AST 解析で上限到達。
 /// 既定上限 128 では入れ子のランダム入力 60,000 件で非対称は観測されていない。
 /// 成立する弱い性質「両モードとも上限に達しなければ戻り値が一致する」を検査する。
 #[test]
@@ -419,13 +419,10 @@ fn inv11_refuted_ast_mode_can_hit_the_limit_alone() {
 
 fn inv11_body() {
     let mut q = Box::new(LojbanParser::new());
-    q.set_recursion_limit(15);
-    assert_eq!(q.parse("lo valsi cu cadzu", StartRule::LojbanText), 17);
+    q.set_recursion_limit(12);
+    assert_eq!(q.parse("kalsa", StartRule::LojbanText), 5);
     assert_eq!(q.limit_error(), None);
-    assert_eq!(
-        q.parse_bytes_ast(b"lo valsi cu cadzu", StartRule::LojbanText),
-        -1
-    );
+    assert_eq!(q.parse_bytes_ast(b"kalsa", StartRule::LojbanText), -1);
     assert_eq!(q.limit_error(), Some(ParseLimit::RecursionLimit));
 
     let gen = TextGen::new();
