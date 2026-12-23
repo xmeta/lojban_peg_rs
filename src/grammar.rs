@@ -6158,8 +6158,14 @@ impl LojbanParser {
             q5985 = optional!(self, s, q5985, r_spaces);
             q5985 = optional!(self, s, q5985, r_si_clause);
         }
-        step!(q5985 = self.not_ahead(s, q5985, Self::r_ZEI_clause));
-        step!(q5985 = self.not_ahead(s, q5985, Self::bu_word_ahead));
+        // 次の語も BAhE なら、2 つの否定先読みは必ず成功するので省く（#123）。先読みの
+        // `pre_clause` は続く `BAhE_clause` の並びを読み、並びは「失敗した BAhE」か「ZEI も BU も
+        // 続かない位置」で終わる。BAhE で始まる `sa_clause` はなく、`si_clause` は上で読み終えている。
+        // 省かないと、語ごとに残りの並びを読み直し、メモ表からあふれると作業量が急に増える。
+        if q5985 < 0 || self.lookahead(s, q5985, Self::r_BAhE) < 0 {
+            step!(q5985 = self.not_ahead(s, q5985, Self::r_ZEI_clause));
+            step!(q5985 = self.not_ahead(s, q5985, Self::bu_word_ahead));
+        }
         restore_if_failed!(self, q5985, sv5986);
         let res = q5985;
         self.memo_finish(memo_idx, memo_key, res)
