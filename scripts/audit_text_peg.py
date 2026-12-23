@@ -16,6 +16,8 @@ of equivalence on all inputs.
 """
 import argparse
 import json
+import multiprocessing
+import os
 import pathlib
 import re
 import random
@@ -253,6 +255,41 @@ def compare(grammar, cases, outputs, spec):
     return differences, accepted, verdicts, ast_checked
 
 
+_JOB = None  # arguments of compare(), inherited by the forked workers
+
+
+def _compare_chunk(chunk):
+    grammar, cases, outputs, spec, count = _JOB
+    return compare(grammar, cases[chunk::count], outputs[chunk::count], spec)
+
+
+def compare_parallel(grammar, cases, outputs, spec):
+    """compare() split over the available CPUs, with the same result.
+
+    The workers are forked, so they see the grammar as it is now (mutations
+    included). An exception in a worker is raised here.
+    """
+    global _JOB
+    if len(cases) != len(outputs) or cases != sorted(set(cases)):
+        raise ValueError("cases must be sorted, unique and paired with outputs")
+    count = len(os.sched_getaffinity(0))
+    _JOB = (grammar, cases, outputs, spec, count)
+    try:
+        with multiprocessing.get_context("fork").Pool(count) as pool:
+            parts = pool.map(_compare_chunk, range(count), chunksize=1)
+    finally:
+        _JOB = None
+    verdicts = {}
+    for part in parts:
+        verdicts.update(part[2])
+    if len(verdicts) != len(cases):
+        raise RuntimeError(f"compared {len(verdicts)} of {len(cases)} cases")
+    # `cases` is sorted, so sorting by case restores the serial order.
+    differences = sorted((d for part in parts for d in part[0]), key=lambda d: d[0])
+    return (differences, sum(part[1] for part in parts), verdicts,
+            sum(part[3] for part in parts))
+
+
 def positive_int(value):
     number = int(value)
     if number <= 0:
@@ -290,7 +327,7 @@ def main():
             mutated = Grammar(source)
             mutated_spec = AstSpec(mutated, source)
             mutate(mutated, mutated_spec)
-            differences, accepted, _, _ = compare(mutated, cases, outputs, mutated_spec)
+            differences, accepted, _, _ = compare_parallel(mutated, cases, outputs, mutated_spec)
             for case, actual, expected in differences[:3]:
                 print(f"{case!r}\n  rust: {actual}\n  peg: {expected}")
             print(f"{label}: {len(cases)} cases; {accepted} accepted by PEG; "
@@ -302,7 +339,7 @@ def main():
             return 1
         print("negative controls detected every mutated PEG")
         return 0
-    differences, accepted, verdicts, ast_checked = compare(grammar, cases, outputs, spec)
+    differences, accepted, verdicts, ast_checked = compare_parallel(grammar, cases, outputs, spec)
     for case, actual, expected in differences[:30]:
         print(f"{case!r}\n  rust (plain, limit, ast, limit, truncated): {actual}\n  peg: {expected}")
     print(f"lojban_text: {len(cases)} cases; {accepted} accepted by PEG; "
