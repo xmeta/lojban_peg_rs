@@ -4003,20 +4003,17 @@ impl LojbanParser {
         let mut k3260: i32 = 0;
         loop {
             let sv3262 = self.ast_checkpoint();
-            let mut n3261 = self.r_sa_clause(s, r3259);
-            restore_if_failed!(self, n3261, sv3262);
-            if n3261 < 0 {
-                if self.lookahead(s, r3259, Self::r_su_stop) >= 0 {
-                    // `&su_stop si_clause`: a stop word that SI erased does not stop SU.
-                    n3261 = self.r_si_clause(s, r3259);
-                    restore_if_failed!(self, n3261, sv3262);
-                    if n3261 < 0 {
-                        break;
-                    }
-                } else {
-                    n3261 = self.r_erasable_clause(s, r3259);
-                    restore_if_failed!(self, n3261, sv3262);
+            let mut n3261: i32;
+            if self.lookahead(s, r3259, Self::r_su_stop) >= 0 {
+                // `&su_stop si_clause`: a stop word that SI erased does not stop SU.
+                n3261 = self.r_si_clause(s, r3259);
+                restore_if_failed!(self, n3261, sv3262);
+                if n3261 < 0 {
+                    break;
                 }
+            } else {
+                n3261 = self.r_erasable_clause(s, r3259);
+                restore_if_failed!(self, n3261, sv3262);
             }
             if n3261 < 0 {
                 seq_start!(self, q3268 = r3259, sv3269);

@@ -293,8 +293,9 @@ pre_clause      <- sa_clause? si_clause? BAhE_clause*
 post_clause     <- spaces? !ZEI_clause !(pre_clause BU) indicators*
 
 # SU は、直前の NIhO・LU・TUhE・TO の後ろまでを消す（上流と同じ、#82）。FAhO も越えない
-su_clause       <- (sa_clause / &su_stop si_clause / !su_stop (erasable_clause / !SU_clause any_word))* SU_clause
-# ZEI・BU の複合語（`ni'o bu`）と、SA・SI で消された語（`mi to sa mi`、`to si`）では止まらない
+su_clause       <- (&su_stop si_clause / !su_stop (erasable_clause / !SU_clause any_word))* SU_clause
+# ZEI・BU の複合語（`ni'o bu`）と、SI で消された語（`to si`）では止まらない。SA で消された語は見ない
+# （各語から SA を探すと、作業量が語数の 2 乗で増える）
 su_stop         <- &(NIhO / LU / TUhE / TO / FAhO) !zei_clause !bu_clause
 sa_word         <- !SA !SU erasable_clause
 sa_clause       <- ( &BRIVLA sa_word+ SA spaces? &BRIVLA
