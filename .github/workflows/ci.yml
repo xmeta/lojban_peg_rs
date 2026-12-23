@@ -56,6 +56,8 @@ jobs:
         run: python3 scripts/compare_peg_aot_production.py
       - name: Recursive PEG AOT with ZOI scopes against the stateful oracle and production (#41)
         run: python3 scripts/test_peg_aot_zoi.py
+      - name: Recursive PEG AOT AST events against the AST oracle and production (#41)
+        run: python3 scripts/test_peg_aot_ast.py
       - name: Formatting
         run: cargo +stable fmt --check
       - name: Clippy (native and Wasm)
