@@ -164,9 +164,9 @@ pub struct Ctx<'m> {
 
 /// Depth limit for nesting of memoized and delimiter-dependent rules. Nesting grows with vowel and `y` runs
 /// (about 2 levels per byte), so long runs stop with `RecursionLimit` instead of
-/// overflowing the stack. Measured at this limit on the word-start closures
-/// (VALIDATION.md, not `lojban_text`): about 200 KiB of native stack, and in
-/// Wasm the engine's call stack is the binding limit.
+/// overflowing the stack. Measured at this limit (VALIDATION.md): about 200 KiB
+/// of native stack for the word-start closures and 330 KiB with `lojban_text`
+/// and all start rules; in Wasm the engine's call stack is the binding limit.
 pub const DEFAULT_MAX_DEPTH: u32 = 2048;
 
 /// Memo entries needed for an input of `len` bytes: one per rule and position.
@@ -709,8 +709,10 @@ impl<'b> Ast<'b> {
 
 /// Walks a rule that is known to match at `pos` and records its AST events
 /// (second pass, after the recognizer filled the memo). Counted in `work`
-/// like the recognizer's rules. The walk nests no deeper than the recognizer
-/// did on the same path, so its depth check is a defensive bound.
+/// like the recognizer's rules, and limited by the same depth check: the walk
+/// is not proven to nest no deeper than the recognizer (a memo hit can sit
+/// deeper than the rule's first evaluation), although on the measured texts
+/// it never did (VALIDATION.md).
 #[allow(dead_code)] // unused when no recorded rule has children
 fn ast_rule(c: &mut Ctx<'_>, a: &mut Ast<'_>,
             walk: impl FnOnce(&mut Ctx<'_>, &mut Ast<'_>) -> Result<usize, Stop>)
@@ -892,10 +894,20 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--recursive", action="store_true",
                         help="allow progressing recursion; emit depth and work limits")
+    parser.add_argument("--ast", action="store_true",
+                        help="with --recursive: also emit AST events (IDs of src/ast_names.rs)")
     args = parser.parse_args()
-    grammar = Grammar(args.grammar.read_text(encoding="utf-8"))
+    if args.ast and not args.recursive:
+        parser.error("--ast needs --recursive")
+    source = args.grammar.read_text(encoding="utf-8")
+    grammar = Grammar(source)
     if args.recursive:
-        output = render_recursive(grammar, args.root or RECURSIVE_ROOTS)
+        ast = None
+        if args.ast:
+            from audit_text_peg import AstSpec  # the public ID table and its leaves
+            spec = AstSpec(grammar, source)
+            ast = (spec.ids, spec.atomic)
+        output = render_recursive(grammar, args.root or RECURSIVE_ROOTS, ast=ast)
     else:
         output = render(grammar, args.root or PILOT_ROOTS)
     args.out.write_text(output, encoding="utf-8", newline="\n")
