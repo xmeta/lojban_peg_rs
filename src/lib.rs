@@ -47,6 +47,7 @@ mod grammar;
 mod invariant_tests;
 #[cfg(kani)]
 mod kani_proofs;
+mod landmarks;
 mod phonology;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod phonology_oracle_tests;
@@ -62,6 +63,7 @@ mod vy_cache;
 mod wasm;
 
 pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
+use crate::landmarks::{Marks, WordRun, RUNS};
 use crate::tables::{at, cf, skip_commas, F_CONS, F_H, F_SPACE, F_VOWEL};
 
 /// 字句分類キャッシュの 1 スロット：(世代, 位置, selma'o, 終了位置)。
@@ -136,8 +138,6 @@ const _: () = assert!(TOK_SLOTS.is_power_of_two());
 pub const AST_CAP: usize = 32_768;
 /// 再帰循環ガード規則の既定最大ネスト数。
 pub const DEFAULT_RECURSION_LIMIT: usize = 128;
-/// `si_extent` が覚える、閉じない語の数。
-pub(crate) const SI_UNCLOSED: usize = 64;
 
 /// `ast_slice()` の `u32` ペア 1 組を復号した AST イベント。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -194,8 +194,9 @@ pub struct LojbanParser {
     /// 文中の SI の数の上界（#123）。`last_si` と違い、語の途中の `si` はなるべく数えない。
     pub(crate) si_count: usize,
     /// 直前の `si_extent` で閉じずに残った語の位置（昇順）。ここから `si_clause` は始まらない。
-    pub(crate) si_unclosed: [i32; SI_UNCLOSED],
-    pub(crate) si_unclosed_len: usize,
+    pub(crate) si_unclosed: Marks,
+    /// `sa_word`・`LOhU` の中の語の走査の、直前の結果（#122）。
+    pub(crate) runs: [WordRun; RUNS],
     pub(crate) last_su: i32,
     pub(crate) last_bahe: i32,
     pub(crate) last_pre: i32,
@@ -240,8 +241,8 @@ impl LojbanParser {
             last_sa: -1,
             last_si: -1,
             si_count: 0,
-            si_unclosed: [0; SI_UNCLOSED],
-            si_unclosed_len: 0,
+            si_unclosed: Marks::EMPTY,
+            runs: [WordRun::EMPTY; RUNS],
             last_su: -1,
             last_bahe: -1,
             last_pre: -1,
@@ -751,7 +752,8 @@ impl LojbanParser {
         self.last_sa = -1;
         self.last_si = -1;
         self.si_count = 0;
-        self.si_unclosed_len = 0;
+        self.si_unclosed = Marks::EMPTY;
+        self.runs = [WordRun::EMPTY; RUNS];
         self.last_su = -1;
         self.last_bahe = -1;
         self.last_pre = -1;

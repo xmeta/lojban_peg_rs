@@ -678,6 +678,43 @@ fn long_text_before_si_parses_with_linear_work() {
     }
 }
 
+/// SA と `lo'u` の走査は、語ごとに同じ範囲をやり直さない（#122）。
+/// 前の版は、どの形も n=800 で 300 万〜2 億単位を使った。
+#[test]
+fn sa_and_lohu_scan_work_is_linear() {
+    let mut parser = Box::new(LojbanParser::new());
+    let shapes = [
+        ("mi klama .i ", "mi klama .i do sa lo gerku cu klama"),
+        (
+            "mi klama .i ",
+            "mi klama ni'o da su do klama .i mi klama sa mi cadzu",
+        ),
+        ("lo gerku cu citka .i ", "mi sa do ni'o da su mi"),
+        ("da lo'u ", "su mi"),
+        ("mi klama sa ", "mi klama"),
+    ];
+    for (word, tail) in shapes {
+        for n in [100, 400, 1600] {
+            let text = word.repeat(n) + tail;
+            let limit = 130 * text.len() as u64;
+            parser.parse(&text, StartRule::LojbanText);
+            assert_eq!(parser.limit_error(), None);
+            assert!(
+                parser.work_used() <= limit,
+                "{word}: {}",
+                parser.work_used()
+            );
+            parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+            assert_eq!(parser.limit_error(), None);
+            assert!(
+                parser.work_used() <= limit,
+                "AST {word}: {}",
+                parser.work_used()
+            );
+        }
+    }
+}
+
 #[test]
 fn uncached_vowel_dp_work_counts_actual_iterations() {
     use crate::tables::eval_vy_run;
