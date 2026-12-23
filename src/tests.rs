@@ -659,6 +659,25 @@ fn long_text_before_si_parses_with_linear_work() {
             assert!(work <= 1200 * len as u64, "AST, {len} bytes: {work}");
         }
     }
+    // 空白のない並びで、`si` の候補ごとに空白まで読み進めない。
+    // すべての候補を判定する版は、`si,` で約 80 億、`valsi` で約 2 億単位を使った。
+    for (word, limit) in [("si,", 1_000), ("valsi", 10)] {
+        let text = "mi klama fa'o ".to_owned() + &word.repeat(4800);
+        parser.parse(&text, StartRule::LojbanText);
+        let work = parser.work_used();
+        assert!(work <= limit * text.len() as u64, "{word}: {work}");
+    }
+    // 入れ子の段ごとに、内側を走査し直さない。走査し直す版は約 8,000 万単位を使った。
+    let text = "da ".repeat(100) + &"da si ".repeat(4800) + &"si ".repeat(100) + "mi klama";
+    let end = parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+    assert_eq!(end, text.len() as i32);
+    assert!(parser.work_used() <= 60 * text.len() as u64);
+    // 入れ子の `ke` の後の `valsi` も、前の版と同じく上限に達しない。
+    let text = "mi ".to_owned() + &"ke ".repeat(29) + "valsi";
+    assert_eq!(
+        parser.parse(&text, StartRule::LojbanText),
+        text.len() as i32
+    );
     // 対応する SI の入れ子の深さは、これまでどおり再帰上限で抑える。
     let nested = |n: usize| "da ".repeat(n) + &"si ".repeat(n);
     let text = nested(100);

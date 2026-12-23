@@ -192,11 +192,14 @@ pub struct LojbanParser {
     pub(crate) last_sa: i32,
     pub(crate) last_si: i32,
     /// 文中の SI の数の上界（#123）。`last_si` と違い、語の途中の `si` はなるべく数えない。
+    /// `si_extent` の早期打ち切りの正しさは、これが上界であることに依存する。
     pub(crate) si_count: usize,
     /// 直前の `si_extent` で閉じずに残った語の位置（昇順）。ここから `si_clause` は始まらない。
     pub(crate) si_unclosed: Marks,
     /// `sa_word`・`LOhU` の中の語の走査の、直前の結果（#122）。
     pub(crate) runs: [WordRun; RUNS],
+    /// 次の `si_clause` は、範囲が決まった `si_clause` の内側にある（`si_record`）。
+    pub(crate) si_inner: bool,
     pub(crate) last_su: i32,
     pub(crate) last_bahe: i32,
     pub(crate) last_pre: i32,
@@ -243,6 +246,7 @@ impl LojbanParser {
             si_count: 0,
             si_unclosed: Marks::EMPTY,
             runs: [WordRun::EMPTY; RUNS],
+            si_inner: false,
             last_su: -1,
             last_bahe: -1,
             last_pre: -1,
@@ -689,8 +693,11 @@ impl LojbanParser {
                     }
                 }
                 (b's', b'i') if !Self::isolated_vowel(suffix) => {
-                    let end = self.r_SI(s, pos);
-                    if self.keep_gate_probe(end) {
+                    // 最後の SI が決まった後は、綴りだけで数える。1 回の判定は空白まで読み進めるので、
+                    // すべての候補を判定すると、空白のない入力で作業量が長さの 2 乗になる。
+                    let known = self.last_si >= 0;
+                    let end = if known { pos } else { self.r_SI(s, pos) };
+                    if known || self.keep_gate_probe(end) {
                         self.last_si = self.last_si.max(pos);
                         // cmavo は子音の直後から始まらないので、`valsi` の末尾などは数えない（#123）。
                         if i == 0 || cf(at(s, i - 1)) & F_CONS == 0 {
@@ -754,6 +761,7 @@ impl LojbanParser {
         self.si_count = 0;
         self.si_unclosed = Marks::EMPTY;
         self.runs = [WordRun::EMPTY; RUNS];
+        self.si_inner = false;
         self.last_su = -1;
         self.last_bahe = -1;
         self.last_pre = -1;

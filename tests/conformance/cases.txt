@@ -260,3 +260,6 @@ lojban_text	tskaila
 # No ' right after a consonant (CLL 3.3, #114).
 *	spal'ama
 lojban_text	mi klam'a
+# The furthest position after a failed SI scan (#123).
+lojban_text	co zoi si si broda
+lojban_text	cu cu da da mi valsi
