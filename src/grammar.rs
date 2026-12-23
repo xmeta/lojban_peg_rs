@@ -20,8 +20,11 @@ fn letter_after_commas(s: &[u8], pos: i32, lower: u8) -> i32 {
         -1
     }
 }
-use crate::landmarks::{Landmarks, WordRun, MARKS, RUN_AFTER_SA, RUN_LOHU, RUN_SA};
+use crate::landmarks::{Landmarks, WordRun, MARKS, RUN_AFTER_SA, RUN_BAHE, RUN_LOHU, RUN_SA};
 use crate::{LojbanParser, ParseLimit};
+
+/// `pre_clause` の印に使う番号。AST ノードを持たないので、ノードの番号と重ならない値にする。
+const PRE_CLAUSE: u32 = 1 << 16;
 
 /// PEG の連接の 1 要素：直前までが成功していれば次の要素を評価する。
 macro_rules! step {
@@ -74,6 +77,17 @@ macro_rules! defer_known {
             return v;
         }
     };
+}
+
+/// 入れ子を作る規則で、`memo_lookup!` の直後に置く。手間のかかった結果の表にあれば、呼び出し元の規則関数から
+/// 返す。なければ、`memo_finish_costly` に渡す、評価を始めたときの作業量になる（#131）。
+macro_rules! costly_known {
+    ($self:ident, $pos:expr, $rule:expr) => {{
+        if let Some(v) = $self.costly_get($pos, $rule) {
+            return v;
+        }
+        $self.work_used
+    }};
 }
 
 /// PEG の `e?`（`e` は単一の規則呼び出し）：失敗時は AST を巻き戻し、位置を進めない。
@@ -171,6 +185,7 @@ impl LojbanParser {
             182 => self.r_vocative_fslow(s, pos),
             183 => self.r_zei_clause_slow(s, pos),
             163 => self.r_si_clause(s, pos),
+            PRE_CLAUSE => self.r_pre_clause_slow(s, pos),
             _ => -1,
         }
     }
@@ -294,6 +309,7 @@ impl LojbanParser {
     }
     pub(crate) fn r_text_1_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 285);
+        let start = costly_known!(self, pos, 285);
         let mut res: i32 = -1;
         seq_start!(self, q75 = pos, sv76);
         q75 = self.r_I_clause(s, q75);
@@ -341,7 +357,7 @@ impl LojbanParser {
             restore_if_failed!(self, a134, sv135);
             res = a134;
         }
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     /// `NIhO_clause+ free*`
     fn niho_free(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -755,6 +771,7 @@ impl LojbanParser {
     pub(crate) fn r_subsentence_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         defer_known!(self, pos, 261, 168);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 261);
+        let start = costly_known!(self, pos, 261);
         let ast_mark = self.ast_begin(168, pos);
         let mut res: i32 = -1;
         let sv393 = self.ast_checkpoint();
@@ -769,7 +786,7 @@ impl LojbanParser {
             res = q396;
         }
         self.ast_finish(168, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     #[inline(always)]
     pub(crate) fn r_bridi_tail(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -1391,6 +1408,7 @@ impl LojbanParser {
     pub(crate) fn r_sumti_6_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         defer_known!(self, pos, 268, 170);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 268);
+        let start = costly_known!(self, pos, 268);
         let ast_mark = self.ast_begin(170, pos);
         let mut res: i32 = -1;
         seq_start!(self, q879 = pos, sv880);
@@ -1510,7 +1528,7 @@ impl LojbanParser {
             res = q1060;
         }
         self.ast_finish(170, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     pub(crate) fn r_sumti_tail(&mut self, s: &[u8], pos: i32) -> i32 {
         defer_known!(self, pos, 269, 171);
@@ -1664,6 +1682,7 @@ impl LojbanParser {
     pub(crate) fn r_selbri_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         defer_known!(self, pos, 227, 161);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 227);
+        let start = costly_known!(self, pos, 227);
         let ast_mark = self.ast_begin(161, pos);
         seq_start!(self, q1197 = pos, sv1198);
         q1197 = optional!(self, s, q1197, r_tag);
@@ -1671,7 +1690,7 @@ impl LojbanParser {
         restore_if_failed!(self, q1197, sv1198);
         let res = q1197;
         self.ast_finish(161, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     #[inline]
     pub(crate) fn r_selbri_1(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -3819,6 +3838,7 @@ impl LojbanParser {
     pub(crate) fn r_free_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         defer_known!(self, pos, 163, 131);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 163);
+        let start = costly_known!(self, pos, 163);
         let ast_mark = self.ast_begin(131, pos);
         let mut res: i32 = -1;
         seq_start!(self, q2954 = pos, sv2955);
@@ -3944,7 +3964,7 @@ impl LojbanParser {
             res = q3122;
         }
         self.ast_finish(131, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     #[inline(always)]
     pub(crate) fn r_vocative(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -4083,14 +4103,40 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_pre_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
-        let (memo_idx, memo_key) = memo_lookup!(self, pos, 216);
+        if self.ast_expanding(PRE_CLAUSE, pos) {
+            self.ast_expanded();
+            return self.pre_clause_body(s, pos, |p, s, q| p.repeat(s, q, Self::r_BAhE_clause).0);
+        }
+        let end = self.pre_clause_end(s, pos);
+        // 空の前置きは何も記録しない。空でなければ、印より短い記録になることはない。
+        if end > pos && self.ast_mode {
+            self.ast_defer(PRE_CLAUSE, pos, end);
+        }
+        end
+    }
+    /// `pre_clause` の終わり。語類ごと・入れ子の段ごとに試されるので、BAhE の並びの終わりを覚える（#126）。
+    fn pre_clause_end(&mut self, s: &[u8], pos: i32) -> i32 {
+        let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 216);
+        let end = self.lookahead(s, pos, |p, s, pos| {
+            p.pre_clause_body(s, pos, |p, s, q| {
+                p.run_end(s, q, RUN_BAHE, Self::r_BAhE_clause)
+            })
+        });
+        self.memo_finish(memo_idx, memo_key, end)
+    }
+    /// `sa_clause? si_clause?` の後に、`BAhE_clause*` を `bahe` で読む。
+    fn pre_clause_body(
+        &mut self,
+        s: &[u8],
+        pos: i32,
+        bahe: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> i32 {
         seq_start!(self, q3217 = pos, sv3218);
         q3217 = optional!(self, s, q3217, r_sa_clause);
         step!(q3217 = optional!(self, s, q3217, r_si_clause));
-        step!(q3217 = self.repeat(s, q3217, Self::r_BAhE_clause).0);
+        step!(q3217 = bahe(self, s, q3217));
         restore_if_failed!(self, q3217, sv3218);
-        let res = q3217;
-        self.memo_finish(memo_idx, memo_key, res)
+        q3217
     }
     pub(crate) fn r_post_clause_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 214);

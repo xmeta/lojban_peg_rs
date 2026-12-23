@@ -278,7 +278,7 @@ fn inv7_cache_entries_never_carry_a_future_generation() {
         } else {
             p.parse_bytes_ast(&s, rule);
         }
-        for slot in p.cache.iter() {
+        for slot in p.cache.iter().chain(p.costly.slots()) {
             let slot_gen = ((slot.key & 0xffff_ffff) >> 10) as u32;
             assert!(
                 slot_gen <= p.gen,
@@ -403,7 +403,7 @@ fn inv10_max_pos_does_not_depend_on_memoization() {
 
 /// R-2（反証。旧番号 INV-11）: 「通常解析と AST 解析は同じ上限で同じ上限エラーになる」は偽。
 /// AST ノードを持たない規則では、AST モードはメモ化した成功を再利用せず、再降下が深くなる。
-/// 反例：上限 12 の "je a si" は通常解析で受理、AST 解析で上限到達。
+/// 反例：上限 12 の "je valsi" は通常解析で受理、AST 解析で上限到達。
 /// 既定上限 128 では入れ子のランダム入力 60,000 件で非対称は観測されていない。
 /// 成立する弱い性質「両モードとも上限に達しなければ戻り値が一致する」を検査する。
 #[test]
@@ -420,9 +420,9 @@ fn inv11_refuted_ast_mode_can_hit_the_limit_alone() {
 fn inv11_body() {
     let mut q = Box::new(LojbanParser::new());
     q.set_recursion_limit(12);
-    assert_eq!(q.parse("je a si", StartRule::LojbanText), 7);
+    assert_eq!(q.parse("je valsi", StartRule::LojbanText), 8);
     assert_eq!(q.limit_error(), None);
-    assert_eq!(q.parse_bytes_ast(b"je a si", StartRule::LojbanText), -1);
+    assert_eq!(q.parse_bytes_ast(b"je valsi", StartRule::LojbanText), -1);
     assert_eq!(q.limit_error(), Some(ParseLimit::RecursionLimit));
 
     let gen = TextGen::new();
