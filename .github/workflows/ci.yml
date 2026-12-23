@@ -39,6 +39,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The deeply recursive PEG interpreter spends much of its time mapping
+      # and unmapping frame memory on the image's Python 3.12, not on 3.13 (#119).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
       - name: Release policy negative controls (no publishing)
         run: python3 scripts/test_release_policy.py
       - name: License notices are verbatim and embedded in the Playground
