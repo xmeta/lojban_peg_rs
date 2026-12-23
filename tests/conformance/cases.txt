@@ -25,6 +25,19 @@ lojban_text	.i
 lojban_text	mi klama si
 lojban_text	mi klama sa do
 lojban_text	mi klama su do cadzu
+# SU erases back to the last NIhO, LU, TUhE or TO (#82).
+lojban_text	to do klama su toi
+lojban_text	mi cusku lu do su coi li'u
+lojban_text	tu'e do su mi klama tu'u
+lojban_text	tu'e su
+lojban_text	da ni'o su
+lojban_text	da ni'o do su ni'o mi klama
+lojban_text	ni'o su to do toi mi klama
+lojban_text	co ni'o su
+lojban_text	co fa'o su
+lojban_text	co ni'o bu su mi
+lojban_text	co to si su mi
+lojban_text	mi co to do sa mi su do
 lojban_text	si
 lojban_text	zo si cu valsi
 lojban_text	lu mi klama li'u cu valsi

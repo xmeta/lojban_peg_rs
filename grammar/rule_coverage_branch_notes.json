@@ -123,13 +123,6 @@
    "reason": "`!joik_jek` follows `!jek !joik` in the same sequence, and joik_jek is `joik free* / jek free*`. When both earlier predicates are satisfied, joik and jek fail here, so joik_jek fails and `!joik_jek` is always satisfied. Argument by inspection, not machine-checked (#86)."
   },
   {
-   "rule": "paragraphs",
-   "outcomes": [
-    "3:taken"
-   ],
-   "category": "unreached"
-  },
-  {
    "rule": "r_hyphen",
    "outcomes": [
     "0:1",
