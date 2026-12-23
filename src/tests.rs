@@ -711,6 +711,17 @@ fn long_text_before_si_parses_with_linear_work() {
 /// やり直す版は、どの入力でも 5 千万単位を超えた（n=800）。
 #[test]
 fn nested_long_tail_work_is_linear() {
+    // 段の間隔をそろえて、手間のかかった結果を同じ枠に重ねようとする入力。
+    let mut spaced = Box::new(LojbanParser::new());
+    for gap in 1..=128 {
+        let text = ("doi".to_owned() + &" ".repeat(gap)).repeat(16)
+            + "fu'o "
+            + &"da'o za'e pa mai u'i ".repeat(100)
+            + "bu ba'e tu'e sa";
+        spaced.parse(&text, StartRule::LojbanText);
+        let limit = 400 * text.len() as u64;
+        assert!(spaced.work_used() <= limit, "{gap}: {}", spaced.work_used());
+    }
     let mut parser = Box::new(LojbanParser::new());
     for (open, depth, tail, last) in [
         ("lu ", 12, "be si broda ", ""),

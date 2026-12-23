@@ -65,7 +65,7 @@ macro_rules! memo_lookup {
     }};
 }
 
-/// 入れ子を作る規則で、`memo_lookup!` の前に置く。手間のかかった結果の表にあれば、呼び出し元の規則関数から
+/// 入れ子を作る規則で、`memo_lookup!` の直後に置く。手間のかかった結果の表にあれば、呼び出し元の規則関数から
 /// 返す。なければ、`memo_finish_costly` に渡す、評価を始めたときの作業量になる（#131）。
 macro_rules! costly_known {
     ($self:ident, $pos:expr, $rule:expr) => {{

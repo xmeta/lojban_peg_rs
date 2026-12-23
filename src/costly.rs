@@ -6,20 +6,22 @@
 
 use super::Slot;
 
-const SLOTS: usize = 64;
+/// 組の数と、1 つの組に入る結果の数。段の間隔がそろった入れ子で、同じ組に重なっても残せるようにする。
+const SETS: usize = 64;
+const WAYS: usize = 4;
 /// この作業量以上をかけた結果だけを残す。普通の文では、ほとんどの規則がこれより少ない。
 pub(crate) const MIN_COST: u64 = 64;
 
 pub(crate) struct CostlyMemo {
     /// `Slot::cost` に、評価にかかった作業量を入れる。
-    slots: [Slot; SLOTS],
+    sets: [[Slot; WAYS]; SETS],
     /// 今回の解析で残した結果の、最も後ろの位置。これより後ろは表を引かない。
     max_pos: i32,
 }
 
 impl CostlyMemo {
     pub(crate) const EMPTY: Self = Self {
-        slots: [Slot::ZERO; SLOTS],
+        sets: [[Slot::ZERO; WAYS]; SETS],
         max_pos: -1,
     };
 
@@ -43,23 +45,34 @@ impl CostlyMemo {
 
     #[inline(never)]
     fn get_slow(&self, key: u64) -> Option<i32> {
-        match self.slots.get(Self::index(key)) {
-            Some(slot) if slot.key == key => Some(slot.val),
-            _ => None,
-        }
+        let set = self.sets.get(Self::index(key))?;
+        set.iter().find(|slot| slot.key == key).map(|slot| slot.val)
     }
 
-    /// 枠が重なったら、手間が多いほうを残し、少ないほうの手間を差し引く。使い終わった結果は居座らず、
-    /// ある結果が追い出されるのは、その評価と同じだけの作業を他の評価に使った後になる。
+    /// 組が埋まっていたら、手間の最も少ない結果と比べて多いほうを残し、少ないほうの手間を差し引く。
+    /// 使い終わった結果は居座らず、ある結果が追い出されるのは、その評価と同じだけの作業を他の評価に
+    /// 使った後になる。
     #[inline(never)]
     pub(crate) fn set(&mut self, key: u64, val: i32, cost: u64) {
         let cost = u32::try_from(cost).unwrap_or(u32::MAX);
-        let Some(slot) = self.slots.get_mut(Self::index(key)) else {
+        let Some(set) = self.sets.get_mut(Self::index(key)) else {
             return;
         };
-        // 下位 32 ビットのうち、規則 ID の 10 ビットより上が世代。
-        let same_parse = (slot.key ^ key) as u32 >> 10 == 0;
-        if same_parse && slot.key != key && cost < slot.cost {
+        // 同じ結果の枠か、前の解析の枠（空きとみなす）を先に使う。
+        // キーの下位 32 ビットのうち、規則 ID の 10 ビットより上が世代。
+        let rank = |slot: &Slot| {
+            if slot.key == key {
+                (0, 0)
+            } else if (slot.key ^ key) as u32 >> 10 != 0 {
+                (1, 0)
+            } else {
+                (2, slot.cost)
+            }
+        };
+        let Some(slot) = set.iter_mut().min_by_key(|slot| rank(slot)) else {
+            return;
+        };
+        if rank(slot).0 == 2 && cost < slot.cost {
             slot.cost -= cost;
             return;
         }
@@ -67,12 +80,11 @@ impl CostlyMemo {
         self.max_pos = self.max_pos.max((key >> 32) as i32);
     }
 
+    /// 位置と規則をよく混ぜて、組の番号にする。世代は混ぜない（作業量を解析ごとに変えないため）。
     fn index(key: u64) -> usize {
-        let pos = (key >> 32) as u32;
-        let rule = key as u32 & 1023;
-        let hash = pos
-            .wrapping_mul(2654435761)
-            .wrapping_add(rule.wrapping_mul(0x9E37_79B1));
-        (hash >> 12) as usize & (SLOTS - 1)
+        let mut h = (key >> 32) as u32 ^ (key as u32 & 1023) << 22;
+        h = (h ^ h >> 16).wrapping_mul(0x85EB_CA6B);
+        h = (h ^ h >> 13).wrapping_mul(0xC2B2_AE35);
+        (h >> 24) as usize & (SETS - 1)
     }
 }
