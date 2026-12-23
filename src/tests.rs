@@ -632,6 +632,52 @@ fn su_scan_work_is_linear_with_sa_and_si() {
     }
 }
 
+/// SI の走査は、再帰の深さも作業量も、文の長さに対して抑えられている（#123）。
+/// 前の版は、`si` の候補より前に約 127 語があると `RecursionLimit` になった。
+#[test]
+fn long_text_before_si_parses_with_linear_work() {
+    let mut parser = Box::new(LojbanParser::new());
+    let texts: [fn(usize) -> String; 6] = [
+        |n| "mi klama .i ".repeat(n) + "mi valsi",
+        |n| "mi klama .i ".repeat(n) + "mi si do klama",
+        |n| ("mi klama .i ".repeat(10) + "da si ").repeat(n / 10) + "do klama",
+        |n| "mi klesi .i ".repeat(n) + "do klama",
+        // SI も、閉じない語も多い文。後ろを走査し直すと、語数の 2 乗で増える。
+        |n| "zo si cu cmavo .i mi klama si cadzu .i ".repeat(n) + "do klama",
+        |n| "da ".repeat(n) + &"da si ".repeat(n),
+    ];
+    for text in texts {
+        for n in [100, 400, 1600] {
+            let text = text(n);
+            let len = text.len();
+            assert_eq!(parser.parse(&text, StartRule::LojbanText), len as i32);
+            let work = parser.work_used();
+            assert!(work <= 60 * len as u64, "{len} bytes: {work}");
+            let end = parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+            assert_eq!(end, len as i32, "{:?}", parser.limit_error());
+            let work = parser.work_used();
+            assert!(work <= 1200 * len as u64, "AST, {len} bytes: {work}");
+        }
+    }
+    // 対応する SI の入れ子の深さは、これまでどおり再帰上限で抑える。
+    let nested = |n: usize| "da ".repeat(n) + &"si ".repeat(n);
+    let text = nested(100);
+    assert_eq!(
+        parser.parse(&text, StartRule::LojbanText),
+        text.len() as i32
+    );
+    for record in [false, true] {
+        let text = nested(200);
+        let end = if record {
+            parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText)
+        } else {
+            parser.parse(&text, StartRule::LojbanText)
+        };
+        assert_eq!(end, -1);
+        assert_eq!(parser.limit_error(), Some(ParseLimit::RecursionLimit));
+    }
+}
+
 #[test]
 fn uncached_vowel_dp_work_counts_actual_iterations() {
     use crate::tables::eval_vy_run;

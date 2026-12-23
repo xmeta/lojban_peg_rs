@@ -20,7 +20,7 @@ fn letter_after_commas(s: &[u8], pos: i32, lower: u8) -> i32 {
         -1
     }
 }
-use crate::LojbanParser;
+use crate::{LojbanParser, ParseLimit, SI_UNCLOSED};
 
 /// PEG の連接の 1 要素：直前までが成功していれば次の要素を評価する。
 macro_rules! step {
@@ -95,6 +95,62 @@ macro_rules! memo_lookup_pure {
         }
         (idx, key)
     }};
+}
+
+/// `si_extent` の走査で、開いたままの語の位置（外側から順）。
+///
+/// 枠が足りなくなったら、外側の半分は全部、残りは等間隔に間引いて覚える。間引いた語の間は
+/// 後で走査し直すが、次に覚えている語で止まるので、文末まで走査し直すことはない。
+struct SiOpen {
+    at: [i32; SI_UNCLOSED],
+    len: usize,
+    room: usize,
+    stride: usize,
+}
+
+impl SiOpen {
+    fn new(room: usize) -> Self {
+        Self {
+            at: [0; SI_UNCLOSED],
+            len: 0,
+            room: room.clamp(8, SI_UNCLOSED),
+            stride: 1,
+        }
+    }
+    /// `index` 番目の枠に入る語の深さ。
+    fn depth(&self, index: usize) -> usize {
+        let dense = self.room / 2;
+        index.min(dense) + index.saturating_sub(dense) * self.stride
+    }
+    /// 深さ `depth` の語が `pos` で開いた。
+    fn push(&mut self, depth: usize, pos: i32) {
+        if self.len >= self.room && depth == self.depth(self.len) {
+            let dense = self.room / 2;
+            let mut len = dense;
+            for from in (dense..self.len).step_by(2) {
+                if let Some(&q) = self.at.get(from) {
+                    if let Some(slot) = self.at.get_mut(len) {
+                        *slot = q;
+                        len += 1;
+                    }
+                }
+            }
+            self.len = len;
+            self.stride = self.stride.saturating_mul(2);
+        }
+        if depth == self.depth(self.len) {
+            if let Some(slot) = self.at.get_mut(self.len) {
+                *slot = pos;
+                self.len += 1;
+            }
+        }
+    }
+    /// 深さ `depth` 以上の語が閉じた。
+    fn close(&mut self, depth: usize) {
+        while self.len > 0 && self.depth(self.len - 1) >= depth {
+            self.len -= 1;
+        }
+    }
 }
 
 impl LojbanParser {
@@ -4632,6 +4688,83 @@ impl LojbanParser {
         self.memo_finish(memo_idx, memo_key, res)
     }
     #[inline]
+    fn si_unclosed_index(&self, pos: i32) -> Option<usize> {
+        let known = self.si_unclosed.get(..self.si_unclosed_len)?;
+        known.binary_search(&pos).ok()
+    }
+    /// `si_clause` の終了位置を、再帰せずに求める（#123）。
+    ///
+    /// `(erasable_clause si_clause? SI spaces?)+` は、`erasable_clause` を開き括弧、`SI` を
+    /// 閉じ括弧とみなした、釣り合いの取れた最長の並びと同じである。閉じないまま残る語からは
+    /// `si_clause` が始まらないので、覚えておき、次の語からの走査を省く。
+    fn si_extent(&mut self, s: &[u8], pos: i32) -> i32 {
+        // 前から分かっている語のうち後ろにあるものを残し、空いた枠で今回の分を覚える。
+        let behind = self
+            .si_unclosed
+            .get(..self.si_unclosed_len)
+            .map_or(0, |known| known.iter().filter(|&&q| q > pos).count());
+        let mut found = SiOpen::new(SI_UNCLOSED.saturating_sub(behind));
+        let mut open = 0usize;
+        let mut nest = 0usize;
+        let mut end = -1;
+        let mut p = pos;
+        let mut known = None;
+        // 開いた数が SI の数を上回った分だけ、外側の語は閉じない。開いた語の半分以上がそう分かるまで
+        // 続けるので、次に分からない語から走査し直しても、合計の作業量は 2 乗にならない。
+        let enough = self.si_count.saturating_mul(2).saturating_add(SI_UNCLOSED);
+        while p <= self.last_si && open < enough {
+            if !self.charge_work() {
+                return -1;
+            }
+            // 閉じないと分かっている語に来たら、それを囲む語も閉じない。
+            known = self.si_unclosed_index(p);
+            if known.is_some() {
+                break;
+            }
+            let si = self.r_SI(s, p);
+            if si < 0 {
+                let next = self.r_erasable_clause(s, p);
+                if next < 0 {
+                    break;
+                }
+                found.push(open, p);
+                open += 1;
+                nest = nest.max(open);
+                p = next;
+            } else if open == 0 {
+                break;
+            } else {
+                p = optional!(self, s, si, r_spaces);
+                open -= 1;
+                found.close(open);
+                if open == 0 {
+                    end = p;
+                    // AST の記録は入れ子の数だけ再帰する。通常解析も同じ上限で止める。
+                    if self.recursion_depth + nest > self.recursion_limit {
+                        self.limit_error = Some(ParseLimit::RecursionLimit);
+                    }
+                }
+            }
+        }
+        if self.limit_error.is_some() {
+            return -1;
+        }
+        if open > 0 {
+            if open >= enough {
+                found.close(open - self.si_count);
+            }
+            // 見つけた語の後ろに、前から分かっている語（`p` 以降）を続ける。
+            let old = known.and_then(|from| self.si_unclosed.get(from..self.si_unclosed_len));
+            let mut len = found.len;
+            for (slot, &q) in found.at.iter_mut().skip(len).zip(old.unwrap_or(&[])) {
+                *slot = q;
+                len += 1;
+            }
+            self.si_unclosed = found.at;
+            self.si_unclosed_len = len;
+        }
+        end
+    }
     pub(crate) fn r_si_clause(&mut self, s: &[u8], pos: i32) -> i32 {
         if !self.enter_recursive_rule() {
             return -1;
@@ -4641,15 +4774,24 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_si_clause_impl(&mut self, s: &[u8], pos: i32) -> i32 {
-        if pos > self.last_si {
+        if pos > self.last_si || self.si_count == 0 {
+            return -1;
+        }
+        // メモ表は枠の衝突で消えやすいので、直前の走査の結果は専用の配列でも確かめる。
+        if self.si_unclosed_index(pos).is_some() {
             return -1;
         }
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 236);
+        let end = self.lookahead(s, pos, Self::si_extent);
+        if end < 0 || !self.ast_mode {
+            return self.memo_finish(memo_idx, memo_key, end);
+        }
         let ast_mark = self.ast_begin(163, pos);
         let mut r4084: i32 = pos;
         let sa4088 = self.ast_checkpoint();
         let mut k4085: i32 = 0;
-        loop {
+        // 終了位置が分かっているので、失敗する項目を記録付きで試さない。
+        while r4084 < end {
             let sv4087 = self.ast_checkpoint();
             seq_start!(self, q4089 = r4084, sv4090);
             q4089 = self.r_erasable_clause(s, q4089);

@@ -62,7 +62,7 @@ mod vy_cache;
 mod wasm;
 
 pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
-use crate::tables::{at, cf, skip_commas, F_H, F_SPACE, F_VOWEL};
+use crate::tables::{at, cf, skip_commas, F_CONS, F_H, F_SPACE, F_VOWEL};
 
 /// 字句分類キャッシュの 1 スロット：(世代, 位置, selma'o, 終了位置)。
 pub(crate) type TokSlot = (u32, i32, u8, i32);
@@ -136,6 +136,8 @@ const _: () = assert!(TOK_SLOTS.is_power_of_two());
 pub const AST_CAP: usize = 32_768;
 /// 再帰循環ガード規則の既定最大ネスト数。
 pub const DEFAULT_RECURSION_LIMIT: usize = 128;
+/// `si_extent` が覚える、閉じない語の数。
+pub(crate) const SI_UNCLOSED: usize = 64;
 
 /// `ast_slice()` の `u32` ペア 1 組を復号した AST イベント。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -189,6 +191,11 @@ pub struct LojbanParser {
     pub(crate) gen: u32,
     pub(crate) last_sa: i32,
     pub(crate) last_si: i32,
+    /// 文中の SI の数の上界（#123）。`last_si` と違い、語の途中の `si` はなるべく数えない。
+    pub(crate) si_count: usize,
+    /// 直前の `si_extent` で閉じずに残った語の位置（昇順）。ここから `si_clause` は始まらない。
+    pub(crate) si_unclosed: [i32; SI_UNCLOSED],
+    pub(crate) si_unclosed_len: usize,
     pub(crate) last_su: i32,
     pub(crate) last_bahe: i32,
     pub(crate) last_pre: i32,
@@ -232,6 +239,9 @@ impl LojbanParser {
             gen: 0,
             last_sa: -1,
             last_si: -1,
+            si_count: 0,
+            si_unclosed: [0; SI_UNCLOSED],
+            si_unclosed_len: 0,
             last_su: -1,
             last_bahe: -1,
             last_pre: -1,
@@ -677,10 +687,14 @@ impl LojbanParser {
                         self.last_sa = pos;
                     }
                 }
-                (b's', b'i') if self.last_si < 0 && !Self::isolated_vowel(suffix) => {
+                (b's', b'i') if !Self::isolated_vowel(suffix) => {
                     let end = self.r_SI(s, pos);
                     if self.keep_gate_probe(end) {
-                        self.last_si = pos;
+                        self.last_si = self.last_si.max(pos);
+                        // cmavo は子音の直後から始まらないので、`valsi` の末尾などは数えない（#123）。
+                        if i == 0 || cf(at(s, i - 1)) & F_CONS == 0 {
+                            self.si_count += 1;
+                        }
                     }
                 }
                 (b's', b'u') if self.last_su < 0 && !Self::isolated_vowel(suffix) => {
@@ -719,16 +733,6 @@ impl LojbanParser {
                 }
                 _ => continue,
             }
-            if self.last_sa >= 0
-                && self.last_si >= 0
-                && self.last_su >= 0
-                && self.last_bahe >= 0
-                && self.last_zei >= 0
-                && self.last_bu >= 0
-                && self.last_zohu >= 0
-            {
-                break;
-            }
         }
         let lp = self.last_sa.max(self.last_si).max(self.last_bahe);
         self.last_pre = lp;
@@ -746,6 +750,8 @@ impl LojbanParser {
         self.ast_truncated = false;
         self.last_sa = -1;
         self.last_si = -1;
+        self.si_count = 0;
+        self.si_unclosed_len = 0;
         self.last_su = -1;
         self.last_bahe = -1;
         self.last_pre = -1;
@@ -768,6 +774,7 @@ impl LojbanParser {
             // 全ゲートを「全位置に候補あり」とみなす（最も保守的な走査結果と同値）。
             self.last_sa = i32::MAX;
             self.last_si = i32::MAX;
+            self.si_count = usize::MAX;
             self.last_su = i32::MAX;
             self.last_bahe = i32::MAX;
             self.last_pre = i32::MAX;
