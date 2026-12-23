@@ -24,6 +24,7 @@ import random
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ProcessPoolExecutor
 from differential_audit import compile_runner
 from peg_oracle import (AstParser, Grammar, Unsupported, ast_atomic_rules, ast_events,
                         lexical_rules, lexical_words)
@@ -267,7 +268,7 @@ def compare_parallel(grammar, cases, outputs, spec):
     """compare() split over the available CPUs, with the same result.
 
     The workers are forked, so they see the grammar as it is now (mutations
-    included). An exception in a worker is raised here.
+    included). An exception in a worker, or its death, is raised here.
     """
     global _JOB
     if len(cases) != len(outputs) or cases != sorted(set(cases)):
@@ -275,8 +276,9 @@ def compare_parallel(grammar, cases, outputs, spec):
     count = len(os.sched_getaffinity(0))
     _JOB = (grammar, cases, outputs, spec, count)
     try:
-        with multiprocessing.get_context("fork").Pool(count) as pool:
-            parts = pool.map(_compare_chunk, range(count), chunksize=1)
+        # Unlike multiprocessing.Pool, this raises when a worker is killed.
+        with ProcessPoolExecutor(count, multiprocessing.get_context("fork")) as pool:
+            parts = list(pool.map(_compare_chunk, range(count)))
     finally:
         _JOB = None
     verdicts = {}
