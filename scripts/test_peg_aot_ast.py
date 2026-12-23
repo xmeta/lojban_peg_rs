@@ -285,9 +285,11 @@ class AstAotTests(unittest.TestCase):
         cases, expect = [], []
         for value, (code, work, peak, _, events) in zip(self.inputs, self.unlimited):
             cases += [(value, peak, work, PRODUCTION_AST_CAP), (value, peak - 1, U64_MAX, PRODUCTION_AST_CAP),
-                      (value, UNLIMITED_DEPTH, work - 1, PRODUCTION_AST_CAP)]
-            expect += [(code, events), (-2, []), (-3, [])]
-        got = [(g[0], g[4]) for g in self.runner.run(cases)]
+                      (value, UNLIMITED_DEPTH, work - 1, PRODUCTION_AST_CAP),
+                      # A stop after an overflow: not reported as truncated.
+                      (value, UNLIMITED_DEPTH, work - 1, 0)]
+            expect += [(code, False, events), (-2, False, []), (-3, False, []), (-3, False, [])]
+        got = [(g[0], g[3], g[4]) for g in self.runner.run(cases)]
         bad = [(case[0], case[1:3], g[0], w[0]) for case, g, w in zip(cases, got, expect) if g != w]
         self.assertEqual(bad[:5], [], f"{len(bad)} limit differences")
 
@@ -311,38 +313,82 @@ class AstAotTests(unittest.TestCase):
         tree = AstParser(grammar, b"xx x?xxx", set(ids), {"w"}).ast("s")
         self.assertEqual(ast_events(tree[1], ids), want)
 
+    def test_peek_diff_rules_keep_their_children(self):
+        # Review of #117: only PUSH and POP-EQ bodies record nothing; a
+        # PEEK-DIFF rule is ordinary, recorded or passing children up.
+        rules = ("root <- open mid* close\nopen <- w [ ] #: PUSH\n"
+                 "mid <- !close x [ ] #: PEEK-DIFF\nclose <- w [ ] #: POP-EQ\n"
+                 "w <- [abc]+\nx <- [abc]+\n")
+        grammar = Grammar(rules)
+        value = b"a b c a "
+        for ids in ({"root": 0, "mid": 1, "x": 2}, {"root": 0, "x": 2},
+                    {"root": 0, "open": 1, "close": 3, "w": 4, "x": 2}, {"root": 0}):
+            with self.subTest(ids=ids), tempfile.TemporaryDirectory() as tmp:
+                source = render_recursive(grammar, ("root",), ast=(ids, set()))
+                got = AstRunner(source, pathlib.Path(tmp)).run([(value, UNLIMITED_DEPTH, U64_MAX, 256)])
+                end, _stack, nodes = AstParser(grammar, value, set(ids), set()).rule_state("root", 0, ())
+                self.assertEqual((got[0][0], got[0][4]), (end, ast_events(nodes, ids)))
+        # By hand for the first id table: root[ mid[ x ] mid[ x ] ].
+        self.assertEqual(ast_events(AstParser(grammar, value, {"root", "mid", "x"}, set())
+                                    .rule_state("root", 0, ())[2], {"root": 0, "mid": 1, "x": 2}),
+                         [0, 0, 2, 2, 4, 2, 5, 3, 3, 4, 2, 4, 4, 4, 5, 5, 3, 6, 1, 8])
+
     def test_negative_controls(self):
         # Each mutation of the event recording must change some result.
         sample = [v for v, (c, *_) in zip(self.inputs, self.unlimited) if c >= 0][:300]
         want = self.runner.run([(v, UNLIMITED_DEPTH, U64_MAX, PRODUCTION_AST_CAP) for v in sample],
                                wasm=False)
-        mutations = {
+        whole = {
             "leaves not recorded": ("        self.put([id << 1, pos as u32, (id << 1) | 1, end as u32]);",
                                     "        let _ = (id, pos, end);"),
             "exit tag without the exit bit": ("        self.put([(id << 1) | 1, end as u32]);",
                                               "        self.put([id << 1, end as u32]);"),
             "overflow dropped silently": ("            None => self.truncated = true,",
                                           "            None => {}"),
-            "repetition walked once": ("    while ", "    if "),
-            "walk ignores the recognizer's alternative": ("    if ", "    if true || "),
+            "events kept after a non-match or stop": (
+                "        a.len = 0;\n        a.truncated = false;\n    }\n", "    }\n"),
+        }
+
+        def in_walkers(edit):
+            """Apply `edit` to the walk_N functions only, not to the recognizers."""
+            def mutate(source):
+                return "\n\n".join(edit(block) if block.startswith("fn walk_") else block
+                                    for block in source.split("\n\n"))
+            return mutate
+
+        def edit_optional(block):  # `e?`: always walk `e`, even when it did not match
+            if block.endswith("    Ok(pos)\n}") and "while " not in block and block.count("if ") == 1:
+                return block.replace(".is_some() {", ".is_some() || true {")
+            return block
+
+        def edit_choice(block):  # skip unrecorded alternatives that matched
+            if block.endswith("    Err(Stop::NoProgress)\n}"):
+                return "\n".join(line.replace("? {", "?.filter(|_| false) {")
+                                  if line.startswith("    if let Some(end) = ") else line
+                                  for line in block.split("\n"))
+            return block
+
+        walkers = {
+            "repetition walked once": in_walkers(lambda b: b.replace("    while ", "    if ")),
+            "optional always walked": in_walkers(edit_optional),
+            "matching unrecorded alternative skipped": in_walkers(edit_choice),
+            "walker delimiter spans the whole PUSH match": in_walkers(
+                lambda b: b.replace("let d: &[u8] = &s[open..word];", "let d: &[u8] = &s[open..pos.max(word)];")),
         }
         cases = [(v, UNLIMITED_DEPTH, U64_MAX, PRODUCTION_AST_CAP) for v in sample]
         cases += [(v, UNLIMITED_DEPTH, U64_MAX, len(w[4]) - 2) for v, w in zip(sample, want) if w[4]][:50]
+        cases += [(v, UNLIMITED_DEPTH, w[1] - 1, PRODUCTION_AST_CAP) for v, w in zip(sample, want)][:50]
+        zoi_cases = [v for v in self.inputs if b"zoi" in v.lower() or b"la'o" in v.lower()][:200]
+        cases += [(v, UNLIMITED_DEPTH, U64_MAX, PRODUCTION_AST_CAP) for v in zoi_cases]
         want = self.runner.run(cases, wasm=False)
-        walk_start = self.source.index("// AST walker for")
-        for label, (old, new) in mutations.items():
+        mutants = {}
+        for label, (old, new) in whole.items():
+            self.assertEqual(self.source.count(old), 1, label)
+            mutants[label] = self.source.replace(old, new)
+        for label, mutate in walkers.items():
+            mutants[label] = mutate(self.source)
+        for label, mutant in mutants.items():
             with self.subTest(label), tempfile.TemporaryDirectory() as tmp:
-                if label.startswith(("repetition", "walk ignores")):
-                    # Only inside the walkers (after the recognizers).
-                    head, tail = self.source[:walk_start], self.source[walk_start:]
-                    tail = "\n".join(
-                        line.replace(old, new, 1) if line.startswith(old) and
-                        (label.startswith("repetition") or ".is_some()" in line) else line
-                        for line in tail.split("\n"))
-                    mutant = head + tail
-                else:
-                    self.assertEqual(self.source.count(old), 1, label)
-                    mutant = self.source.replace(old, new)
                 self.assertNotEqual(mutant, self.source, label)
                 runner = AstRunner(mutant, pathlib.Path(tmp), wasm=False)
                 try:
@@ -355,9 +401,9 @@ class AstAotTests(unittest.TestCase):
                 print(f"  mutation {label!r}: detected ({differ} of {len(cases)} results differ)")
 
     def test_refuses_bad_ast_specs(self):
-        grammar = Grammar("root <- [x]\n")
+        grammar = Grammar("root <- x\nx <- [x]\n")
         for ids, atomic in [({"nope": 0}, set()), ({"root": 0}, {"other"}),
-                            ({"root": -1}, set())]:
+                            ({"root": -1}, set()), ({"root": 0, "x": 0}, set())]:
             with self.subTest(ids=ids, atomic=atomic), self.assertRaises(ValueError):
                 render_recursive(grammar, ("root",), ast=(ids, atomic))
 

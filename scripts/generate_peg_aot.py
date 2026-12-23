@@ -140,9 +140,11 @@ pub enum Stop {
     WorkBudget,
     /// The memo table is shorter than `memo_len(input length)`.
     MemoCapacity,
-    /// A repetition matched without consuming input. The generator refuses
-    /// possibly nullable repetitions, so this is unreachable; it stops the
-    /// parse instead of panicking or looping if that check is ever wrong.
+    /// A repetition matched without consuming input, or (with AST events)
+    /// the AST walk could not follow a match the recognizer reported. The
+    /// generator refuses possibly nullable repetitions and the walk asks the
+    /// same deterministic recognizers, so this is unreachable; it stops the
+    /// parse instead of panicking or looping if that reasoning is ever wrong.
     #[allow(dead_code)] // not constructed when the closure has no repetition
     NoProgress,
 }
@@ -689,20 +691,25 @@ impl<'b> Ast<'b> {
             None => self.truncated = true,
         }
     }
+    #[allow(dead_code)] // unused when every recorded rule is a leaf
     fn enter(&mut self, id: u32, pos: usize) {
         self.put([id << 1, pos as u32]);
     }
+    #[allow(dead_code)]
     fn exit(&mut self, id: u32, end: usize) {
         self.put([(id << 1) | 1, end as u32]);
     }
+    #[allow(dead_code)]
     fn leaf(&mut self, id: u32, pos: usize, end: usize) {
         self.put([id << 1, pos as u32, (id << 1) | 1, end as u32]);
     }
 }
 
 /// Walks a rule that is known to match at `pos` and records its AST events
-/// (second pass, after the recognizer filled the memo). Depth-checked and
-/// counted in `work` like the recognizer's rules.
+/// (second pass, after the recognizer filled the memo). Counted in `work`
+/// like the recognizer's rules. The walk nests no deeper than the recognizer
+/// did on the same path, so its depth check is a defensive bound.
+#[allow(dead_code)] // unused when no recorded rule has children
 fn ast_rule(c: &mut Ctx<'_>, a: &mut Ast<'_>,
             walk: impl FnOnce(&mut Ctx<'_>, &mut Ast<'_>) -> Result<usize, Stop>)
             -> Result<usize, Stop> {
@@ -735,11 +742,17 @@ def render_ast(grammar, order, roots, names, push, scoped, emit, call, needs_d,
     PUSH/POP-EQ bodies record nothing, other rules pass their children up.
     """
     unknown = (set(ids) | set(atomic)) - set(grammar.rules)
-    if unknown or not set(atomic) <= set(ids):
-        raise ValueError(f"AST rules not in the grammar or atomic but unrecorded: {sorted(unknown)}")
+    if unknown:
+        raise ValueError(f"AST rules not in the grammar: {sorted(unknown)}")
+    if not set(atomic) <= set(ids):
+        raise ValueError(f"atomic AST rules without an id: {sorted(set(atomic) - set(ids))}")
     if any(not 0 <= i < 1 << 31 for i in ids.values()):
         raise ValueError("AST rule id out of range")
-    annotated = set(grammar.annotations)
+    if len(set(ids.values())) != len(ids):
+        raise ValueError("duplicate AST rule id")
+    # As AstParser: only PUSH and POP-EQ bodies record nothing; a PEEK-DIFF
+    # rule is an ordinary rule here.
+    annotated = {rule for rule, kind in grammar.annotations.items() if kind in ("PUSH", "POP-EQ")}
     leaf = {rule for rule in ids if rule in atomic or rule in annotated}
     # Fixpoint: a rule records events if it is a node or a non-annotated
     # rule whose body records some outside predicates.
@@ -866,7 +879,7 @@ def render_ast(grammar, order, roots, names, push, scoped, emit, call, needs_d,
                          f"        let Some(end) = parse_{i}(c, s, pos)? else {{\n            return Ok(None);\n        }};\n"
                          + "".join("    " + line + "\n" for line in walker.splitlines())
                          + "        Ok(Some(end))\n    })();\n"
-                         "    if !matches!(result, Ok(Some(_))) {\n        a.len = 0;\n    }\n"
+                         "    if !matches!(result, Ok(Some(_))) {\n        a.len = 0;\n        a.truncated = false;\n    }\n"
                          "    result\n}")
 
 
