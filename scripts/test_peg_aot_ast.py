@@ -402,9 +402,10 @@ class AstAotTests(unittest.TestCase):
 
     def test_refuses_bad_ast_specs(self):
         grammar = Grammar("root <- x\nx <- [x]\n")
-        for ids, atomic in [({"nope": 0}, set()), ({"root": 0}, {"other"}),
+        for ids, atomic in [({"nope": 0}, set()), ({"root": 0}, {"x"}),
                             ({"root": -1}, set()), ({"root": 0, "x": 0}, set())]:
-            with self.subTest(ids=ids, atomic=atomic), self.assertRaises(ValueError):
+            with self.subTest(ids=ids, atomic=atomic), self.assertRaisesRegex(
+                    ValueError, "not in the grammar|without an id|out of range|duplicate"):
                 render_recursive(grammar, ("root",), ast=(ids, atomic))
 
 

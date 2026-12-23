@@ -691,7 +691,9 @@ impl<'b> Ast<'b> {
             None => self.truncated = true,
         }
     }
-    #[allow(dead_code)] // unused when every recorded rule is a leaf
+    // enter/exit are unused when no recorded rule has children; leaf is
+    // unused when every recorded rule has them.
+    #[allow(dead_code)]
     fn enter(&mut self, id: u32, pos: usize) {
         self.put([id << 1, pos as u32]);
     }
