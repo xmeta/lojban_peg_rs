@@ -44,7 +44,9 @@ impl WordRun {
 /// `WordRun` の種類。
 pub(crate) const RUN_SA: usize = 0;
 pub(crate) const RUN_LOHU: usize = 1;
-pub(crate) const RUNS: usize = 2;
+/// 最後の SA より後ろから始めた `sa_word` の並び。SA の前の並びと交互に走査するので、枠を分ける。
+pub(crate) const RUN_AFTER_SA: usize = 2;
+pub(crate) const RUNS: usize = 3;
 
 /// 走査中に、通った（SI の走査では、開いたままの）語を外側から順に覚える。
 ///

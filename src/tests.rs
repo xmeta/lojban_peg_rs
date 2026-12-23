@@ -708,7 +708,8 @@ fn long_text_before_si_parses_with_linear_work() {
 }
 
 /// SA と `lo'u` の走査は、語ごとに同じ範囲をやり直さない（#122）。
-/// 前の版は、どの形も n=800 で 300 万〜2 億単位を使った。
+/// 前の版は、最後の形のほかは、n=800 で 300 万〜2 億単位を使った。最後の形は、SA が続く文でも
+/// 比例のままであることを確かめる。
 #[test]
 fn sa_and_lohu_scan_work_is_linear() {
     let mut parser = Box::new(LojbanParser::new());
@@ -742,6 +743,11 @@ fn sa_and_lohu_scan_work_is_linear() {
             );
         }
     }
+    // SA の前と後ろの並びを交互に走査しても、互いの記録を消さない。1 枠だった版は約 450 万単位を使った。
+    let text = "ga zo sa ".to_owned() + &"mi toi lu ".repeat(800) + "sa da " + &"gy ".repeat(300);
+    parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+    assert_eq!(parser.limit_error(), None);
+    assert!(parser.work_used() <= 10 * text.len() as u64);
 }
 
 #[test]
