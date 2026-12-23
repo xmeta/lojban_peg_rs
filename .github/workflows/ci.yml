@@ -6,6 +6,31 @@ env:
   RUSTUP_TOOLCHAIN: stable
   PLAYWRIGHT_SKIP_BROWSER_GC: '1'
 jobs:
+  peg-aot:
+    # Development-only PEG AOT generator (#40, #41): about 8 minutes of
+    # generated-code builds and oracle comparisons, kept out of `tests` so
+    # that job stays within its time limit.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - name: Experimental PEG AOT compiler differential tests
+        run: python3 scripts/test_peg_aot.py
+      - name: Recursive PEG AOT eligibility checks
+        run: |
+          python3 scripts/test_peg_recursion.py
+          python3 scripts/analyze_peg_recursion.py
+      - name: Recursive PEG AOT differential and resource-limit tests (#40)
+        run: python3 scripts/test_peg_aot_recursive.py
+      - name: Recursive PEG AOT verdicts against the production word rules (#40)
+        run: python3 scripts/compare_peg_aot_production.py
+      - name: Recursive PEG AOT with ZOI scopes against the stateful oracle and production (#41)
+        run: python3 scripts/test_peg_aot_zoi.py
+      - name: Recursive PEG AOT AST events against the AST oracle and production (#41)
+        run: python3 scripts/test_peg_aot_ast.py
   tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -44,18 +69,6 @@ jobs:
       - name: Packaged crate installs and runs the quick start offline (#52)
         timeout-minutes: 10
         run: python3 scripts/test_package_smoke.py
-      - name: Experimental PEG AOT compiler differential tests
-        run: python3 scripts/test_peg_aot.py
-      - name: Recursive PEG AOT eligibility checks
-        run: |
-          python3 scripts/test_peg_recursion.py
-          python3 scripts/analyze_peg_recursion.py
-      - name: Recursive PEG AOT differential and resource-limit tests (#40)
-        run: python3 scripts/test_peg_aot_recursive.py
-      - name: Recursive PEG AOT verdicts against the production word rules (#40)
-        run: python3 scripts/compare_peg_aot_production.py
-      - name: Recursive PEG AOT with ZOI scopes against the stateful oracle and production (#41)
-        run: python3 scripts/test_peg_aot_zoi.py
       - name: Formatting
         run: cargo +stable fmt --check
       - name: Clippy (native and Wasm)
