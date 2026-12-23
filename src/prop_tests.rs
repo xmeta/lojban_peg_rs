@@ -1836,6 +1836,7 @@ fn exhaustive_parse_invariants_on_short_inputs() {
                     assert!(
                         p.cache
                             .iter()
+                            .chain(p.costly.slots())
                             .all(|slot| ((slot.key & 0xffff_ffff) >> 10) as u32 <= p.gen),
                         "{ctx:?} memo generation"
                     );

@@ -278,7 +278,7 @@ fn inv7_cache_entries_never_carry_a_future_generation() {
         } else {
             p.parse_bytes_ast(&s, rule);
         }
-        for slot in p.cache.iter() {
+        for slot in p.cache.iter().chain(p.costly.slots()) {
             let slot_gen = ((slot.key & 0xffff_ffff) >> 10) as u32;
             assert!(
                 slot_gen <= p.gen,

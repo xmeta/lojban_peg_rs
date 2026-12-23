@@ -25,6 +25,11 @@ impl CostlyMemo {
         max_pos: -1,
     };
 
+    #[cfg(test)]
+    pub(crate) fn slots(&self) -> impl Iterator<Item = &Slot> {
+        self.sets.iter().flatten()
+    }
+
     /// 新しい解析を始める。キーに世代が入っているので、枠は消さなくてよい。
     pub(crate) fn begin(&mut self) {
         self.max_pos = -1;
@@ -86,5 +91,79 @@ impl CostlyMemo {
         h = (h ^ h >> 16).wrapping_mul(0x85EB_CA6B);
         h = (h ^ h >> 13).wrapping_mul(0xC2B2_AE35);
         (h >> 24) as usize & (SETS - 1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GEN: u32 = 5 << 10;
+
+    fn key(pos: i32, gen_base: u32) -> u64 {
+        crate::LojbanParser::compose_key(pos, gen_base, 131)
+    }
+
+    /// 同じ組に重なる `WAYS + 1` 個の位置。
+    fn colliding() -> Vec<i32> {
+        let set = CostlyMemo::index(key(0, GEN));
+        (0..)
+            .filter(|&pos| CostlyMemo::index(key(pos, GEN)) == set)
+            .take(WAYS + 1)
+            .collect()
+    }
+
+    fn filled(pos: &[i32]) -> CostlyMemo {
+        let mut memo = CostlyMemo::EMPTY;
+        for &p in &pos[..WAYS] {
+            memo.set(key(p, GEN), p + 1, 1000 + p as u64);
+        }
+        memo
+    }
+
+    #[test]
+    fn keeps_four_colliding_results() {
+        assert_eq!(WAYS, 4); // 減らすと、段の間隔がそろった入れ子で追い出し合いやすくなる
+        let pos = colliding();
+        let memo = filled(&pos);
+        for &p in &pos[..WAYS] {
+            assert_eq!(memo.get(p, key(p, GEN)), Some(p + 1));
+        }
+    }
+
+    /// 手間の少ない結果は、相手の手間の分だけ重なるまで、手間の多い結果を追い出さない。
+    #[test]
+    fn cheaper_results_evict_only_after_spending_the_cost() {
+        let pos = colliding();
+        let mut memo = filled(&pos);
+        // 最初に入れた位置 0 の結果が、手間 1000 で最も少ない。
+        let new = key(pos[WAYS], GEN);
+        for spent in [400, 800] {
+            memo.set(new, 7, 400);
+            assert_eq!(memo.get(pos[WAYS], new), None, "{spent}");
+            assert_eq!(memo.get(0, key(0, GEN)), Some(1), "{spent}");
+        }
+        memo.set(new, 7, 400);
+        assert_eq!(memo.get(pos[WAYS], new), Some(7));
+        assert_eq!(memo.get(0, key(0, GEN)), None);
+        for &p in &pos[1..WAYS] {
+            assert_eq!(memo.get(p, key(p, GEN)), Some(p + 1));
+        }
+    }
+
+    /// 前の解析の結果は使わず、手間にかかわらず場所を譲る。
+    #[test]
+    fn previous_parse_is_ignored_and_replaced() {
+        let pos = colliding();
+        let mut memo = filled(&pos);
+        let next = GEN + (1 << 10);
+        memo.begin();
+        assert_eq!(memo.get(0, key(0, next)), None);
+        for &p in &pos[..WAYS] {
+            memo.set(key(p, next), p + 2, 1);
+        }
+        for &p in &pos[..WAYS] {
+            assert_eq!(memo.get(p, key(p, next)), Some(p + 2));
+        }
     }
 }

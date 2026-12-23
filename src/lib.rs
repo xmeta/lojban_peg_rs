@@ -347,6 +347,10 @@ impl LojbanParser {
     /// 入れ子を作る規則の結果が、手間のかかった結果の表（[`costly`]）にあれば返す。
     #[inline(always)]
     pub(crate) fn costly_get(&self, pos: i32, rule: u32) -> Option<i32> {
+        #[cfg(test)]
+        if self.no_memo & 1 != 0 {
+            return None;
+        }
         self.costly
             .get(pos, self.memo_key(pos, rule))
             .filter(|&v| !self.ast_mode || v < 0)
