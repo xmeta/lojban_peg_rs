@@ -136,6 +136,9 @@ const _: () = assert!(TOK_SLOTS.is_power_of_two());
 
 /// AST イベントバッファの固定容量（`u32` 要素数 = 128 KiB）。
 pub const AST_CAP: usize = 32_768;
+
+/// 「後で展開する印」を表す、AST ノードの番号に重ねるビット（テープの中だけで使う）。
+const DEFERRED: u32 = 1 << 30;
 /// 再帰循環ガード規則の既定最大ネスト数。
 pub const DEFAULT_RECURSION_LIMIT: usize = 128;
 
@@ -215,6 +218,11 @@ pub struct LojbanParser {
     pub(crate) ast_truncated: bool,
     pub(crate) limit_error: Option<ParseLimit>,
     pub(crate) ast_len: usize,
+    // テープに書ける語数。印の展開中は、展開済みの部分（テープの後ろ側）の手前まで
+    ast_limit: usize,
+    // 印を置いたか（置いていなければ展開は不要）と、いま展開している規則の (AST ノードの番号, 位置)
+    ast_deferred: bool,
+    expanding: Option<(u32, i32)>,
     pub(crate) recursion_depth: usize,
     pub(crate) recursion_limit: usize,
     /// 直前の解析で消費した作業単位（[`LojbanParser::work_used`]）。
@@ -260,6 +268,9 @@ impl LojbanParser {
             ast_truncated: false,
             limit_error: None,
             ast_len: 0,
+            ast_limit: AST_CAP,
+            ast_deferred: false,
+            expanding: None,
             recursion_depth: 0,
             recursion_limit: DEFAULT_RECURSION_LIMIT,
             work_used: 0,
@@ -543,7 +554,7 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len <= AST_CAP - 2 {
+        if self.ast_len + 2 <= self.ast_limit {
             self.ast_put(0, rule_id << 1);
             self.ast_put(1, pos as u32);
             self.ast_len += 2;
@@ -557,7 +568,7 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len <= AST_CAP - 2 {
+        if self.ast_len + 2 <= self.ast_limit {
             self.ast_put(0, (rule_id << 1) | 1);
             self.ast_put(1, end_pos as u32);
             self.ast_len += 2;
@@ -588,12 +599,69 @@ impl LojbanParser {
         }
     }
 
+    /// AST モードで、規則 `ast_id` が `pos` で成功すると既に分かっていれば、印を置いて終了位置を返す（#126）。
+    ///
+    /// 評価し直して記録すると、失敗する選択肢が同じ前置きを読むたびに部分木を記録し直し、入れ子の段ごとに
+    /// 作業量が掛け算で増える。印は葉と同じ 4 語で、どの部分木の記録よりも長くない。
+    #[inline(always)]
+    pub(crate) fn ast_defer_known(&mut self, pos: i32, rule: u32, ast_id: u32) -> Option<i32> {
+        if self.ast_mode {
+            self.ast_defer_known_slow(pos, rule, ast_id)
+        } else {
+            None
+        }
+    }
+
+    #[inline(never)]
+    fn ast_defer_known_slow(&mut self, pos: i32, rule: u32, ast_id: u32) -> Option<i32> {
+        if self.expanding == Some((ast_id, pos)) {
+            self.expanding = None; // 展開する規則自身は、本体を評価する
+            return None;
+        }
+        let end = self.memo_get_pure(Self::memo_idx(pos, rule), self.memo_key(pos, rule))?;
+        if end >= 0 {
+            self.ast_push_leaf(ast_id | DEFERRED, pos, end);
+            self.ast_deferred = true;
+        }
+        Some(end)
+    }
+
+    /// 解析の成功後に、残った印を部分木に置き換える（#126）。
+    ///
+    /// テープを末尾から読み、印の後ろのイベントはテープの後ろ側へ移し、印は取り除いてその場所で規則を
+    /// 評価する。評価で新しくできた印も、続けて同じように展開する。印は展開後の部分木より長くないので、
+    /// 途中でテープが足りなくなるのは、展開後の AST が `AST_CAP` に収まらないときだけである。
+    fn expand_deferred(&mut self, s: &[u8]) {
+        while self.limit_error.is_none() && !self.ast_truncated {
+            // 印は「開始・終了」の 2 イベントで、どちらにも DEFERRED が付く。最後の印の終了イベントを探す。
+            let tape = self.ast_slice();
+            let last = tape
+                .chunks_exact(2)
+                .rposition(|e| matches!(e, [id, _] if id & (DEFERRED << 1) != 0));
+            let from = last.map_or(0, |i| 2 * i + 2);
+            self.ast_limit -= self.ast_len - from;
+            self.ast_buf.copy_within(from..self.ast_len, self.ast_limit);
+            if from == 0 {
+                self.ast_buf.copy_within(self.ast_limit.., 0);
+                self.ast_len = AST_CAP - self.ast_limit;
+                return;
+            }
+            self.ast_len = from - 4;
+            if let Some(&[id, pos, ..]) = self.ast_buf.get(from - 4..from) {
+                let (ast_id, pos) = ((id >> 1) & !DEFERRED, pos as i32);
+                self.expanding = Some((ast_id, pos));
+                let end = self.eval_deferred(s, ast_id, pos);
+                debug_assert!(end >= 0 || self.limit_error.is_some());
+            }
+        }
+    }
+
     #[inline(always)]
     pub(crate) fn ast_push_leaf(&mut self, rule_id: u32, pos: i32, end_pos: i32) {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len <= AST_CAP - 4 {
+        if self.ast_len + 4 <= self.ast_limit {
             self.ast_put(0, rule_id << 1);
             self.ast_put(1, pos as u32);
             self.ast_put(2, (rule_id << 1) | 1);
@@ -755,7 +823,10 @@ impl LojbanParser {
         self.max_pos = 0;
         self.ast_mode = false;
         self.ast_len = 0;
+        self.ast_limit = AST_CAP;
         self.ast_truncated = false;
+        self.ast_deferred = false;
+        self.expanding = None;
         self.last_sa = -1;
         self.last_si = -1;
         self.si_count = 0;
@@ -803,6 +874,9 @@ impl LojbanParser {
             StartRule::Cmevla => self.r_CMEVLA(s, 0),
             StartRule::Cmavo => self.r_CMAVO(s, 0),
         };
+        if self.ast_deferred && res >= 0 && self.limit_error.is_none() {
+            self.expand_deferred(s);
+        }
         self.ast_mode = false;
         if res < 0 || self.limit_error.is_some() {
             self.ast_len = 0;

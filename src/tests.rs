@@ -632,6 +632,67 @@ fn su_scan_work_is_linear_with_sa_and_si() {
     }
 }
 
+/// AST つきの解析は、失敗する選択肢が同じ部分木を読み直しても、記録し直さない（#126）。
+/// 記録し直す版は、入れ子の段ごとに作業量が約 2〜3 倍になり、約 150 バイトの文で 3 億単位を超えた。
+#[test]
+fn ast_work_stays_close_to_plain_work() {
+    let mut parser = Box::new(LojbanParser::new());
+    let shapes = [
+        ("coi mi e ", 20, "zoi"),
+        ("coi zoi gy e ", 28, ""),
+        ("fi'o broda joi ", 10, "xi"),
+        ("bi'o fi'o me mi ", 9, "cu"),
+        ("joi ba ui to ", 14, ""),
+    ];
+    for (unit, count, tail) in shapes {
+        let text = unit.repeat(count) + tail;
+        let end = parser.parse(&text, StartRule::LojbanText);
+        let plain = parser.work_used();
+        assert_eq!(
+            parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText),
+            end
+        );
+        assert_eq!(parser.limit_error(), None, "{text}");
+        assert!(
+            parser.work_used() <= 4 * plain,
+            "{text}: {plain} -> {}",
+            parser.work_used()
+        );
+    }
+}
+
+/// 後で展開する印は、返す AST に残らず、メモ表を使わない解析と同じ AST になる（#126）。
+/// 展開の途中で作業予算が切れたときは、上限エラーになる。
+#[test]
+fn deferred_ast_records_are_expanded() {
+    let mut parser = Box::new(LojbanParser::new());
+    let mut bare = Box::new(LojbanParser::new());
+    bare.no_memo = 1;
+    for text in [
+        "coi mi e do",
+        "mi klama fi'o broda joi fi'o brode do",
+        "ga mi klama gi do cadzu lo nu bajra kei",
+        "lo'e me mi .e do moi cu broda je brode be da",
+    ] {
+        let end = parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+        assert_eq!(end as usize, text.len(), "{text}");
+        let work = parser.work_used();
+        assert_eq!(
+            bare.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText),
+            end
+        );
+        assert_eq!(parser.ast_slice(), bare.ast_slice(), "{text}");
+        parser.set_work_budget(Some(work - 1));
+        assert_eq!(
+            parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText),
+            -1
+        );
+        assert_eq!(parser.limit_error(), Some(ParseLimit::WorkBudget));
+        assert!(parser.ast_slice().is_empty());
+        parser.set_work_budget(None);
+    }
+}
+
 /// SI の走査は、再帰の深さも作業量も、文の長さに対して抑えられている（#123）。
 /// 前の版は、`si` の候補より前に約 127 語があると `RecursionLimit` になった。
 #[test]
