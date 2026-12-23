@@ -12,7 +12,8 @@ measurements recorded in VALIDATION.md:
   --bench  ns per input: production, generated, and generated with every rule
            memoized (the #40 unit 1 layout, as a baseline), and lojban_text with
            AST events on both sides; Native, release build
-  --stack  smallest stack that runs the deepest inputs (Native and Wasm)
+  --stack  smallest stack that runs the deepest inputs (Native and Wasm), and
+           for the deepest accepted texts with and without AST events
   --size   wasm32 sizes of the generated closure (with the AST walk) and the
            production library
 """
@@ -354,6 +355,113 @@ def stack(grammar, tmp, source):
     print(f"  Wasm:   {wasm_need} bytes of the 1 MiB default "
           f"({wasm_need / DEFAULT_MAX_DEPTH:.0f} B/level, shadow stack in linear memory)")
     print(f"  Wasm engine (node defaults): depth limits up to {engine} run without overflow")
+    ast_stack(tmp, source)
+
+
+# Deepest accepted texts found at the default depth limit (peaks 2043 and
+# 2034 of 2048): the AST walk runs only after a match, so the deep inputs of
+# the recognizer stack measurement (all stopped or rejected) never reach it.
+AST_DEEP = (b"ke " * 286 + b"broda" + b" ke'e" * 286, b"lu " * 95 + b"mi" + b" li'u" * 95)
+
+STACK_AST_NATIVE = r'''
+#[allow(dead_code)] // the harness uses only part of the generated API
+mod generated;
+COMMON
+const INPUTS: [&[u8]; 2] = [INPUT_A, INPUT_B];
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let stack: usize = args.next().unwrap().parse().unwrap();
+    let ast = args.next().unwrap() == "ast";
+    std::thread::Builder::new().stack_size(stack).spawn(move || {
+        let mut memo = vec![0u32; generated::memo_len(4000).unwrap()];
+        let mut buf = vec![0u32; 1 << 16];
+        for s in INPUTS {
+            let mut c = generated::Ctx::new(generated::DEFAULT_MAX_DEPTH, u64::MAX, &mut memo);
+            let mut a = generated::Ast::new(&mut buf);
+            let r = if ast { generated::parse_ast_0(&mut c, s, 0, &mut a) }
+                    else { generated::parse_0(&mut c, s, 0) };
+            assert_eq!(code(r), s.len() as i64);
+            assert!(!ast || !a.events().is_empty());
+            println!("{}", c.peak_depth());
+        }
+    }).unwrap().join().unwrap();
+}
+'''
+
+STACK_AST_WASM = r'''
+#![no_std]
+#[allow(dead_code)] // the harness uses only part of the generated API
+mod generated;
+COMMON
+const INPUTS: [&[u8]; 2] = [INPUT_A, INPUT_B];
+const MEMO_LEN: usize = match generated::memo_len(4000) {
+    Some(n) => n,
+    None => panic!("memo size"),
+};
+static mut MEMO: [u32; MEMO_LEN] = [0; MEMO_LEN];
+static mut BUF: [u32; 1 << 16] = [0; 1 << 16];
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo<'_>) -> ! { core::arch::wasm32::unreachable() }
+/// Parses both deep accepted texts (with AST events when `ast` is 1); returns
+/// 1 when both match to the end. Overflowing the shadow stack traps.
+#[no_mangle]
+pub extern "C" fn deepest(ast: u32) -> u32 {
+    for s in INPUTS {
+        // Single-threaded: no other reference to MEMO or BUF exists here.
+        let memo = unsafe { &mut *core::ptr::addr_of_mut!(MEMO) };
+        let buf = unsafe { &mut *core::ptr::addr_of_mut!(BUF) };
+        let mut c = generated::Ctx::new(generated::DEFAULT_MAX_DEPTH, u64::MAX, memo);
+        let mut a = generated::Ast::new(buf);
+        let r = if ast == 1 { generated::parse_ast_0(&mut c, s, 0, &mut a) }
+                else { generated::parse_0(&mut c, s, 0) };
+        if code(r) != s.len() as i64 || (ast == 1 && a.events().is_empty()) {
+            return 0;
+        }
+    }
+    1
+}
+'''
+
+
+def ast_stack(tmp, source):
+    """Smallest stacks for the deepest accepted texts: recognizer only and with AST."""
+    def fill(template):
+        return (template.replace("COMMON", COMMON)
+                .replace("INPUT_A", "b\"" + AST_DEEP[0].decode().replace('"', '\\"') + "\"")
+                .replace("INPUT_B", "b\"" + AST_DEEP[1].decode().replace('"', '\\"') + "\""))
+
+    (tmp / "generated.rs").write_text(source, encoding="utf-8")
+    (tmp / "ast_stack.rs").write_text(fill(STACK_AST_NATIVE), encoding="utf-8")
+    exe = tmp / ("ast_stack.exe" if os.name == "nt" else "ast_stack")
+    subprocess.run(["rustc", "--edition=2021", "-O", str(tmp / "ast_stack.rs"), "-o", str(exe)],
+                   check=True, timeout=300)
+    peaks = subprocess.run([str(exe), str(64 << 20), "ast"], capture_output=True, text=True,
+                           check=True, timeout=120).stdout.split()
+    (tmp / "ast_stack_wasm.rs").write_text(fill(STACK_AST_WASM), encoding="utf-8")
+    script = ("const {readFileSync}=require('fs');"
+              "WebAssembly.instantiate(readFileSync(process.argv[1])).then(({instance})=>"
+              "console.log(instance.exports.deepest(Number(process.argv[2]))))")
+    result = {}
+    for mode in ("plain", "ast"):
+        def native_ok(size):
+            return subprocess.run([str(exe), str(size), mode], capture_output=True,
+                                  timeout=120).returncode == 0
+
+        def wasm_ok(size):
+            out = tmp / f"ast_stack_{mode}_{size}.wasm"
+            subprocess.run(["rustc", "--edition=2021", "-O", "--target", "wasm32-unknown-unknown",
+                            "--crate-type", "cdylib", "-C", "panic=abort",
+                            "-C", f"link-arg=-zstack-size={size}", str(tmp / "ast_stack_wasm.rs"),
+                            "-o", str(out)], check=True, timeout=300)
+            run = subprocess.run(["node", "-e", script, str(out), str(int(mode == "ast"))],
+                                 capture_output=True, text=True, timeout=120)
+            return run.returncode == 0 and run.stdout.strip() == "1"
+
+        result[mode] = (smallest(native_ok, 0, 64 << 20), smallest(wasm_ok, 0, 1 << 20))
+    print(f"stack of the deepest accepted texts (ke x286, lu x95; peak depths {', '.join(peaks)}):")
+    for mode, label in (("plain", "recognizer"), ("ast", "with AST events")):
+        native, wasm = result[mode]
+        print(f"  {label}: Native {native} bytes, Wasm {wasm} bytes of shadow stack")
 
 
 SIZE_LIB = r'''

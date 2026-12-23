@@ -379,12 +379,22 @@ class AstAotTests(unittest.TestCase):
             reused.append((int(code), int(work), int(peak), truncated == "1", json.loads(events)))
         fresh = self.runner.run([(v, UNLIMITED_DEPTH, U64_MAX, cap, p) for v, p in sequence],
                                 wasm=False)
-        for (value, pos), r, f in zip(sequence, reused, fresh):
+        # Every parse must be compared: a harness that stops early must fail.
+        self.assertEqual((len(reused), len(fresh)), (len(sequence), len(sequence)))
+        kinds = set()
+        for k, ((value, pos), r, f) in enumerate(zip(sequence, reused, fresh)):
             if value is too_long:
                 self.assertEqual(r, (-4, 0, 0, False, []))  # MemoCapacity, nothing left over
+                kind = "stop"
             else:
                 self.assertEqual(r, f, (value[:40], pos))
-        self.assertTrue(any(r[3] for r in reused), "no truncation in the sequence")
+                kind = ("truncated" if r[3] else "match" if r[0] >= 0 else "no match")
+            # Count each kind only when another parse follows it on the same Ctx.
+            if k + 1 < len(sequence):
+                kinds.add(kind)
+            if pos:
+                kinds.add("position")
+        self.assertEqual(kinds, {"stop", "truncated", "match", "no match", "position"})
         print(f"  reuse: {len(sequence)} parses with one Ctx and buffer equal fresh parses")
 
     def test_walk_depth_measured(self):
