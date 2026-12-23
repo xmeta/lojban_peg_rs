@@ -170,6 +170,7 @@ impl LojbanParser {
             181 => self.r_time_fslow(s, pos),
             182 => self.r_vocative_fslow(s, pos),
             183 => self.r_zei_clause_slow(s, pos),
+            163 => self.r_si_clause(s, pos),
             _ => -1,
         }
     }
@@ -4398,13 +4399,19 @@ impl LojbanParser {
         if self.si_unclosed.find(pos).is_some() {
             return -1;
         }
+        let expanding = self.ast_expanding(163, pos);
+        defer_known!(self, pos, 236, 163);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 236);
         let end = self.lookahead(s, pos, Self::si_extent);
-        if end < 0 || !self.ast_mode {
-            return self.memo_finish(memo_idx, memo_key, end);
+        if end >= 0 && self.ast_mode {
+            if expanding {
+                self.si_record(s, pos, end);
+            } else {
+                // 範囲は走査で分かったので、記録は解析の成功後に 1 回だけ行う。
+                self.ast_defer(163, pos, end);
+            }
         }
-        let res = self.si_record(s, pos, end);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish(memo_idx, memo_key, end)
     }
     /// `si_extent` が成功した `si_clause` を記録する。
     ///

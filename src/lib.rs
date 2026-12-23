@@ -378,7 +378,12 @@ impl LojbanParser {
 
     /// 先読みの評価：AST を記録せず、AST 状態を必ず元に戻す。
     #[inline(always)]
-    fn lookahead(&mut self, s: &[u8], pos: i32, e: impl Fn(&mut Self, &[u8], i32) -> i32) -> i32 {
+    pub(crate) fn lookahead(
+        &mut self,
+        s: &[u8],
+        pos: i32,
+        e: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> i32 {
         let mark = self.ast_checkpoint();
         let mode = self.ast_mode;
         self.ast_mode = false;
@@ -614,16 +619,26 @@ impl LojbanParser {
 
     #[inline(never)]
     fn ast_defer_known_slow(&mut self, pos: i32, rule: u32, ast_id: u32) -> Option<i32> {
-        if self.expanding == Some((ast_id, pos)) {
+        if self.ast_expanding(ast_id, pos) {
             self.expanding = None; // 展開する規則自身は、本体を評価する
             return None;
         }
         let end = self.memo_get_pure(Self::memo_idx(pos, rule), self.memo_key(pos, rule))?;
         if end >= 0 {
-            self.ast_push_leaf(ast_id | DEFERRED, pos, end);
-            self.ast_deferred = true;
+            self.ast_defer(ast_id, pos, end);
         }
         Some(end)
+    }
+
+    /// `pos` で成功した規則 `ast_id` の印を置く。
+    pub(crate) fn ast_defer(&mut self, ast_id: u32, pos: i32, end: i32) {
+        self.ast_push_leaf(ast_id | DEFERRED, pos, end);
+        self.ast_deferred = true;
+    }
+
+    /// いま、規則 `ast_id` の `pos` の印を展開しているか。
+    pub(crate) fn ast_expanding(&self, ast_id: u32, pos: i32) -> bool {
+        self.expanding == Some((ast_id, pos))
     }
 
     /// 解析の成功後に、残った印を部分木に置き換える（#126）。

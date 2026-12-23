@@ -238,6 +238,13 @@ impl LojbanParser {
         if !self.charge_work() {
             return -1;
         }
+        if self.ast_mode {
+            // 前置きは語類ごとに読み直すので、語類が合うと分かってから記録する（#126）。
+            let q = self.lookahead(s, pos, Self::r_pre_clause);
+            if q < 0 || self.classify_selmao(s, q).0 != selmao_id {
+                return self.memo_finish(memo_idx, memo_key, -1);
+            }
+        }
         let sv = self.ast_checkpoint();
         let mut q = self.r_pre_clause(s, pos);
         if q >= 0 {

@@ -659,6 +659,19 @@ fn ast_work_stays_close_to_plain_work() {
             parser.work_used()
         );
     }
+    // SI と BAhE の繰り返しでは、係数だけが大きかった（前の版は 1,000 万単位以上）。
+    for unit in ["klama bu si ", "si toi si goi ", "ba'e to si ", "da si "] {
+        let text = "broda ".to_owned() + &unit.repeat(1600);
+        parser.parse(&text, StartRule::LojbanText);
+        let plain = parser.work_used();
+        parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+        assert_eq!(parser.limit_error(), None, "{unit}");
+        assert!(
+            parser.work_used() <= 8 * plain,
+            "{unit}: {plain} -> {}",
+            parser.work_used()
+        );
+    }
 }
 
 /// 後で展開する印は、返す AST に残らず、メモ表を使わない解析と同じ AST になる（#126）。
