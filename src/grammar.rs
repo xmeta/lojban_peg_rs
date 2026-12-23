@@ -4774,7 +4774,10 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_si_clause_impl(&mut self, s: &[u8], pos: i32) -> i32 {
-        if pos > self.last_si || self.si_count == 0 {
+        if core::mem::take(&mut self.si_inner) {
+            return self.si_record(s, pos, -1);
+        }
+        if pos > self.last_si {
             return -1;
         }
         // メモ表は枠の衝突で消えやすいので、直前の走査の結果は専用の配列でも確かめる。
@@ -4786,33 +4789,35 @@ impl LojbanParser {
         if end < 0 || !self.ast_mode {
             return self.memo_finish(memo_idx, memo_key, end);
         }
+        let res = self.si_record(s, pos, end);
+        self.memo_finish(memo_idx, memo_key, res)
+    }
+    /// `si_extent` が成功した `si_clause` を記録する。
+    ///
+    /// 範囲の中の語はすべて閉じるので、内側の `si_clause`（`end` が負）は走査し直さず、
+    /// 外側の語を閉じる SI に当たるまで項目を読む。段ごとに走査し直すと、入れ子の数だけ
+    /// 作業量が増える。
+    fn si_record(&mut self, s: &[u8], pos: i32, end: i32) -> i32 {
         let ast_mark = self.ast_begin(163, pos);
-        let mut r4084: i32 = pos;
-        let sa4088 = self.ast_checkpoint();
-        let mut k4085: i32 = 0;
-        // 終了位置が分かっているので、失敗する項目を記録付きで試さない。
-        while r4084 < end {
-            let sv4087 = self.ast_checkpoint();
-            seq_start!(self, q4089 = r4084, sv4090);
-            q4089 = self.r_erasable_clause(s, q4089);
-            step!(q4089 = optional!(self, s, q4089, r_si_clause));
-            step!(q4089 = self.r_SI(s, q4089));
-            step!(q4089 = optional!(self, s, q4089, r_spaces));
-            restore_if_failed!(self, q4089, sv4090);
-            let n4086 = q4089;
-            if n4086 < 0 || n4086 == r4084 {
-                self.ast_restore(sv4087);
+        let mut r = pos;
+        while r < end || (end < 0 && self.lookahead(s, r, Self::r_SI) < 0) {
+            seq_start!(self, q = r, mark);
+            q = self.r_erasable_clause(s, q);
+            if q >= 0 && self.lookahead(s, q, Self::r_SI) < 0 {
+                self.si_inner = true;
+                q = self.r_si_clause(s, q);
+            }
+            step!(q = self.r_SI(s, q));
+            step!(q = optional!(self, s, q, r_spaces));
+            restore_if_failed!(self, q, mark);
+            if q < 0 {
+                r = -1;
                 break;
             }
-            r4084 = n4086;
-            k4085 += 1;
+            r = q;
         }
-        if k4085 < 1 {
-            self.ast_restore(sa4088);
-        }
-        let res = if k4085 >= 1 { r4084 } else { -1 };
-        self.ast_finish(163, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.ast_finish(163, r, ast_mark);
+        r
     }
     pub(crate) fn r_erasable_clause(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 156);
