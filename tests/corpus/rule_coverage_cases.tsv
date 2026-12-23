@@ -581,3 +581,13 @@
 0	mi zbaSA'iq
 # initial_rafsi#2:unsatisfied (#81: a y-less rafsi right before a fu'ivla)
 0	kiryceispageti
+# after_su, paragraphs#3-5, statement_3#2-5 (#82: SU after NIhO and TUhE)
+1	da ni'o su
+1	da ni'o su mi
+1	da ni'o su ni'o mi
+1	da ni'o su to mi toi mi
+1	tu'e su
+1	tu'e su mi tu'u
+1	tu'e su to mi toi mi
+1	tu'e to mi toi mi
+0	da ni'o to su toi

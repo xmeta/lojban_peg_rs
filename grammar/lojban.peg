@@ -31,10 +31,12 @@ intro_null      <- (initial_spaces / !ybu y+ !BU !h !nucleus)* su_clause* (SI sp
 text_part_2     <- (CMENE_clause+ / indicators?) free*
 
 text_1          <- I_clause (jek / joik)? (stag? BO_clause)? free* text_1?
-                 / NIhO_clause+ free* su_clause* paragraphs?
+                 / NIhO_clause+ free* after_su* paragraphs?
                  / paragraphs
 
-paragraphs      <- paragraph (NIhO_clause+ free* su_clause* paragraphs)?
+# SU の後は段落がなくてもよい（`da ni'o su`、#82）
+paragraphs      <- paragraph (NIhO_clause+ free* (after_su+ paragraphs? / paragraphs))?
+after_su        <- su_clause+ NIhO_clause* free*
 paragraph       <- (statement / fragment) (I_clause !jek !joik !joik_jek free* (statement / fragment)?)*
 
 statement       <- statement_1
@@ -43,7 +45,7 @@ statement       <- statement_1
 statement_1     <- statement_2 (I_clause joik_jek statement_2?)*
 statement_2     <- statement_3 (I_clause (jek / joik)? stag? BO_clause free* statement_2)?
 statement_3     <- sentence
-                 / tag? TUhE_clause free* text_1 TUhU_elidable? free*
+                 / tag? TUhE_clause (su_clause+ free* text_1? / free* text_1) TUhU_elidable? free*
 
 fragment        <- prenex
                  / terms VAU_elidable? free*
@@ -290,7 +292,10 @@ pre_clause      <- sa_clause? si_clause? BAhE_clause*
 # ZEI・BU に続く語は、その ZEI・BU が次の語と組むかどうかに関わらず吸収される（CLL 21 章 第 4 段階）。
 post_clause     <- spaces? !ZEI_clause !(pre_clause BU) indicators*
 
-su_clause       <- (erasable_clause / !SU_clause any_word)* SU_clause
+# SU は、直前の NIhO・LU・TUhE・TO の後ろまでを消す（上流と同じ、#82）。FAhO も越えない
+su_clause       <- (sa_clause / &su_stop si_clause / !su_stop (erasable_clause / !SU_clause any_word))* SU_clause
+# ZEI・BU の複合語（`ni'o bu`）と、SA・SI で消された語（`mi to sa mi`、`to si`）では止まらない
+su_stop         <- &(NIhO / LU / TUhE / TO / FAhO) !zei_clause !bu_clause
 sa_word         <- !SA !SU erasable_clause
 sa_clause       <- ( &BRIVLA sa_word+ SA spaces? &BRIVLA
                    / &CMEVLA sa_word+ SA spaces? &CMEVLA
