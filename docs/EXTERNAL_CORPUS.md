@@ -83,7 +83,7 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 | `erasure:sa` | SA による消去の範囲（`lo sa by`、`le brodi sa brodo`） | 28 | 9 |
 | `erasure:su_scope` | SU が消去する範囲（`to su toi`、`co ni'o su`）。#82 で上流に合わせ、差はなくなった（下の「決めた方針」） | 0 | |
 | `quote:zei_bu` | ZEI・BU のまわりで残る差（`da zei zei`、`broda brode si bu`）。`zo da bu`・`da zei bu` などは #82 で CLL に合わせた。ZEI の右側の引用（`klama zei zo cu`、`mirlu zei zoi gy. headers .gy.`）は本パーサーだけが受理する（下の「決めた方針」） | 4 | 2 |
-| `quote:zo_y` | ZO の後の `y`（本パーサーは `zo y` を受理し、`zo y co` を拒否する） | 7 | 4 |
+| `quote:zo_y` | ZO の後の `y`（本パーサーは `zo y` を受理し、`zo y co` を拒否する）。残す（下の「決めた方針」） | 7 | 4 |
 
 ### 実用適合性（CLL の例文 2,155 件）
 
@@ -294,12 +294,15 @@ CLL 21 章の前処理の順序に合わせた。第 2 段階で `zo`・`zoi`・
 
 **CLL との差として残すもの。** CLL 21 章は、SI・SA・SU の消去を第 2 段階、FAhO による終了を第 3 段階で行い、どちらも ZEI・BU の結合（第 4 段階）より前に置く。本文法は 1 回の PEG 解析で、消去と終了を ZEI・BU の結合の後に扱う。消去の範囲を複合語の単位で決める従来の模型を変えず、前処理の段階を別に設けないためである。このため、次の文は CLL の順序と判定が違う。
 - `broda zei zo bu si` は受理する（CLL の順序では SI が `zo bu` を消し、`broda zei` が残るので拒否）。
-- `broda brode si bu`（camxes-py）は拒否する（CLL の順序では SI が `brode` を消してから BU が `broda` に付くので受理）。本文法では、消された語の前の語に BU は付かない。
+- `broda brode si bu`（camxes-py）は拒否する（CLL の順序では SI が `brode` を消してから BU が `broda` に付くので受理）。本文法では、消された語の前の語に BU は付かない。`da de si zei klama` や `mi ba'e da si bu cu klama` のような ZEI・BAhE を伴う形も同じである。
+  - 上流と同じく `zei_base` に `si_clause?` を加えれば受理できる。試作では、camxes-py と CLL の例文 24,724 文のうち受理に変わったのは上の 1 文だけで、別の 1 文（`toldarsi` を含む長い文）が再帰上限に達して失敗した。SI の走査の再帰が文の長さに比例して深くなる問題（#123）が、この変更で悪化するためである。無作為な 200,000 文では 893 文が受理に、8 文が拒否に変わった。得るものが小さいので採らなかった。`zei_base` から SI の走査を呼ぶと語ごとに再帰するので、見直すなら、再帰しない実装が前提になる。
 - `mi fa'o zei da co`（camxes-py）は拒否する（CLL の順序では FAhO で文が終わるので受理）。本文法では `fa'o zei da` が先に 1 つの複合語になる。
 
 `da zei zei` と `le lojbo zei zei seljmaji …`（camxes-py）は、CLL の記述から判定が決まらないので変えていない。CLL の `any - (ZEI - any)` の `any` に ZEI 自身が入るかが書かれていないからである。本文法は ZEI の次の語に ZEI を許さず、camxes は許す。
 
 `erasure:sa` は、CLL 21 章自身が SA の範囲を「形式化が難しい」としているので、本文法の定義のまま残す。
+
+**ZO の後の `y`（`quote:zo_y`）: 残した（#82）。** CLL 21 章の第 2 段階は、`zo` の直後の「Lojban の語」を 1 つのトークンにすると定める。`y` は selma'o Y の cmavo なので、本文法の `zo y` は `y` を引用する。`y` を前の語に吸収するのは第 4 段階で、引用より後である。このため `zo y` は受理し、`zo y co` は `co` が余るので拒否する。上流は `y` を空白と同じに扱って `zo` の後でも読み飛ばすので、`zo y` は引用する語がなく拒否し、`zo y co` は `co` を引用して受理する。CLL 19 章 10 節・16 節も、`zo` は次の語をどんな語でも引用するとしている。一方、19 章 14 節は `.y.` を「文法上の意味がなく、どこにでも現れてよい」とも書いているので、上流の読みにも根拠はあるが、引用と処理の順序を直接定めた記述に従う。
 
 **SU の範囲（`erasure:su_scope`）: 上流に合わせた（#82）。** 本文法の SU は、文の先頭までのすべてを消していた。上流と同じく、直前の NIhO・LU・TUhE・TO の後ろまでを消すようにした。FAhO も越えない。
 - `to do klama su toi`・`mi cusku lu do su coi li'u`・`tu'e do su mi klama tu'u` は、括弧や引用の中だけが消えて受理に変わる。`co ni'o su` は、`co` が残るので拒否に変わる。
@@ -320,7 +323,7 @@ CLL 21 章の前処理の順序に合わせた。第 2 段階で `zo`・`zoi`・
 - 上流が受理するのに拒否に変わる 1,356 件のうち 1,180 件は、`da ni'o to su` のように、中身のない `ni'o`・`tu'e` が残るものである（文法をそこだけ差し替えると受理する）。残りの 176 件は、SI の後の BU、`su zei`、SA などを含む文で、前は SU がその手前まですべて消していたので受理していた。
 - 受理のままの文は、SU の前の語が消されずに残るので、AST が変わる。
 - 入れ子になった括弧や引用は、前は一度に消えていたが、再帰上限に達するようになった。`lu su` は 13 回、`tu'e su` は 30 回、`to su` は 117 回の繰り返しで達する（SU のない `to da` の入れ子も 11〜15 回で達する）。
-- SU が途中で止まると、その前の部分をふつうに解析するので、作業量は前の版より増える。後ろに SA がなければ 2〜3 倍で、入力長に比例する。後ろに SA があると、SU のない文では比例する形でも、語数の 2 乗以上で増える。例えば `mi klama .i` を 800 回重ねて `mi klama ni'o da su do klama .i mi klama sa mi cadzu` を続けると、20,250 から 26,921,684 単位になる（`su` を `.i` に替えた文は 25,051 単位）。`to`・`lu` で止まる文も同じである。原因は、SA に届かない走査を各語から繰り返すことで、SU のない `mi klama .i do sa lo gerku cu klama` では前の版でも同じだけ増える。長い文で SA と SU を併用することはまれなので受け入れ、走査の改善は #122 で扱う。
+- SU が途中で止まると、その前の部分をふつうに解析するので、作業量は前の版より増える。SA のない文では、多くは前の版の 2〜4 倍以下だが、`to toi` を重ねて `ba'e broda su` を続けた文のように約 15 倍になる例もある。SU が止まる位置の後ろに SA があると、SU のない文では比例する形でも、語数の 2 乗以上で増えることがある。例えば `mi klama .i` を 800 回重ねて `mi klama ni'o da su do klama .i mi klama sa mi cadzu` を続けると、20,250 から 26,921,684 単位になる（`su` を `.i` に替えた文は 25,051 単位）。`to`・`lu` で止まる文も同じである。原因は、SA に届かない走査を各語から繰り返すことで、SU のない `mi klama .i do sa lo gerku cu klama` では前の版でも同じだけ増える。長い文で SA と SU を併用することはまれなので受け入れ、走査の改善は #122 で扱う。
 
 **BAhE（`erasure:bahe`）: 上流に合わせた（#82）。** CLL 19 章によれば、BAhE は次の語を印づける。本文法の `BAhE_clause <- BAhE post_clause` は、BAhE 自身が後ろの指標語を取り込んでいた。そのため `ba'e .ui` では `.ui` が `ba'e` の指標語になり、印づける語がなくなって拒否していた。上流の `BAhE_post <- si_clause? !ZEI_clause !BU_clause` と同じく、BAhE は指標語を持たず、直後に SI による消去を挟めるようにした（`BAhE_clause <- BAhE spaces? si_clause? !ZEI_clause !(pre_clause BU)`）。camxes-py の `ba'e .ui` と固定コーパスの `ba'e da si da` は受理に変わり、上流と一致する。互換性の差：BAhE の後に指標語が続く文は、判定が変わらなくても AST が変わる。例えば `mi ba'e .ui klama` では、前は `ba'e` が `klama` の前置きで `.ui` がその指標語だった。今は `ba'e .ui` が 1 つの指標語として `mi` に付く（BAhE が `.ui` を印づける）。拒否から受理に変わった文は差分台帳（`legacy_grammar_changes.tsv`）の `#82` に記録した（`ba'e e'e`）。
 
