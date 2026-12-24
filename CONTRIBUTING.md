@@ -4,9 +4,9 @@
 
 ## 流れ
 
-1. **Issue を立てる。** 目的・非対象・受入条件を書く。誤りの報告、作業、最適化の 3 つのフォームがある。誤字などの軽微な修正では省いてよい。
+1. **Issue を立てる。** 目的・非対象・受入条件を書く。誤りの報告と作業にはフォームがあり、必要な項目が空だと投稿できない。最適化にはテンプレートがある。誤字などの軽微な修正では省いてよい。
 2. **ブランチで作業する。** 1 つの PR は 1 つの目的に絞る。途中で見つけた別の課題は、別の Issue にする。
-3. **PR を出す。** テンプレートの「対象HEAD」に、検証したコミットの SHA を書く。
+3. **PR を出す。** テンプレートの「対象HEAD」に、検証したコミットの SHA を書く。PR の記入は仕組みでは強制されないので、査読で確かめる。目的・非対象・受入条件・検証の証跡・対象 HEAD のどれかがない PR は差し戻す。
 4. **独立した査読を受ける。** 実装は xmeta、査読は metasquare-jp が担当する。実装に関わった者は承認できない。同じ者がアカウントを切り替えても、独立した査読にはならない。
 5. **指摘に対応し、再査読を受ける。** HEAD を更新すると、前の CI の成功と承認は使えなくなる。
 6. **統合する。** 次をすべて確かめてから行う。
@@ -44,15 +44,15 @@ cargo +stable test --release --locked
 
 | 変えたもの | 実行するもの |
 |---|---|
-| 文法（`grammar/lojban.peg`）や規則関数 | `python3 scripts/audit_text_peg.py`、`python3 scripts/audit_arbitrary_peg.py`、`python3 scripts/rule_coverage.py --check` |
+| 文法（`grammar/lojban.peg`）や規則関数 | `python3 scripts/audit_text_peg.py`、`python3 scripts/audit_arbitrary_peg.py`、`python3 scripts/rule_coverage.py --check`。下の「生成物」も行う |
 | camxes モード | 上の 2 つの監査に `--grammar camxes` を付けたもの、`python3 scripts/test_external_corpus.py` |
 | 音韻の規則（`src/phonology.rs`） | `python3 scripts/audit_phonology_peg.py` |
 | 生成物（`src/*_generated.rs`）の元 | `generate_selmao.py`・`generate_phonology.py`・`generate_first.py` を実行して作り直し、それぞれ `--check` で確かめる |
 | 判定・AST・作業量 | `CONFORMANCE_BLESS=1 cargo +stable test --release --locked --test conformance_tests native_` で期待値を作り直し、差分を PR で説明する |
-| Wasm ABI | `cargo +stable build --release --lib --target wasm32-unknown-unknown --locked` の後に `node scripts/test_wasm.mjs` |
+| Wasm ABI | `cargo +stable build --release --lib --target wasm32-unknown-unknown --locked` の後に `node scripts/test_wasm.mjs` と `node scripts/test_conformance_wasm.mjs`。clippy も `cargo +stable clippy --release --lib --target wasm32-unknown-unknown --locked -- -D warnings` で行う |
 | 文書だけ | リンク先と記述が正しいこと |
 
-監査のスクリプトは再帰が深いので、`ulimit -s unlimited` を付けて実行する。
+監査のスクリプトは再帰が深い。スタックが足りずに落ちるときは、同じシェルで先に `ulimit -s unlimited` を実行する。
 
 ## CI
 
@@ -67,8 +67,9 @@ cargo +stable test --release --locked
 | `phonology-peg` | 音韻の規則関数と独立参照器の一致 |
 | `peg-aot` | 開発用の AOT 生成器 |
 | `kani` | Kani による証明 |
+| `performance-pr62` | PR #62 専用の性能比較。ほかの PR では飛ばされる |
 
-リリースに関わるファイルを変えると、[release.yml](.github/workflows/release.yml) の検証（Linux・Windows・macOS の CLI と Wasm）も動く。公開はしない（[docs/RELEASE_WORKFLOW.md](docs/RELEASE_WORKFLOW.md)）。
+`src/`・`Cargo.toml`・`Cargo.lock`・`README.md`・ライセンスの文書・リリース用のスクリプトなどを変えると、[release.yml](.github/workflows/release.yml) の検証（Linux・Windows・macOS の CLI と Wasm）も動く。動いたときは、その成功も統合に必要である。公開はしない（[docs/RELEASE_WORKFLOW.md](docs/RELEASE_WORKFLOW.md)）。
 
 - テストを飛ばす、弱める、隔離するといった方法で CI を通さない。
 - 再実行は、ランナーの故障や割り当て待ちの時間切れのように、変更と関係のない失敗に限る。

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        悪用できる問題は、ここに詳細を書かず [SECURITY.md](https://github.com/xmeta/lojban_peg_rs/blob/main/SECURITY.md) の手順で連絡してください。
+        悪用できる問題は、このフォームに書かず、「セキュリティの連絡」のフォームを使ってください（[SECURITY.md](https://github.com/xmeta/lojban_peg_rs/blob/main/SECURITY.md)）。
   - type: input
     id: version
     attributes:
