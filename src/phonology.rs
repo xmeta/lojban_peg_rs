@@ -168,7 +168,8 @@ impl LojbanParser {
         let saved_ast = self.ast_mode;
         self.ast_mode = false;
         let end = self.r_digit(s, pos);
-        let ok = end >= 0 && self.r_post_word(s, end) >= 0 && self.r_cmavo(s, pos) >= 0;
+        // `r_cmavo` は同じ終わりで `&post_word` も確かめる。
+        let ok = end >= 0 && self.r_cmavo(s, pos) >= 0;
         self.ast_mode = saved_ast;
         let res = if ok { (SELMAO_PA, end) } else { (0, -1) };
         self.tok_store(pos, res.0, res.1);

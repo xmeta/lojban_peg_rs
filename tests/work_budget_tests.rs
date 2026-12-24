@@ -4,7 +4,7 @@
 mod conformance;
 
 use conformance::{cases, Case};
-use lojban_peg_rs::{LojbanParser, ParseLimit, StartRule};
+use lojban_peg_rs::{LojbanParser, Mode, ParseLimit, StartRule};
 
 /// Everything a caller can observe after one parse.
 #[derive(Debug, PartialEq, Eq)]
@@ -34,7 +34,13 @@ fn run(parser: &mut LojbanParser, input: &[u8], rule: StartRule, ast: bool) -> O
 }
 
 fn unlimited(input: &[u8], rule: StartRule, ast: bool) -> Outcome {
-    run(&mut Box::new(LojbanParser::new()), input, rule, ast)
+    unlimited_in(Mode::Peg, input, rule, ast)
+}
+
+fn unlimited_in(mode: Mode, input: &[u8], rule: StartRule, ast: bool) -> Outcome {
+    let mut parser = Box::new(LojbanParser::new());
+    parser.set_mode(mode);
+    run(&mut parser, input, rule, ast)
 }
 
 fn label(case: &Case, ast: bool) -> String {
@@ -119,16 +125,19 @@ fn exact_budget_succeeds_one_less_is_a_limit_and_reuse_is_clean() {
 /// gate words probed before the main parse, so some budgets run out there.
 #[test]
 fn every_budget_below_the_count_is_a_limit() {
-    let inputs: [&[u8]; 4] = [
-        b"mi klama le zarci",
-        b"mi sa do .i zo'u ba'e broda zei brode bu su mi",
-        b"lu mi lu do li'u li'u",
-        b"le broda be le brode be le brodi",
+    let inputs: [(Mode, &[u8]); 6] = [
+        (Mode::Peg, b"mi klama le zarci"),
+        (Mode::Peg, b"mi sa do .i zo'u ba'e broda zei brode bu su mi"),
+        (Mode::Peg, b"lu mi lu do li'u li'u"),
+        (Mode::Peg, b"le broda be le brode be le brodi"),
+        (Mode::Camxes, b"li 1,0 pa2 .i la d3n. klama 2 roi"),
+        (Mode::Camxes, b"li 2 si re .i 2 bu .i ba'e 3 zei brode"),
     ];
     let mut parser = Box::new(LojbanParser::new());
-    for input in inputs {
+    for (mode, input) in inputs {
+        parser.set_mode(mode);
         for ast in [false, true] {
-            let want = unlimited(input, StartRule::LojbanText, ast);
+            let want = unlimited_in(mode, input, StartRule::LojbanText, ast);
             for budget in 1..want.work {
                 parser.set_work_budget(Some(budget));
                 let got = run(&mut parser, input, StartRule::LojbanText, ast);
@@ -208,17 +217,26 @@ fn adversarial_inputs_stop_at_the_budget() {
         // time without a budget); the scanned bytes are charged, so it stops.
         "sa'a",
         "la",
+        // Digits, read only in the camxes mode (#96).
+        "2",
+        "2 ",
+        ",,,2",
+        "2 si ",
     ];
     let mut parser = Box::new(LojbanParser::new());
     parser.set_work_budget(Some(5_000));
-    for shape in shapes {
+    for (mode, shape) in [Mode::Peg, Mode::Camxes]
+        .into_iter()
+        .flat_map(|mode| shapes.map(|shape| (mode, shape)))
+    {
+        parser.set_mode(mode);
         let input = shape.repeat(200_000 / shape.len());
         let end = parser.parse(&input, StartRule::LojbanText);
         let work = parser.work_used();
         if parser.limit_error() == Some(ParseLimit::WorkBudget) {
-            assert_eq!((end, work), (-1, 5_001), "{shape:?}");
+            assert_eq!((end, work), (-1, 5_001), "{mode:?} {shape:?}");
         } else {
-            assert!(work <= 5_000, "{shape:?}: {work}");
+            assert!(work <= 5_000, "{mode:?} {shape:?}: {work}");
         }
     }
 }

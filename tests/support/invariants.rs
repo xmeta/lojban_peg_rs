@@ -3,7 +3,16 @@
 //! Every check compares a long-lived parser, which keeps whatever state earlier
 //! inputs and resource-limit hits left behind, with a fresh parser.
 #![allow(dead_code)]
-use lojban_peg_rs::{ast_rule_name, LojbanParser, ParseLimit, StartRule};
+use lojban_peg_rs::{ast_rule_name, LojbanParser, Mode, ParseLimit, StartRule};
+
+/// The grammar modes (#96); every sequence is checked in each of them.
+pub const MODES: [Mode; 2] = [Mode::Peg, Mode::Camxes];
+
+pub fn parser_in(mode: Mode) -> Box<LojbanParser> {
+    let mut parser = Box::new(LojbanParser::new());
+    parser.set_mode(mode);
+    parser
+}
 
 pub const RULES: [StartRule; 7] = [
     StartRule::LojbanText,
@@ -175,13 +184,14 @@ fn guarded(
         .map_err(panic_message)
 }
 
-/// [`failure`] with a custom runner.
+/// [`failure`] with a custom runner. `fresh` takes the mode of `reused`.
 pub fn failure_with(
     runner: &mut Runner,
     reused: &mut LojbanParser,
     fresh: &mut LojbanParser,
     input: &[u8],
 ) -> Option<(Key, String)> {
+    fresh.set_mode(reused.mode());
     for rule in RULES {
         let panicked = |message: String| {
             let key = Key {
@@ -229,23 +239,26 @@ pub fn failure_with(
 /// reproduced by the file alone.
 pub const CASE_SEPARATOR: u8 = 0x1e;
 
-/// One long-lived parser checking cases in order, each against a fresh parser.
+/// One long-lived parser per mode checking cases in order, each against a fresh parser.
 pub struct Sequence {
-    reused: Box<LojbanParser>,
+    reused: [Box<LojbanParser>; 2],
 }
 
 impl Default for Sequence {
     fn default() -> Self {
         Sequence {
-            reused: Box::new(LojbanParser::new()),
+            reused: MODES.map(parser_in),
         }
     }
 }
 
 impl Sequence {
     pub fn check(&mut self, case: &[u8]) -> Option<(Key, String)> {
-        let mut fresh = Box::new(LojbanParser::new());
-        failure(&mut self.reused, &mut fresh, case)
+        self.reused.iter_mut().find_map(|reused| {
+            let mut fresh = Box::new(LojbanParser::new());
+            failure(reused, &mut fresh, case)
+                .map(|(key, message)| (key, format!("{:?} mode: {message}", reused.mode())))
+        })
     }
 }
 
