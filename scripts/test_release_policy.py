@@ -10,7 +10,7 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
-from release_policy import (RUST_TOOLCHAIN, buildinfo_name, check_tag_target, exact_files, expected_groups,
+from release_policy import (RUST_TOOLCHAIN, buildinfo_name, byte_difference, check_tag_target, exact_files, expected_groups,
                             manifest, merge_buildinfo, rebuild_targets, reject_existing_release,
                             release_names, released_bytes, sha256, tag_commit, validate_tag, publish, write_archive)
 
@@ -191,7 +191,8 @@ class ReleasePolicyTests(unittest.TestCase):
                 for name, member in targets.items():
                     first = hashlib.sha256(released_bytes(incoming / group / name, member)).hexdigest()
                     rebuilds.append({"released": name, "member": member, "sha256": first,
-                                     "rebuilt_sha256": first, "identical": True})
+                                     "rebuilt_sha256": first, "identical": True,
+                                     "difference": None})
                 records[group] = {"group": group, "tag": tag, "sha": sha, "files": files,
                                   "tools": {"rustc": f"rustc {RUST_TOOLCHAIN}\nrelease: {RUST_TOOLCHAIN}"},
                                   "same_runner_rebuild": rebuilds}
@@ -254,9 +255,18 @@ class ReleasePolicyTests(unittest.TestCase):
                 group = "wasm-artifacts"
                 entry = records[group]["same_runner_rebuild"][0]
                 self.write_record(incoming, group, dict(records[group], same_runner_rebuild=[
-                    dict(entry, rebuilt_sha256=other, identical=False)] +
+                    dict(entry, rebuilt_sha256=other, identical=False,
+                         difference=byte_difference(b"a", b"b"))] +
                     records[group]["same_runner_rebuild"][1:]))
                 merge_buildinfo(tag, sha, incoming, groups)
+                # The difference must be recorded exactly when the hashes differ.
+                absent = {k: v for k, v in entry.items() if k != "difference"}
+                for bad in (dict(entry, rebuilt_sha256=other, identical=False), absent,
+                            dict(entry, difference=byte_difference(b"a", b"b"))):
+                    self.write_record(incoming, group, dict(records[group], same_runner_rebuild=[bad] +
+                                                            records[group]["same_runner_rebuild"][1:]))
+                    with self.assertRaisesRegex(ValueError, "difference is not recorded"):
+                        merge_buildinfo(tag, sha, incoming, groups)
                 self.write_record(incoming, group, records[group])
                 group = "cli-x86_64-unknown-linux-gnu"
                 artifact = next(iter(groups[group] - {buildinfo_name(group)}))
@@ -265,6 +275,33 @@ class ReleasePolicyTests(unittest.TestCase):
                     merge_buildinfo(tag, sha, incoming, groups)
             finally:
                 os.chdir(cwd)
+
+    def test_byte_difference(self):
+        import release_policy
+        self.assertIsNone(byte_difference(b"same", b"same"))
+        gap = release_policy.DIFF_GAP
+        first = bytes(100)
+        second = bytearray(first)
+        second[3] = 1
+        second[4 + gap] = 2  # `gap` equal bytes after the first difference: same range
+        second[6 + 2 * gap] = 3  # one more than that: a new range
+        found = byte_difference(first, bytes(second))
+        self.assertEqual((found["sizes"], found["differing_bytes"], found["range_count"]), ([100, 100], 3, 2))
+        self.assertEqual([(r["offset"], r["length"]) for r in found["ranges"]],
+                         [(3, gap + 2), (6 + 2 * gap, 1)])
+        self.assertEqual(found["ranges"][1], {"offset": 6 + 2 * gap, "length": 1, "first": "00", "rebuilt": "03"})
+        # A longer build with the same start differs even with no differing common byte.
+        self.assertEqual(byte_difference(b"ab", b"abc"),
+                         {"sizes": [2, 3], "differing_bytes": 0, "range_count": 0, "ranges": []})
+        # The listing is bounded, the counts are not.
+        step = gap + 2
+        many = bytearray(step * 100)
+        many[::step] = b"\x01" * 100
+        found = byte_difference(bytes(len(many)), bytes(many))
+        self.assertEqual((found["range_count"], len(found["ranges"])), (100, release_policy.DIFF_RANGES))
+        found = byte_difference(bytes(1000), b"\x01" * 1000)
+        self.assertEqual((found["ranges"][0]["length"], len(found["ranges"][0]["first"])),
+                         (1000, 2 * release_policy.DIFF_BYTES))
 
     def test_buildinfo_binds_rebuild_pairs_to_released_files(self):
         import release_policy
@@ -299,6 +336,16 @@ class ReleasePolicyTests(unittest.TestCase):
                 info = json.loads((out / buildinfo_name(group)).read_text(encoding="utf-8"))
                 release_policy.check_rebuilds(tag, group, info, out)
                 self.assertTrue(all(r["identical"] for r in info["same_runner_rebuild"]))
+                (out / buildinfo_name(group)).unlink()
+                # A rebuild that differs is recorded with the place of the difference.
+                same = pairs[0][1].read_bytes()
+                pairs[0][1].write_bytes(b"B" + same[1:])
+                release_policy.buildinfo(group, out, pairs)
+                info = json.loads((out / buildinfo_name(group)).read_text(encoding="utf-8"))
+                release_policy.check_rebuilds(tag, group, info, out)
+                self.assertEqual(info["same_runner_rebuild"][0]["difference"]["ranges"],
+                                 [{"offset": 0, "length": 1, "first": b"b".hex(), "rebuilt": b"B".hex()}])
+                pairs[0][1].write_bytes(same)
                 (out / buildinfo_name(group)).unlink()
                 with self.assertRaisesRegex(ValueError, "one rebuild pair"):
                     release_policy.buildinfo(group, out, pairs[1:] if len(pairs) > 1 else [])
