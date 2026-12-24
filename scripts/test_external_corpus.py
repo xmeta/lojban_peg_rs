@@ -6,7 +6,8 @@ For every row of tests/corpus/external/differences.tsv:
 - a "grammar:NAME" row gets the camxes verdict from the grammar patched
   with NAME (and every patch has a row), so the attribution stays true;
 - the parser's camxes mode gives the camxes verdict on "agree" rows and on the
-  "grammar:NAME" rows it follows (CAMXES_MODE, #96);
+  "grammar:NAME" rows it follows (CAMXES_MODE, #96), and the peg verdict on the
+  other difference rows;
 - any other difference row is put in its class by external_diff.classify;
   for the fallback classes our grammar also rejects `zo WORD`, and a
   morph:brivla_prefix row has a word whose BRIVLA match is a proper prefix.
@@ -43,7 +44,8 @@ def main():
         if accepts(own, text) != ours:
             errors.append(f"oracle verdict differs: {text!r}")
         followed = cls == "agree" or cls.removeprefix("grammar:") in CAMXES_MODE
-        if followed and (int(mode_out[0]) == len(text.encode())) != camxes:
+        expected = camxes if followed else ours
+        if (int(mode_out[0]) == len(text.encode())) != expected:
             errors.append(f"camxes mode verdict differs: {text!r}")
         if cls == "agree":
             if ours != camxes:

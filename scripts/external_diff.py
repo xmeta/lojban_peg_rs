@@ -205,13 +205,11 @@ def classify(direction, witness):
     direction: 'ours_rejects' or 'ours_accepts'.
 
     The rules are tried in order and the first match wins, so a witness that
-    shows several features gets the earliest class (a digit anywhere gives
-    morph:digit_pa). These classes rest on the form of the words, not on a
+    shows several features gets the earliest class.
+    These classes rest on the form of the words, not on a
     grammar patch; the last two (FALLBACK_CLASSES) are confirmed by analyse()."""
     norm = [w.replace(",", "").replace("h", "'").strip(".") for w in witness.lower().split()]
     flat = witness.lower().replace(",", "")
-    if re.search(r"\d", witness):
-        return "morph:digit_pa"
     if direction == "ours_accepts" and re.search(f"[{CONSONANT}][iu][{VOWEL}y]", flat):
         return "morph:consonant_glide"
     # The two comma classes no longer occur after #81 (a comma may precede any
