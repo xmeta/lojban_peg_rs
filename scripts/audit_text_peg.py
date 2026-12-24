@@ -209,12 +209,15 @@ def run_rust(cases, mode=None):
 # Material for the constructions that only the camxes mode accepts (#96), and
 # fixed examples of them: (text, accepted by the peg mode, by the camxes mode).
 CAMXES_PIECES = (b"2", b"10", b"0", b"3,4", b",7", b"pa2", b"2pa", b"re 3", b"b1", b"d3n", b"4j",
-                 b"2a", b"2'a", b"5h", b"2ka", b"2klama", b"li 2", b" 8 ", b"9si", b"6bu", b"1zei")
+                 b"2a", b"2'a", b"5h", b"2ka", b"2klama", b"li 2", b" 8 ", b"9si", b"6bu", b"1zei",
+                 b"pier", b"juel", b"n,ia", b"bliu", b"klua", b"iu", b"ua", b"tniar", b"r'ia", b"dji,a")
 CAMXES_CASES = (
     ("li 2", False, True), ("3", False, True), ("li 1,0", False, True), ("li pa2", False, True),
     ("li 2pa", False, True), ("mi klama 2 roi", False, True), ("la d3n. klama", False, True),
     ("2 bu", False, True), ("li 2 si re", False, True), ("mi 2klama", False, True),
     ("li 2a", False, False), ("li 2'a", False, False), ("li 2 lo", False, False),
+    ("la pier. klama", True, False), ("mi tatpiu", True, False), ("la pi,er. klama", True, False),
+    ("la uan. klama", True, True), ("mi ue klama", True, True),
 )
 
 

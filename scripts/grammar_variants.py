@@ -48,6 +48,11 @@ PATCHES = {
           "                / consonant !pause !h\n"
           "                / digit\n"),
          (" / z e / b i / s o ) &post_word", " / z e / b i / s o / digit ) &post_word")]),
+    "consonant_glide": (
+        "No glide directly follows a consonant (upstream !glide in every "
+        "consonant letter; initial_pair needs none, since a vowel or !glide "
+        "follows it everywhere).",
+        [("(voiced / unvoiced / syllabic)\n", "(voiced / unvoiced / syllabic) !glide\n")]),
     "operator_bo": (
         "BO never joins mekso operators (upstream operator_1 tries operator_2 "
         "alone before the alternative with BO, so that one never succeeds).",
@@ -58,7 +63,7 @@ PATCHES = {
 # The differences that the parser's camxes mode follows so far (#96). Until it
 # follows all of them, the mode is specified by `camxes_mode_source`, not by
 # grammar/camxes.peg.
-CAMXES_MODE = ("digit_pa",)
+CAMXES_MODE = ("digit_pa", "consonant_glide")
 
 
 def camxes_mode_source():

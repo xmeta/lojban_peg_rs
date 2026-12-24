@@ -809,6 +809,12 @@ impl LojbanParser {
         }
     }
 
+    /// camxes モードで、子音の直後（`pos`）を調べる。呼び出しごとに展開すると大きくなるので、1 つにまとめる。
+    #[inline(never)]
+    fn glide_follows(&mut self, s: &[u8], pos: i32) -> bool {
+        self.r_glide(s, pos) >= 0
+    }
+
     #[inline(always)]
     pub(crate) fn r_falling_diphthong(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos < 0 {
@@ -926,6 +932,9 @@ impl LojbanParser {
                     return -1;
                 }
             }
+        } else if self.mode == Mode::Camxes && self.glide_follows(s, p as i32 + 1) {
+            // camxes モード：子音の直後にわたり音は来ない（上流の各子音の `!glide`、#79）。
+            return -1;
         }
         p as i32 + 1
     }
