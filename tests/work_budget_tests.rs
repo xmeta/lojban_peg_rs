@@ -240,3 +240,20 @@ fn adversarial_inputs_stop_at_the_budget() {
         }
     }
 }
+
+/// The text after FA'O is skipped once: scanning the commas again from every
+/// byte took quadratic time that the budget did not count (review of #141).
+#[test]
+fn commas_after_faho_take_linear_time() {
+    for mode in [Mode::Peg, Mode::Camxes] {
+        for tail in ["x", "", " mi"] {
+            let input = format!("mi fa'o {}{tail}", ",".repeat(250_000));
+            let started = std::time::Instant::now();
+            let got = unlimited_in(mode, input.as_bytes(), StartRule::LojbanText, true);
+            assert_eq!(got.end, input.len() as i32, "{mode:?} {tail:?}");
+            // About 1 ms; the quadratic scan took over 10 s in a release build.
+            let elapsed = started.elapsed();
+            assert!(elapsed.as_secs() < 3, "{mode:?} {tail:?}: {elapsed:?}");
+        }
+    }
+}

@@ -4735,31 +4735,18 @@ impl LojbanParser {
         seq_start!(self, q4197 = r4193, sv4198);
         q4197 = self.r_FAhO_clause(s, q4197);
         if q4197 >= 0 {
-            let mut r4201: i32 = q4197;
-            let sa4205 = self.ast_checkpoint();
-            let mut k4202: i32 = 0;
-            loop {
-                let sv4204 = self.ast_checkpoint();
-                seq_start!(self, q4206 = r4201, sv4207);
-                q4206 = self.not_ahead(s, q4206, Self::r_EOF);
-                if q4206 >= 0 {
-                    let t4212: i32 = if (q4206 as usize) < s.len() {
-                        q4206 + 1
-                    } else {
-                        -1
-                    };
-                    q4206 = t4212;
+            // `(!EOF .)*` は EOF の直前まで進む。camxes モードの EOF は前にコンマを取れるので、入力の末尾の
+            // コンマ列の手前で止まる。1 文字ごとに EOF を調べるとコンマ列を読み直すため、末尾から 1 回だけ読む。
+            let mut end = s.len();
+            if self.mode == Mode::Camxes {
+                while end > q4197 as usize && at(s, end - 1) == b',' {
+                    end -= 1;
                 }
-                restore_if_failed!(self, q4206, sv4207);
-                let n4203 = q4206;
-                if n4203 < 0 || n4203 == r4201 {
-                    self.ast_restore(sv4204);
-                    break;
+                if !self.charge_scan(s.len() - end) {
+                    return -1;
                 }
-                r4201 = n4203;
-                k4202 += 1;
             }
-            q4197 = r4201;
+            q4197 = end as i32;
         }
         restore_if_failed!(self, q4197, sv4198);
         let n4195 = q4197;
