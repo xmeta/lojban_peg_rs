@@ -211,7 +211,11 @@ fn run_stdin(parser: &mut LojbanParser, rule: StartRule, json: bool) {
 
 fn main() {
     let mut parser = Box::new(LojbanParser::new());
-    let mut args: Vec<String> = env::args().collect();
+    let args: Result<Vec<String>, _> = env::args_os().map(|arg| arg.into_string()).collect();
+    let Ok(mut args) = args else {
+        eprintln!("Arguments must be UTF-8; use --stdin for other input");
+        process::exit(2);
+    };
     let mut options = false;
     if args.get(1).map(String::as_str) == Some("--mode") {
         let Some(mode) = args.get(2).and_then(|name| Mode::from_name(name)) else {

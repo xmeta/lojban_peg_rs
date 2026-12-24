@@ -77,13 +77,14 @@ cargo run --release -- --bench
 cargo run --release -- "mi klama le zarci"
 cargo run --release -- "klama" gismu
 cargo run --release -- --ast "mi klama le zarci"
+cargo run --release -- --json "mi klama le zarci"  # 1行のJSON（docs/PUBLIC_CONTRACT.md）
 printf 'mi klama le zarci\nmi dlama\n' | cargo run --release -- --stdin
 printf 'klama\nmi\n' | cargo run --release -- --stdin gismu
 ```
 
 既存の283入力ケース、108,394バイトの400段落テスト、既存の回帰テストを維持しています。ライブラリ単体テスト（プロパティベーステストと不変条件・規則契約テストを含む）、統合テスト、CLIテスト、Wasm ABIテストを収録しています。
 
-CLI単文モードの終了コードは受理=0、文法拒否=1、引数・リソースエラー=2です。`--ast` で構文木が固定AST容量を超えた場合も 2 です。標準入力モードは行ごとに `OK` / `FAIL` / `LIMIT` を返します。先頭に `--work-budget N` を付けると作業予算を設定でき、予算切れはリソースエラー（終了コード 2、`--stdin` では `LIMIT`）になります（[docs/RESOURCES.md](docs/RESOURCES.md)）。`--stdin [rule]` で開始規則を指定できます。文法拒否とリソース制限を区別してください。
+CLI単文モードの終了コードは受理=0、文法拒否=1、引数・リソースエラー=2です。`--ast`・`--json` で構文木が固定AST容量を超えた場合も 2 です。標準入力モードは行ごとに `OK` / `FAIL` / `LIMIT` を返します。先頭に `--work-budget N` を付けると作業予算を設定でき、予算切れはリソースエラー（終了コード 2、`--stdin` では `LIMIT`）になります（[docs/RESOURCES.md](docs/RESOURCES.md)）。`--stdin [rule]` で開始規則を指定できます。文法拒否とリソース制限を区別してください。
 
 ## ライブラリAPI
 

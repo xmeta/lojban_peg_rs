@@ -3,7 +3,9 @@
 利用者が頼ってよい形式と動作を定める。対象は、AST のイベント列、JSON 出力、Wasm ABI、CLI、Rust の公開 API。
 同じ入力に対する経路ごとの結果の対応は [CONFORMANCE.md](CONFORMANCE.md)、資源の上限の意味は [RESOURCES.md](RESOURCES.md) に書く。
 
-この契約は `scripts/test_contract.mjs` が CI で確かめる（下の「検証」）。
+契約のうち機械で確かめられる部分は、CI で確かめる（下の「検証」）。
+
+最新のリリース v1.1.0 にないもの（次のリリースから使える）: `parse_outcome`・`parse_ast_outcome`、CLI の `--json`・`--mode`・`--work-budget`、Wasm の `set_mode`・`set_work_budget`・`work_used` と、`parse_error()` の 4。リリースするときに、この段落を消す。
 
 ## AST のイベント列
 
@@ -14,7 +16,7 @@
 | 1 つ目 | `規則ID * 2 + 終了ビット`（0 = 開始、1 = 終了） |
 | 2 つ目 | バイト位置（開始イベントでは開始位置、終了イベントでは終了位置） |
 
-- **規則 ID**: 0〜186。名前は `ast_rule_name(id)`、Wasm では `ast_rule_name_ptr`・`ast_rule_name_len` で得る。全 ID と名前は `tests/contract/ast_rules.tsv` に固定してある。文法の全 479 規則のうち、この 187 規則だけを記録する。
+- **規則 ID**: 今は 0〜186。名前は `ast_rule_name(id)`、Wasm では `ast_rule_name_ptr`・`ast_rule_name_len` で得る。全 ID と名前は `tests/contract/ast_rules.tsv` に固定してある。文法の全 479 規則のうち、この 187 規則だけを記録する。
 - **順序**: 開始と終了は正しく入れ子になり、終了イベントの規則は、開いている最も内側の規則と一致する。子は入力の順に並び、重ならない。
 - **範囲**: 位置は入力の先頭からのバイト数で、文字数でも UTF-16 の単位でもない。範囲は `[開始, 終了)`。子の範囲は親の範囲に含まれる。範囲は、後ろの空白や休止を含むことがある。長さ 0 の節もある。
 - **葉**: `any_word`・`CMEVLA`・`gismu`・`lujvo`・`fuhivla`・`zoi_open`・`zoi_word`・`zoi_close` と、selma'o の名前の規則（大文字で始まり `_clause` で終わらないもの。`KOhA` など）は、子を持たない。
@@ -27,7 +29,7 @@
 
 | 状態 | 終了位置 | イベント | 見分け方 |
 |---|---|---|---|
-| 受理・部分一致 | 0 以上 | あり | `limit_error()` は `None`、`ast_truncated()` は偽 |
+| 受理・部分一致 | 0 以上 | あり（0 件のこともある） | `limit_error()` は `None`、`ast_truncated()` は偽 |
 | 受理・部分一致、構文木が容量を超えた | 0 以上 | 空 | `ast_truncated()` が真 |
 | 文法による拒否 | -1 | 空 | `limit_error()` は `None` |
 | 資源の上限 | -1 | 空 | `limit_error()` が `Some`。受理・拒否は分からない |
@@ -61,8 +63,14 @@
 - **入れ子にしない理由**: 関係節が 3 段の文でも、節を入れ子にすると JSON の深さは約 100 になる。深さを 128 などに制限する JSON ライブラリがあり、少し複雑な文が読めなくなる。
 - **符号化**: UTF-8。版 1 の出力は ASCII の文字だけを使う。数は整数だけ。項目の順序と空白に意味はない。
 - **入力の文字列は含まない**: 入力は UTF-8 とは限らないため。語を取り出すには、入力のバイト列を `start` と `end` で切る。JavaScript では `TextEncoder` でバイト列にしてから切る。
-- **終了コード**: `accepted` は 0、`partial` と `rejected` は 1、`limit` と `ast_truncated` が `true` のときは 2。`--stdin` では、入出力の失敗がなければ 0。引数の誤りは 2 で、標準出力には何も書かない。
+- **終了コード**: `accepted` は 0、`partial` と `rejected` は 1、`limit` と `ast_truncated` が `true` のときは 2。`--stdin` では、入出力の失敗がなければ 0。入出力の失敗は 2。引数の誤りは 2 で、標準出力には何も書かない。
+- **入力**: 引数は UTF-8 に限る。UTF-8 でない引数は、引数の誤りになる。`--stdin` は任意のバイト列を行ごとに読み、行末の `\n` と、その直前の `\r` を 1 つずつ取り除く。`input_bytes` と位置は、取り除いた後の行で数える。改行を含む入力は `--stdin` では渡せない。
 - Playground の「AST JSON」の書き出しは、まだこの形式ではない。
+
+## CLI のその他の出力
+
+次のものは契約に含む: オプションの意味、終了コード（受理は 0、部分一致と拒否は 1、資源の上限・構文木の容量超過・引数の誤り・入出力の失敗は 2）、`--stdin` の 1 行ごとの `OK`・`FAIL`・`LIMIT`。
+`VALID`・`INVALID` の行と `--ast` の木は、人が読むためのもので、書式は契約に含めない。プログラムから読むときは `--json` を使う。標準エラー出力の文言も含めない。
 
 ## Wasm ABI
 
@@ -76,8 +84,8 @@
 | `max_pos() -> i32` | 最遠の位置（上の説明のとおり） |
 | `ast_ptr() -> i32`、`ast_len() -> i32`、`ast_truncated() -> i32` | AST のイベント列の場所、`u32` の要素数、容量超過（0 か 1） |
 | `ast_rule_count() -> i32`、`ast_rule_name_ptr(id: i32) -> i32`、`ast_rule_name_len(id: i32) -> i32` | 規則の数と名前（ASCII）。範囲外の ID では 0 と -1 |
-| `set_mode(mode: i32) -> i32` | モード（0 = peg、1 = camxes）。設定できれば 1、不明な値なら何も変えずに 0。未リリース |
-| `set_work_budget(units: i64)`、`work_used() -> i64` | 作業予算（0 = 無制限）と、直前の解析の作業量。値は符号なし 64 ビット。未リリース |
+| `set_mode(mode: i32) -> i32` | モード（0 = peg、1 = camxes）。設定できれば 1、不明な値なら何も変えずに 0 |
+| `set_work_budget(units: i64)`、`work_used() -> i64` | 作業予算（0 = 無制限）と、直前の解析の作業量。値は符号なし 64 ビット |
 | `memo_bytes() -> i32` | メモ化の表の大きさ。診断用で、値は契約に含めない |
 
 - 開始規則の番号は、0 = `lojban_text`、1 = `lujvo`、2 = `fuhivla`、3 = `gismu`、4 = `BRIVLA`、5 = `CMEVLA`、6 = `CMAVO`。
@@ -93,12 +101,14 @@
 | 規則 ID の番号や名前の変更・再利用、イベントの形式の変更 | メジャー版 |
 | Wasm の関数の削除、引数・戻り値・エラー番号の意味の変更 | メジャー版 |
 | Rust の公開 API・CLI のオプション・終了コードを壊す変更 | メジャー版 |
-| JSON の項目の削除・改名・意味の変更 | JSON の `version` を上げ、メジャー版にする |
+| JSON の項目の削除・改名・意味の変更、`mode`・`start_rule`・`result` の値の追加 | JSON の `version` を上げ、メジャー版にする |
+| Rust の `StartRule`・`Mode`・`Outcome`・`Ast` の種別の追加 | メジャー版 |
 | 規則 ID・Wasm の関数・エラー番号・JSON の項目・`limit` の名前・`ParseLimit` の種別の追加 | マイナー版 |
 | 文法の修正による判定や AST の変化 | マイナー版。`CHANGELOG.md` に書く |
 
-- 利用者は、知らない JSON の項目を無視し、知らない `limit` の名前、`ParseLimit` の種別、`parse_error()` の番号を、資源の上限か引数の誤りとして扱う。
-- 規則 ID は後ろに加えるだけで、使わなくなった ID も再利用しない。
+- 利用者は、知らない規則 ID と規則名を読めるようにし、知らない JSON の項目を無視し、知らない `limit` の名前、`ParseLimit` の種別、`parse_error()` の番号を、資源の上限か引数の誤りとして扱う。
+- 規則 ID は後ろに加えるだけで、使わなくなった ID も再利用しない。名前の順に並ぶとは限らない。
+- `AST_RULE_COUNT`・`AST_CAP` の値と `AST_RULE_NAMES` の長さは増えることがあり、値は契約に含めない。`AST_RULE_NAMES` は、長さを型に書かず、スライスとして使う。
 - 壊す変更をするときは、`CHANGELOG.md` に、変わる点と移行の手順を書く。JSON の版を上げるときは、古いスキーマを残す。
 - camxes モードは開発中で、判定と AST は版によらず変わりうる。イベントと JSON の形式は、上の契約に従う。
 
@@ -106,7 +116,7 @@
 
 `node scripts/test_contract.mjs`（リリースビルドの CLI と Wasm が必要）は、次のことを確かめる。
 
-- 規則 ID と名前が `tests/contract/ast_rules.tsv` と、Wasm の関数の名前と引数の数が記録と一致する。
+- 規則 ID と名前が `tests/contract/ast_rules.tsv` と、Wasm の関数の名前・引数の数・戻り値の種類が記録と一致する。
 - `tests/contract/json_cases.json` の引数に対する CLI の出力が、`tests/contract/json_expected.jsonl` と 1 バイトも違わない。
 - 共通コーパスの入力（改行を含むものと、Wasm のバッファを超えるものを除く）を、両方のモードと全開始規則の組で解析し、CLI の JSON と、Wasm のイベント列から作った JSON が一致する。
 - すべての JSON が、スキーマと上の規則（入れ子、順序、範囲、葉、`null` になる条件）に従う。わざと壊した JSON は拒否される。

@@ -170,3 +170,19 @@ fn mode_flag_selects_the_grammar() {
         assert!(out.stdout.is_empty(), "{bad:?}");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn arguments_that_are_not_utf8_are_a_usage_error() {
+    use std::os::unix::ffi::OsStrExt;
+    let bad = std::ffi::OsStr::from_bytes(b"\xff");
+    for flags in [&[][..], &["--json"], &["--ast"]] {
+        let out = Command::new(env!("CARGO_BIN_EXE_lojban-parse"))
+            .args(flags)
+            .arg(bad)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2), "{flags:?}");
+        assert!(out.stdout.is_empty(), "{flags:?}");
+    }
+}

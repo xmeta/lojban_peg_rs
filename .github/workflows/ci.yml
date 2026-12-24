@@ -95,6 +95,7 @@ jobs:
         run: |
           cargo +stable build --release --locked
           node scripts/test_contract.mjs
+          node scripts/test_contract.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
       - name: Mutation result classifier negative controls
         run: python3 scripts/mutation_controls.py --self-test
       - name: Recursion limit diagnostics

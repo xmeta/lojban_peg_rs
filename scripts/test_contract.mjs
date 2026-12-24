@@ -25,6 +25,16 @@ const EXPORTS = { ast_len: 0, ast_ptr: 0, ast_rule_count: 0, ast_rule_name_len: 
 const functions = WebAssembly.Module.exports(module).filter((x) => x.kind === 'function').map((x) => x.name);
 assert.deepEqual(Object.fromEntries(functions.sort().map((name) => [name, e[name].length])), EXPORTS);
 assert.ok(e.memory instanceof WebAssembly.Memory);
+// The parameter count does not show the result type: the work count is 64-bit, the others 32-bit.
+for (const name of functions.filter((n) => EXPORTS[n] === 0)) {
+  assert.equal(typeof e[name](), name === 'work_used' ? 'bigint' : 'number', name);
+}
+assert.equal(e.set_work_budget(0n), undefined);
+assert.deepEqual([e.parse(0, 7), e.parse_error()], [-1, 3]);
+assert.deepEqual([e.parse(-1, 0), e.parse_error()], [-1, 1]);
+for (const id of [-1, e.ast_rule_count()]) {
+  assert.deepEqual([e.ast_rule_name_ptr(id), e.ast_rule_name_len(id)], [0, -1]);
+}
 
 // --- Rule ids ----------------------------------------------------------------------------
 const recorded = read('tests/contract/ast_rules.tsv').split('\n').filter((l) => l && !l.startsWith('#'));
