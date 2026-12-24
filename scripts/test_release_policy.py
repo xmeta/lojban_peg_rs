@@ -111,6 +111,22 @@ class ReleasePolicyTests(unittest.TestCase):
             with self.subTest(use=use):
                 self.assertRegex(use, r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$")
 
+    def test_workflow_rebuild_pairs(self):
+        """The pairs release.yml passes to buildinfo come from two builds."""
+        import release_policy
+        workflow = (pathlib.Path(__file__).resolve().parents[1] /
+                    ".github/workflows/release.yml").read_text(encoding="utf-8")
+        calls = re.findall(r"release_policy\.py buildinfo (\S+) \S+ \\\n((?:.*\\\n)*.*)\n", workflow)
+        self.assertEqual([group.strip('"') for group, _ in calls], ["wasm-artifacts", "cli-$TARGET"])
+        for (group, rest), count in zip(calls, (2, 1)):
+            paths = [p.strip('"') for p in rest.replace("\\\n", " ").split()]
+            self.assertEqual(len(paths), 2 * count, group)
+            for artifact, rebuilt in zip(paths[::2], paths[1::2]):
+                with self.subTest(rebuilt=rebuilt):
+                    release_policy.check_rebuild_paths(artifact, rebuilt)
+        builds = re.findall(r'cargo \+"\$RUST_TOOLCHAIN" build .*--target-dir (\S+)', workflow)
+        self.assertEqual(builds, [release_policy.REBUILD_DIR] * 3)
+
     def test_archives_do_not_depend_on_file_times(self):
         epoch = 1_700_000_000
         with tempfile.TemporaryDirectory() as temp:
@@ -219,6 +235,13 @@ class ReleasePolicyTests(unittest.TestCase):
                                              good["same_runner_rebuild"][1:]),
                         "wrong toolchain": dict(good, tools={"rustc": "release: 1.0.0"}),
                         "no tools": {k: v for k, v in good.items() if k != "tools"},
+                        "tools not an object": dict(good, tools="release: " + RUST_TOOLCHAIN),
+                        "rebuilds not a list": dict(good, same_runner_rebuild="x"),
+                        "rebuild not an object": dict(good, same_runner_rebuild=[None] +
+                                                      good["same_runner_rebuild"][1:]),
+                        "released not a string": dict(good, same_runner_rebuild=[dict(entry, released=1)] +
+                                                      good["same_runner_rebuild"][1:]),
+                        "extra non-object": dict(good, same_runner_rebuild=good["same_runner_rebuild"] + [None]),
                     }
                     for label, bad in bad_records.items():
                         with self.subTest(group=group, control=label):
@@ -256,12 +279,14 @@ class ReleasePolicyTests(unittest.TestCase):
             for group in ("wasm-artifacts", "cli-x86_64-pc-windows-msvc"):
                 out = root / group
                 out.mkdir()
+                for build in ("target", "target-rebuild"):
+                    (root / build).mkdir(exist_ok=True)
                 pairs = []
                 targets = rebuild_targets(tag, group)
                 for name in expected_groups(tag)[group] - {buildinfo_name(group)}:
-                    built = root / f"built-{name}"
+                    built = root / "target" / name
                     built.write_bytes(b"built " + name.encode())
-                    rebuilt = root / f"rebuilt-{name}"
+                    rebuilt = root / "target-rebuild" / name
                     rebuilt.write_bytes(built.read_bytes())
                     if name in targets and targets[name]:
                         stem, exe = targets[name].split("/")
@@ -277,10 +302,19 @@ class ReleasePolicyTests(unittest.TestCase):
                 (out / buildinfo_name(group)).unlink()
                 with self.assertRaisesRegex(ValueError, "one rebuild pair"):
                     release_policy.buildinfo(group, out, pairs[1:] if len(pairs) > 1 else [])
-                stray = root / f"stray-{group}"
-                stray.write_bytes(b"not released")
+                stray = [root / build / f"stray-{group}" for build in ("target", "target-rebuild")]
+                for path in stray:
+                    path.write_bytes(b"not released")
                 with self.assertRaisesRegex(ValueError, "not a released build"):
-                    release_policy.buildinfo(group, out, [(stray, stray)] + pairs[1:])
+                    release_policy.buildinfo(group, out, [stray] + pairs[1:])
+                built, rebuilt = pairs[0]
+                copy = root / f"copy-{group}"
+                copy.write_bytes(built.read_bytes())
+                for bad in ((built, built), (rebuilt, rebuilt), (rebuilt, built), (built, copy),
+                            (built, stray[1])):
+                    with self.subTest(group=group, pair=bad), \
+                            self.assertRaisesRegex(ValueError, "counterpart"):
+                        release_policy.buildinfo(group, out, [bad] + pairs[1:])
 
 
 if __name__ == "__main__":
