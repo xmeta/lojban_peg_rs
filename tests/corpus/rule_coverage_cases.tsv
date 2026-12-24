@@ -547,6 +547,12 @@
 1	na ga mi klama gi do klama
 # operator_1#0:1
 1	li ci gu'e su'i gi pi'i vo
+# operator_1#0:taken operator_1#2:0
+1	li ci su'i je bo pi'i vo
+# operator_1#1:taken operator_1#2:1
+1	li ci su'i joi ba bo pi'i vo
+# operator_1#4:taken
+1	li ci su'i je bo to coi toi pi'i vo
 # mex_operator#3:taken
 0	li ci ma'o xi pa fy te'u vo
 # mex_operator#5:taken

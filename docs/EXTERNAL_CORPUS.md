@@ -71,6 +71,7 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 | `grammar:intro_si_erasure` | 文頭から語を消し尽くしたあとの、何も消さない SI（`mi si si`）。上流は `intro_si_clause <- si_clause? SI_clause*` で許す。残す理由は下の「決めた方針」 | 20 | |
 | `grammar:eof_comma` | 入力末尾の直前のコンマ（`mi klama,`）。上流は `EOF <- comma* !.`。残す理由は下の「決めた方針」 | 2 | |
 | `grammar:gek_termset` | gek で項を直接つなぐ（`ge le gerku le mlatu gi …`）。上流の `gek_termset`。残す（下の「決めた方針」） | 2 | |
+| `grammar:operator_bo` | mekso の演算子どうしを BO でつなぐ（`li ci su'i je bo pi'i vo`）。本パーサーだけが受理する（#109、下の「決めた方針」）。camxes-py と CLL の例文にはない | 0 | 0 |
 | `grammar:tag_selbri` | selbri の直前の tag を項にしない。上流は `tag !(!tag selbri)`。残す（下の「決めた方針」） | 1 | 6 |
 | `morph:consonant_glide` | 子音の直後のわたり音（`pier`・`juel`）。上流は各子音に `!glide` がある | | 247 |
 | `morph:digit_pa` | 数字を PA として使う（`li 2`、`3`）。上流は PA と cmavo の形に数字を含める。本文法は CLL に沿って拒否する（下の「決めた方針」） | 70 | |
@@ -276,6 +277,12 @@ CLL 4.7 によると、slinku'i の判定は「CV の cmavo を前に付けた�
 - **gek で項を直接つなぐ形（`gek_termset`）: 残した。** CLL 21 章の BNF の `termset` は `NUhI # gek terms /NUhU#/ gik terms /NUhU#/` で、`nu'i` を要する。上流の `gek_termset` は BNF にない拡張である。
 - **selbri の直前の tag（`tag_selbri`）: 残した。** CLL 21 章の BNF の `term` は `(tag | FA #) (sumti | /KU#/)` で、tag の後の `ku` は省略できる。上流の `tag !(!tag selbri)` は BNF にない制限である。どちらの読みが CLL の YACC 文法（LALR(1) による省略の解決）と一致するかは確かめていないので、BNF に沿った現在の挙動を残し、差を固定コーパスで守る。
 - 変更前後の CLI（`--ast`）で camxes-py の全 22,569 文を比べると、両方が受理する 18,226 文で AST の変化は 0、受理から拒否に変わった文は 0 だった。本パーサーだけが拒否する文が 6 文（`ni'o` 5、`ku'a` 1）減り、本パーサーだけが受理する文は増えていない。
+
+### BO による演算子の接続（#109）
+
+**CLL の BNF に合わせた。** CLL 21 章の BNF は `operator-1 = operator-2 | guhek operator-1 gik operator-2 | operator-2 (jek | joik) [stag] BO # operator-1` である。BNF の選択に順序はないが、PEG は書いた順に試す。本文法と上流は `operator_2` だけの選択肢を先に置いていたので、BO の選択肢は決して成功しなかった。本文法では、ほかの BO の規則（`sumti_3`・`selbri_5` など）と同じく `operator_2 ((jek / joik) stag? BO_clause free* operator_1)?` にした。
+- `li ci su'i je bo pi'i vo`・`li ci su'i joi ba bo pi'i vo` を受理する。上流は拒否する。
+- `gu'e … gi …` の後ろには BO でつなげない（`li ci gu'e su'i gi pi'i je bo vu'u vo` は拒否）。BNF の `guhek` の選択肢に BO がないためである。
 
 ### 数字を PA として使う文（#80）
 
