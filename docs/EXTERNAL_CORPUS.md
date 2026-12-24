@@ -365,7 +365,7 @@ python3 scripts/external_diff.py --ilmentufa ilmentufa --check-corpus
 
 Node が必要である（確認は v22.23.5）。参照器は再帰が深いので、`ulimit -s unlimited` を勧める。差分があっても、未分類か参照器の不一致がなければ終了コードは 0 になる。
 
-CI では `scripts/test_external_corpus.py` が固定コーパスを検査する。本パーサーと参照器が「本パーサー」列の判定を出すこと、`grammar:*` の行では差し替えた文法が「camxes」列の判定を出すこと、そのほかの行が `classify` で同じ分類になることを確かめる。`morph:vowel_glide`・`morph:brivla_form` の行では `zo 語` も拒否されること、`morph:brivla_prefix` の行では BRIVLA が語の途中まで一致することも確かめる。
+CI では `scripts/test_external_corpus.py` が固定コーパスを検査する。本パーサーと参照器が「本パーサー」列の判定を出すこと、`grammar:*` の行では差し替えた文法が「camxes」列の判定を出すこと、そのほかの行が `classify` で同じ分類になることを確かめる。`morph:vowel_glide`・`morph:brivla_form` の行では `zo 語` も拒否されること、`morph:brivla_prefix` の行では BRIVLA が語の途中まで一致することも確かめる。本パーサーの camxes モードは、`agree` の行と、合わせた差（`CAMXES_MODE`）の行で「camxes」列の判定を、まだ合わせていない差の行で「本パーサー」列の判定を出すことも確かめる。
 
 文法を直して差し替えが当たらなくなると、CI は `ValueError` で失敗する。そのときは、直した差について `grammar_variants.py` の差し替えと固定コーパスの行を消すか更新し、この文書の表を直す。
 
