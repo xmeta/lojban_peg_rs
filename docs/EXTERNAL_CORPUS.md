@@ -12,7 +12,7 @@
 
 | 材料 | revision | 利用条件 | 本リポジトリへの複製 |
 |---|---|---|---|
-| [lojban/ilmentufa](https://github.com/lojban/ilmentufa) `camxes.js`・`camxes.peg` | `778ea138f7d150121ca722db7536ce3b123943ac`（2026-01-10） | MIT | しない。実行時に手元の checkout を読む。`camxes.peg` は文法の出典として [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) に記録済み（`2534c3b` 以降は変わっていない） |
+| [lojban/ilmentufa](https://github.com/lojban/ilmentufa) `camxes.js`・`camxes.peg` | `778ea138f7d150121ca722db7536ce3b123943ac`（2026-01-10） | MIT | `camxes.js` はしない。実行時に手元の checkout を読む。`camxes.peg` は camxes モード（#96、パーサーは未実装）の正本として、変更せずに `grammar/camxes.peg` に置く。通知は [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) にある（`2534c3b` 以降は変わっていない） |
 | [teleological/camxes-py](https://github.com/teleological/camxes-py) `test/camxes_ilmen_js.json` | `c1f65e01eb5bcfcfc9d30c3804479f46a6042636`（2015-04-25） | MIT（パーサーのコード。試験文の出典と権利は文ごとに異なり得る） | しない。22,569 文と、記録当時の ilmentufa（`6d1c5e5 + PR#109`）の出力を使う |
 | [lojban/cll](https://github.com/lojban/cll) `chapters/*.xml` の `<jbo>` | `c685400d2a0b7b4497400910f5354bc2f3fc01c3`（2022-08-05） | CLL 本文の条件（リポジトリの `LICENSE` によれば、本文は `chapters/01.xml` の条件で CC-BY-SA とほぼ同じ） | しない。MIT のリポジトリに入れると条件が混ざるため、件数と分類だけを記録する |
 
@@ -33,7 +33,7 @@ camxes-py のパーサー本体（Python 2 時代の parsimonious 実装）は�
 1. 本パーサー（CLI の `--stdin`）
 2. ilmentufa の `camxes.js`（Node で `parse` が例外を出さなければ受理）
 3. `peg_oracle.py` で `grammar/lojban.peg` を評価した結果（開始規則 `lojban_text`）
-4. `peg_oracle.py` で上流 `camxes.peg` を評価した結果（開始規則 `text`、全入力を消費したら受理）。AST 用の注釈（`LR`・`LR2`・`JOIN`・`LEAF`）は認識に影響しないので外し、ZOI の注釈は `camxes.pegjs` と同じ比較方法（空白とピリオドを除いて完全一致）で評価する（`scripts/grammar_variants.py` の `UpstreamParser`）
+4. `peg_oracle.py` で上流 `camxes.peg`（`grammar/camxes.peg`）を評価した結果（開始規則 `text`、全入力を消費したら受理）。AST 用の注釈（`LR`・`LR2`・`JOIN`・`LEAF`）は認識に影響しないので外し、ZOI の注釈は `camxes.pegjs` と同じ比較方法（空白とピリオドを除いて完全一致）で評価する（`scripts/grammar_variants.py` の `UpstreamParser`）
 
 1 と 2 が食い違った文は、両方の判定を保ったまま語を削って、最小の再現文に縮める。次に、再現文を分類する。
 
@@ -45,7 +45,7 @@ camxes-py のパーサー本体（Python 2 時代の parsimonious 実装）は�
 
 ### 実装適合性
 
-camxes-py の 22,569 文すべてで、本パーサーと参照器 3 は一致した。ただし 7 文は本パーサーがリソース上限（再帰の深さ）に達した。参照器ではこのうち 6 文が受理、1 文が拒否である。リソース上限は文法拒否とは区別して報告される（[RESOURCES.md](RESOURCES.md)）。
+camxes-py の 22,569 文すべてで、本パーサーと参照器 3 は一致した。リソース上限に達する文はない。#123 の前は、`si` で終わる語が後ろにある長い文など 7 文が、再帰の深さの上限に達していた（参照器では受理 6・拒否 1）。リソース上限は文法拒否とは区別して報告される（[RESOURCES.md](RESOURCES.md)）。
 
 CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した（`--oracle-all`）。
 
@@ -55,13 +55,12 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 
 | 本パーサー / camxes.js | 文数 |
 |---|---:|
-| 受理 / 受理 | 18,511 |
-| 拒否 / 拒否 | 3,646 |
+| 受理 / 受理 | 18,518 |
+| 拒否 / 拒否 | 3,649 |
 | 拒否 / 受理 | 134 |
 | 受理 / 拒否 | 268 |
-| リソース上限 / 受理・拒否 | 6 / 1 |
 
-一致率は 98.2%（22,160 / 22,562、リソース上限を除く）。#76 で `fragment` の選択肢の順序を上流に合わせる前は 95.9%（21,629）、#82 で ZEI・BU の結合順を直す前は 96.6%（21,800）、#75・#77 で文頭の SI と `y` を受理する前は 96.7%（21,822）、#78 で段落のない NIhO と `ku'a` を上流に合わせる前は 98.0%（22,112）、#82 で BAhE を上流に合わせる前は 98.0%（22,118）、#81 で上昇二重母音をわたり音と母音に分ける前は 98.0%（22,120）、#81 で語の中のコンマを透過させる前は 98.1%（22,137）、#81 で rafsi の並びの終わりを上流に合わせる前は 98.2%（22,151）、#81 で母音で始まる fu'ivla を受理する前は 98.2%（22,154）、#82 で SU の範囲を上流に合わせる前は 98.2%（22,157）だった。リソース上限の 7 文は、参照器では受理 6・拒否 1 である（スクリプトの出力に表示する）。
+一致率は 98.2%（22,167 / 22,569）。#123 で上限に達する 7 文がなくなる前は、それを除いて 98.2%（22,160 / 22,562）だった。それより前も、上限に達する文を除いて数えている。#76 で `fragment` の選択肢の順序を上流に合わせる前は 95.9%（21,629）、#82 で ZEI・BU の結合順を直す前は 96.6%（21,800）、#75・#77 で文頭の SI と `y` を受理する前は 96.7%（21,822）、#78 で段落のない NIhO と `ku'a` を上流に合わせる前は 98.0%（22,112）、#82 で BAhE を上流に合わせる前は 98.0%（22,118）、#81 で上昇二重母音をわたり音と母音に分ける前は 98.0%（22,120）、#81 で語の中のコンマを透過させる前は 98.1%（22,137）、#81 で rafsi の並びの終わりを上流に合わせる前は 98.2%（22,151）、#81 で母音で始まる fu'ivla を受理する前は 98.2%（22,154）、#82 で SU の範囲を上流に合わせる前は 98.2%（22,157）だった。
 
 記録当時の ilmentufa（2015 年）と現在の `camxes.js` とでも、55 文の判定が違う（当時拒否で現在受理が 46 文、その逆が 9 文）。上流の文法自体も変わってきている。
 
@@ -72,6 +71,7 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 | `grammar:intro_si_erasure` | 文頭から語を消し尽くしたあとの、何も消さない SI（`mi si si`）。上流は `intro_si_clause <- si_clause? SI_clause*` で許す。残す理由は下の「決めた方針」 | 20 | |
 | `grammar:eof_comma` | 入力末尾の直前のコンマ（`mi klama,`）。上流は `EOF <- comma* !.`。残す理由は下の「決めた方針」 | 2 | |
 | `grammar:gek_termset` | gek で項を直接つなぐ（`ge le gerku le mlatu gi …`）。上流の `gek_termset`。残す（下の「決めた方針」） | 2 | |
+| `grammar:operator_bo` | mekso の演算子どうしを BO でつなぐ（`li ci su'i je bo pi'i vo`）。本パーサーだけが受理する（#109、下の「決めた方針」）。camxes-py と CLL の例文にはない | 0 | 0 |
 | `grammar:tag_selbri` | selbri の直前の tag を項にしない。上流は `tag !(!tag selbri)`。残す（下の「決めた方針」） | 1 | 6 |
 | `morph:consonant_glide` | 子音の直後のわたり音（`pier`・`juel`）。上流は各子音に `!glide` がある | | 247 |
 | `morph:digit_pa` | 数字を PA として使う（`li 2`、`3`）。上流は PA と cmavo の形に数字を含める。本文法は CLL に沿って拒否する（下の「決めた方針」） | 70 | |
@@ -106,7 +106,7 @@ CLL の `<jbo>` 要素から例文を取り出した。省略記号「…」、�
 
 - **何も消さない SI で始まる文（#75）: 上流に合わせた。** CLL 21 章の字句処理の手順（Step 2）では、SI による消去は文法の解析より前に行う。文頭の `si` は消す語がないだけで、消去の結果は空であり、残りの文の解釈を変えない。上流 camxes も `intro_si_clause` で許す。拒否する根拠が CLL にないので、`intro_null` の末尾に `(SI spaces?)*` を足した。SU が文頭までを消したあとの SI（`mi klama su si`）も同じ扱いになる。
 - **文頭の `y`（#77）: 上流に合わせた。** CLL 19 章（Hesitation: Y）は「`.y.` は文法上の意味を持たず、語の途中を除けば文のどこにでも現れうる」とし、21 章の Step 4 も Y を文法に関わらない語として扱う。本文法は文中の `y` を `spaces` で許すのに、文頭の `initial_spaces` だけが `y` を許していなかった。`intro_null` の先頭を `(initial_spaces / !ybu y+ !BU !h !nucleus)*` にした。`!BU` は上流にないが、`ybu`（`y` の後に間を置かない BU）を文頭でも BY の語として読むために足した（上流の `ybu <- Y space_char* BU` は `y` と `bu` の間に間を求めない。本文法の `ybu` は `Y_clause` を使うので間を求める）。`initial_spaces` 自体は変えていないので、`zo` の直後などほかの場所の挙動は変わらない。
-- **語を消し尽くしたあとの SI（`grammar:intro_si_erasure`）: 残した。** 上流の `intro_si_clause` は `si_clause?` も含み、`mi si si`（`mi` を消し、2 つ目の `si` は何も消さない）を受理する。これを `intro_null` に入れると、`si_clause` が文頭から最後の SI の候補まで語ごとに再帰する。camxes-py の 701 バイトの文（`i bazaku abu tirna …`。`toldarsi` の `si` が候補になる）が再帰上限（#45）に達し、受理から拒否に変わった。対象は消去の試験用に作られた 21 文（camxes-py 20、CLL 1）だけなので、資源上限を守るほうを優先した。
+- **語を消し尽くしたあとの SI（`grammar:intro_si_erasure`）: 残した。** 上流の `intro_si_clause` は `si_clause?` も含み、`mi si si`（`mi` を消し、2 つ目の `si` は何も消さない）を受理する。これを `intro_null` に入れると、#123 の前の実装では、`si_clause` が文頭から最後の SI の候補まで語ごとに再帰した。そのため camxes-py の 701 バイトの文（`i bazaku abu tirna …`。`toldarsi` の `si` が候補になる）が再帰上限（#45）に達し、受理から拒否に変わった。対象は消去の試験用に作られた 21 文（camxes-py 20、CLL 1）だけなので、資源上限を守るほうを優先した。#123 で SI の範囲を再帰せずに求めるようにした後は、まだ試していない。
 - 変更前後の CLI（`--ast`）で camxes-py の全 22,569 文を比べると、両方が受理する 18,226 文のうち AST が変わったのは 2 文（`.y. su`、`.y. le ca nuncasnu cu na snadu su su`）で、受理から拒否に変わった文はない。どちらも文頭の `.y.` を `su` が消す語としてではなく、文頭の空白として読むようになった。本パーサーだけが受理する文は 1 文増えた（`si .eduard. …`。文頭の `si` を許したことで、既存の `morph:consonant_glide` の差が表に出た）。
 
 ### 子音の直後の `h` と、わたり音（#79）
@@ -278,6 +278,12 @@ CLL 4.7 によると、slinku'i の判定は「CV の cmavo を前に付けた�
 - **selbri の直前の tag（`tag_selbri`）: 残した。** CLL 21 章の BNF の `term` は `(tag | FA #) (sumti | /KU#/)` で、tag の後の `ku` は省略できる。上流の `tag !(!tag selbri)` は BNF にない制限である。どちらの読みが CLL の YACC 文法（LALR(1) による省略の解決）と一致するかは確かめていないので、BNF に沿った現在の挙動を残し、差を固定コーパスで守る。
 - 変更前後の CLI（`--ast`）で camxes-py の全 22,569 文を比べると、両方が受理する 18,226 文で AST の変化は 0、受理から拒否に変わった文は 0 だった。本パーサーだけが拒否する文が 6 文（`ni'o` 5、`ku'a` 1）減り、本パーサーだけが受理する文は増えていない。
 
+### BO による演算子の接続（#109）
+
+**CLL の BNF に合わせた。** CLL 21 章の BNF は `operator-1 = operator-2 | guhek operator-1 gik operator-2 | operator-2 (jek | joik) [stag] BO # operator-1` である。BNF の選択に順序はないが、PEG は書いた順に試す。本文法と上流は `operator_2` だけの選択肢を先に置いていたので、BO の選択肢は決して成功しなかった。本文法では、ほかの BO の規則（`sumti_3`・`selbri_5` など）と同じく `operator_2 ((jek / joik) stag? BO_clause free* operator_1)?` にした。
+- `li ci su'i je bo pi'i vo`・`li ci su'i joi ba bo pi'i vo` を受理する。上流は拒否する。
+- `gu'e … gi …` の後ろには BO でつなげない（`li ci gu'e su'i gi pi'i je bo vu'u vo` は拒否）。BNF の `guhek` の選択肢に BO がないためである。
+
 ### 数字を PA として使う文（#80）
 
 **拒否のまま残す（camxes に合わせない）。** CLL 18.2 は、数を「10 個の数字それぞれの cmavo と、それを並べた複合 cmavo」として定めている（`li re`、`pa no`）。アラビア数字（`2`）を PA として使う規定はない。CLL の例文 2,155 件にも、数字を PA として使う文はない（数字を含むのは 12 章の `b1 balsoi s2 b2 b3` のような項の位置の表記だけで、これはロジバンの文ではない）。上流 camxes の数字は、CLL の外にある拡張である。受理すると、cmavo の形（上流の `zifcme` の `digit`）と PA の両方に数字を加えることになり、語の形の規則が広がる。`differences.tsv` の `morph:digit_pa` の行（`li 2`、`3`）は、この判断を CI で守る。数字を受理する必要があれば、利用者の需要を示したうえで別の Issue で扱う。
@@ -295,7 +301,7 @@ CLL 21 章の前処理の順序に合わせた。第 2 段階で `zo`・`zoi`・
 **CLL との差として残すもの。** CLL 21 章は、SI・SA・SU の消去を第 2 段階、FAhO による終了を第 3 段階で行い、どちらも ZEI・BU の結合（第 4 段階）より前に置く。本文法は 1 回の PEG 解析で、消去と終了を ZEI・BU の結合の後に扱う。消去の範囲を複合語の単位で決める従来の模型を変えず、前処理の段階を別に設けないためである。このため、次の文は CLL の順序と判定が違う。
 - `broda zei zo bu si` は受理する（CLL の順序では SI が `zo bu` を消し、`broda zei` が残るので拒否）。
 - `broda brode si bu`（camxes-py）は拒否する（CLL の順序では SI が `brode` を消してから BU が `broda` に付くので受理）。本文法では、消された語の前の語に BU は付かない。`da de si zei klama` や `mi ba'e da si bu cu klama` のような ZEI・BAhE を伴う形も同じである。
-  - 上流と同じく `zei_base` に `si_clause?` を加えれば受理できる。試作では、camxes-py と CLL の例文 24,724 文のうち受理に変わったのは上の 1 文だけで、別の 1 文（`toldarsi` を含む長い文）が再帰上限に達して失敗した。SI の走査の再帰が文の長さに比例して深くなる問題（#123）が、この変更で悪化するためである。無作為な 200,000 文では 893 文が受理に、8 文が拒否に変わった。得るものが小さいので採らなかった。`zei_base` から SI の走査を呼ぶと語ごとに再帰するので、見直すなら、再帰しない実装が前提になる。
+  - 上流と同じく `zei_base` に `si_clause?` を加えれば受理できる。試作では、camxes-py と CLL の例文 24,724 文のうち受理に変わったのは上の 1 文だけで、別の 1 文（`toldarsi` を含む長い文）が再帰上限に達して失敗した。SI の走査の再帰が文の長さに比例して深くなる問題（#123 で解消）が、この変更で悪化するためである。無作為な 200,000 文では 893 文が受理に、8 文が拒否に変わった。得るものが小さいので採らなかった。`zei_base` から SI の走査を呼ぶと語ごとに再帰するので、見直すなら、再帰しない実装が前提になる。
 - `mi fa'o zei da co`（camxes-py）は拒否する（CLL の順序では FAhO で文が終わるので受理）。本文法では `fa'o zei da` が先に 1 つの複合語になる。
 
 `da zei zei` と `le lojbo zei zei seljmaji …`（camxes-py）は、CLL の記述から判定が決まらないので変えていない。CLL の `any - (ZEI - any)` の `any` に ZEI 自身が入るかが書かれていないからである。本文法は ZEI の次の語に ZEI を許さず、camxes は許す。
@@ -323,7 +329,7 @@ CLL 21 章の前処理の順序に合わせた。第 2 段階で `zo`・`zoi`・
 - 上流が受理するのに拒否に変わる 1,356 件のうち 1,180 件は、`da ni'o to su` のように、中身のない `ni'o`・`tu'e` が残るものである（文法をそこだけ差し替えると受理する）。残りの 176 件は、SI の後の BU、`su zei`、SA などを含む文で、前は SU がその手前まですべて消していたので受理していた。
 - 受理のままの文は、SU の前の語が消されずに残るので、AST が変わる。
 - 入れ子になった括弧や引用は、前は一度に消えていたが、再帰上限に達するようになった。`lu su` は 13 回、`tu'e su` は 30 回、`to su` は 117 回の繰り返しで達する（SU のない `to da` の入れ子も 11〜15 回で達する）。
-- SU が途中で止まると、その前の部分をふつうに解析するので、作業量は前の版より増える。SA のない文では、多くは前の版の 2〜4 倍以下だが、`to toi` を重ねて `ba'e broda su` を続けた文のように約 15 倍になる例もある。SU が止まる位置の後ろに SA があると、SU のない文では比例する形でも、語数の 2 乗以上で増えることがある。例えば `mi klama .i` を 800 回重ねて `mi klama ni'o da su do klama .i mi klama sa mi cadzu` を続けると、20,250 から 26,921,684 単位になる（`su` を `.i` に替えた文は 25,051 単位）。`to`・`lu` で止まる文も同じである。原因は、SA に届かない走査を各語から繰り返すことで、SU のない `mi klama .i do sa lo gerku cu klama` では前の版でも同じだけ増える。長い文で SA と SU を併用することはまれなので受け入れ、走査の改善は #122 で扱う。
+- SU が途中で止まると、その前の部分をふつうに解析するので、作業量は前の版より増える。SA のない文では、多くは前の版の 2〜4 倍以下だが、`to toi` を重ねて `ba'e broda su` を続けた文のように約 15 倍になる例もある。SU が止まる位置の後ろに SA があると語数の 2 乗以上で増えていた問題は、#122 で解消した。
 
 **BAhE（`erasure:bahe`）: 上流に合わせた（#82）。** CLL 19 章によれば、BAhE は次の語を印づける。本文法の `BAhE_clause <- BAhE post_clause` は、BAhE 自身が後ろの指標語を取り込んでいた。そのため `ba'e .ui` では `.ui` が `ba'e` の指標語になり、印づける語がなくなって拒否していた。上流の `BAhE_post <- si_clause? !ZEI_clause !BU_clause` と同じく、BAhE は指標語を持たず、直後に SI による消去を挟めるようにした（`BAhE_clause <- BAhE spaces? si_clause? !ZEI_clause !(pre_clause BU)`）。camxes-py の `ba'e .ui` と固定コーパスの `ba'e da si da` は受理に変わり、上流と一致する。互換性の差：BAhE の後に指標語が続く文は、判定が変わらなくても AST が変わる。例えば `mi ba'e .ui klama` では、前は `ba'e` が `klama` の前置きで `.ui` がその指標語だった。今は `ba'e .ui` が 1 つの指標語として `mi` に付く（BAhE が `.ui` を印づける）。拒否から受理に変わった文は差分台帳（`legacy_grammar_changes.tsv`）の `#82` に記録した（`ba'e e'e`）。
 
@@ -339,7 +345,7 @@ python3 scripts/external_diff.py --ilmentufa ilmentufa --camxes-py camxes-py --c
 python3 scripts/external_diff.py --oracle-all --ilmentufa ilmentufa --camxes-py camxes-py
                                           # 全文を参照器で照合（実装適合性。時間がかかる）
 python3 scripts/external_diff.py --ilmentufa ilmentufa --check-corpus
-                                          # 固定コーパスの camxes 列を確認
+                                          # 固定コーパスの camxes 列を camxes.js で確認
 ```
 
 Node が必要である（確認は v22.23.5）。参照器は再帰が深いので、`ulimit -s unlimited` を勧める。差分があっても、未分類か参照器の不一致がなければ終了コードは 0 になる。

@@ -260,3 +260,13 @@ lojban_text	tskaila
 # No ' right after a consonant (CLL 3.3, #114).
 *	spal'ama
 lojban_text	mi klam'a
+# The furthest position after a failed SI scan (#123).
+lojban_text	co zoi si si broda
+lojban_text	cu cu da da mi valsi
+# Operators joined by BO (CLL 21 BNF operator-1, #109).
+lojban_text	li ci su'i je bo pi'i vo
+lojban_text	li ci su'i joi ba bo pi'i vo
+lojban_text	li ci su'i je bo pi'i ja bo vu'u vo
+lojban_text	li ci su'i je bo gu'e pi'i gi vu'u vo
+lojban_text	li ci su'i je bo vo
+lojban_text	li ci gu'e su'i gi pi'i je bo vu'u vo

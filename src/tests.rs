@@ -632,6 +632,357 @@ fn su_scan_work_is_linear_with_sa_and_si() {
     }
 }
 
+/// AST つきの解析は、失敗する選択肢が同じ部分木を読み直しても、記録し直さない（#126）。
+/// 記録し直す版は、入れ子の段ごとに作業量が約 2〜3 倍になり、約 150 バイトの文で 3 億単位を超えた。
+#[test]
+fn ast_work_stays_close_to_plain_work() {
+    let mut parser = Box::new(LojbanParser::new());
+    let shapes = [
+        ("coi mi e ", 20, "zoi"),
+        ("coi zoi gy e ", 28, ""),
+        ("fi'o broda joi ", 10, "xi"),
+        ("bi'o fi'o me mi ", 9, "cu"),
+        ("joi ba ui to ", 14, ""),
+    ];
+    for (unit, count, tail) in shapes {
+        let text = unit.repeat(count) + tail;
+        let end = parser.parse(&text, StartRule::LojbanText);
+        let plain = parser.work_used();
+        assert_eq!(
+            parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText),
+            end
+        );
+        assert_eq!(parser.limit_error(), None, "{text}");
+        assert!(
+            parser.work_used() <= 4 * plain,
+            "{text}: {plain} -> {}",
+            parser.work_used()
+        );
+    }
+    // SI と BAhE の繰り返しでは、係数だけが大きかった（前の版は 1,000 万単位以上）。
+    for unit in ["klama bu si ", "si toi si goi ", "ba'e to si ", "da si "] {
+        let text = "broda ".to_owned() + &unit.repeat(1600);
+        parser.parse(&text, StartRule::LojbanText);
+        let plain = parser.work_used();
+        parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+        assert_eq!(parser.limit_error(), None, "{unit}");
+        assert!(
+            parser.work_used() <= 8 * plain,
+            "{unit}: {plain} -> {}",
+            parser.work_used()
+        );
+    }
+}
+
+/// 印を展開した後の AST が容量ちょうどまでは記録され、超えたら空になる。
+#[test]
+fn deferred_ast_respects_capacity_boundary() {
+    let mut parser = Box::new(LojbanParser::new());
+    let mut lengths = Vec::new();
+    for tail in [
+        "",
+        " mi",
+        " mi do",
+        " .i",
+        " .i mi",
+        " ui",
+        " mi ui",
+        " do ui ui",
+    ] {
+        // 1 つの単位で増える長さから、容量をまたぐ繰り返し回数を求める。
+        let text = |n: usize| " .i mi klama coi mi e do".repeat(n) + tail;
+        let mut len = |n: usize| {
+            let end = parser.parse_bytes_ast(text(n).as_bytes(), StartRule::LojbanText);
+            assert_eq!(
+                end as usize,
+                text(n).len(),
+                "{n} {tail} {:?}",
+                parser.limit_error()
+            );
+            (parser.ast_slice().len(), parser.ast_truncated())
+        };
+        let (a, _) = len(10);
+        let (b, _) = len(11);
+        let fits = 10 + (AST_CAP - a) / (b - a);
+        let full = a + (fits - 10) * (b - a);
+        assert_eq!(len(fits), (full, false), "{tail}");
+        assert_eq!(len(fits + 1), (0, true), "{tail}");
+        lengths.push(AST_CAP - full);
+    }
+    // 容量ちょうどの場合も含む。
+    assert!(lengths.contains(&0));
+}
+
+/// 後で展開する印は、返す AST に残らず、メモ表を使わない解析と同じ AST になる（#126）。
+/// 展開の途中で作業予算が切れたときは、上限エラーになる。
+#[test]
+fn deferred_ast_records_are_expanded() {
+    let mut parser = Box::new(LojbanParser::new());
+    let mut bare = Box::new(LojbanParser::new());
+    bare.no_memo = 1;
+    for text in [
+        "coi mi e do",
+        "mi klama fi'o broda joi fi'o brode do",
+        "ga mi klama gi do cadzu lo nu bajra kei",
+        "lo'e me mi .e do moi cu broda je brode be da",
+    ] {
+        let end = parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+        assert_eq!(end as usize, text.len(), "{text}");
+        let work = parser.work_used();
+        assert_eq!(
+            bare.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText),
+            end
+        );
+        assert_eq!(parser.ast_slice(), bare.ast_slice(), "{text}");
+        parser.set_work_budget(Some(work - 1));
+        assert_eq!(
+            parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText),
+            -1
+        );
+        assert_eq!(parser.limit_error(), Some(ParseLimit::WorkBudget));
+        assert!(parser.ast_slice().is_empty());
+        parser.set_work_budget(None);
+    }
+}
+
+/// SI の走査は、再帰の深さも作業量も、文の長さに対して抑えられている（#123）。
+/// 前の版は、`si` の候補より前に約 127 語があると `RecursionLimit` になった。
+#[test]
+fn long_text_before_si_parses_with_linear_work() {
+    let mut parser = Box::new(LojbanParser::new());
+    let texts: [fn(usize) -> String; 6] = [
+        |n| "mi klama .i ".repeat(n) + "mi valsi",
+        |n| "mi klama .i ".repeat(n) + "mi si do klama",
+        |n| ("mi klama .i ".repeat(10) + "da si ").repeat(n / 10) + "do klama",
+        |n| "mi klesi .i ".repeat(n) + "do klama",
+        // SI も、閉じない語も多い文。後ろを走査し直すと、語数の 2 乗で増える。
+        |n| "zo si cu cmavo .i mi klama si cadzu .i ".repeat(n) + "do klama",
+        |n| "da ".repeat(n) + &"da si ".repeat(n),
+    ];
+    for text in texts {
+        for n in [100, 400, 1600] {
+            let text = text(n);
+            let len = text.len();
+            assert_eq!(parser.parse(&text, StartRule::LojbanText), len as i32);
+            let work = parser.work_used();
+            assert!(work <= 60 * len as u64, "{len} bytes: {work}");
+            let end = parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+            assert_eq!(end, len as i32, "{:?}", parser.limit_error());
+            let work = parser.work_used();
+            assert!(work <= 1200 * len as u64, "AST, {len} bytes: {work}");
+        }
+    }
+    // 空白のない並びで、`si` の候補ごとに空白まで読み進めない。
+    // すべての候補を判定する版は、`si,` で約 80 億、`valsi` で約 2 億単位を使った。
+    for (word, limit) in [("si,", 1_000), ("valsi", 10)] {
+        let text = "mi klama fa'o ".to_owned() + &word.repeat(4800);
+        parser.parse(&text, StartRule::LojbanText);
+        let work = parser.work_used();
+        assert!(work <= limit * text.len() as u64, "{word}: {work}");
+    }
+    // 入れ子の段ごとに、内側を走査し直さない。走査し直す版は約 8,000 万単位を使った。
+    let text = "da ".repeat(100) + &"da si ".repeat(4800) + &"si ".repeat(100) + "mi klama";
+    let end = parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+    assert_eq!(end, text.len() as i32);
+    assert!(parser.work_used() <= 60 * text.len() as u64);
+    // BAhE の並びの各語から、残りの並びを読み直さない。読み直す版は、メモ表からあふれる
+    // 約 2 KB の文で 3 億単位を超えた（前の版では、先に再帰上限に達していた）。
+    for tail in ["si bu", "nu le'u sai zo valsi si bu"] {
+        let text = "ba'e ".repeat(1200) + tail;
+        assert_eq!(parser.parse(&text, StartRule::LojbanText), -1);
+        assert!(parser.work_used() <= 10 * text.len() as u64);
+        parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+        assert!(parser.work_used() <= 3000 * text.len() as u64);
+        assert_eq!(parser.limit_error(), None);
+    }
+    // 入れ子の `ke` の後の `valsi` も、前の版と同じく上限に達しない。
+    let text = "mi ".to_owned() + &"ke ".repeat(29) + "valsi";
+    assert_eq!(
+        parser.parse(&text, StartRule::LojbanText),
+        text.len() as i32
+    );
+    // 対応する SI の入れ子の深さは、これまでどおり再帰上限で抑える。
+    let nested = |n: usize| "da ".repeat(n) + &"si ".repeat(n);
+    let text = nested(100);
+    assert_eq!(
+        parser.parse(&text, StartRule::LojbanText),
+        text.len() as i32
+    );
+    for record in [false, true] {
+        let text = nested(200);
+        let end = if record {
+            parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText)
+        } else {
+            parser.parse(&text, StartRule::LojbanText)
+        };
+        assert_eq!(end, -1);
+        assert_eq!(parser.limit_error(), Some(ParseLimit::RecursionLimit));
+    }
+}
+
+/// 手間のかかった結果の表だけを無効にしても、長い並びを含む文の結果は変わらない（#131）。
+#[test]
+fn costly_results_never_change_long_parses() {
+    let mut memo = Box::new(LojbanParser::new());
+    let mut bare = Box::new(LojbanParser::new());
+    bare.no_memo = 4;
+    let mut saved = 0;
+    for open in [
+        "lu ",
+        "doi ",
+        "je fi'o go'i ",
+        "coi ge mi gi ",
+        "to ",
+        "lo nu ",
+        "ke ",
+    ] {
+        for tail in [
+            "be si broda ",
+            "si broda cu ",
+            "lo si broda ",
+            "za'e do si ",
+            "xi ba'e pa ",
+            "mi klama .i ",
+            "ui ba ",
+        ] {
+            for last in ["", "li'u", "sa do", "bu"] {
+                let text = open.repeat(4) + &tail.repeat(400) + last;
+                for ast in [false, true] {
+                    let run = |p: &mut LojbanParser| {
+                        let end = if ast {
+                            p.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText)
+                        } else {
+                            p.parse(&text, StartRule::LojbanText)
+                        };
+                        assert_eq!(p.limit_error(), None, "{open}|{tail}|{last}");
+                        (end, p.ast_slice().to_vec(), p.ast_truncated())
+                    };
+                    assert_eq!(run(&mut memo), run(&mut bare), "{open}|{tail}|{last}");
+                    saved += u32::from(memo.work_used() < bare.work_used());
+                }
+            }
+        }
+    }
+    assert!(saved > 20, "the costly table was hardly used: {saved}");
+}
+
+/// 入れ子の開きの後ろに、メモ表に収まらない長さの並びがあっても、段ごとに評価をやり直さない（#131）。
+/// やり直す版は、どの入力でも 5 千万単位を超えた（n=800）。
+#[test]
+fn nested_long_tail_work_is_linear() {
+    // 段の間隔をそろえて、手間のかかった結果を同じ枠に重ねようとする入力。
+    let mut spaced = Box::new(LojbanParser::new());
+    for gap in 1..=128 {
+        let text = ("doi".to_owned() + &" ".repeat(gap)).repeat(16)
+            + "fu'o "
+            + &"da'o za'e pa mai u'i ".repeat(100)
+            + "bu ba'e tu'e sa";
+        spaced.parse(&text, StartRule::LojbanText);
+        let limit = 400 * text.len() as u64;
+        assert!(spaced.work_used() <= limit, "{gap}: {}", spaced.work_used());
+    }
+    let mut parser = Box::new(LojbanParser::new());
+    for (open, depth, tail, last) in [
+        ("lu ", 12, "be si broda ", ""),
+        ("doi ", 13, "si broda cu ", "jai li'u"),
+        ("doi ", 11, "lo si broda ", "broda lu"),
+        ("doi ", 18, "za'e do si ", ""),
+        ("je fi'o go'i ", 16, "si broda li'u ", ""),
+        ("doi ", 16, "xi ba'e pa ", ""),
+        // AST つきの解析だけが、前置きを段ごとに読み直していた（#126）。
+        ("coi ge mi gi ", 20, "ba'e ", "broda"),
+        ("doi ", 21, "jai si ba ", ""),
+        ("ba'e nai si doi ", 15, "djan. ", "sa"),
+        ("lu bei fi'o fi'o fi'o ", 8, "selbroda si ", ""),
+        // 数の並びを語ごとに読み直していた（#127）。
+        ("doi ", 18, "zei si pa ", ""),
+        ("coi ", 21, "pa zei si ", "bo ko'a"),
+    ] {
+        for n in [200, 800, 1600] {
+            let text = open.repeat(depth) + &tail.repeat(n) + last;
+            parser.parse(&text, StartRule::LojbanText);
+            let work = parser.work_used();
+            let limit = 200 * text.len() as u64;
+            assert!(work <= limit, "{open}{depth} {tail}{n}: {work}");
+            parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+            let work = parser.work_used();
+            assert!(work <= limit, "AST {open}{depth} {tail}{n}: {work}");
+        }
+    }
+}
+
+/// 消された語の中から `number`・`lerfu_string` を何度も試しても、並びを語ごとに読み直さない（#127）。
+/// 読み直す版は、`pa zei si ` ×3200 で 3 億単位を超えた。
+#[test]
+fn number_scan_work_is_linear() {
+    let mut parser = Box::new(LojbanParser::new());
+    for unit in ["pa zei si ", "by zei si ", "pa by zei si "] {
+        for n in [100, 400, 3200] {
+            let text = unit.repeat(n);
+            let limit = 100 * text.len() as u64;
+            let end = parser.parse(&text, StartRule::LojbanText);
+            assert_eq!(end as usize, text.len());
+            assert!(
+                parser.work_used() <= limit,
+                "{unit}: {}",
+                parser.work_used()
+            );
+            assert_eq!(
+                parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText),
+                end
+            );
+            assert!(
+                parser.work_used() <= limit,
+                "AST {unit}: {}",
+                parser.work_used()
+            );
+        }
+    }
+}
+
+/// SA と `lo'u` の走査は、語ごとに同じ範囲をやり直さない（#122）。
+/// 前の版は、最後の形のほかは、n=800 で 300 万〜2 億単位を使った。最後の形は、SA が続く文でも
+/// 比例のままであることを確かめる。
+#[test]
+fn sa_and_lohu_scan_work_is_linear() {
+    let mut parser = Box::new(LojbanParser::new());
+    let shapes = [
+        ("mi klama .i ", "mi klama .i do sa lo gerku cu klama"),
+        (
+            "mi klama .i ",
+            "mi klama ni'o da su do klama .i mi klama sa mi cadzu",
+        ),
+        ("lo gerku cu citka .i ", "mi sa do ni'o da su mi"),
+        ("da lo'u ", "su mi"),
+        ("mi klama sa ", "mi klama"),
+    ];
+    for (word, tail) in shapes {
+        for n in [100, 400, 1600] {
+            let text = word.repeat(n) + tail;
+            let limit = 130 * text.len() as u64;
+            parser.parse(&text, StartRule::LojbanText);
+            assert_eq!(parser.limit_error(), None);
+            assert!(
+                parser.work_used() <= limit,
+                "{word}: {}",
+                parser.work_used()
+            );
+            parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+            assert_eq!(parser.limit_error(), None);
+            assert!(
+                parser.work_used() <= limit,
+                "AST {word}: {}",
+                parser.work_used()
+            );
+        }
+    }
+    // SA の前と後ろの並びを交互に走査しても、互いの記録を消さない。1 枠だった版は約 450 万単位を使った。
+    let text = "ga zo sa ".to_owned() + &"mi toi lu ".repeat(800) + "sa da " + &"gy ".repeat(300);
+    parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+    assert_eq!(parser.limit_error(), None);
+    assert!(parser.work_used() <= 10 * text.len() as u64);
+}
+
 #[test]
 fn uncached_vowel_dp_work_counts_actual_iterations() {
     use crate::tables::eval_vy_run;
@@ -1203,4 +1554,53 @@ fn erasure_scan_is_conservative_against_all_position_classifier() {
         failures.is_empty(),
         "scanner false negatives (first 20): {failures:?}"
     );
+}
+
+/// 並びの終わりを覚える表の写しを、`tei` の入れ子の段ごとにスタックに積まない（PR #133 の査読 P2-1）。
+///
+/// 積むと、リリースビルドで約 580 KiB 要る（積まなければ約 80 KiB）。あふれると、このプロセスごと止まる。
+#[test]
+fn nested_tei_does_not_stack_run_tables() {
+    let stack = if cfg!(debug_assertions) { 4096 } else { 256 };
+    for tail in ["pa bu", "pa si"] {
+        let text = "tei ".repeat(400) + tail;
+        let mut parser = Box::new(LojbanParser::new());
+        parser.set_recursion_limit(512);
+        std::thread::Builder::new()
+            .stack_size(stack * 1024)
+            .spawn(move || {
+                parser.parse_bytes(text.as_bytes(), StartRule::LojbanText);
+                parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+}
+
+/// 演算子どうしの BO による接続（CLL 21 章の BNF の operator-1、#109）。
+#[test]
+fn operators_are_joined_by_bo() {
+    let accepts = |text: &str| {
+        let mut parser = LojbanParser::new();
+        parser.parse_bytes(text.as_bytes(), StartRule::LojbanText) == text.len() as i32
+    };
+    for text in [
+        "li ci su'i je bo pi'i vo",
+        "li ci su'i joi ba bo pi'i vo",
+        "li ci su'i je bo to coi toi pi'i vo",
+        "li ci su'i je bo pi'i ja bo vu'u vo",
+        "li ci su'i je bo gu'e pi'i gi vu'u vo",
+        "li ci su'i je bo pi'i ja vu'u vo",
+    ] {
+        assert!(accepts(text), "{text}");
+    }
+    for text in [
+        "li ci su'i je bo vo",
+        "li ci su'i bo pi'i vo",
+        "li ci su'i .e bo pi'i vo",
+        "li ci gu'e su'i gi pi'i je bo vu'u vo",
+    ] {
+        assert!(!accepts(text), "{text}");
+    }
 }

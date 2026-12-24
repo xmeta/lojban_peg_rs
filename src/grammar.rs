@@ -20,7 +20,13 @@ fn letter_after_commas(s: &[u8], pos: i32, lower: u8) -> i32 {
         -1
     }
 }
-use crate::LojbanParser;
+use crate::landmarks::{
+    Landmarks, WordRun, MARKS, RUN_AFTER_SA, RUN_BAHE, RUN_LERFU, RUN_LOHU, RUN_SA,
+};
+use crate::{LojbanParser, ParseLimit};
+
+/// `pre_clause` の印に使う番号。AST ノードを持たないので、ノードの番号と重ならない値にする。
+const PRE_CLAUSE: u32 = 1 << 16;
 
 /// PEG の連接の 1 要素：直前までが成功していれば次の要素を評価する。
 macro_rules! step {
@@ -64,6 +70,28 @@ macro_rules! memo_lookup {
     }};
 }
 
+/// AST ノードを持つメモ化規則の先頭に置く。AST モードで成功が既知なら、評価し直さずに
+/// 「後で展開する印」だけを記録して、呼び出し元の規則関数から返す（#126）。印は、解析の成功後に
+/// `expand_deferred` が展開する。
+macro_rules! defer_known {
+    ($self:ident, $pos:expr, $rule:expr, $ast_id:expr) => {
+        if let Some(v) = $self.ast_defer_known($pos, $rule, $ast_id) {
+            return v;
+        }
+    };
+}
+
+/// 入れ子を作る規則で、`memo_lookup!` の直後に置く。手間のかかった結果の表にあれば、呼び出し元の規則関数から
+/// 返す。なければ、`memo_finish_costly` に渡す、評価を始めたときの作業量になる（#131）。
+macro_rules! costly_known {
+    ($self:ident, $pos:expr, $rule:expr) => {{
+        if let Some(v) = $self.costly_get($pos, $rule) {
+            return v;
+        }
+        $self.work_used
+    }};
+}
+
 /// PEG の `e?`（`e` は単一の規則呼び出し）：失敗時は AST を巻き戻し、位置を進めない。
 /// 関数ではなくマクロにして、展開後のコードを従来の生成コードと同一に保つ。
 macro_rules! optional {
@@ -97,7 +125,73 @@ macro_rules! memo_lookup_pure {
     }};
 }
 
+/// 規則関数。
+type Rule = fn(&mut LojbanParser, &[u8], i32) -> i32;
+
 impl LojbanParser {
+    /// 印を置いた規則（`defer_known!` を使う規則）の本体を、AST ノードの番号から呼ぶ。
+    pub(crate) fn eval_deferred(&mut self, s: &[u8], ast_id: u32, pos: i32) -> i32 {
+        match ast_id {
+            64 => self.r_LOhU_clause_slow(s, pos),
+            115 => self.r_Y_clause_slow(s, pos),
+            123 => self.r_ZOI_clause_slow(s, pos),
+            124 => self.r_ZO_clause_slow(s, pos),
+            127 => self.r_bridi_tail_impl(s, pos),
+            128 => self.r_bu_clause_slow(s, pos),
+            129 => self.r_ek_fslow(s, pos),
+            130 => self.r_fragment_fslow(s, pos),
+            131 => self.r_free_impl(s, pos),
+            133 => self.r_gek_fslow(s, pos),
+            134 => self.r_gek_sentence_impl(s, pos),
+            135 => self.r_gihek_fslow(s, pos),
+            136 => self.r_gik_fslow(s, pos),
+            138 => self.r_guhek_fslow(s, pos),
+            139 => self.r_indicator_fslow(s, pos),
+            140 => self.r_indicators_slow(s, pos),
+            141 => self.r_jek_fslow(s, pos),
+            142 => self.r_joik_fslow(s, pos),
+            143 => self.r_lerfu_string_fslow(s, pos),
+            144 => self.r_lerfu_word_impl(s, pos),
+            145 => self.r_linkargs_fslow(s, pos),
+            146 => self.r_links_impl(s, pos),
+            148 => self.r_mex_fslow(s, pos),
+            149 => self.r_mex_operator_impl(s, pos),
+            150 => self.r_number_fslow(s, pos),
+            151 => self.r_operand_impl(s, pos),
+            152 => self.r_operator_impl(s, pos),
+            153 => self.r_paragraph(s, pos),
+            155 => self.r_prenex_fslow(s, pos),
+            156 => self.r_quantifier_fslow(s, pos),
+            157 => self.r_relative_clause_fslow(s, pos),
+            158 => self.r_relative_clauses_fslow(s, pos),
+            159 => self.r_rp_clause_fslow(s, pos),
+            160 => self.r_sa_clause(s, pos),
+            161 => self.r_selbri_impl(s, pos),
+            162 => self.r_sentence(s, pos),
+            164 => self.r_space_fslow(s, pos),
+            165 => self.r_stag_fslow(s, pos),
+            166 => self.r_statement_impl(s, pos),
+            167 => self.r_su_clause(s, pos),
+            168 => self.r_subsentence_impl(s, pos),
+            169 => self.r_sumti_impl(s, pos),
+            170 => self.r_sumti_6_impl(s, pos),
+            171 => self.r_sumti_tail(s, pos),
+            172 => self.r_tag_fslow(s, pos),
+            175 => self.r_tanru_unit_2_impl(s, pos),
+            176 => self.r_tense_modal_fslow(s, pos),
+            177 => self.r_term_impl(s, pos),
+            178 => self.r_terms_fslow(s, pos),
+            179 => self.r_termset_fslow(s, pos),
+            180 => self.r_text(s, pos),
+            181 => self.r_time_fslow(s, pos),
+            182 => self.r_vocative_fslow(s, pos),
+            183 => self.r_zei_clause_slow(s, pos),
+            163 => self.r_si_clause(s, pos),
+            PRE_CLAUSE => self.r_pre_clause_slow(s, pos),
+            _ => -1,
+        }
+    }
+
     pub(crate) fn r_lojban_text(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 193);
         seq_start!(self, q1 = pos, sv2);
@@ -108,6 +202,7 @@ impl LojbanParser {
         self.memo_finish(memo_idx, memo_key, res)
     }
     pub(crate) fn r_text(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 284, 180);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 284);
         let ast_mark = self.ast_begin(180, pos);
         seq_start!(self, q5 = pos, sv6);
@@ -216,6 +311,7 @@ impl LojbanParser {
     }
     pub(crate) fn r_text_1_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 285);
+        let start = costly_known!(self, pos, 285);
         let mut res: i32 = -1;
         seq_start!(self, q75 = pos, sv76);
         q75 = self.r_I_clause(s, q75);
@@ -263,7 +359,7 @@ impl LojbanParser {
             restore_if_failed!(self, a134, sv135);
             res = a134;
         }
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     /// `NIhO_clause+ free*`
     fn niho_free(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -346,6 +442,7 @@ impl LojbanParser {
         end
     }
     pub(crate) fn r_paragraph(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 211, 153);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 211);
         let ast_mark = self.ast_begin(153, pos);
         seq_start!(self, q165 = pos, sv166);
@@ -416,6 +513,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_statement_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 245, 166);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 245);
         let ast_mark = self.ast_begin(166, pos);
         let mut res: i32 = -1;
@@ -551,6 +649,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_fragment_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 162, 130);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 162);
         let ast_mark = self.ast_begin(130, pos);
         let sv353 = self.ast_checkpoint();
@@ -629,6 +728,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_prenex_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 217, 155);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 217);
         let ast_mark = self.ast_begin(155, pos);
         seq_start!(self, q360 = pos, sv361);
@@ -641,6 +741,7 @@ impl LojbanParser {
         self.memo_finish(memo_idx, memo_key, res)
     }
     pub(crate) fn r_sentence(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 234, 162);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 234);
         let ast_mark = self.ast_begin(162, pos);
         seq_start!(self, q370 = pos, sv371);
@@ -670,7 +771,9 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_subsentence_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 261, 168);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 261);
+        let start = costly_known!(self, pos, 261);
         let ast_mark = self.ast_begin(168, pos);
         let mut res: i32 = -1;
         let sv393 = self.ast_checkpoint();
@@ -685,7 +788,7 @@ impl LojbanParser {
             res = q396;
         }
         self.ast_finish(168, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     #[inline(always)]
     pub(crate) fn r_bridi_tail(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -703,6 +806,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_bridi_tail_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 136, 127);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 136);
         let ast_mark = self.ast_begin(127, pos);
         seq_start!(self, q400 = pos, sv401);
@@ -854,6 +958,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_gek_sentence_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 167, 134);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 167);
         let ast_mark = self.ast_begin(134, pos);
         let mut res: i32 = -1;
@@ -912,6 +1017,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_terms_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 280, 178);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 280);
         let ast_mark = self.ast_begin(178, pos);
         let sa584 = self.ast_checkpoint();
@@ -1000,6 +1106,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_term_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 278, 177);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 278);
         let ast_mark = self.ast_begin(177, pos);
         let res = self.r_term_1(s, pos);
@@ -1075,6 +1182,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_termset_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 283, 179);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 283);
         let ast_mark = self.ast_begin(179, pos);
         let mut res: i32 = -1;
@@ -1120,6 +1228,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_sumti_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 262, 169);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 262);
         let ast_mark = self.ast_begin(169, pos);
         seq_start!(self, q740 = pos, sv741);
@@ -1299,7 +1408,9 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_sumti_6_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 268, 170);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 268);
+        let start = costly_known!(self, pos, 268);
         let ast_mark = self.ast_begin(170, pos);
         let mut res: i32 = -1;
         seq_start!(self, q879 = pos, sv880);
@@ -1419,9 +1530,10 @@ impl LojbanParser {
             res = q1060;
         }
         self.ast_finish(170, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     pub(crate) fn r_sumti_tail(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 269, 171);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 269);
         let ast_mark = self.ast_begin(171, pos);
         let mut res: i32 = -1;
@@ -1486,6 +1598,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_relative_clauses_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 222, 158);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 222);
         let ast_mark = self.ast_begin(158, pos);
         seq_start!(self, q1132 = pos, sv1133);
@@ -1528,6 +1641,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_relative_clause_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 221, 157);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 221);
         let ast_mark = self.ast_begin(157, pos);
         let mut res: i32 = -1;
@@ -1568,7 +1682,9 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_selbri_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 227, 161);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 227);
+        let start = costly_known!(self, pos, 227);
         let ast_mark = self.ast_begin(161, pos);
         seq_start!(self, q1197 = pos, sv1198);
         q1197 = optional!(self, s, q1197, r_tag);
@@ -1576,7 +1692,7 @@ impl LojbanParser {
         restore_if_failed!(self, q1197, sv1198);
         let res = q1197;
         self.ast_finish(161, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     #[inline]
     pub(crate) fn r_selbri_1(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -1849,6 +1965,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_tanru_unit_2_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 276, 175);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 276);
         let ast_mark = self.ast_begin(175, pos);
         let mut res: i32 = -1;
@@ -1997,6 +2114,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_linkargs_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 191, 145);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 191);
         let ast_mark = self.ast_begin(145, pos);
         seq_start!(self, q1586 = pos, sv1587);
@@ -2024,6 +2142,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_links_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 192, 146);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 192);
         let ast_mark = self.ast_begin(146, pos);
         seq_start!(self, q1612 = pos, sv1613);
@@ -2048,6 +2167,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_quantifier_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 218, 156);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 218);
         let ast_mark = self.ast_begin(156, pos);
         let mut res: i32 = -1;
@@ -2083,6 +2203,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_mex_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 197, 148);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 197);
         let ast_mark = self.ast_begin(148, pos);
         let mut res: i32 = -1;
@@ -2204,6 +2325,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_rp_clause_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 223, 159);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 223);
         let ast_mark = self.ast_begin(159, pos);
         seq_start!(self, q1741 = pos, sv1742);
@@ -2274,6 +2396,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_operator_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 208, 152);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 208);
         let ast_mark = self.ast_begin(152, pos);
         seq_start!(self, q1764 = pos, sv1765);
@@ -2334,10 +2457,33 @@ impl LojbanParser {
     pub(crate) fn r_operator_1_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 209);
         let mut res: i32 = -1;
-        let sv1809 = self.ast_checkpoint();
-        let a1808 = self.r_operator_2(s, pos);
-        restore_if_failed!(self, a1808, sv1809);
-        res = a1808;
+        seq_start!(self, q1808 = pos, sv1809);
+        q1808 = self.r_operator_2(s, q1808);
+        if q1808 >= 0 {
+            seq_start!(self, q1820 = q1808, sv1821);
+            let mut t1823: i32 = -1;
+            let sv1825 = self.ast_checkpoint();
+            let a1824 = self.r_jek(s, q1820);
+            restore_if_failed!(self, a1824, sv1825);
+            t1823 = a1824;
+            if t1823 < 0 {
+                let sv1827 = self.ast_checkpoint();
+                let a1826 = self.r_joik(s, q1820);
+                restore_if_failed!(self, a1826, sv1827);
+                t1823 = a1826;
+            }
+            q1820 = t1823;
+            step!(q1820 = optional!(self, s, q1820, r_stag));
+            step!(q1820 = self.r_BO_clause(s, q1820));
+            step!(q1820 = self.repeat(s, q1820, Self::r_free).0);
+            step!(q1820 = self.r_operator_1(s, q1820));
+            restore_if_failed!(self, q1820, sv1821);
+            if q1820 >= 0 {
+                q1808 = q1820;
+            }
+        }
+        restore_if_failed!(self, q1808, sv1809);
+        res = q1808;
         if res < 0 {
             seq_start!(self, q1812 = pos, sv1813);
             q1812 = self.r_guhek(s, q1812);
@@ -2346,30 +2492,6 @@ impl LojbanParser {
             step!(q1812 = self.r_operator_2(s, q1812));
             restore_if_failed!(self, q1812, sv1813);
             res = q1812;
-        }
-        if res < 0 {
-            seq_start!(self, q1820 = pos, sv1821);
-            q1820 = self.r_operator_2(s, q1820);
-            if q1820 >= 0 {
-                let mut t1823: i32 = -1;
-                let sv1825 = self.ast_checkpoint();
-                let a1824 = self.r_jek(s, q1820);
-                restore_if_failed!(self, a1824, sv1825);
-                t1823 = a1824;
-                if t1823 < 0 {
-                    let sv1827 = self.ast_checkpoint();
-                    let a1826 = self.r_joik(s, q1820);
-                    restore_if_failed!(self, a1826, sv1827);
-                    t1823 = a1826;
-                }
-                q1820 = t1823;
-            }
-            step!(q1820 = optional!(self, s, q1820, r_stag));
-            step!(q1820 = self.r_BO_clause(s, q1820));
-            step!(q1820 = self.repeat(s, q1820, Self::r_free).0);
-            step!(q1820 = self.r_operator_1(s, q1820));
-            restore_if_failed!(self, q1820, sv1821);
-            res = q1820;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }
@@ -2419,6 +2541,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_mex_operator_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 200, 149);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 200);
         let ast_mark = self.ast_begin(149, pos);
         let mut res: i32 = -1;
@@ -2482,6 +2605,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_operand_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 204, 151);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 204);
         let ast_mark = self.ast_begin(151, pos);
         seq_start!(self, q1947 = pos, sv1948);
@@ -2688,9 +2812,42 @@ impl LojbanParser {
         }
         self.r_number_fslow(s, pos)
     }
+    /// `first (PA_clause / lerfu_word)*` の終わり。AST モードでは印だけを置く。
+    ///
+    /// SI で消える語の中の語から何度も試されるので、並びの終わりを覚え、語ごとに文末まで読み直さない
+    /// （#127）。後ろに ZEI・BU・SI などがなければ、1 語の判定で済むので使わない。
+    /// 走査中の語の内側（`tei … foi` の中）でも使わない。表の写しが段ごとにスタックに積まれるため。
+    fn lerfu_end(&mut self, s: &[u8], pos: i32, first: Rule, ast_id: u32) -> i32 {
+        self.lerfu_inner = true;
+        let end = self.lookahead(s, pos, |p, s, pos| {
+            let next = first(p, s, pos);
+            if next < 0 {
+                return -1;
+            }
+            p.run_end(s, next, RUN_LERFU, |p, s, q| {
+                let end = p.r_PA_clause(s, q);
+                if end >= 0 {
+                    end
+                } else {
+                    p.r_lerfu_word(s, q)
+                }
+            })
+        });
+        self.lerfu_inner = false;
+        if end >= 0 && self.ast_mode {
+            self.ast_defer(ast_id, pos, end);
+        }
+        end
+    }
     #[inline(never)]
     pub(crate) fn r_number_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        let expanding = self.ast_expanding(150, pos);
+        defer_known!(self, pos, 202, 150);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 202);
+        if pos <= self.last_guard && !expanding && !self.lerfu_inner {
+            let end = self.lerfu_end(s, pos, Self::r_PA_clause, 150);
+            return self.memo_finish(memo_idx, memo_key, end);
+        }
         let ast_mark = self.ast_begin(150, pos);
         seq_start!(self, q2163 = pos, sv2164);
         q2163 = self.r_PA_clause(s, q2163);
@@ -2737,7 +2894,13 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_lerfu_string_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        let expanding = self.ast_expanding(143, pos);
+        defer_known!(self, pos, 189, 143);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 189);
+        if pos <= self.last_guard && !expanding && !self.lerfu_inner {
+            let end = self.lerfu_end(s, pos, Self::r_lerfu_word, 143);
+            return self.memo_finish(memo_idx, memo_key, end);
+        }
         let ast_mark = self.ast_begin(143, pos);
         seq_start!(self, q2176 = pos, sv2177);
         q2176 = self.r_lerfu_word(s, q2176);
@@ -2788,6 +2951,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_lerfu_word_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 190, 144);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 190);
         let ast_mark = self.ast_begin(144, pos);
         let mut res: i32 = -1;
@@ -2825,6 +2989,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_ek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 155, 129);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 155);
         let ast_mark = self.ast_begin(129, pos);
         seq_start!(self, q2204 = pos, sv2205);
@@ -2849,6 +3014,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_gihek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 168, 135);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 168);
         let ast_mark = self.ast_begin(135, pos);
         seq_start!(self, q2222 = pos, sv2223);
@@ -2873,6 +3039,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_jek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 185, 141);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 185);
         let ast_mark = self.ast_begin(141, pos);
         seq_start!(self, q2240 = pos, sv2241);
@@ -2897,6 +3064,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_joik_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 186, 142);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 186);
         let ast_mark = self.ast_begin(142, pos);
         let mut res: i32 = -1;
@@ -3012,6 +3180,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_gek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 166, 133);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 166);
         let ast_mark = self.ast_begin(133, pos);
         let mut res: i32 = -1;
@@ -3052,6 +3221,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_guhek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 172, 138);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 172);
         let ast_mark = self.ast_begin(138, pos);
         seq_start!(self, q2378 = pos, sv2379);
@@ -3073,6 +3243,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_gik_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 169, 136);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 169);
         let ast_mark = self.ast_begin(136, pos);
         seq_start!(self, q2397 = pos, sv2398);
@@ -3096,6 +3267,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_tag_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 272, 172);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 272);
         let ast_mark = self.ast_begin(172, pos);
         seq_start!(self, q2411 = pos, sv2412);
@@ -3137,6 +3309,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_stag_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 244, 165);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 244);
         let ast_mark = self.ast_begin(165, pos);
         let mut res: i32 = -1;
@@ -3216,6 +3389,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_tense_modal_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 277, 176);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 277);
         let ast_mark = self.ast_begin(176, pos);
         let mut res: i32 = -1;
@@ -3334,6 +3508,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_time_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 287, 181);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 287);
         let ast_mark = self.ast_begin(181, pos);
         let mut res: i32 = -1;
@@ -3475,6 +3650,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_space_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 239, 164);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 239);
         let ast_mark = self.ast_begin(164, pos);
         let mut res: i32 = -1;
@@ -3698,7 +3874,9 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_free_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 163, 131);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 163);
+        let start = costly_known!(self, pos, 163);
         let ast_mark = self.ast_begin(131, pos);
         let mut res: i32 = -1;
         seq_start!(self, q2954 = pos, sv2955);
@@ -3824,7 +4002,7 @@ impl LojbanParser {
             res = q3122;
         }
         self.ast_finish(131, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     #[inline(always)]
     pub(crate) fn r_vocative(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -3838,6 +4016,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_vocative_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 292, 182);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 292);
         let ast_mark = self.ast_begin(182, pos);
         let mut res: i32 = -1;
@@ -3895,6 +4074,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_indicators_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 176, 140);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 176);
         let ast_mark = self.ast_begin(140, pos);
         seq_start!(self, q3186 = pos, sv3187);
@@ -3924,6 +4104,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_indicator_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 175, 139);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 175);
         let ast_mark = self.ast_begin(139, pos);
         let mut res: i32 = -1;
@@ -3960,14 +4141,40 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_pre_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
-        let (memo_idx, memo_key) = memo_lookup!(self, pos, 216);
+        if self.ast_expanding(PRE_CLAUSE, pos) {
+            self.ast_expanded();
+            return self.pre_clause_body(s, pos, |p, s, q| p.repeat(s, q, Self::r_BAhE_clause).0);
+        }
+        let end = self.pre_clause_end(s, pos);
+        // 空の前置きは何も記録しない。空でなければ、印より短い記録になることはない。
+        if end > pos && self.ast_mode {
+            self.ast_defer(PRE_CLAUSE, pos, end);
+        }
+        end
+    }
+    /// `pre_clause` の終わり。語類ごと・入れ子の段ごとに試されるので、BAhE の並びの終わりを覚える（#126）。
+    fn pre_clause_end(&mut self, s: &[u8], pos: i32) -> i32 {
+        let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 216);
+        let end = self.lookahead(s, pos, |p, s, pos| {
+            p.pre_clause_body(s, pos, |p, s, q| {
+                p.run_end(s, q, RUN_BAHE, Self::r_BAhE_clause)
+            })
+        });
+        self.memo_finish(memo_idx, memo_key, end)
+    }
+    /// `sa_clause? si_clause?` の後に、`BAhE_clause*` を `bahe` で読む。
+    fn pre_clause_body(
+        &mut self,
+        s: &[u8],
+        pos: i32,
+        bahe: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> i32 {
         seq_start!(self, q3217 = pos, sv3218);
         q3217 = optional!(self, s, q3217, r_sa_clause);
         step!(q3217 = optional!(self, s, q3217, r_si_clause));
-        step!(q3217 = self.repeat(s, q3217, Self::r_BAhE_clause).0);
+        step!(q3217 = bahe(self, s, q3217));
         restore_if_failed!(self, q3217, sv3218);
-        let res = q3217;
-        self.memo_finish(memo_idx, memo_key, res)
+        q3217
     }
     pub(crate) fn r_post_clause_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 214);
@@ -3995,6 +4202,7 @@ impl LojbanParser {
         if pos > self.last_su {
             return -1;
         }
+        defer_known!(self, pos, 260, 167);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 260);
         let ast_mark = self.ast_begin(167, pos);
         seq_start!(self, q3256 = pos, sv3257);
@@ -4046,592 +4254,216 @@ impl LojbanParser {
         let res = q3276;
         self.memo_finish(memo_idx, memo_key, res)
     }
+    /// 位置 `pos` から `word` が続く範囲の終わり（0 語なら `pos`）。
+    ///
+    /// 同じ並びの途中から始めても終わりは同じなので、前の走査で通った語に着いたら、その終わりを
+    /// 使う。各語から同じ範囲を走査し直すと、作業量が語数の 2 乗で増える（#122）。
+    fn run_end(
+        &mut self,
+        s: &[u8],
+        pos: i32,
+        kind: usize,
+        word: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> i32 {
+        let old = self.runs.get(kind).copied().unwrap_or(WordRun::EMPTY);
+        let mut found = Landmarks::new(old.marks.after(pos));
+        let mut p = pos;
+        let mut count = 0;
+        let mut known = None;
+        let end = loop {
+            if !self.charge_work() {
+                return -1;
+            }
+            known = old.marks.find(p);
+            if known.is_some() {
+                break old.end;
+            }
+            let next = word(self, s, p);
+            if self.limit_error.is_some() {
+                return -1;
+            }
+            if next < 0 || next == p {
+                break p;
+            }
+            found.push(count, p);
+            count += 1;
+            p = next;
+        };
+        if count > 0 {
+            if let Some(run) = self.runs.get_mut(kind) {
+                run.marks = found.join(&old.marks, known);
+                run.end = end;
+            }
+        }
+        end
+    }
+    /// `(!LEhU any_word)*`。後ろに `close` がなければ、語を記録せずに失敗する。
+    fn lohu_body(&mut self, s: &[u8], pos: i32, close: Rule) -> i32 {
+        let end = self.lookahead(s, pos, |p, s, q| p.run_end(s, q, RUN_LOHU, Self::lohu_word));
+        if end < 0 || self.lookahead(s, end, close) < 0 {
+            return -1;
+        }
+        if self.ast_mode {
+            self.repeat(s, pos, Self::lohu_word).0
+        } else {
+            end
+        }
+    }
+    /// `!LEhU any_word`
+    fn lohu_word(&mut self, s: &[u8], pos: i32) -> i32 {
+        seq_start!(self, q = pos, mark);
+        q = self.not_ahead(s, q, Self::r_LEhU);
+        step!(q = self.r_any_word(s, q));
+        restore_if_failed!(self, q, mark);
+        q
+    }
+    /// `&class sa_word+ SA spaces? &class`。成功すると分かってから語を記録する。
+    fn sa_to(&mut self, s: &[u8], pos: i32, class: Rule) -> i32 {
+        if self.and_ahead(s, pos, class) < 0 {
+            return -1;
+        }
+        let run = if pos > self.last_sa {
+            RUN_AFTER_SA
+        } else {
+            RUN_SA
+        };
+        let end = self.lookahead(s, pos, |p, s, q| p.run_end(s, q, run, Self::r_sa_word));
+        if end <= pos {
+            return -1;
+        }
+        let after = self.lookahead(s, end, Self::sa_end);
+        if after < 0 || self.and_ahead(s, after, class) < 0 {
+            return -1;
+        }
+        if self.ast_mode {
+            let (end, _) = self.repeat(s, pos, Self::r_sa_word);
+            return self.sa_end(s, end);
+        }
+        after
+    }
+    /// `SA spaces?`
+    fn sa_end(&mut self, s: &[u8], pos: i32) -> i32 {
+        let mut q = self.r_SA(s, pos);
+        step!(q = optional!(self, s, q, r_spaces));
+        q
+    }
     pub(crate) fn r_sa_clause(&mut self, s: &[u8], pos: i32) -> i32 {
+        const CLASSES: [Rule; 33] = [
+            LojbanParser::r_BRIVLA,
+            LojbanParser::r_CMEVLA,
+            LojbanParser::r_LE,
+            LojbanParser::r_LA,
+            LojbanParser::r_KOhA,
+            LojbanParser::r_I,
+            LojbanParser::r_NIhO,
+            LojbanParser::r_NU,
+            LojbanParser::r_NOI,
+            LojbanParser::r_GOI,
+            LojbanParser::r_FA,
+            LojbanParser::r_PU,
+            LojbanParser::r_BAI,
+            LojbanParser::r_A,
+            LojbanParser::r_JA,
+            LojbanParser::r_GIhA,
+            LojbanParser::r_JOI,
+            LojbanParser::r_GA,
+            LojbanParser::r_KE,
+            LojbanParser::r_TO,
+            LojbanParser::r_SEI,
+            LojbanParser::r_LU,
+            LojbanParser::r_ZO,
+            LojbanParser::r_ZOI,
+            LojbanParser::r_LOhU,
+            LojbanParser::r_COI,
+            LojbanParser::r_PA,
+            LojbanParser::r_LI,
+            LojbanParser::r_PEhO,
+            LojbanParser::r_VEI,
+            LojbanParser::r_NUhI,
+            LojbanParser::r_FIhO,
+            LojbanParser::r_TUhE,
+        ];
         if pos > self.last_sa {
             return -1;
         }
+        defer_known!(self, pos, 225, 160);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 225);
         let ast_mark = self.ast_begin(160, pos);
-        let mut r3287: i32 = pos;
-        let sa3291 = self.ast_checkpoint();
-        let mut k3288: i32 = 0;
-        loop {
-            let sv3290 = self.ast_checkpoint();
-            let mut n3289: i32 = -1;
-            seq_start!(self, q3294 = r3287, sv3295);
-            q3294 = self.and_ahead(s, q3294, Self::r_BRIVLA);
-            if q3294 >= 0 {
-                let sa3305 = self.ast_checkpoint();
-                let (r3301, k3302) = self.repeat(s, q3294, Self::r_sa_word);
-                if k3302 < 1 {
-                    self.ast_restore(sa3305);
+        let (end, count) = self.repeat(s, pos, |p, s, q| {
+            for class in CLASSES {
+                let next = p.sa_to(s, q, class);
+                if next >= 0 {
+                    return next;
                 }
-                q3294 = if k3302 >= 1 { r3301 } else { -1 };
             }
-            step!(q3294 = self.r_SA(s, q3294));
-            step!(q3294 = optional!(self, s, q3294, r_spaces));
-            step!(q3294 = self.and_ahead(s, q3294, Self::r_BRIVLA));
-            restore_if_failed!(self, q3294, sv3295);
-            n3289 = q3294;
-            if n3289 < 0 {
-                seq_start!(self, q3318 = r3287, sv3319);
-                q3318 = self.and_ahead(s, q3318, Self::r_CMEVLA);
-                if q3318 >= 0 {
-                    let sa3329 = self.ast_checkpoint();
-                    let (r3325, k3326) = self.repeat(s, q3318, Self::r_sa_word);
-                    if k3326 < 1 {
-                        self.ast_restore(sa3329);
-                    }
-                    q3318 = if k3326 >= 1 { r3325 } else { -1 };
-                }
-                step!(q3318 = self.r_SA(s, q3318));
-                step!(q3318 = optional!(self, s, q3318, r_spaces));
-                step!(q3318 = self.and_ahead(s, q3318, Self::r_CMEVLA));
-                restore_if_failed!(self, q3318, sv3319);
-                n3289 = q3318;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3342 = r3287, sv3343);
-                q3342 = self.and_ahead(s, q3342, Self::r_LE);
-                if q3342 >= 0 {
-                    let sa3353 = self.ast_checkpoint();
-                    let (r3349, k3350) = self.repeat(s, q3342, Self::r_sa_word);
-                    if k3350 < 1 {
-                        self.ast_restore(sa3353);
-                    }
-                    q3342 = if k3350 >= 1 { r3349 } else { -1 };
-                }
-                step!(q3342 = self.r_SA(s, q3342));
-                step!(q3342 = optional!(self, s, q3342, r_spaces));
-                step!(q3342 = self.and_ahead(s, q3342, Self::r_LE));
-                restore_if_failed!(self, q3342, sv3343);
-                n3289 = q3342;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3366 = r3287, sv3367);
-                q3366 = self.and_ahead(s, q3366, Self::r_LA);
-                if q3366 >= 0 {
-                    let sa3377 = self.ast_checkpoint();
-                    let (r3373, k3374) = self.repeat(s, q3366, Self::r_sa_word);
-                    if k3374 < 1 {
-                        self.ast_restore(sa3377);
-                    }
-                    q3366 = if k3374 >= 1 { r3373 } else { -1 };
-                }
-                step!(q3366 = self.r_SA(s, q3366));
-                step!(q3366 = optional!(self, s, q3366, r_spaces));
-                step!(q3366 = self.and_ahead(s, q3366, Self::r_LA));
-                restore_if_failed!(self, q3366, sv3367);
-                n3289 = q3366;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3390 = r3287, sv3391);
-                q3390 = self.and_ahead(s, q3390, Self::r_KOhA);
-                if q3390 >= 0 {
-                    let sa3401 = self.ast_checkpoint();
-                    let (r3397, k3398) = self.repeat(s, q3390, Self::r_sa_word);
-                    if k3398 < 1 {
-                        self.ast_restore(sa3401);
-                    }
-                    q3390 = if k3398 >= 1 { r3397 } else { -1 };
-                }
-                step!(q3390 = self.r_SA(s, q3390));
-                step!(q3390 = optional!(self, s, q3390, r_spaces));
-                step!(q3390 = self.and_ahead(s, q3390, Self::r_KOhA));
-                restore_if_failed!(self, q3390, sv3391);
-                n3289 = q3390;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3414 = r3287, sv3415);
-                q3414 = self.and_ahead(s, q3414, Self::r_I);
-                if q3414 >= 0 {
-                    let sa3425 = self.ast_checkpoint();
-                    let (r3421, k3422) = self.repeat(s, q3414, Self::r_sa_word);
-                    if k3422 < 1 {
-                        self.ast_restore(sa3425);
-                    }
-                    q3414 = if k3422 >= 1 { r3421 } else { -1 };
-                }
-                step!(q3414 = self.r_SA(s, q3414));
-                step!(q3414 = optional!(self, s, q3414, r_spaces));
-                step!(q3414 = self.and_ahead(s, q3414, Self::r_I));
-                restore_if_failed!(self, q3414, sv3415);
-                n3289 = q3414;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3438 = r3287, sv3439);
-                q3438 = self.and_ahead(s, q3438, Self::r_NIhO);
-                if q3438 >= 0 {
-                    let sa3449 = self.ast_checkpoint();
-                    let (r3445, k3446) = self.repeat(s, q3438, Self::r_sa_word);
-                    if k3446 < 1 {
-                        self.ast_restore(sa3449);
-                    }
-                    q3438 = if k3446 >= 1 { r3445 } else { -1 };
-                }
-                step!(q3438 = self.r_SA(s, q3438));
-                step!(q3438 = optional!(self, s, q3438, r_spaces));
-                step!(q3438 = self.and_ahead(s, q3438, Self::r_NIhO));
-                restore_if_failed!(self, q3438, sv3439);
-                n3289 = q3438;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3462 = r3287, sv3463);
-                q3462 = self.and_ahead(s, q3462, Self::r_NU);
-                if q3462 >= 0 {
-                    let sa3473 = self.ast_checkpoint();
-                    let (r3469, k3470) = self.repeat(s, q3462, Self::r_sa_word);
-                    if k3470 < 1 {
-                        self.ast_restore(sa3473);
-                    }
-                    q3462 = if k3470 >= 1 { r3469 } else { -1 };
-                }
-                step!(q3462 = self.r_SA(s, q3462));
-                step!(q3462 = optional!(self, s, q3462, r_spaces));
-                step!(q3462 = self.and_ahead(s, q3462, Self::r_NU));
-                restore_if_failed!(self, q3462, sv3463);
-                n3289 = q3462;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3486 = r3287, sv3487);
-                q3486 = self.and_ahead(s, q3486, Self::r_NOI);
-                if q3486 >= 0 {
-                    let sa3497 = self.ast_checkpoint();
-                    let (r3493, k3494) = self.repeat(s, q3486, Self::r_sa_word);
-                    if k3494 < 1 {
-                        self.ast_restore(sa3497);
-                    }
-                    q3486 = if k3494 >= 1 { r3493 } else { -1 };
-                }
-                step!(q3486 = self.r_SA(s, q3486));
-                step!(q3486 = optional!(self, s, q3486, r_spaces));
-                step!(q3486 = self.and_ahead(s, q3486, Self::r_NOI));
-                restore_if_failed!(self, q3486, sv3487);
-                n3289 = q3486;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3510 = r3287, sv3511);
-                q3510 = self.and_ahead(s, q3510, Self::r_GOI);
-                if q3510 >= 0 {
-                    let sa3521 = self.ast_checkpoint();
-                    let (r3517, k3518) = self.repeat(s, q3510, Self::r_sa_word);
-                    if k3518 < 1 {
-                        self.ast_restore(sa3521);
-                    }
-                    q3510 = if k3518 >= 1 { r3517 } else { -1 };
-                }
-                step!(q3510 = self.r_SA(s, q3510));
-                step!(q3510 = optional!(self, s, q3510, r_spaces));
-                step!(q3510 = self.and_ahead(s, q3510, Self::r_GOI));
-                restore_if_failed!(self, q3510, sv3511);
-                n3289 = q3510;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3534 = r3287, sv3535);
-                q3534 = self.and_ahead(s, q3534, Self::r_FA);
-                if q3534 >= 0 {
-                    let sa3545 = self.ast_checkpoint();
-                    let (r3541, k3542) = self.repeat(s, q3534, Self::r_sa_word);
-                    if k3542 < 1 {
-                        self.ast_restore(sa3545);
-                    }
-                    q3534 = if k3542 >= 1 { r3541 } else { -1 };
-                }
-                step!(q3534 = self.r_SA(s, q3534));
-                step!(q3534 = optional!(self, s, q3534, r_spaces));
-                step!(q3534 = self.and_ahead(s, q3534, Self::r_FA));
-                restore_if_failed!(self, q3534, sv3535);
-                n3289 = q3534;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3558 = r3287, sv3559);
-                q3558 = self.and_ahead(s, q3558, Self::r_PU);
-                if q3558 >= 0 {
-                    let sa3569 = self.ast_checkpoint();
-                    let (r3565, k3566) = self.repeat(s, q3558, Self::r_sa_word);
-                    if k3566 < 1 {
-                        self.ast_restore(sa3569);
-                    }
-                    q3558 = if k3566 >= 1 { r3565 } else { -1 };
-                }
-                step!(q3558 = self.r_SA(s, q3558));
-                step!(q3558 = optional!(self, s, q3558, r_spaces));
-                step!(q3558 = self.and_ahead(s, q3558, Self::r_PU));
-                restore_if_failed!(self, q3558, sv3559);
-                n3289 = q3558;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3582 = r3287, sv3583);
-                q3582 = self.and_ahead(s, q3582, Self::r_BAI);
-                if q3582 >= 0 {
-                    let sa3593 = self.ast_checkpoint();
-                    let (r3589, k3590) = self.repeat(s, q3582, Self::r_sa_word);
-                    if k3590 < 1 {
-                        self.ast_restore(sa3593);
-                    }
-                    q3582 = if k3590 >= 1 { r3589 } else { -1 };
-                }
-                step!(q3582 = self.r_SA(s, q3582));
-                step!(q3582 = optional!(self, s, q3582, r_spaces));
-                step!(q3582 = self.and_ahead(s, q3582, Self::r_BAI));
-                restore_if_failed!(self, q3582, sv3583);
-                n3289 = q3582;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3606 = r3287, sv3607);
-                q3606 = self.and_ahead(s, q3606, Self::r_A);
-                if q3606 >= 0 {
-                    let sa3617 = self.ast_checkpoint();
-                    let (r3613, k3614) = self.repeat(s, q3606, Self::r_sa_word);
-                    if k3614 < 1 {
-                        self.ast_restore(sa3617);
-                    }
-                    q3606 = if k3614 >= 1 { r3613 } else { -1 };
-                }
-                step!(q3606 = self.r_SA(s, q3606));
-                step!(q3606 = optional!(self, s, q3606, r_spaces));
-                step!(q3606 = self.and_ahead(s, q3606, Self::r_A));
-                restore_if_failed!(self, q3606, sv3607);
-                n3289 = q3606;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3630 = r3287, sv3631);
-                q3630 = self.and_ahead(s, q3630, Self::r_JA);
-                if q3630 >= 0 {
-                    let sa3641 = self.ast_checkpoint();
-                    let (r3637, k3638) = self.repeat(s, q3630, Self::r_sa_word);
-                    if k3638 < 1 {
-                        self.ast_restore(sa3641);
-                    }
-                    q3630 = if k3638 >= 1 { r3637 } else { -1 };
-                }
-                step!(q3630 = self.r_SA(s, q3630));
-                step!(q3630 = optional!(self, s, q3630, r_spaces));
-                step!(q3630 = self.and_ahead(s, q3630, Self::r_JA));
-                restore_if_failed!(self, q3630, sv3631);
-                n3289 = q3630;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3654 = r3287, sv3655);
-                q3654 = self.and_ahead(s, q3654, Self::r_GIhA);
-                if q3654 >= 0 {
-                    let sa3665 = self.ast_checkpoint();
-                    let (r3661, k3662) = self.repeat(s, q3654, Self::r_sa_word);
-                    if k3662 < 1 {
-                        self.ast_restore(sa3665);
-                    }
-                    q3654 = if k3662 >= 1 { r3661 } else { -1 };
-                }
-                step!(q3654 = self.r_SA(s, q3654));
-                step!(q3654 = optional!(self, s, q3654, r_spaces));
-                step!(q3654 = self.and_ahead(s, q3654, Self::r_GIhA));
-                restore_if_failed!(self, q3654, sv3655);
-                n3289 = q3654;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3678 = r3287, sv3679);
-                q3678 = self.and_ahead(s, q3678, Self::r_JOI);
-                if q3678 >= 0 {
-                    let sa3689 = self.ast_checkpoint();
-                    let (r3685, k3686) = self.repeat(s, q3678, Self::r_sa_word);
-                    if k3686 < 1 {
-                        self.ast_restore(sa3689);
-                    }
-                    q3678 = if k3686 >= 1 { r3685 } else { -1 };
-                }
-                step!(q3678 = self.r_SA(s, q3678));
-                step!(q3678 = optional!(self, s, q3678, r_spaces));
-                step!(q3678 = self.and_ahead(s, q3678, Self::r_JOI));
-                restore_if_failed!(self, q3678, sv3679);
-                n3289 = q3678;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3702 = r3287, sv3703);
-                q3702 = self.and_ahead(s, q3702, Self::r_GA);
-                if q3702 >= 0 {
-                    let sa3713 = self.ast_checkpoint();
-                    let (r3709, k3710) = self.repeat(s, q3702, Self::r_sa_word);
-                    if k3710 < 1 {
-                        self.ast_restore(sa3713);
-                    }
-                    q3702 = if k3710 >= 1 { r3709 } else { -1 };
-                }
-                step!(q3702 = self.r_SA(s, q3702));
-                step!(q3702 = optional!(self, s, q3702, r_spaces));
-                step!(q3702 = self.and_ahead(s, q3702, Self::r_GA));
-                restore_if_failed!(self, q3702, sv3703);
-                n3289 = q3702;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3726 = r3287, sv3727);
-                q3726 = self.and_ahead(s, q3726, Self::r_KE);
-                if q3726 >= 0 {
-                    let sa3737 = self.ast_checkpoint();
-                    let (r3733, k3734) = self.repeat(s, q3726, Self::r_sa_word);
-                    if k3734 < 1 {
-                        self.ast_restore(sa3737);
-                    }
-                    q3726 = if k3734 >= 1 { r3733 } else { -1 };
-                }
-                step!(q3726 = self.r_SA(s, q3726));
-                step!(q3726 = optional!(self, s, q3726, r_spaces));
-                step!(q3726 = self.and_ahead(s, q3726, Self::r_KE));
-                restore_if_failed!(self, q3726, sv3727);
-                n3289 = q3726;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3750 = r3287, sv3751);
-                q3750 = self.and_ahead(s, q3750, Self::r_TO);
-                if q3750 >= 0 {
-                    let sa3761 = self.ast_checkpoint();
-                    let (r3757, k3758) = self.repeat(s, q3750, Self::r_sa_word);
-                    if k3758 < 1 {
-                        self.ast_restore(sa3761);
-                    }
-                    q3750 = if k3758 >= 1 { r3757 } else { -1 };
-                }
-                step!(q3750 = self.r_SA(s, q3750));
-                step!(q3750 = optional!(self, s, q3750, r_spaces));
-                step!(q3750 = self.and_ahead(s, q3750, Self::r_TO));
-                restore_if_failed!(self, q3750, sv3751);
-                n3289 = q3750;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3774 = r3287, sv3775);
-                q3774 = self.and_ahead(s, q3774, Self::r_SEI);
-                if q3774 >= 0 {
-                    let sa3785 = self.ast_checkpoint();
-                    let (r3781, k3782) = self.repeat(s, q3774, Self::r_sa_word);
-                    if k3782 < 1 {
-                        self.ast_restore(sa3785);
-                    }
-                    q3774 = if k3782 >= 1 { r3781 } else { -1 };
-                }
-                step!(q3774 = self.r_SA(s, q3774));
-                step!(q3774 = optional!(self, s, q3774, r_spaces));
-                step!(q3774 = self.and_ahead(s, q3774, Self::r_SEI));
-                restore_if_failed!(self, q3774, sv3775);
-                n3289 = q3774;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3798 = r3287, sv3799);
-                q3798 = self.and_ahead(s, q3798, Self::r_LU);
-                if q3798 >= 0 {
-                    let sa3809 = self.ast_checkpoint();
-                    let (r3805, k3806) = self.repeat(s, q3798, Self::r_sa_word);
-                    if k3806 < 1 {
-                        self.ast_restore(sa3809);
-                    }
-                    q3798 = if k3806 >= 1 { r3805 } else { -1 };
-                }
-                step!(q3798 = self.r_SA(s, q3798));
-                step!(q3798 = optional!(self, s, q3798, r_spaces));
-                step!(q3798 = self.and_ahead(s, q3798, Self::r_LU));
-                restore_if_failed!(self, q3798, sv3799);
-                n3289 = q3798;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3822 = r3287, sv3823);
-                q3822 = self.and_ahead(s, q3822, Self::r_ZO);
-                if q3822 >= 0 {
-                    let sa3833 = self.ast_checkpoint();
-                    let (r3829, k3830) = self.repeat(s, q3822, Self::r_sa_word);
-                    if k3830 < 1 {
-                        self.ast_restore(sa3833);
-                    }
-                    q3822 = if k3830 >= 1 { r3829 } else { -1 };
-                }
-                step!(q3822 = self.r_SA(s, q3822));
-                step!(q3822 = optional!(self, s, q3822, r_spaces));
-                step!(q3822 = self.and_ahead(s, q3822, Self::r_ZO));
-                restore_if_failed!(self, q3822, sv3823);
-                n3289 = q3822;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3846 = r3287, sv3847);
-                q3846 = self.and_ahead(s, q3846, Self::r_ZOI);
-                if q3846 >= 0 {
-                    let sa3857 = self.ast_checkpoint();
-                    let (r3853, k3854) = self.repeat(s, q3846, Self::r_sa_word);
-                    if k3854 < 1 {
-                        self.ast_restore(sa3857);
-                    }
-                    q3846 = if k3854 >= 1 { r3853 } else { -1 };
-                }
-                step!(q3846 = self.r_SA(s, q3846));
-                step!(q3846 = optional!(self, s, q3846, r_spaces));
-                step!(q3846 = self.and_ahead(s, q3846, Self::r_ZOI));
-                restore_if_failed!(self, q3846, sv3847);
-                n3289 = q3846;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3870 = r3287, sv3871);
-                q3870 = self.and_ahead(s, q3870, Self::r_LOhU);
-                if q3870 >= 0 {
-                    let sa3881 = self.ast_checkpoint();
-                    let (r3877, k3878) = self.repeat(s, q3870, Self::r_sa_word);
-                    if k3878 < 1 {
-                        self.ast_restore(sa3881);
-                    }
-                    q3870 = if k3878 >= 1 { r3877 } else { -1 };
-                }
-                step!(q3870 = self.r_SA(s, q3870));
-                step!(q3870 = optional!(self, s, q3870, r_spaces));
-                step!(q3870 = self.and_ahead(s, q3870, Self::r_LOhU));
-                restore_if_failed!(self, q3870, sv3871);
-                n3289 = q3870;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3894 = r3287, sv3895);
-                q3894 = self.and_ahead(s, q3894, Self::r_COI);
-                if q3894 >= 0 {
-                    let sa3905 = self.ast_checkpoint();
-                    let (r3901, k3902) = self.repeat(s, q3894, Self::r_sa_word);
-                    if k3902 < 1 {
-                        self.ast_restore(sa3905);
-                    }
-                    q3894 = if k3902 >= 1 { r3901 } else { -1 };
-                }
-                step!(q3894 = self.r_SA(s, q3894));
-                step!(q3894 = optional!(self, s, q3894, r_spaces));
-                step!(q3894 = self.and_ahead(s, q3894, Self::r_COI));
-                restore_if_failed!(self, q3894, sv3895);
-                n3289 = q3894;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3918 = r3287, sv3919);
-                q3918 = self.and_ahead(s, q3918, Self::r_PA);
-                if q3918 >= 0 {
-                    let sa3929 = self.ast_checkpoint();
-                    let (r3925, k3926) = self.repeat(s, q3918, Self::r_sa_word);
-                    if k3926 < 1 {
-                        self.ast_restore(sa3929);
-                    }
-                    q3918 = if k3926 >= 1 { r3925 } else { -1 };
-                }
-                step!(q3918 = self.r_SA(s, q3918));
-                step!(q3918 = optional!(self, s, q3918, r_spaces));
-                step!(q3918 = self.and_ahead(s, q3918, Self::r_PA));
-                restore_if_failed!(self, q3918, sv3919);
-                n3289 = q3918;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3942 = r3287, sv3943);
-                q3942 = self.and_ahead(s, q3942, Self::r_LI);
-                if q3942 >= 0 {
-                    let sa3953 = self.ast_checkpoint();
-                    let (r3949, k3950) = self.repeat(s, q3942, Self::r_sa_word);
-                    if k3950 < 1 {
-                        self.ast_restore(sa3953);
-                    }
-                    q3942 = if k3950 >= 1 { r3949 } else { -1 };
-                }
-                step!(q3942 = self.r_SA(s, q3942));
-                step!(q3942 = optional!(self, s, q3942, r_spaces));
-                step!(q3942 = self.and_ahead(s, q3942, Self::r_LI));
-                restore_if_failed!(self, q3942, sv3943);
-                n3289 = q3942;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3966 = r3287, sv3967);
-                q3966 = self.and_ahead(s, q3966, Self::r_PEhO);
-                if q3966 >= 0 {
-                    let sa3977 = self.ast_checkpoint();
-                    let (r3973, k3974) = self.repeat(s, q3966, Self::r_sa_word);
-                    if k3974 < 1 {
-                        self.ast_restore(sa3977);
-                    }
-                    q3966 = if k3974 >= 1 { r3973 } else { -1 };
-                }
-                step!(q3966 = self.r_SA(s, q3966));
-                step!(q3966 = optional!(self, s, q3966, r_spaces));
-                step!(q3966 = self.and_ahead(s, q3966, Self::r_PEhO));
-                restore_if_failed!(self, q3966, sv3967);
-                n3289 = q3966;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q3990 = r3287, sv3991);
-                q3990 = self.and_ahead(s, q3990, Self::r_VEI);
-                if q3990 >= 0 {
-                    let sa4001 = self.ast_checkpoint();
-                    let (r3997, k3998) = self.repeat(s, q3990, Self::r_sa_word);
-                    if k3998 < 1 {
-                        self.ast_restore(sa4001);
-                    }
-                    q3990 = if k3998 >= 1 { r3997 } else { -1 };
-                }
-                step!(q3990 = self.r_SA(s, q3990));
-                step!(q3990 = optional!(self, s, q3990, r_spaces));
-                step!(q3990 = self.and_ahead(s, q3990, Self::r_VEI));
-                restore_if_failed!(self, q3990, sv3991);
-                n3289 = q3990;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q4014 = r3287, sv4015);
-                q4014 = self.and_ahead(s, q4014, Self::r_NUhI);
-                if q4014 >= 0 {
-                    let sa4025 = self.ast_checkpoint();
-                    let (r4021, k4022) = self.repeat(s, q4014, Self::r_sa_word);
-                    if k4022 < 1 {
-                        self.ast_restore(sa4025);
-                    }
-                    q4014 = if k4022 >= 1 { r4021 } else { -1 };
-                }
-                step!(q4014 = self.r_SA(s, q4014));
-                step!(q4014 = optional!(self, s, q4014, r_spaces));
-                step!(q4014 = self.and_ahead(s, q4014, Self::r_NUhI));
-                restore_if_failed!(self, q4014, sv4015);
-                n3289 = q4014;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q4038 = r3287, sv4039);
-                q4038 = self.and_ahead(s, q4038, Self::r_FIhO);
-                if q4038 >= 0 {
-                    let sa4049 = self.ast_checkpoint();
-                    let (r4045, k4046) = self.repeat(s, q4038, Self::r_sa_word);
-                    if k4046 < 1 {
-                        self.ast_restore(sa4049);
-                    }
-                    q4038 = if k4046 >= 1 { r4045 } else { -1 };
-                }
-                step!(q4038 = self.r_SA(s, q4038));
-                step!(q4038 = optional!(self, s, q4038, r_spaces));
-                step!(q4038 = self.and_ahead(s, q4038, Self::r_FIhO));
-                restore_if_failed!(self, q4038, sv4039);
-                n3289 = q4038;
-            }
-            if n3289 < 0 {
-                seq_start!(self, q4062 = r3287, sv4063);
-                q4062 = self.and_ahead(s, q4062, Self::r_TUhE);
-                if q4062 >= 0 {
-                    let sa4073 = self.ast_checkpoint();
-                    let (r4069, k4070) = self.repeat(s, q4062, Self::r_sa_word);
-                    if k4070 < 1 {
-                        self.ast_restore(sa4073);
-                    }
-                    q4062 = if k4070 >= 1 { r4069 } else { -1 };
-                }
-                step!(q4062 = self.r_SA(s, q4062));
-                step!(q4062 = optional!(self, s, q4062, r_spaces));
-                step!(q4062 = self.and_ahead(s, q4062, Self::r_TUhE));
-                restore_if_failed!(self, q4062, sv4063);
-                n3289 = q4062;
-            }
-            if n3289 < 0 || n3289 == r3287 {
-                self.ast_restore(sv3290);
-                break;
-            }
-            r3287 = n3289;
-            k3288 += 1;
-        }
-        if k3288 < 1 {
-            self.ast_restore(sa3291);
-        }
-        let res = if k3288 >= 1 { r3287 } else { -1 };
+            -1
+        });
+        let res = if count >= 1 { end } else { -1 };
         self.ast_finish(160, res, ast_mark);
         self.memo_finish(memo_idx, memo_key, res)
     }
     #[inline]
+    /// `si_clause` の終了位置を、再帰せずに求める（#123）。
+    ///
+    /// `(erasable_clause si_clause? SI spaces?)+` は、`erasable_clause` を開き括弧、`SI` を
+    /// 閉じ括弧とみなした、釣り合いの取れた最長の並びと同じである。閉じないまま残る語からは
+    /// `si_clause` が始まらないので、覚えておき、次の語からの走査を省く。
+    fn si_extent(&mut self, s: &[u8], pos: i32) -> i32 {
+        // 前から分かっている語のうち後ろにあるものを残し、空いた枠で今回の分を覚える。
+        let mut found = Landmarks::new(self.si_unclosed.after(pos));
+        let mut open = 0usize;
+        let mut nest = 0usize;
+        let mut end = -1;
+        let mut p = pos;
+        let mut known = None;
+        // 開いた数が SI の数を上回った分だけ、外側の語は閉じない。開いた語の半分以上がそう分かるまで
+        // 続けるので、次に分からない語から走査し直しても、合計の作業量は 2 乗にならない。
+        let enough = self.si_count.saturating_mul(2).saturating_add(MARKS);
+        while p <= self.last_si && open < enough {
+            if !self.charge_work() {
+                return -1;
+            }
+            // 閉じないと分かっている語に来たら、それを囲む語も閉じない。
+            known = self.si_unclosed.find(p);
+            if known.is_some() {
+                break;
+            }
+            let si = self.r_SI(s, p);
+            if si < 0 {
+                let next = self.r_erasable_clause(s, p);
+                if next < 0 {
+                    break;
+                }
+                found.push(open, p);
+                open += 1;
+                nest = nest.max(open);
+                p = next;
+            } else if open == 0 {
+                break;
+            } else {
+                p = optional!(self, s, si, r_spaces);
+                open -= 1;
+                found.close(open);
+                if open == 0 {
+                    end = p;
+                    // AST の記録は入れ子の数だけ再帰する。通常解析も同じ上限で止める。
+                    if self.recursion_depth + nest > self.recursion_limit {
+                        self.limit_error = Some(ParseLimit::RecursionLimit);
+                    }
+                }
+            }
+        }
+        if self.limit_error.is_some() {
+            return -1;
+        }
+        if open > 0 {
+            if open >= enough {
+                found.close(open - self.si_count);
+            }
+            self.si_unclosed = found.join(&self.si_unclosed, known);
+        }
+        end
+    }
     pub(crate) fn r_si_clause(&mut self, s: &[u8], pos: i32) -> i32 {
         if !self.enter_recursive_rule() {
             return -1;
@@ -4641,36 +4473,56 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_si_clause_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        if core::mem::take(&mut self.si_inner) {
+            return self.si_record(s, pos, -1);
+        }
         if pos > self.last_si {
             return -1;
         }
+        // メモ表は枠の衝突で消えやすいので、直前の走査の結果は専用の配列でも確かめる。
+        if self.si_unclosed.find(pos).is_some() {
+            return -1;
+        }
+        let expanding = self.ast_expanding(163, pos);
+        defer_known!(self, pos, 236, 163);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 236);
+        let end = self.lookahead(s, pos, Self::si_extent);
+        if end >= 0 && self.ast_mode {
+            if expanding {
+                self.si_record(s, pos, end);
+            } else {
+                // 範囲は走査で分かったので、記録は解析の成功後に 1 回だけ行う。
+                self.ast_defer(163, pos, end);
+            }
+        }
+        self.memo_finish(memo_idx, memo_key, end)
+    }
+    /// `si_extent` が成功した `si_clause` を記録する。
+    ///
+    /// 範囲の中の語はすべて閉じるので、内側の `si_clause`（`end` が負）は走査し直さず、
+    /// 外側の語を閉じる SI に当たるまで項目を読む。段ごとに走査し直すと、入れ子の数だけ
+    /// 作業量が増える。
+    fn si_record(&mut self, s: &[u8], pos: i32, end: i32) -> i32 {
         let ast_mark = self.ast_begin(163, pos);
-        let mut r4084: i32 = pos;
-        let sa4088 = self.ast_checkpoint();
-        let mut k4085: i32 = 0;
-        loop {
-            let sv4087 = self.ast_checkpoint();
-            seq_start!(self, q4089 = r4084, sv4090);
-            q4089 = self.r_erasable_clause(s, q4089);
-            step!(q4089 = optional!(self, s, q4089, r_si_clause));
-            step!(q4089 = self.r_SI(s, q4089));
-            step!(q4089 = optional!(self, s, q4089, r_spaces));
-            restore_if_failed!(self, q4089, sv4090);
-            let n4086 = q4089;
-            if n4086 < 0 || n4086 == r4084 {
-                self.ast_restore(sv4087);
+        let mut r = pos;
+        while r < end || (end < 0 && self.lookahead(s, r, Self::r_SI) < 0) {
+            seq_start!(self, q = r, mark);
+            q = self.r_erasable_clause(s, q);
+            if q >= 0 && self.lookahead(s, q, Self::r_SI) < 0 {
+                self.si_inner = true;
+                q = self.r_si_clause(s, q);
+            }
+            step!(q = self.r_SI(s, q));
+            step!(q = optional!(self, s, q, r_spaces));
+            restore_if_failed!(self, q, mark);
+            if q < 0 {
+                r = -1;
                 break;
             }
-            r4084 = n4086;
-            k4085 += 1;
+            r = q;
         }
-        if k4085 < 1 {
-            self.ast_restore(sa4088);
-        }
-        let res = if k4085 >= 1 { r4084 } else { -1 };
-        self.ast_finish(163, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.ast_finish(163, r, ast_mark);
+        r
     }
     pub(crate) fn r_erasable_clause(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 156);
@@ -4760,26 +4612,7 @@ impl LojbanParser {
             seq_start!(self, q4145 = pos, sv4146);
             q4145 = self.r_LOhU(s, q4145);
             step!(q4145 = optional!(self, s, q4145, r_spaces));
-            if q4145 >= 0 {
-                let mut r4154: i32 = q4145;
-                let sa4158 = self.ast_checkpoint();
-                let mut k4155: i32 = 0;
-                loop {
-                    let sv4157 = self.ast_checkpoint();
-                    seq_start!(self, q4159 = r4154, sv4160);
-                    q4159 = self.not_ahead(s, q4159, Self::r_LEhU);
-                    step!(q4159 = self.r_any_word(s, q4159));
-                    restore_if_failed!(self, q4159, sv4160);
-                    let n4156 = q4159;
-                    if n4156 < 0 || n4156 == r4154 {
-                        self.ast_restore(sv4157);
-                        break;
-                    }
-                    r4154 = n4156;
-                    k4155 += 1;
-                }
-                q4145 = r4154;
-            }
+            step!(q4145 = self.lohu_body(s, q4145, Self::r_LEhU));
             step!(q4145 = self.r_LEhU(s, q4145));
             step!(q4145 = optional!(self, s, q4145, r_spaces));
             restore_if_failed!(self, q4145, sv4146);
@@ -5051,6 +4884,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_zei_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 299, 183);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 299);
         let ast_mark = self.ast_begin(183, pos);
         seq_start!(self, q4351 = pos, sv4352);
@@ -6011,8 +5845,14 @@ impl LojbanParser {
             q5985 = optional!(self, s, q5985, r_spaces);
             q5985 = optional!(self, s, q5985, r_si_clause);
         }
-        step!(q5985 = self.not_ahead(s, q5985, Self::r_ZEI_clause));
-        step!(q5985 = self.not_ahead(s, q5985, Self::bu_word_ahead));
+        // 次の語も BAhE なら、2 つの否定先読みは必ず成功するので省く（#123）。先読みの
+        // `pre_clause` は続く `BAhE_clause` の並びを読み、並びは「失敗した BAhE」か「ZEI も BU も
+        // 続かない位置」で終わる。BAhE で始まる `sa_clause` はなく、`si_clause` は上で読み終えている。
+        // 省かないと、語ごとに残りの並びを読み直し、メモ表からあふれると作業量が急に増える。
+        if q5985 < 0 || self.lookahead(s, q5985, Self::r_BAhE) < 0 {
+            step!(q5985 = self.not_ahead(s, q5985, Self::r_ZEI_clause));
+            step!(q5985 = self.not_ahead(s, q5985, Self::bu_word_ahead));
+        }
         restore_if_failed!(self, q5985, sv5986);
         let res = q5985;
         self.memo_finish(memo_idx, memo_key, res)
@@ -6084,6 +5924,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_bu_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 142, 128);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 142);
         let ast_mark = self.ast_begin(128, pos);
         seq_start!(self, q6040 = pos, sv6041);
@@ -6326,32 +6167,14 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_LOhU_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 75, 64);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 75);
         let ast_mark = self.ast_begin(64, pos);
         seq_start!(self, q6314 = pos, sv6315);
         q6314 = self.r_pre_clause(s, q6314);
         step!(q6314 = self.r_LOhU(s, q6314));
         step!(q6314 = optional!(self, s, q6314, r_spaces));
-        if q6314 >= 0 {
-            let mut r6324: i32 = q6314;
-            let sa6328 = self.ast_checkpoint();
-            let mut k6325: i32 = 0;
-            loop {
-                let sv6327 = self.ast_checkpoint();
-                seq_start!(self, q6329 = r6324, sv6330);
-                q6329 = self.not_ahead(s, q6329, Self::r_LEhU);
-                step!(q6329 = self.r_any_word(s, q6329));
-                restore_if_failed!(self, q6329, sv6330);
-                let n6326 = q6329;
-                if n6326 < 0 || n6326 == r6324 {
-                    self.ast_restore(sv6327);
-                    break;
-                }
-                r6324 = n6326;
-                k6325 += 1;
-            }
-            q6314 = r6324;
-        }
+        step!(q6314 = self.lohu_body(s, q6314, Self::r_LEhU_clause));
         step!(q6314 = self.r_LEhU_clause(s, q6314));
         step!(q6314 = self.r_post_clause(s, q6314));
         restore_if_failed!(self, q6314, sv6315);
@@ -6553,6 +6376,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_Y_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 124, 115);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 124);
         let ast_mark = self.ast_begin(115, pos);
         seq_start!(self, q6578 = pos, sv6579);
@@ -6611,6 +6435,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_ZO_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 131, 124);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 131);
         let ast_mark = self.ast_begin(124, pos);
         seq_start!(self, q6628 = pos, sv6629);
@@ -6636,6 +6461,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_ZOI_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 130, 123);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 130);
         let ast_mark = self.ast_begin(123, pos);
         seq_start!(self, q6639 = pos, sv6640);

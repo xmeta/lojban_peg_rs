@@ -30,10 +30,11 @@ gencmu の Rust 実装を同一ホスト・同一入力で比較しました。�
 ## 設計と変更点
 
 - 2,048 × 16バイトの固定32 KiBダイレクトマップ・メモ化キャッシュ。キャッシュ容量は定数ですが、実行時間の線形性やL1常駐を保証するものではありません。
+- 評価に手間がかかった結果だけを残す、固定256枠（4 KiB）の表。長い文で、入れ子の段ごとに評価をやり直すのを防ぎます。
 - 128 KiB固定ASTバッファ。失敗した探索経路は記録長・容量超過フラグを両方復元し、容量超過時に不完全なASTを公開しません。
 - ZOI引用の区切り語は入力スライスとして比較し、256バイト制限・共有可変区切り状態を廃止しました。
 - SA/SI/SUの枝刈りには、生成済み字句規則による事前探索を用います。探索中のリソース上限に達した候補は保守的に保持します。
-- 再帰循環に上限（既定128ガード通過）を設定し、段落列の直接末尾再帰を反復化しました。入れ子のAST形式は維持します。再帰上限はスタックサイズの保証ではありません。
+- 再帰循環に上限（既定128ガード通過）を設定し、段落列の直接末尾再帰と SI の範囲の探索を反復化しました。入れ子のAST形式は維持します。再帰上限はスタックサイズの保証ではありません。
 - パーサー本体の解析中にはヒープ確保を行いません。CLI・呼び出し側の入力管理には割り当てがあり得ます。固定キャッシュ以外にもAST・状態・呼び出しスタックを使用します。
 
 ### v1.1.0 の変更点
@@ -155,7 +156,7 @@ main への push または Actions の **Publish playground** の main での手
 
 ## ライセンスと出典
 
-本リポジトリ独自のコードは [MIT License](LICENSE)（権利者表記: the lojban_peg_rs contributors）。`grammar/lojban.peg` とそこから生成した構文解析コードは [ilmentufa](https://github.com/lojban/ilmentufa) の `camxes.peg`（MIT、Copyright (c) 2013, 2014 Masato Hagiwara / (c) 2014 lagleki, ilmen, and other contributors）からの派生物であり、確認したrevision・blob・通知全文を [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に記録する。CLI配布アーカイブとリリースのWasm資産には `LICENSE` と `THIRD_PARTY_NOTICES.md` を同梱し、Playgroundは画面下部に同じ通知を表示する。CLLは挙動・診断の参照先であり本文は複製していない。
+本リポジトリ独自のコードは [MIT License](LICENSE)（権利者表記: the lojban_peg_rs contributors）。`grammar/lojban.peg` とそこから生成した構文解析コードは [ilmentufa](https://github.com/lojban/ilmentufa) の `camxes.peg`（MIT、Copyright (c) 2013, 2014 Masato Hagiwara / (c) 2014 lagleki, ilmen, and other contributors）からの派生物である。`grammar/camxes.peg` は同じ `camxes.peg` の変更なしの写しである。確認したrevision・blob・通知全文を [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に記録する。CLI配布アーカイブとリリースのWasm資産には `LICENSE` と `THIRD_PARTY_NOTICES.md` を同梱し、Playgroundは画面下部に同じ通知を表示する。CLLは挙動・診断の参照先であり本文は複製していない。
 
 ## 検証状況と保守上の注意
 
