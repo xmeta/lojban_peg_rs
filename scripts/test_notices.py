@@ -16,6 +16,9 @@ UPSTREAM_BLOBS = {
     "d6a82290738a9f78946cbcb4594535d6984086dd",  # tailwindlabs/tailwindcss v3.4.17 LICENSE
 }
 
+# grammar/camxes.peg, the unmodified upstream grammar of the camxes mode (#96).
+CAMXES_PEG_BLOB = "be2c971af4b2a2455b2a7ca4825f2ccb08501f58"
+
 
 PROJECT_HEADER = "MIT License\n\nCopyright (c) 2026 the lojban_peg_rs contributors\n\n"
 MIT_START, MIT_END = "Permission is hereby granted", "SOFTWARE.\n"
@@ -35,8 +38,9 @@ def license_problems(license_text, reference_body):
     return []
 
 
-def git_blob(text):
-    data = text.encode("utf-8")
+def git_blob(data):
+    if isinstance(data, str):
+        data = data.encode("utf-8")
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
@@ -51,6 +55,13 @@ class NoticeTests(unittest.TestCase):
             self.assertIn(blob, self.notices)
         # Negative control: a one-character edit changes the blob id.
         self.assertNotIn(git_blob(blocks[0].replace("MIT", "MlT", 1)), UPSTREAM_BLOBS)
+
+    def test_camxes_grammar_is_the_unmodified_upstream_file(self):
+        data = (ROOT / "grammar/camxes.peg").read_bytes()
+        self.assertEqual(git_blob(data), CAMXES_PEG_BLOB)
+        self.assertIn(CAMXES_PEG_BLOB, self.notices)
+        # Negative control: line-ending conversion alone changes the blob id.
+        self.assertNotEqual(git_blob(data.replace(b"\n", b"\r\n")), CAMXES_PEG_BLOB)
 
     def test_tailwind_version_matches_the_embedded_css(self):
         css = (ROOT / "web/playground.css").read_text(encoding="utf-8")

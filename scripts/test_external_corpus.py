@@ -1,13 +1,14 @@
 """CI check of the fixed external-difference corpus (#43).
 
 For every row of tests/corpus/external/differences.tsv:
+- peg_oracle.py on grammar/camxes.peg gives the camxes verdict (#96);
 - the Rust parser and peg_oracle.py on grammar/lojban.peg give our verdict;
 - a "grammar:NAME" row gets the camxes verdict from the grammar patched
   with NAME (and every patch has a row), so the attribution stays true;
 - any other difference row is put in its class by external_diff.classify;
   for the fallback classes our grammar also rejects `zo WORD`, and a
   morph:brivla_prefix row has a word whose BRIVLA match is a proper prefix.
-The camxes column itself needs ilmentufa; see external_diff.py --check-corpus.
+camxes.js itself needs ilmentufa and Node; see external_diff.py --check-corpus.
 """
 import pathlib
 import sys
@@ -16,7 +17,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from audit_text_peg import run_rust  # noqa: E402
 from external_diff import FALLBACK_CLASSES, classify, load_corpus  # noqa: E402
-from grammar_variants import PATCHES, accepts, patched_source  # noqa: E402
+from grammar_variants import (  # noqa: E402
+    PATCHES, UpstreamParser, accepts, patched_source, upstream_grammar)
 from peg_oracle import Grammar, Parser  # noqa: E402
 
 
@@ -25,6 +27,7 @@ def main():
     rows = load_corpus()
     source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
     own = Grammar(source)
+    camxes_grammar = upstream_grammar()
     patched = {name: Grammar(patched_source(source, [name])) for name in PATCHES}
     rust = run_rust([text.encode() for _, _, _, text in rows])
     errors = []
@@ -32,6 +35,8 @@ def main():
     for (cls, ours, camxes, text), out in zip(rows, rust):
         if (int(out[0]) == len(text.encode())) != ours:
             errors.append(f"Rust verdict differs: {text!r}")
+        if accepts(camxes_grammar, text, "text", UpstreamParser) != camxes:
+            errors.append(f"camxes.peg verdict differs: {text!r}")
         if accepts(own, text) != ours:
             errors.append(f"oracle verdict differs: {text!r}")
         if cls == "agree":

@@ -9,7 +9,7 @@ See docs/EXTERNAL_CORPUS.md for the revisions, licenses and results.
 Steps for each corpus:
  1. Verdicts from our CLI (`--stdin`) and from ilmentufa camxes.js (Node).
  2. For the disagreements, verdicts from peg_oracle.py on grammar/lojban.peg
-    (implementation conformance) and on upstream camxes.peg (whether camxes.js
+    (implementation conformance) and on grammar/camxes.peg (whether camxes.js
     follows its own PEG). `--oracle-all` evaluates every sentence instead.
  3. Each disagreement is reduced by deleting words while both verdicts stay.
  4. The reduced witness is classified: first by the grammar patches of
@@ -112,11 +112,11 @@ def cll_corpus(directory):
 _G = {}
 
 
-def _init(ilmentufa):
+def _init():
     sys.setrecursionlimit(200000)
     source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
     _G["own"] = Grammar(source)
-    _G["up"] = upstream_grammar(os.path.join(ilmentufa, "camxes.peg"))
+    _G["up"] = upstream_grammar()
     _G["patched"] = {name: Grammar(patched_source(source, [name])) for name in PATCHES}
 
 
@@ -313,7 +313,7 @@ def main():
         ap.error("give --camxes-py and/or --cll, or --check-corpus")
     failed = False
     all_rows = []
-    with ProcessPoolExecutor(args.jobs, initializer=_init, initargs=(args.ilmentufa,)) as pool:
+    with ProcessPoolExecutor(args.jobs, initializer=_init) as pool:
         for name, texts in corpora:
             rows, bad = analyse(name, texts, args, pool)
             all_rows += rows
