@@ -155,6 +155,8 @@ def check_playground(browser, url):
     rules = page.locator("#startRule")
     recorded = (ROOT / "tests/contract/json_expected.jsonl").read_text(encoding="utf-8").splitlines()
     exported = 0
+    # Not here: options, inputs beyond the AST capacity (checked below) and the empty input,
+    # for which the page exports nothing.
     for case, line in zip(json.loads((ROOT / "tests/contract/json_cases.json").read_text(encoding="utf-8")), recorded):
         want, args = json.loads(line), case["args"]
         if args[0].startswith("--") or "repeat" in case or want["input_bytes"] == 0:
@@ -170,11 +172,15 @@ def check_playground(browser, url):
             assert shown == "// 有効な構文木がありません", (args, shown)
     assert exported == 4, exported
     rules.select_option("0")
+    inp.fill("")
+    expect(verdict).to_have_text("VALID (文法適合)")
+    expect(page.locator("#jsonView")).to_have_text("// 有効な構文木がありません")
     inp.fill("lu " * 200 + "mi klama" + " li'u" * 200)
     expect(verdict).to_have_text("LIMIT (リソース上限)")
     expect(page.locator("#errorHint")).to_contain_text("再帰上限超過")
     inp.fill("mi klama" + " .i mi klama" * 600)
     expect(page.locator("#metricAstNodes")).to_have_text("AST容量超過")
+    expect(page.locator("#jsonView")).to_have_text("// 有効な構文木がありません")
     # Batch validation keeps three states and counts them separately.
     page.click("#tabBatch")
     deep = "lu " * 80 + "mi" + " li'u" * 80
