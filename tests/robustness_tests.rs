@@ -29,10 +29,10 @@
 mod invariants;
 
 use invariants::{
-    cases, check_ast, check_sequence, failure, failure_with, panic_message, run, Key, Kind,
-    Sequence, CASE_SEPARATOR, RULES,
+    cases, check_ast, check_sequence, failure, failure_with, panic_message, parser_in, run, Key,
+    Kind, Sequence, CASE_SEPARATOR, RULES,
 };
-use lojban_peg_rs::{ast_rule_name, LojbanParser, StartRule};
+use lojban_peg_rs::{ast_rule_name, LojbanParser, Mode, StartRule};
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -193,6 +193,24 @@ fn generate(rng: &mut Rng) -> Vec<u8> {
             s
         }
     }
+}
+
+/// [`generate`], with digits for the camxes mode, which reads them (#96).
+fn generate_in(mode: Mode, rng: &mut Rng) -> Vec<u8> {
+    if mode == Mode::Peg {
+        return generate(rng);
+    }
+    if rng.below(8) == 0 {
+        let unit = *rng.pick(&["1", "1 ", "1,", ",,,1", "1 bu ", "1 zei ", "1 si "]);
+        return format!("li {}", unit.repeat(1 + rng.below(1500))).into_bytes();
+    }
+    let mut s = generate(rng);
+    for _ in 0..rng.below(6) {
+        let at = rng.below(s.len() + 1);
+        let digits = *rng.pick(&[&b"2"[..], b" 2 ", b" li 10 ", b",3", b"4'", b"5a"]);
+        s.splice(at..at, digits.iter().copied());
+    }
+    s
 }
 
 /// Remove byte ranges while the input still fails, so a report is small.
@@ -580,14 +598,14 @@ fn env_u64(name: &str, default: u64) -> u64 {
         .unwrap_or(default)
 }
 
-/// The parser as a [`Subject`]: the state is the long-lived parser.
-struct Parser;
+/// The parser in one mode as a [`Subject`]: the state is the long-lived parser.
+struct Parser(Mode);
 
 impl Subject for Parser {
     type State = Box<LojbanParser>;
     type Key = Key;
     fn new_state(&self) -> Box<LojbanParser> {
-        Box::new(LojbanParser::new())
+        parser_in(self.0)
     }
     fn check(&self, reused: &mut Box<LojbanParser>, input: &[u8]) -> Option<Key> {
         step(reused, input).err().map(|(key, _)| key)
@@ -633,16 +651,21 @@ fn after_case(reused: &mut LojbanParser, input: &[u8]) -> (bool, bool, bool) {
 
 #[test]
 fn arbitrary_input_keeps_parser_invariants() {
-    on_parser_stack(arbitrary_input_keeps_parser_invariants_inner);
+    on_parser_stack(|| arbitrary_input_keeps_parser_invariants_in(Mode::Peg));
 }
 
-fn arbitrary_input_keeps_parser_invariants_inner() {
+#[test]
+fn arbitrary_input_keeps_parser_invariants_in_the_camxes_mode() {
+    on_parser_stack(|| arbitrary_input_keeps_parser_invariants_in(Mode::Camxes));
+}
+
+fn arbitrary_input_keeps_parser_invariants_in(mode: Mode) {
     let cases = env_u64("LOJBAN_ROBUSTNESS_CASES", 4000);
     let seed = env_u64("LOJBAN_ROBUSTNESS_SEED", 20261209);
     let replay_budget = env_u64("LOJBAN_ROBUSTNESS_REPLAY_BUDGET", 40_000) as usize;
     // One parser lives across every case (including resource-limit hits);
     // a second one is reset before each case as the baseline.
-    let mut reused = Box::new(LojbanParser::new());
+    let mut reused = parser_in(mode);
     let mut rng = Rng(seed);
     let mut limits = 0;
     let mut accepted = 0;
@@ -650,9 +673,9 @@ fn arbitrary_input_keeps_parser_invariants_inner() {
     let watchdog = hang_watchdog();
     let mut slowest = (Duration::ZERO, 0);
     for case in 0..cases {
-        let input = generate(&mut rng);
+        let input = generate_in(mode, &mut rng);
         let header = format!(
-            "LOJBAN_ROBUSTNESS_SEED={seed} LOJBAN_ROBUSTNESS_CASES={} (case {case})",
+            "LOJBAN_ROBUSTNESS_SEED={seed} LOJBAN_ROBUSTNESS_CASES={} (case {case}, {mode:?} mode)",
             case + 1
         );
         let started = Instant::now();
@@ -670,11 +693,11 @@ fn arbitrary_input_keeps_parser_invariants_inner() {
         let mut history = |visit: &mut dyn FnMut(&[u8])| {
             let mut rng = Rng(seed);
             for _ in 0..case {
-                visit(&generate(&mut rng));
+                visit(&generate_in(mode, &mut rng));
             }
         };
         let report = record_then_reduce(
-            &Parser,
+            &Parser(mode),
             &watchdog,
             &mut std::io::stderr(),
             &format!("{header}: {message}"),
@@ -691,7 +714,7 @@ fn arbitrary_input_keeps_parser_invariants_inner() {
     assert!(limits > 0, "no generated input reached a resource limit");
     assert!(truncated > 0, "no accepted text exceeded the AST capacity");
     println!(
-        "robustness: {cases} cases x {} rules, {accepted} accepted texts, {limits} limit hits, {truncated} AST overflows; slowest case {} took {:?}",
+        "robustness ({mode:?} mode): {cases} cases x {} rules, {accepted} accepted texts, {limits} limit hits, {truncated} AST overflows; slowest case {} took {:?}",
         RULES.len(),
         slowest.1,
         slowest.0
@@ -710,9 +733,7 @@ fn reported_input_from_hex_inner() {
         return;
     };
     let input = from_hex(&text).expect("LOJBAN_ROBUSTNESS_INPUT_HEX is not valid hex");
-    let mut reused = Box::new(LojbanParser::new());
-    let mut fresh = Box::new(LojbanParser::new());
-    if let Some((key, message)) = failure(&mut reused, &mut fresh, &input) {
+    if let Some((key, message)) = Sequence::default().check(&input) {
         panic!("{key:?}: {message}\ninput: {}", describe(&input));
     }
 }
@@ -900,9 +921,10 @@ fn parser_replay_matches_the_main_loop_inner() {
     for input in &inputs[..59] {
         assert!(step(&mut looped, input).is_ok());
     }
-    let mut replayed = Parser.new_state();
+    let subject = Parser(Mode::Peg);
+    let mut replayed = subject.new_state();
     for input in &inputs[..59] {
-        assert_eq!(Parser.check(&mut replayed, input), None);
+        assert_eq!(subject.check(&mut replayed, input), None);
     }
     for rule in RULES {
         assert_eq!(
