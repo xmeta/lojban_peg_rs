@@ -1555,3 +1555,25 @@ fn erasure_scan_is_conservative_against_all_position_classifier() {
         "scanner false negatives (first 20): {failures:?}"
     );
 }
+
+/// 並びの終わりを覚える表の写しを、`tei` の入れ子の段ごとにスタックに積まない（PR #133 の査読 P2-1）。
+///
+/// 積むと、リリースビルドで約 580 KiB 要る（積まなければ約 80 KiB）。あふれると、このプロセスごと止まる。
+#[test]
+fn nested_tei_does_not_stack_run_tables() {
+    let stack = if cfg!(debug_assertions) { 4096 } else { 256 };
+    for tail in ["pa bu", "pa si"] {
+        let text = "tei ".repeat(400) + tail;
+        let mut parser = Box::new(LojbanParser::new());
+        parser.set_recursion_limit(512);
+        std::thread::Builder::new()
+            .stack_size(stack * 1024)
+            .spawn(move || {
+                parser.parse_bytes(text.as_bytes(), StartRule::LojbanText);
+                parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+}

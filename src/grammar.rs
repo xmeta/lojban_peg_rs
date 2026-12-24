@@ -2817,7 +2817,9 @@ impl LojbanParser {
     ///
     /// SI で消える語の中の語から何度も試されるので、並びの終わりを覚え、語ごとに文末まで読み直さない
     /// （#127）。後ろに ZEI・BU・SI などがなければ、1 語の判定で済むので使わない。
+    /// 走査中の語の内側（`tei … foi` の中）でも使わない。表の写しが段ごとにスタックに積まれるため。
     fn lerfu_end(&mut self, s: &[u8], pos: i32, first: Rule, ast_id: u32) -> i32 {
+        self.lerfu_inner = true;
         let end = self.lookahead(s, pos, |p, s, pos| {
             let next = first(p, s, pos);
             if next < 0 {
@@ -2832,6 +2834,7 @@ impl LojbanParser {
                 }
             })
         });
+        self.lerfu_inner = false;
         if end >= 0 && self.ast_mode {
             self.ast_defer(ast_id, pos, end);
         }
@@ -2842,7 +2845,7 @@ impl LojbanParser {
         let expanding = self.ast_expanding(150, pos);
         defer_known!(self, pos, 202, 150);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 202);
-        if pos <= self.last_guard && !expanding {
+        if pos <= self.last_guard && !expanding && !self.lerfu_inner {
             let end = self.lerfu_end(s, pos, Self::r_PA_clause, 150);
             return self.memo_finish(memo_idx, memo_key, end);
         }
@@ -2895,7 +2898,7 @@ impl LojbanParser {
         let expanding = self.ast_expanding(143, pos);
         defer_known!(self, pos, 189, 143);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 189);
-        if pos <= self.last_guard && !expanding {
+        if pos <= self.last_guard && !expanding && !self.lerfu_inner {
             let end = self.lerfu_end(s, pos, Self::r_lerfu_word, 143);
             return self.memo_finish(memo_idx, memo_key, end);
         }
