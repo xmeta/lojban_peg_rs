@@ -20,7 +20,9 @@ fn letter_after_commas(s: &[u8], pos: i32, lower: u8) -> i32 {
         -1
     }
 }
-use crate::landmarks::{Landmarks, WordRun, MARKS, RUN_AFTER_SA, RUN_BAHE, RUN_LOHU, RUN_SA};
+use crate::landmarks::{
+    Landmarks, WordRun, MARKS, RUN_AFTER_SA, RUN_BAHE, RUN_LERFU, RUN_LOHU, RUN_SA,
+};
 use crate::{LojbanParser, ParseLimit};
 
 /// `pre_clause` の印に使う番号。AST ノードを持たないので、ノードの番号と重ならない値にする。
@@ -2811,10 +2813,39 @@ impl LojbanParser {
         }
         self.r_number_fslow(s, pos)
     }
+    /// `first (PA_clause / lerfu_word)*` の終わり。AST モードでは印だけを置く。
+    ///
+    /// SI で消える語の中の語から何度も試されるので、並びの終わりを覚え、語ごとに文末まで読み直さない
+    /// （#127）。後ろに ZEI・BU・SI などがなければ、1 語の判定で済むので使わない。
+    fn lerfu_end(&mut self, s: &[u8], pos: i32, first: Rule, ast_id: u32) -> i32 {
+        let end = self.lookahead(s, pos, |p, s, pos| {
+            let next = first(p, s, pos);
+            if next < 0 {
+                return -1;
+            }
+            p.run_end(s, next, RUN_LERFU, |p, s, q| {
+                let end = p.r_PA_clause(s, q);
+                if end >= 0 {
+                    end
+                } else {
+                    p.r_lerfu_word(s, q)
+                }
+            })
+        });
+        if end >= 0 && self.ast_mode {
+            self.ast_defer(ast_id, pos, end);
+        }
+        end
+    }
     #[inline(never)]
     pub(crate) fn r_number_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        let expanding = self.ast_expanding(150, pos);
         defer_known!(self, pos, 202, 150);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 202);
+        if pos <= self.last_guard && !expanding {
+            let end = self.lerfu_end(s, pos, Self::r_PA_clause, 150);
+            return self.memo_finish(memo_idx, memo_key, end);
+        }
         let ast_mark = self.ast_begin(150, pos);
         seq_start!(self, q2163 = pos, sv2164);
         q2163 = self.r_PA_clause(s, q2163);
@@ -2861,8 +2892,13 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_lerfu_string_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        let expanding = self.ast_expanding(143, pos);
         defer_known!(self, pos, 189, 143);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 189);
+        if pos <= self.last_guard && !expanding {
+            let end = self.lerfu_end(s, pos, Self::r_lerfu_word, 143);
+            return self.memo_finish(memo_idx, memo_key, end);
+        }
         let ast_mark = self.ast_begin(143, pos);
         seq_start!(self, q2176 = pos, sv2177);
         q2176 = self.r_lerfu_word(s, q2176);

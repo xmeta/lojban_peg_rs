@@ -894,6 +894,9 @@ fn nested_long_tail_work_is_linear() {
         ("doi ", 21, "jai si ba ", ""),
         ("ba'e nai si doi ", 15, "djan. ", "sa"),
         ("lu bei fi'o fi'o fi'o ", 8, "selbroda si ", ""),
+        // 数の並びを語ごとに読み直していた（#127）。
+        ("doi ", 18, "zei si pa ", ""),
+        ("coi ", 21, "pa zei si ", "bo ko'a"),
     ] {
         for n in [200, 800, 1600] {
             let text = open.repeat(depth) + &tail.repeat(n) + last;
@@ -904,6 +907,35 @@ fn nested_long_tail_work_is_linear() {
             parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
             let work = parser.work_used();
             assert!(work <= limit, "AST {open}{depth} {tail}{n}: {work}");
+        }
+    }
+}
+
+/// 消された語の中から `number`・`lerfu_string` を何度も試しても、並びを語ごとに読み直さない（#127）。
+/// 読み直す版は、`pa zei si ` ×3200 で 3 億単位を超えた。
+#[test]
+fn number_scan_work_is_linear() {
+    let mut parser = Box::new(LojbanParser::new());
+    for unit in ["pa zei si ", "by zei si ", "pa by zei si "] {
+        for n in [100, 400, 3200] {
+            let text = unit.repeat(n);
+            let limit = 100 * text.len() as u64;
+            let end = parser.parse(&text, StartRule::LojbanText);
+            assert_eq!(end as usize, text.len());
+            assert!(
+                parser.work_used() <= limit,
+                "{unit}: {}",
+                parser.work_used()
+            );
+            assert_eq!(
+                parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText),
+                end
+            );
+            assert!(
+                parser.work_used() <= limit,
+                "AST {unit}: {}",
+                parser.work_used()
+            );
         }
     }
 }
