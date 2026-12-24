@@ -20,6 +20,8 @@ TARGETS = ("x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc",
 # Pinned toolchain of release builds (see docs/RELEASE_WORKFLOW.md); the
 # workflow passes the same value in RUST_TOOLCHAIN and buildinfo checks it.
 RUST_TOOLCHAIN = "1.97.0"
+# Target directory of the second build (`--target-dir` in the workflow).
+REBUILD_DIR = "target-rebuild"
 TAG_RE = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 
@@ -128,6 +130,17 @@ def rebuild_targets(tag, group):
     return {name: f"{stem}/{'lojban-parse.exe' if win else 'lojban-parse'}"}
 
 
+def check_rebuild_paths(artifact, rebuilt):
+    """The rebuilt copy is the same file under REBUILD_DIR instead of target.
+
+    Passing one path twice, or a copy from the first build, would record
+    `identical` without a second build."""
+    parts = Path(rebuilt).parts
+    require(parts.count(REBUILD_DIR) == 1 and
+            tuple("target" if p == REBUILD_DIR else p for p in parts) == Path(artifact).parts,
+            f"rebuilt copy is not the {REBUILD_DIR} counterpart of {artifact}: {rebuilt}")
+
+
 def released_bytes(path, member):
     """The bytes built for a released file: the file, or one archive member."""
     path = Path(path)
@@ -150,8 +163,10 @@ def check_rebuilds(tag, group, info, directory):
     """Bind the recorded rebuild to the released files and the pinned toolchain."""
     targets = rebuild_targets(tag, group)
     rebuilds = info.get("same_runner_rebuild")
-    require(isinstance(rebuilds, list) and len(rebuilds) == len(targets) and
-            sorted(r.get("released", "") for r in rebuilds if isinstance(r, dict)) == sorted(targets),
+    require(isinstance(rebuilds, list) and
+            all(isinstance(r, dict) and isinstance(r.get("released"), str) for r in rebuilds),
+            f"rebuild record is malformed: {group}")
+    require(sorted(r["released"] for r in rebuilds) == sorted(targets),
             f"rebuild record does not cover the released files: {group}")
     for record in rebuilds:
         name = record["released"]
@@ -163,7 +178,8 @@ def check_rebuilds(tag, group, info, directory):
                 f"rebuilt hash is malformed: {group}: {name}")
         require(record.get("identical") is (first == second),
                 f"rebuild comparison is inconsistent: {group}: {name}")
-    rustc = info.get("tools", {}).get("rustc", "")
+    tools = info.get("tools")
+    rustc = tools.get("rustc", "") if isinstance(tools, dict) else ""
     require(f"release: {RUST_TOOLCHAIN}" in str(rustc).splitlines(),
             f"build record is not from the pinned toolchain: {group}")
 
@@ -273,7 +289,7 @@ def buildinfo(group, directory, pairs):
     """Record this job's build environment, file hashes and same-runner rebuild.
 
     pairs: (artifact, rebuilt) paths; the artifact is the one released, the
-    rebuilt copy comes from a second build in another target directory."""
+    rebuilt copy comes from a second build in REBUILD_DIR."""
     checkout_sha(os.environ["BUILD_SHA"])
     tag = validate_tag(os.environ["TAG"], package_version())
     require(os.environ.get("RUST_TOOLCHAIN") == RUST_TOOLCHAIN, "toolchain is not the pinned one")
@@ -289,6 +305,7 @@ def buildinfo(group, directory, pairs):
     require(len(pairs) == len(targets) == len(released), "one rebuild pair per released build")
     rebuilds = []
     for artifact, rebuilt in pairs:
+        check_rebuild_paths(artifact, rebuilt)
         first, second = sha256(artifact), sha256(rebuilt)
         require(first in released, f"rebuild pair is not a released build: {artifact}")
         released_name = released.pop(first)
