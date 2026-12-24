@@ -32,12 +32,14 @@ jobs:
       - name: Recursive PEG AOT AST events against the AST oracle and production (#41)
         run: python3 scripts/test_peg_aot_ast.py
   tests:
-    # Rust and Wasm tests, lints, packaging and generated files.
+    # Rust and Wasm tests, lints, packaging and generated files. The package
+    # smoke test builds the v1.1.0 source from the Git history.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
