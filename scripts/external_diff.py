@@ -209,9 +209,6 @@ def classify(direction, witness):
     These classes rest on the form of the words, not on a
     grammar patch; the last two (FALLBACK_CLASSES) are confirmed by analyse()."""
     norm = [w.replace(",", "").replace("h", "'").strip(".") for w in witness.lower().split()]
-    flat = witness.lower().replace(",", "")
-    if direction == "ours_accepts" and re.search(f"[{CONSONANT}][iu][{VOWEL}y]", flat):
-        return "morph:consonant_glide"
     # The two comma classes no longer occur after #81 (a comma may precede any
     # letter, as upstream); they are kept to classify a regression.
     if re.search(r"[a-z],[a-z]", witness.lower()):
