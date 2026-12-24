@@ -12,7 +12,7 @@
 
 | 材料 | revision | 利用条件 | 本リポジトリへの複製 |
 |---|---|---|---|
-| [lojban/ilmentufa](https://github.com/lojban/ilmentufa) `camxes.js`・`camxes.peg` | `778ea138f7d150121ca722db7536ce3b123943ac`（2026-01-10） | MIT | しない。実行時に手元の checkout を読む。`camxes.peg` は文法の出典として [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) に記録済み（`2534c3b` 以降は変わっていない） |
+| [lojban/ilmentufa](https://github.com/lojban/ilmentufa) `camxes.js`・`camxes.peg` | `778ea138f7d150121ca722db7536ce3b123943ac`（2026-01-10） | MIT | `camxes.js` はしない。実行時に手元の checkout を読む。`camxes.peg` は camxes モード（#96、パーサーは未実装）の正本として、変更せずに `grammar/camxes.peg` に置く。通知は [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) にある（`2534c3b` 以降は変わっていない） |
 | [teleological/camxes-py](https://github.com/teleological/camxes-py) `test/camxes_ilmen_js.json` | `c1f65e01eb5bcfcfc9d30c3804479f46a6042636`（2015-04-25） | MIT（パーサーのコード。試験文の出典と権利は文ごとに異なり得る） | しない。22,569 文と、記録当時の ilmentufa（`6d1c5e5 + PR#109`）の出力を使う |
 | [lojban/cll](https://github.com/lojban/cll) `chapters/*.xml` の `<jbo>` | `c685400d2a0b7b4497400910f5354bc2f3fc01c3`（2022-08-05） | CLL 本文の条件（リポジトリの `LICENSE` によれば、本文は `chapters/01.xml` の条件で CC-BY-SA とほぼ同じ） | しない。MIT のリポジトリに入れると条件が混ざるため、件数と分類だけを記録する |
 
@@ -33,7 +33,7 @@ camxes-py のパーサー本体（Python 2 時代の parsimonious 実装）は�
 1. 本パーサー（CLI の `--stdin`）
 2. ilmentufa の `camxes.js`（Node で `parse` が例外を出さなければ受理）
 3. `peg_oracle.py` で `grammar/lojban.peg` を評価した結果（開始規則 `lojban_text`）
-4. `peg_oracle.py` で上流 `camxes.peg` を評価した結果（開始規則 `text`、全入力を消費したら受理）。AST 用の注釈（`LR`・`LR2`・`JOIN`・`LEAF`）は認識に影響しないので外し、ZOI の注釈は `camxes.pegjs` と同じ比較方法（空白とピリオドを除いて完全一致）で評価する（`scripts/grammar_variants.py` の `UpstreamParser`）
+4. `peg_oracle.py` で上流 `camxes.peg`（`grammar/camxes.peg`）を評価した結果（開始規則 `text`、全入力を消費したら受理）。AST 用の注釈（`LR`・`LR2`・`JOIN`・`LEAF`）は認識に影響しないので外し、ZOI の注釈は `camxes.pegjs` と同じ比較方法（空白とピリオドを除いて完全一致）で評価する（`scripts/grammar_variants.py` の `UpstreamParser`）
 
 1 と 2 が食い違った文は、両方の判定を保ったまま語を削って、最小の再現文に縮める。次に、再現文を分類する。
 
@@ -345,7 +345,7 @@ python3 scripts/external_diff.py --ilmentufa ilmentufa --camxes-py camxes-py --c
 python3 scripts/external_diff.py --oracle-all --ilmentufa ilmentufa --camxes-py camxes-py
                                           # 全文を参照器で照合（実装適合性。時間がかかる）
 python3 scripts/external_diff.py --ilmentufa ilmentufa --check-corpus
-                                          # 固定コーパスの camxes 列を確認
+                                          # 固定コーパスの camxes 列を camxes.js で確認
 ```
 
 Node が必要である（確認は v22.23.5）。参照器は再帰が深いので、`ulimit -s unlimited` を勧める。差分があっても、未分類か参照器の不一致がなければ終了コードは 0 になる。

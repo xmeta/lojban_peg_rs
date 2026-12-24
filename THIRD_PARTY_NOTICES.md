@@ -8,8 +8,10 @@ is checked against its upstream git blob id by scripts/test_notices.py.
 
 ## ilmentufa / camxes.js grammar
 
-- Used in: `grammar/lojban.peg` (the single normative grammar) and the Rust
-  parser code generated from it under `src/`.
+- Used in: `grammar/camxes.peg` (an unmodified copy, the normative grammar of
+  the camxes mode), `grammar/lojban.peg` (adapted from it, the normative
+  grammar of the peg mode) and the Rust parser code derived from
+  `grammar/lojban.peg` under `src/`.
 - Upstream: https://github.com/lojban/ilmentufa
 - Revision checked: `778ea138f7d150121ca722db7536ce3b123943ac` (2026-01-10)
 - Upstream file: `camxes.peg`, blob `be2c971af4b2a2455b2a7ca4825f2ccb08501f58`

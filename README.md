@@ -156,7 +156,7 @@ main への push または Actions の **Publish playground** の main での手
 
 ## ライセンスと出典
 
-本リポジトリ独自のコードは [MIT License](LICENSE)（権利者表記: the lojban_peg_rs contributors）。`grammar/lojban.peg` とそこから生成した構文解析コードは [ilmentufa](https://github.com/lojban/ilmentufa) の `camxes.peg`（MIT、Copyright (c) 2013, 2014 Masato Hagiwara / (c) 2014 lagleki, ilmen, and other contributors）からの派生物であり、確認したrevision・blob・通知全文を [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に記録する。CLI配布アーカイブとリリースのWasm資産には `LICENSE` と `THIRD_PARTY_NOTICES.md` を同梱し、Playgroundは画面下部に同じ通知を表示する。CLLは挙動・診断の参照先であり本文は複製していない。
+本リポジトリ独自のコードは [MIT License](LICENSE)（権利者表記: the lojban_peg_rs contributors）。`grammar/lojban.peg` とそこから生成した構文解析コードは [ilmentufa](https://github.com/lojban/ilmentufa) の `camxes.peg`（MIT、Copyright (c) 2013, 2014 Masato Hagiwara / (c) 2014 lagleki, ilmen, and other contributors）からの派生物である。`grammar/camxes.peg` は同じ `camxes.peg` の変更なしの写しである。確認したrevision・blob・通知全文を [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に記録する。CLI配布アーカイブとリリースのWasm資産には `LICENSE` と `THIRD_PARTY_NOTICES.md` を同梱し、Playgroundは画面下部に同じ通知を表示する。CLLは挙動・診断の参照先であり本文は複製していない。
 
 ## 検証状況と保守上の注意
 

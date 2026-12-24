@@ -7,13 +7,17 @@ patched grammar with `peg_oracle.py` turns our verdict into camxes's.
 The patches are evidence for the classification only; production code
 does not use them.
 
-`upstream_grammar` loads an ilmentufa camxes.peg checkout for the same
-oracle, and `UpstreamParser` evaluates its ZOI annotations the way
-camxes.pegjs does (exact comparison after removing spaces and periods).
+`upstream_grammar` loads `grammar/camxes.peg`, the unmodified upstream file
+that is normative for the camxes mode (#96), for the same oracle, and
+`UpstreamParser` evaluates its ZOI annotations the way camxes.pegjs does
+(exact comparison after removing spaces and periods).
 """
+import pathlib
 import re
 
 from peg_oracle import FAIL, Grammar, Parser
+
+CAMXES_PEG = pathlib.Path(__file__).resolve().parents[1] / "grammar/camxes.peg"
 
 # name: (description, [(old, new), ...]); each old text occurs once.
 PATCHES = {
@@ -52,12 +56,16 @@ def patched_source(source, names):
     return source
 
 
-def upstream_grammar(path):
+_RP_TAIL = 'rp_expression_tail <- rp_expression operator rp_expression_tail / ""'
+
+
+def upstream_grammar(path=CAMXES_PEG):
     """camxes.peg for peg_oracle: AST-only annotations dropped, `""` rewritten."""
     source = open(path, encoding="utf-8").read()
+    if source.count(_RP_TAIL) != 1:
+        raise ValueError("camxes.peg: the rp_expression_tail rewrite no longer applies")
     source = source.replace(
-        'rp_expression_tail <- rp_expression operator rp_expression_tail / ""',
-        "rp_expression_tail <- (rp_expression operator rp_expression_tail)?")
+        _RP_TAIL, "rp_expression_tail <- (rp_expression operator rp_expression_tail)?")
     source = re.sub(r"#:\s*(LR2|LR|JOIN|LEAF)\b[^\n]*", "", source)
     return Grammar(source)
 
