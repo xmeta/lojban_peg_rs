@@ -42,6 +42,7 @@
 )]
 
 mod ast_names;
+mod costly;
 mod grammar;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod invariant_tests;
@@ -76,14 +77,15 @@ struct Slot {
     // 上位 32 ビットに pos、下位 32 ビットに (gen << 10) | rule_id を格納し、1 回の u64 比較で判定する
     key: u64,
     val: i32,
-    _pad: u32,
+    /// `CostlyMemo` の枠だけで使う。
+    cost: u32,
 }
 
 impl Slot {
     const ZERO: Self = Self {
         key: 0,
         val: -1,
-        _pad: 0,
+        cost: 0,
     };
 }
 
@@ -136,6 +138,9 @@ const _: () = assert!(TOK_SLOTS.is_power_of_two());
 
 /// AST イベントバッファの固定容量（`u32` 要素数 = 128 KiB）。
 pub const AST_CAP: usize = 32_768;
+
+/// 「後で展開する印」を表す、AST ノードの番号に重ねるビット（テープの中だけで使う）。
+const DEFERRED: u32 = 1 << 30;
 /// 再帰循環ガード規則の既定最大ネスト数。
 pub const DEFAULT_RECURSION_LIMIT: usize = 128;
 
@@ -215,6 +220,11 @@ pub struct LojbanParser {
     pub(crate) ast_truncated: bool,
     pub(crate) limit_error: Option<ParseLimit>,
     pub(crate) ast_len: usize,
+    // テープに書ける語数。印の展開中は、展開済みの部分（テープの後ろ側）の手前まで
+    ast_limit: usize,
+    // 印を置いたか（置いていなければ展開は不要）と、いま展開している規則の (AST ノードの番号, 位置)
+    ast_deferred: bool,
+    expanding: Option<(u32, i32)>,
     pub(crate) recursion_depth: usize,
     pub(crate) recursion_limit: usize,
     /// 直前の解析で消費した作業単位（[`LojbanParser::work_used`]）。
@@ -224,10 +234,11 @@ pub struct LojbanParser {
     /// テスト専用：ゲート・FIRST 集合の枝刈りを全位置で無効化し、素の PEG 経路と比較する。
     #[cfg(test)]
     pub(crate) no_pruning: bool,
-    /// テスト専用のビット：1 でメモ表、2 でトークン分類キャッシュを参照しない（キャッシュが意味を変えない検査）。
+    /// テスト専用のビット：1 でメモ表（手間のかかった結果の表を含む）、2 でトークン分類キャッシュ、4 で手間のかかった結果の表だけを参照しない（キャッシュが意味を変えない検査）。
     #[cfg(test)]
     pub(crate) no_memo: u8,
     cache: [Slot; 2048],
+    costly: costly::CostlyMemo,
     pub(crate) vy_cache: vy_cache::VyRunCache,
     pub(crate) ast_buf: [u32; AST_CAP],
 }
@@ -260,6 +271,9 @@ impl LojbanParser {
             ast_truncated: false,
             limit_error: None,
             ast_len: 0,
+            ast_limit: AST_CAP,
+            ast_deferred: false,
+            expanding: None,
             recursion_depth: 0,
             recursion_limit: DEFAULT_RECURSION_LIMIT,
             work_used: 0,
@@ -269,6 +283,7 @@ impl LojbanParser {
             #[cfg(test)]
             no_memo: 0,
             cache: [Slot::ZERO; 2048],
+            costly: costly::CostlyMemo::EMPTY,
             vy_cache: vy_cache::VyRunCache::new(),
             ast_buf: [0u32; AST_CAP],
         }
@@ -320,7 +335,7 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn memo_set(&mut self, idx: usize, key: u64, val: i32) {
         if let Some(slot) = self.cache.get_mut(idx & Self::CACHE_MASK) {
-            *slot = Slot { key, val, _pad: 0 };
+            *slot = Slot { key, val, cost: 0 };
         }
     }
 
@@ -338,6 +353,32 @@ impl LojbanParser {
         self.note_max_pos(res);
         self.memo_set(idx, key, res);
         res
+    }
+
+    /// 入れ子を作る規則の結果が、手間のかかった結果の表（[`costly`]）にあれば返す。
+    #[inline(always)]
+    pub(crate) fn costly_get(&self, pos: i32, rule: u32) -> Option<i32> {
+        self.costly_get_pure(pos, self.memo_key(pos, rule))
+            .filter(|&v| !self.ast_mode || v < 0)
+    }
+
+    #[inline(always)]
+    fn costly_get_pure(&self, pos: i32, key: u64) -> Option<i32> {
+        #[cfg(test)]
+        if self.no_memo & 5 != 0 {
+            return None;
+        }
+        self.costly.get(pos, key)
+    }
+
+    /// `memo_finish` に加えて、作業量 `start` から始めた評価に手間がかかっていれば、別の表にも残す。
+    #[inline(always)]
+    pub(crate) fn memo_finish_costly(&mut self, start: u64, idx: usize, key: u64, res: i32) -> i32 {
+        let cost = self.work_used.saturating_sub(start);
+        if cost >= costly::MIN_COST {
+            self.costly.set(key, res, cost);
+        }
+        self.memo_finish(idx, key, res)
     }
 
     /// PEG の `e*`：`e` が失敗するか前進しなくなるまで繰り返す。
@@ -367,7 +408,12 @@ impl LojbanParser {
 
     /// 先読みの評価：AST を記録せず、AST 状態を必ず元に戻す。
     #[inline(always)]
-    fn lookahead(&mut self, s: &[u8], pos: i32, e: impl Fn(&mut Self, &[u8], i32) -> i32) -> i32 {
+    pub(crate) fn lookahead(
+        &mut self,
+        s: &[u8],
+        pos: i32,
+        e: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> i32 {
         let mark = self.ast_checkpoint();
         let mode = self.ast_mode;
         self.ast_mode = false;
@@ -543,7 +589,7 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len <= AST_CAP - 2 {
+        if self.ast_len + 2 <= self.ast_limit {
             self.ast_put(0, rule_id << 1);
             self.ast_put(1, pos as u32);
             self.ast_len += 2;
@@ -557,7 +603,7 @@ impl LojbanParser {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len <= AST_CAP - 2 {
+        if self.ast_len + 2 <= self.ast_limit {
             self.ast_put(0, (rule_id << 1) | 1);
             self.ast_put(1, end_pos as u32);
             self.ast_len += 2;
@@ -588,12 +634,89 @@ impl LojbanParser {
         }
     }
 
+    /// AST モードで、規則 `ast_id` が `pos` で成功すると既に分かっていれば、印を置いて終了位置を返す（#126）。
+    ///
+    /// 評価し直して記録すると、失敗する選択肢が同じ前置きを読むたびに部分木を記録し直し、入れ子の段ごとに
+    /// 作業量が掛け算で増える。印は葉と同じ 4 語で、どの部分木の記録よりも長くない。
+    #[inline(always)]
+    pub(crate) fn ast_defer_known(&mut self, pos: i32, rule: u32, ast_id: u32) -> Option<i32> {
+        if self.ast_mode {
+            self.ast_defer_known_slow(pos, rule, ast_id)
+        } else {
+            None
+        }
+    }
+
+    #[inline(never)]
+    fn ast_defer_known_slow(&mut self, pos: i32, rule: u32, ast_id: u32) -> Option<i32> {
+        if self.ast_expanding(ast_id, pos) {
+            self.ast_expanded(); // 展開する規則自身は、本体を評価する
+            return None;
+        }
+        let key = self.memo_key(pos, rule);
+        let end = self
+            .memo_get_pure(Self::memo_idx(pos, rule), key)
+            .or_else(|| self.costly_get_pure(pos, key))?;
+        if end >= 0 {
+            self.ast_defer(ast_id, pos, end);
+        }
+        Some(end)
+    }
+
+    /// `pos` で成功した規則 `ast_id` の印を置く。
+    pub(crate) fn ast_defer(&mut self, ast_id: u32, pos: i32, end: i32) {
+        self.ast_push_leaf(ast_id | DEFERRED, pos, end);
+        self.ast_deferred = true;
+    }
+
+    /// 展開する規則の本体に入った。以後の評価は、通常どおり印を使う。
+    pub(crate) fn ast_expanded(&mut self) {
+        self.expanding = None;
+    }
+
+    /// いま、規則 `ast_id` の `pos` の印を展開しているか。
+    pub(crate) fn ast_expanding(&self, ast_id: u32, pos: i32) -> bool {
+        self.expanding == Some((ast_id, pos))
+    }
+
+    /// 解析の成功後に、残った印を部分木に置き換える（#126）。
+    ///
+    /// テープを末尾から読み、印の後ろのイベントはテープの後ろ側へ移し、印は取り除いてその場所で規則を
+    /// 評価する。評価で新しくできた印も、続けて同じように展開する。印は展開後の部分木より長くないので、
+    /// 途中でテープが足りなくなるのは、展開後の AST が `AST_CAP` に収まらないときだけである。
+    fn expand_deferred(&mut self, s: &[u8]) {
+        while self.limit_error.is_none() && !self.ast_truncated {
+            // 印は「開始・終了」の 2 イベントで、どちらにも DEFERRED が付く。最後の印の終了イベントを探す。
+            let tape = self.ast_slice();
+            let last = tape
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .rposition(|[id, _]| id & (DEFERRED << 1) != 0);
+            let from = last.map_or(0, |i| 2 * i + 2);
+            self.ast_limit -= self.ast_len - from;
+            self.ast_buf.copy_within(from..self.ast_len, self.ast_limit);
+            if from == 0 {
+                self.ast_buf.copy_within(self.ast_limit.., 0);
+                self.ast_len = AST_CAP - self.ast_limit;
+                return;
+            }
+            self.ast_len = from - 4;
+            if let Some(&[id, pos, ..]) = self.ast_buf.get(from - 4..from) {
+                let (ast_id, pos) = ((id >> 1) & !DEFERRED, pos as i32);
+                self.expanding = Some((ast_id, pos));
+                let end = self.eval_deferred(s, ast_id, pos);
+                debug_assert!(end >= 0 || self.limit_error.is_some());
+            }
+        }
+    }
+
     #[inline(always)]
     pub(crate) fn ast_push_leaf(&mut self, rule_id: u32, pos: i32, end_pos: i32) {
         if self.ast_truncated {
             return;
         }
-        if self.ast_len <= AST_CAP - 4 {
+        if self.ast_len + 4 <= self.ast_limit {
             self.ast_put(0, rule_id << 1);
             self.ast_put(1, pos as u32);
             self.ast_put(2, (rule_id << 1) | 1);
@@ -637,9 +760,11 @@ impl LojbanParser {
             for slot in self.cache.iter_mut() {
                 slot.key = 0;
             }
+            self.costly.clear();
             self.tok = [TOK_EMPTY; TOK_SLOTS];
         }
         self.gen_base = self.gen << 10;
+        self.costly.begin();
     }
 
     // post_word <- pause / !nucleus lojban_word. A vowel immediately
@@ -755,7 +880,10 @@ impl LojbanParser {
         self.max_pos = 0;
         self.ast_mode = false;
         self.ast_len = 0;
+        self.ast_limit = AST_CAP;
         self.ast_truncated = false;
+        self.ast_deferred = false;
+        self.expanding = None;
         self.last_sa = -1;
         self.last_si = -1;
         self.si_count = 0;
@@ -803,6 +931,9 @@ impl LojbanParser {
             StartRule::Cmevla => self.r_CMEVLA(s, 0),
             StartRule::Cmavo => self.r_CMAVO(s, 0),
         };
+        if self.ast_deferred && res >= 0 && self.limit_error.is_none() {
+            self.expand_deferred(s);
+        }
         self.ast_mode = false;
         if res < 0 || self.limit_error.is_some() {
             self.ast_len = 0;

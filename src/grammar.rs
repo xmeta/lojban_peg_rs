@@ -20,8 +20,11 @@ fn letter_after_commas(s: &[u8], pos: i32, lower: u8) -> i32 {
         -1
     }
 }
-use crate::landmarks::{Landmarks, WordRun, MARKS, RUN_AFTER_SA, RUN_LOHU, RUN_SA};
+use crate::landmarks::{Landmarks, WordRun, MARKS, RUN_AFTER_SA, RUN_BAHE, RUN_LOHU, RUN_SA};
 use crate::{LojbanParser, ParseLimit};
+
+/// `pre_clause` の印に使う番号。AST ノードを持たないので、ノードの番号と重ならない値にする。
+const PRE_CLAUSE: u32 = 1 << 16;
 
 /// PEG の連接の 1 要素：直前までが成功していれば次の要素を評価する。
 macro_rules! step {
@@ -65,6 +68,28 @@ macro_rules! memo_lookup {
     }};
 }
 
+/// AST ノードを持つメモ化規則の先頭に置く。AST モードで成功が既知なら、評価し直さずに
+/// 「後で展開する印」だけを記録して、呼び出し元の規則関数から返す（#126）。印は、解析の成功後に
+/// `expand_deferred` が展開する。
+macro_rules! defer_known {
+    ($self:ident, $pos:expr, $rule:expr, $ast_id:expr) => {
+        if let Some(v) = $self.ast_defer_known($pos, $rule, $ast_id) {
+            return v;
+        }
+    };
+}
+
+/// 入れ子を作る規則で、`memo_lookup!` の直後に置く。手間のかかった結果の表にあれば、呼び出し元の規則関数から
+/// 返す。なければ、`memo_finish_costly` に渡す、評価を始めたときの作業量になる（#131）。
+macro_rules! costly_known {
+    ($self:ident, $pos:expr, $rule:expr) => {{
+        if let Some(v) = $self.costly_get($pos, $rule) {
+            return v;
+        }
+        $self.work_used
+    }};
+}
+
 /// PEG の `e?`（`e` は単一の規則呼び出し）：失敗時は AST を巻き戻し、位置を進めない。
 /// 関数ではなくマクロにして、展開後のコードを従来の生成コードと同一に保つ。
 macro_rules! optional {
@@ -102,6 +127,69 @@ macro_rules! memo_lookup_pure {
 type Rule = fn(&mut LojbanParser, &[u8], i32) -> i32;
 
 impl LojbanParser {
+    /// 印を置いた規則（`defer_known!` を使う規則）の本体を、AST ノードの番号から呼ぶ。
+    pub(crate) fn eval_deferred(&mut self, s: &[u8], ast_id: u32, pos: i32) -> i32 {
+        match ast_id {
+            64 => self.r_LOhU_clause_slow(s, pos),
+            115 => self.r_Y_clause_slow(s, pos),
+            123 => self.r_ZOI_clause_slow(s, pos),
+            124 => self.r_ZO_clause_slow(s, pos),
+            127 => self.r_bridi_tail_impl(s, pos),
+            128 => self.r_bu_clause_slow(s, pos),
+            129 => self.r_ek_fslow(s, pos),
+            130 => self.r_fragment_fslow(s, pos),
+            131 => self.r_free_impl(s, pos),
+            133 => self.r_gek_fslow(s, pos),
+            134 => self.r_gek_sentence_impl(s, pos),
+            135 => self.r_gihek_fslow(s, pos),
+            136 => self.r_gik_fslow(s, pos),
+            138 => self.r_guhek_fslow(s, pos),
+            139 => self.r_indicator_fslow(s, pos),
+            140 => self.r_indicators_slow(s, pos),
+            141 => self.r_jek_fslow(s, pos),
+            142 => self.r_joik_fslow(s, pos),
+            143 => self.r_lerfu_string_fslow(s, pos),
+            144 => self.r_lerfu_word_impl(s, pos),
+            145 => self.r_linkargs_fslow(s, pos),
+            146 => self.r_links_impl(s, pos),
+            148 => self.r_mex_fslow(s, pos),
+            149 => self.r_mex_operator_impl(s, pos),
+            150 => self.r_number_fslow(s, pos),
+            151 => self.r_operand_impl(s, pos),
+            152 => self.r_operator_impl(s, pos),
+            153 => self.r_paragraph(s, pos),
+            155 => self.r_prenex_fslow(s, pos),
+            156 => self.r_quantifier_fslow(s, pos),
+            157 => self.r_relative_clause_fslow(s, pos),
+            158 => self.r_relative_clauses_fslow(s, pos),
+            159 => self.r_rp_clause_fslow(s, pos),
+            160 => self.r_sa_clause(s, pos),
+            161 => self.r_selbri_impl(s, pos),
+            162 => self.r_sentence(s, pos),
+            164 => self.r_space_fslow(s, pos),
+            165 => self.r_stag_fslow(s, pos),
+            166 => self.r_statement_impl(s, pos),
+            167 => self.r_su_clause(s, pos),
+            168 => self.r_subsentence_impl(s, pos),
+            169 => self.r_sumti_impl(s, pos),
+            170 => self.r_sumti_6_impl(s, pos),
+            171 => self.r_sumti_tail(s, pos),
+            172 => self.r_tag_fslow(s, pos),
+            175 => self.r_tanru_unit_2_impl(s, pos),
+            176 => self.r_tense_modal_fslow(s, pos),
+            177 => self.r_term_impl(s, pos),
+            178 => self.r_terms_fslow(s, pos),
+            179 => self.r_termset_fslow(s, pos),
+            180 => self.r_text(s, pos),
+            181 => self.r_time_fslow(s, pos),
+            182 => self.r_vocative_fslow(s, pos),
+            183 => self.r_zei_clause_slow(s, pos),
+            163 => self.r_si_clause(s, pos),
+            PRE_CLAUSE => self.r_pre_clause_slow(s, pos),
+            _ => -1,
+        }
+    }
+
     pub(crate) fn r_lojban_text(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 193);
         seq_start!(self, q1 = pos, sv2);
@@ -112,6 +200,7 @@ impl LojbanParser {
         self.memo_finish(memo_idx, memo_key, res)
     }
     pub(crate) fn r_text(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 284, 180);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 284);
         let ast_mark = self.ast_begin(180, pos);
         seq_start!(self, q5 = pos, sv6);
@@ -220,6 +309,7 @@ impl LojbanParser {
     }
     pub(crate) fn r_text_1_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 285);
+        let start = costly_known!(self, pos, 285);
         let mut res: i32 = -1;
         seq_start!(self, q75 = pos, sv76);
         q75 = self.r_I_clause(s, q75);
@@ -267,7 +357,7 @@ impl LojbanParser {
             restore_if_failed!(self, a134, sv135);
             res = a134;
         }
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     /// `NIhO_clause+ free*`
     fn niho_free(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -350,6 +440,7 @@ impl LojbanParser {
         end
     }
     pub(crate) fn r_paragraph(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 211, 153);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 211);
         let ast_mark = self.ast_begin(153, pos);
         seq_start!(self, q165 = pos, sv166);
@@ -420,6 +511,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_statement_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 245, 166);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 245);
         let ast_mark = self.ast_begin(166, pos);
         let mut res: i32 = -1;
@@ -555,6 +647,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_fragment_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 162, 130);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 162);
         let ast_mark = self.ast_begin(130, pos);
         let sv353 = self.ast_checkpoint();
@@ -633,6 +726,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_prenex_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 217, 155);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 217);
         let ast_mark = self.ast_begin(155, pos);
         seq_start!(self, q360 = pos, sv361);
@@ -645,6 +739,7 @@ impl LojbanParser {
         self.memo_finish(memo_idx, memo_key, res)
     }
     pub(crate) fn r_sentence(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 234, 162);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 234);
         let ast_mark = self.ast_begin(162, pos);
         seq_start!(self, q370 = pos, sv371);
@@ -674,7 +769,9 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_subsentence_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 261, 168);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 261);
+        let start = costly_known!(self, pos, 261);
         let ast_mark = self.ast_begin(168, pos);
         let mut res: i32 = -1;
         let sv393 = self.ast_checkpoint();
@@ -689,7 +786,7 @@ impl LojbanParser {
             res = q396;
         }
         self.ast_finish(168, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     #[inline(always)]
     pub(crate) fn r_bridi_tail(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -707,6 +804,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_bridi_tail_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 136, 127);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 136);
         let ast_mark = self.ast_begin(127, pos);
         seq_start!(self, q400 = pos, sv401);
@@ -858,6 +956,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_gek_sentence_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 167, 134);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 167);
         let ast_mark = self.ast_begin(134, pos);
         let mut res: i32 = -1;
@@ -916,6 +1015,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_terms_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 280, 178);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 280);
         let ast_mark = self.ast_begin(178, pos);
         let sa584 = self.ast_checkpoint();
@@ -1004,6 +1104,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_term_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 278, 177);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 278);
         let ast_mark = self.ast_begin(177, pos);
         let res = self.r_term_1(s, pos);
@@ -1079,6 +1180,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_termset_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 283, 179);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 283);
         let ast_mark = self.ast_begin(179, pos);
         let mut res: i32 = -1;
@@ -1124,6 +1226,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_sumti_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 262, 169);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 262);
         let ast_mark = self.ast_begin(169, pos);
         seq_start!(self, q740 = pos, sv741);
@@ -1303,7 +1406,9 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_sumti_6_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 268, 170);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 268);
+        let start = costly_known!(self, pos, 268);
         let ast_mark = self.ast_begin(170, pos);
         let mut res: i32 = -1;
         seq_start!(self, q879 = pos, sv880);
@@ -1423,9 +1528,10 @@ impl LojbanParser {
             res = q1060;
         }
         self.ast_finish(170, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     pub(crate) fn r_sumti_tail(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 269, 171);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 269);
         let ast_mark = self.ast_begin(171, pos);
         let mut res: i32 = -1;
@@ -1490,6 +1596,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_relative_clauses_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 222, 158);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 222);
         let ast_mark = self.ast_begin(158, pos);
         seq_start!(self, q1132 = pos, sv1133);
@@ -1532,6 +1639,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_relative_clause_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 221, 157);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 221);
         let ast_mark = self.ast_begin(157, pos);
         let mut res: i32 = -1;
@@ -1572,7 +1680,9 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_selbri_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 227, 161);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 227);
+        let start = costly_known!(self, pos, 227);
         let ast_mark = self.ast_begin(161, pos);
         seq_start!(self, q1197 = pos, sv1198);
         q1197 = optional!(self, s, q1197, r_tag);
@@ -1580,7 +1690,7 @@ impl LojbanParser {
         restore_if_failed!(self, q1197, sv1198);
         let res = q1197;
         self.ast_finish(161, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     #[inline]
     pub(crate) fn r_selbri_1(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -1853,6 +1963,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_tanru_unit_2_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 276, 175);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 276);
         let ast_mark = self.ast_begin(175, pos);
         let mut res: i32 = -1;
@@ -2001,6 +2112,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_linkargs_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 191, 145);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 191);
         let ast_mark = self.ast_begin(145, pos);
         seq_start!(self, q1586 = pos, sv1587);
@@ -2028,6 +2140,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_links_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 192, 146);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 192);
         let ast_mark = self.ast_begin(146, pos);
         seq_start!(self, q1612 = pos, sv1613);
@@ -2052,6 +2165,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_quantifier_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 218, 156);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 218);
         let ast_mark = self.ast_begin(156, pos);
         let mut res: i32 = -1;
@@ -2087,6 +2201,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_mex_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 197, 148);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 197);
         let ast_mark = self.ast_begin(148, pos);
         let mut res: i32 = -1;
@@ -2208,6 +2323,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_rp_clause_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 223, 159);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 223);
         let ast_mark = self.ast_begin(159, pos);
         seq_start!(self, q1741 = pos, sv1742);
@@ -2278,6 +2394,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_operator_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 208, 152);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 208);
         let ast_mark = self.ast_begin(152, pos);
         seq_start!(self, q1764 = pos, sv1765);
@@ -2423,6 +2540,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_mex_operator_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 200, 149);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 200);
         let ast_mark = self.ast_begin(149, pos);
         let mut res: i32 = -1;
@@ -2486,6 +2604,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_operand_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 204, 151);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 204);
         let ast_mark = self.ast_begin(151, pos);
         seq_start!(self, q1947 = pos, sv1948);
@@ -2694,6 +2813,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_number_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 202, 150);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 202);
         let ast_mark = self.ast_begin(150, pos);
         seq_start!(self, q2163 = pos, sv2164);
@@ -2741,6 +2861,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_lerfu_string_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 189, 143);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 189);
         let ast_mark = self.ast_begin(143, pos);
         seq_start!(self, q2176 = pos, sv2177);
@@ -2792,6 +2913,7 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_lerfu_word_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 190, 144);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 190);
         let ast_mark = self.ast_begin(144, pos);
         let mut res: i32 = -1;
@@ -2829,6 +2951,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_ek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 155, 129);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 155);
         let ast_mark = self.ast_begin(129, pos);
         seq_start!(self, q2204 = pos, sv2205);
@@ -2853,6 +2976,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_gihek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 168, 135);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 168);
         let ast_mark = self.ast_begin(135, pos);
         seq_start!(self, q2222 = pos, sv2223);
@@ -2877,6 +3001,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_jek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 185, 141);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 185);
         let ast_mark = self.ast_begin(141, pos);
         seq_start!(self, q2240 = pos, sv2241);
@@ -2901,6 +3026,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_joik_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 186, 142);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 186);
         let ast_mark = self.ast_begin(142, pos);
         let mut res: i32 = -1;
@@ -3016,6 +3142,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_gek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 166, 133);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 166);
         let ast_mark = self.ast_begin(133, pos);
         let mut res: i32 = -1;
@@ -3056,6 +3183,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_guhek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 172, 138);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 172);
         let ast_mark = self.ast_begin(138, pos);
         seq_start!(self, q2378 = pos, sv2379);
@@ -3077,6 +3205,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_gik_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 169, 136);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 169);
         let ast_mark = self.ast_begin(136, pos);
         seq_start!(self, q2397 = pos, sv2398);
@@ -3100,6 +3229,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_tag_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 272, 172);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 272);
         let ast_mark = self.ast_begin(172, pos);
         seq_start!(self, q2411 = pos, sv2412);
@@ -3141,6 +3271,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_stag_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 244, 165);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 244);
         let ast_mark = self.ast_begin(165, pos);
         let mut res: i32 = -1;
@@ -3220,6 +3351,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_tense_modal_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 277, 176);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 277);
         let ast_mark = self.ast_begin(176, pos);
         let mut res: i32 = -1;
@@ -3338,6 +3470,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_time_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 287, 181);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 287);
         let ast_mark = self.ast_begin(181, pos);
         let mut res: i32 = -1;
@@ -3479,6 +3612,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_space_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 239, 164);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 239);
         let ast_mark = self.ast_begin(164, pos);
         let mut res: i32 = -1;
@@ -3702,7 +3836,9 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_free_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 163, 131);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 163);
+        let start = costly_known!(self, pos, 163);
         let ast_mark = self.ast_begin(131, pos);
         let mut res: i32 = -1;
         seq_start!(self, q2954 = pos, sv2955);
@@ -3828,7 +3964,7 @@ impl LojbanParser {
             res = q3122;
         }
         self.ast_finish(131, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish_costly(start, memo_idx, memo_key, res)
     }
     #[inline(always)]
     pub(crate) fn r_vocative(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -3842,6 +3978,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_vocative_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 292, 182);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 292);
         let ast_mark = self.ast_begin(182, pos);
         let mut res: i32 = -1;
@@ -3899,6 +4036,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_indicators_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 176, 140);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 176);
         let ast_mark = self.ast_begin(140, pos);
         seq_start!(self, q3186 = pos, sv3187);
@@ -3928,6 +4066,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_indicator_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 175, 139);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 175);
         let ast_mark = self.ast_begin(139, pos);
         let mut res: i32 = -1;
@@ -3964,14 +4103,40 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_pre_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
-        let (memo_idx, memo_key) = memo_lookup!(self, pos, 216);
+        if self.ast_expanding(PRE_CLAUSE, pos) {
+            self.ast_expanded();
+            return self.pre_clause_body(s, pos, |p, s, q| p.repeat(s, q, Self::r_BAhE_clause).0);
+        }
+        let end = self.pre_clause_end(s, pos);
+        // 空の前置きは何も記録しない。空でなければ、印より短い記録になることはない。
+        if end > pos && self.ast_mode {
+            self.ast_defer(PRE_CLAUSE, pos, end);
+        }
+        end
+    }
+    /// `pre_clause` の終わり。語類ごと・入れ子の段ごとに試されるので、BAhE の並びの終わりを覚える（#126）。
+    fn pre_clause_end(&mut self, s: &[u8], pos: i32) -> i32 {
+        let (memo_idx, memo_key) = memo_lookup_pure!(self, pos, 216);
+        let end = self.lookahead(s, pos, |p, s, pos| {
+            p.pre_clause_body(s, pos, |p, s, q| {
+                p.run_end(s, q, RUN_BAHE, Self::r_BAhE_clause)
+            })
+        });
+        self.memo_finish(memo_idx, memo_key, end)
+    }
+    /// `sa_clause? si_clause?` の後に、`BAhE_clause*` を `bahe` で読む。
+    fn pre_clause_body(
+        &mut self,
+        s: &[u8],
+        pos: i32,
+        bahe: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> i32 {
         seq_start!(self, q3217 = pos, sv3218);
         q3217 = optional!(self, s, q3217, r_sa_clause);
         step!(q3217 = optional!(self, s, q3217, r_si_clause));
-        step!(q3217 = self.repeat(s, q3217, Self::r_BAhE_clause).0);
+        step!(q3217 = bahe(self, s, q3217));
         restore_if_failed!(self, q3217, sv3218);
-        let res = q3217;
-        self.memo_finish(memo_idx, memo_key, res)
+        q3217
     }
     pub(crate) fn r_post_clause_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 214);
@@ -3999,6 +4164,7 @@ impl LojbanParser {
         if pos > self.last_su {
             return -1;
         }
+        defer_known!(self, pos, 260, 167);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 260);
         let ast_mark = self.ast_begin(167, pos);
         seq_start!(self, q3256 = pos, sv3257);
@@ -4182,6 +4348,7 @@ impl LojbanParser {
         if pos > self.last_sa {
             return -1;
         }
+        defer_known!(self, pos, 225, 160);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 225);
         let ast_mark = self.ast_begin(160, pos);
         let (end, count) = self.repeat(s, pos, |p, s, q| {
@@ -4278,13 +4445,19 @@ impl LojbanParser {
         if self.si_unclosed.find(pos).is_some() {
             return -1;
         }
+        let expanding = self.ast_expanding(163, pos);
+        defer_known!(self, pos, 236, 163);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 236);
         let end = self.lookahead(s, pos, Self::si_extent);
-        if end < 0 || !self.ast_mode {
-            return self.memo_finish(memo_idx, memo_key, end);
+        if end >= 0 && self.ast_mode {
+            if expanding {
+                self.si_record(s, pos, end);
+            } else {
+                // 範囲は走査で分かったので、記録は解析の成功後に 1 回だけ行う。
+                self.ast_defer(163, pos, end);
+            }
         }
-        let res = self.si_record(s, pos, end);
-        self.memo_finish(memo_idx, memo_key, res)
+        self.memo_finish(memo_idx, memo_key, end)
     }
     /// `si_extent` が成功した `si_clause` を記録する。
     ///
@@ -4673,6 +4846,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_zei_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 299, 183);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 299);
         let ast_mark = self.ast_begin(183, pos);
         seq_start!(self, q4351 = pos, sv4352);
@@ -5712,6 +5886,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_bu_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 142, 128);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 142);
         let ast_mark = self.ast_begin(128, pos);
         seq_start!(self, q6040 = pos, sv6041);
@@ -5954,6 +6129,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_LOhU_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 75, 64);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 75);
         let ast_mark = self.ast_begin(64, pos);
         seq_start!(self, q6314 = pos, sv6315);
@@ -6162,6 +6338,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_Y_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 124, 115);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 124);
         let ast_mark = self.ast_begin(115, pos);
         seq_start!(self, q6578 = pos, sv6579);
@@ -6220,6 +6397,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_ZO_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 131, 124);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 131);
         let ast_mark = self.ast_begin(124, pos);
         seq_start!(self, q6628 = pos, sv6629);
@@ -6245,6 +6423,7 @@ impl LojbanParser {
     }
     #[inline(never)]
     pub(crate) fn r_ZOI_clause_slow(&mut self, s: &[u8], pos: i32) -> i32 {
+        defer_known!(self, pos, 130, 123);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 130);
         let ast_mark = self.ast_begin(123, pos);
         seq_start!(self, q6639 = pos, sv6640);
