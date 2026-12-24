@@ -13,7 +13,7 @@ Rust ライブラリをどこから配るかと、crates.io に公開できる�
 
 ## crates.io の公開可否（2026-12-14 時点）
 
-- **権利**: 本リポジトリ独自のコードは MIT。文法とそこから生成した構文解析コードは ilmentufa の `camxes.peg`（MIT）の派生物で、通知全文を `THIRD_PARTY_NOTICES.md` に記録している。MIT 同士で、通知を同梱すれば再配布できる。crates.io の `license = "MIT"` は本体のライセンスを表し、派生元の通知はパッケージ内の `THIRD_PARTY_NOTICES.md` で満たす。
+- **権利**: 本リポジトリ独自のコードは MIT。文法とそこから生成した構文解析コードは ilmentufa の `camxes.peg`（MIT）の派生物、`grammar/camxes.peg` はその写しで、通知全文を `THIRD_PARTY_NOTICES.md` に記録している。MIT 同士で、通知を同梱すれば再配布できる。crates.io の `license = "MIT"` は本体のライセンスを表し、派生元の通知はパッケージ内の `THIRD_PARTY_NOTICES.md` で満たす。
 - **既存の公開物との区別**: 以下のパッケージの内容・導入の確認は、現在の HEAD から作るパッケージについてのもので、公開済みの v1.1.0 の資産とは別である。v1.1.0 の資産とタグには ilmentufa の MIT 通知が含まれていないので、通知を含む次のリリースを出すかどうかは所有者が決める。
 - **パッケージの内容**: `cargo package --list` で約 140 ファイル（2026-12-18 の 4c49be1 で 139 ファイル。展開約 2 MiB、圧縮約 460 KiB。crates.io の上限 10 MiB 未満）。ファイル数は文書や試験の追加で変わる。`LICENSE`・`THIRD_PARTY_NOTICES.md`・`README.md`・`Cargo.lock`・文法を含む。試験・スクリプト・ベンチマークの文書も含むが、秘密情報や生成物の大きなデータはない。
 - **依存**: 外部クレート 0。`cargo package` は検証の構築をネットワークなしで終える。

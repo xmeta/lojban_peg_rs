@@ -1,4 +1,4 @@
-use lojban_peg_rs::{AstEvent, LojbanParser, StartRule, AST_CAP};
+use lojban_peg_rs::{AstEvent, LojbanParser, Mode, StartRule, AST_CAP};
 use std::env;
 use std::hint::black_box;
 use std::io::{self, BufRead, Write};
@@ -6,9 +6,10 @@ use std::process;
 use std::time::Instant;
 
 const NARRATIVE: &str = "ca lo pu zi nicte lo nixli poi se cmene zoi gy. Alice .gy. cu sanli vi lo rirxe .i lo ractu poi blabi cu bajra klama .i ri cusku lu .oi mi lerci li'u .i la .alis. cu jundi lo nu lo ractu cu nenri lo kevna kei .ije ri klama lo kevna mu'i lo nu facki lo du'u ma fasnu";
-const USAGE: &str = "Usage: lojban-parse [--work-budget N] [--ast] <lojban_text> [rule] | [--work-budget N] --stdin [rule] | --bench
+const USAGE: &str = "Usage: lojban-parse [--mode M] [--work-budget N] [--ast] <lojban_text> [rule] | [--mode M] [--work-budget N] --stdin [rule] | --bench
   rule: lojban_text (default) | lujvo | fuhivla | gismu | brivla | cmevla | cmavo
   --ast: print the parse tree (rule name, byte span, source text) on success
+  --mode M: peg (default) or camxes (follow ilmentufa camxes; in development)
   --work-budget N: stop with a resource limit after N work units (default: unlimited)";
 
 /// AST イベント列を前順のインデント付き木として書き出す。
@@ -129,6 +130,16 @@ fn run_stdin(parser: &mut LojbanParser, rule: StartRule) {
 fn main() {
     let mut parser = Box::new(LojbanParser::new());
     let mut args: Vec<String> = env::args().collect();
+    let mut options = false;
+    if args.get(1).map(String::as_str) == Some("--mode") {
+        let Some(mode) = args.get(2).and_then(|name| Mode::from_name(name)) else {
+            eprintln!("--mode needs peg or camxes");
+            process::exit(2);
+        };
+        parser.set_mode(mode);
+        args.drain(1..3);
+        options = true;
+    }
     if args.get(1).map(String::as_str) == Some("--work-budget") {
         let Some(budget) = args
             .get(2)
@@ -140,10 +151,11 @@ fn main() {
         };
         parser.set_work_budget(Some(budget));
         args.drain(1..3);
-        if args.len() == 1 || args[1] == "--bench" {
-            eprintln!("{USAGE}");
-            process::exit(2);
-        }
+        options = true;
+    }
+    if options && (args.len() == 1 || args[1] == "--bench") {
+        eprintln!("{USAGE}");
+        process::exit(2);
     }
     if args.len() == 1 || (args.len() == 2 && matches!(args[1].as_str(), "--help" | "-h")) {
         println!("{USAGE}");

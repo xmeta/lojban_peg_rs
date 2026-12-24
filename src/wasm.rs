@@ -3,7 +3,7 @@
 //! ホストは並行呼び出しおよび解析中の入力バッファ書き換えを行わない前提です。
 //! すべての長さ・位置の単位はバイト、`ast_len` の単位は `u32` 要素数です。
 
-use crate::{ast_rule_name, LojbanParser, ParseLimit, StartRule, AST_RULE_COUNT};
+use crate::{ast_rule_name, LojbanParser, Mode, ParseLimit, StartRule, AST_RULE_COUNT};
 use core::ptr::{addr_of, addr_of_mut};
 
 const INPUT_CAP: usize = 256 * 1024;
@@ -112,6 +112,19 @@ fn run(len: i32, start_id: i32, ast: bool) -> i32 {
             Some(ParseLimit::WorkBudget) => 4,
         };
         result
+    }
+}
+
+/// 文法のモードを設定する（0 = peg（既定）、1 = camxes）。次の解析から有効で、解析をまたいで保持される。
+/// 設定できれば 1、不明な値なら何も変えずに 0 を返す。
+#[no_mangle]
+pub extern "C" fn set_mode(mode: i32) -> i32 {
+    match Mode::from_id(mode) {
+        Some(mode) => {
+            unsafe { (*addr_of_mut!(PARSER)).set_mode(mode) };
+            1
+        }
+        None => 0,
     }
 }
 

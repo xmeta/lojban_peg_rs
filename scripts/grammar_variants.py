@@ -39,12 +39,32 @@ PATCHES = {
           "terms_gik_terms <- term (gik / terms_gik_terms) term\n"
           "termset         <- gek terms_gik_terms\n"
           "                 / NUhI_clause free* gek terms")]),
+    "digit_pa": (
+        "An Arabic digit is a PA and may stand in a cmevla (upstream digit).",
+        [("cmavo_form      <- !h !cluster onset? (nucleus h)* (!stressed nucleus / nucleus !cluster) / y+",
+          "digit           <- comma* [0123456789] !h !nucleus\n"
+          "cmavo_form      <- !h !cluster onset? (nucleus h)* (!stressed nucleus / nucleus !cluster) / y+ / digit"),
+         ("                / consonant !pause !h\n",
+          "                / consonant !pause !h\n"
+          "                / digit\n"),
+         (" / z e / b i / s o ) &post_word", " / z e / b i / s o / digit ) &post_word")]),
     "operator_bo": (
         "BO never joins mekso operators (upstream operator_1 tries operator_2 "
         "alone before the alternative with BO, so that one never succeeds).",
         [("operator_1      <- operator_2 ((jek / joik) stag? BO_clause free* operator_1)?",
           "operator_1      <- operator_2")]),
 }
+
+# The differences that the parser's camxes mode follows so far (#96). Until it
+# follows all of them, the mode is specified by `camxes_mode_source`, not by
+# grammar/camxes.peg.
+CAMXES_MODE = ("digit_pa",)
+
+
+def camxes_mode_source():
+    """The grammar that the parser's camxes mode implements."""
+    source = (CAMXES_PEG.parent / "lojban.peg").read_text(encoding="utf-8")
+    return patched_source(source, CAMXES_MODE)
 
 
 def patched_source(source, names):

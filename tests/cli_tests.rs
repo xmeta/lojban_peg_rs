@@ -115,3 +115,25 @@ fn work_budget_flag_stops_with_a_resource_error() {
         assert!(out.stdout.is_empty(), "{bad:?}");
     }
 }
+
+#[test]
+fn mode_flag_selects_the_grammar() {
+    let bin = env!("CARGO_BIN_EXE_lojban-parse");
+    let code = |args: &[&str]| Command::new(bin).args(args).output().unwrap().status.code();
+    assert_eq!(code(&["li 2"]), Some(1));
+    assert_eq!(code(&["--mode", "peg", "li 2"]), Some(1));
+    assert_eq!(code(&["--mode", "camxes", "li 2"]), Some(0));
+    assert_eq!(code(&["--mode", "camxes", "--ast", "li 2"]), Some(0));
+    let budget = ["--mode", "camxes", "--work-budget", "3", "li 2"];
+    assert_eq!(code(&budget), Some(2));
+    for bad in [
+        &["--mode", "cll", "mi"][..],
+        &["--mode"],
+        &["--mode", "camxes"],
+        &["--mode", "camxes", "--bench"],
+    ] {
+        let out = Command::new(bin).args(bad).output().unwrap();
+        assert_eq!(out.status.code(), Some(2), "{bad:?}");
+        assert!(out.stdout.is_empty(), "{bad:?}");
+    }
+}

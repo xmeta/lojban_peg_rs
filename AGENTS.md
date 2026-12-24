@@ -9,7 +9,7 @@
 ## 必須制約
 
 - 正確性、安全性、停止・資源制限、既存API/ABI互換性を守る。本番外部クレート0、解析中ヒープ確保0を維持する。
-- 文法の正本はモードごとに1つとする（peg モードは `grammar/lojban.peg`、camxes モードは `grammar/camxes.peg`）。`grammar/camxes.peg` は上流の ilmentufa の写しであり、編集しない。[不変条件](docs/INVARIANTS.md)、[リリース規則](docs/RELEASE_WORKFLOW.md)、既存必須テストに従う。
+- 文法の正本はモードごとに1つとする（peg モードは `grammar/lojban.peg`、camxes モードは `grammar/camxes.peg`。camxes モードは開発中（#96））。`grammar/camxes.peg` は上流の ilmentufa の写しであり、編集しない。[不変条件](docs/INVARIANTS.md)、[リリース規則](docs/RELEASE_WORKFLOW.md)、既存必須テストに従う。
 - 開発・Issue/PR操作は xmeta、独立コードレビューと正式査読投稿は metasquare-jp。実装関与者の自己承認は禁止。同一エージェントのアカウント切替は独立査読ではない。
 - 正式統合前に対象HEADの必須CI、独立査読、未解決指摘、ベースとの整合を確認する。統合後はmain回帰を別途確認し、検証済みの状態だけをIssueへ反映する。レビュー未取得やCI未完了を成功扱いしない。
 - 権限・安全性・証拠保持・リリース規則は、予算や性能を理由に緩和しない。

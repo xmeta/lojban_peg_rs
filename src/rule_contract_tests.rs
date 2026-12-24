@@ -10,7 +10,7 @@
 //! - INV-16: 位置 `0..=len` で呼ばれた規則は `-1` か `pos..=len` を返す（制限エラー時を除く）。
 //! - INV-17: AST モードで失敗した規則は AST テープを呼び出し前の状態に戻す（全規則で原子的）。
 
-use crate::{LojbanParser, StartRule};
+use crate::{LojbanParser, Mode, StartRule};
 
 pub(crate) type RuleFn = fn(&mut LojbanParser, &[u8], i32) -> i32;
 
@@ -250,6 +250,7 @@ pub(crate) const RULES: &[(&str, RuleFn)] = &[
         "r_consonantal_syllable",
         LojbanParser::r_consonantal_syllable,
     ),
+    ("r_digit", LojbanParser::r_digit),
     ("r_ek", LojbanParser::r_ek),
     ("r_ek_fslow", LojbanParser::r_ek_fslow),
     ("r_erasable_clause", LojbanParser::r_erasable_clause),
@@ -639,8 +640,13 @@ impl std::fmt::Display for Violation {
 }
 
 pub(crate) fn run_contract(rules: &[(&str, RuleFn)], corpus: &[&[u8]]) -> Vec<Violation> {
+    run_contract_in(Mode::Peg, rules, corpus)
+}
+
+fn run_contract_in(mode: Mode, rules: &[(&str, RuleFn)], corpus: &[&[u8]]) -> Vec<Violation> {
     let mut failures = Vec::new();
     let mut p = Box::new(LojbanParser::new());
+    p.set_mode(mode);
     p.set_recursion_limit(64);
     for &s in corpus {
         let text = String::from_utf8_lossy(s);
@@ -675,6 +681,7 @@ pub(crate) fn run_contract(rules: &[(&str, RuleFn)], corpus: &[&[u8]]) -> Vec<Vi
                         let detail = format!("{name}({text:?}, pos={pos}, ast={ast})");
                         failures.push(violation("panic", detail));
                         *p = LojbanParser::new();
+                        p.set_mode(mode);
                         p.set_recursion_limit(64);
                         p.parse_bytes(s, StartRule::LojbanText);
                         continue;
@@ -738,6 +745,19 @@ fn every_rule_satisfies_the_position_and_ast_contract() {
         failures.len(),
         &failures[..failures.len().min(10)]
     );
+}
+
+/// camxes モード（#96）でも、同じ契約が成り立つ。数字を含む入力を加える。
+#[test]
+fn every_rule_satisfies_the_contract_in_the_camxes_mode() {
+    let failures = on_big_stack(|| {
+        let mut inputs = corpus();
+        for text in ["li 1,0 pa2 ,3 cu 4mo", "la d3n. 2 bu 5a 6'a 7", "88"] {
+            inputs.push(text.as_bytes());
+        }
+        run_contract_in(Mode::Camxes, RULES, &inputs)
+    });
+    assert!(failures.is_empty(), "{failures:#?}");
 }
 
 /// 規則表が実装と同期していること（規則の追加・削除で網羅性が崩れないこと）。

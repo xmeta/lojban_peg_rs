@@ -132,6 +132,38 @@ impl StartRule {
     }
 }
 
+/// 文法のモード（[`LojbanParser::set_mode`]）。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(i32)]
+pub enum Mode {
+    /// 本プロジェクトの文法（`grammar/lojban.peg`）。
+    #[default]
+    Peg = 0,
+    /// ilmentufa の camxes に合わせる文法（`grammar/camxes.peg`）。開発中で、合わせた差は
+    /// `docs/EXTERNAL_CORPUS.md` の「camxes モード」に記す。
+    Camxes = 1,
+}
+
+impl Mode {
+    /// 名前（`peg`・`camxes`）からモードを解決する。
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "peg" => Some(Self::Peg),
+            "camxes" => Some(Self::Camxes),
+            _ => None,
+        }
+    }
+
+    /// 数値 ID（Wasm ABI 用）からモードを解決する。
+    pub fn from_id(id: i32) -> Option<Self> {
+        match id {
+            0 => Some(Self::Peg),
+            1 => Some(Self::Camxes),
+            _ => None,
+        }
+    }
+}
+
 /// selma'o 分類キャッシュの枠数（2 の冪）。1 は統合前 main と同じで、再帰上限の到達も旧動作と同一。
 pub(crate) const TOK_SLOTS: usize = 1;
 const _: () = assert!(TOK_SLOTS.is_power_of_two());
@@ -233,6 +265,7 @@ pub struct LojbanParser {
     pub(crate) work_used: u64,
     /// 作業予算。`u64::MAX` は無制限（既定）。
     pub(crate) work_budget: u64,
+    pub(crate) mode: Mode,
     /// テスト専用：ゲート・FIRST 集合の枝刈りを全位置で無効化し、素の PEG 経路と比較する。
     #[cfg(test)]
     pub(crate) no_pruning: bool,
@@ -281,6 +314,7 @@ impl LojbanParser {
             recursion_limit: DEFAULT_RECURSION_LIMIT,
             work_used: 0,
             work_budget: u64::MAX,
+            mode: Mode::Peg,
             #[cfg(test)]
             no_pruning: false,
             #[cfg(test)]
@@ -494,6 +528,16 @@ impl LojbanParser {
     /// 同じ入力・開始規則・AST 指定なら、Native と Wasm で同じ値になる。
     pub const fn work_used(&self) -> u64 {
         self.work_used
+    }
+
+    /// 文法のモードを設定する（既定は [`Mode::Peg`]）。次の解析から有効で、解析をまたいで保持される。
+    pub fn set_mode(&mut self, mode: Mode) {
+        self.mode = mode;
+    }
+
+    /// 現在の文法のモード。
+    pub const fn mode(&self) -> Mode {
+        self.mode
     }
 
     /// 作業単位を1つ消費する。予算を超えたら `WorkBudget` を記録して `false` を返す。

@@ -1604,3 +1604,43 @@ fn operators_are_joined_by_bo() {
         assert!(!accepts(text), "{text}");
     }
 }
+
+/// camxes モード（#96）は明示したときだけ有効で、モードを切り替えても前の解析の結果は残らない。
+/// 枝刈り・メモ表は、camxes モードでも結果を変えない。
+#[test]
+fn camxes_mode_is_opt_in_and_independent_of_pruning_and_memo() {
+    // (入力, peg モードの受理, camxes モードの受理)
+    let cases = [
+        ("li 2", false, true),
+        ("li 1,0", false, true),
+        ("li pa2", false, true),
+        ("mi klama 2 roi", false, true),
+        ("la d3n. klama", false, true),
+        ("li 2 si re", false, true),
+        ("2 bu", false, true),
+        ("li 2a", false, false),
+        ("li 2'a", false, false),
+        ("mi klama", true, true),
+    ];
+    let mut shared = Box::new(LojbanParser::new());
+    assert_eq!(shared.mode(), Mode::Peg);
+    for (text, peg, camxes) in cases {
+        for (mode, accepted) in [(Mode::Peg, peg), (Mode::Camxes, camxes), (Mode::Peg, peg)] {
+            shared.set_mode(mode);
+            assert_eq!(shared.accepts(text), accepted, "{text} {mode:?}");
+            let end = shared.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+            for (no_pruning, no_memo) in [(false, 0), (true, 0), (false, 1), (false, 2)] {
+                let mut fresh = Box::new(LojbanParser::new());
+                fresh.set_mode(mode);
+                fresh.no_pruning = no_pruning;
+                fresh.no_memo = no_memo;
+                assert_eq!(
+                    fresh.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText),
+                    end,
+                    "{text} {mode:?}"
+                );
+                assert_eq!(fresh.ast_slice(), shared.ast_slice(), "{text} {mode:?}");
+            }
+        }
+    }
+}
