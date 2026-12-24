@@ -59,7 +59,7 @@ GitHub-hosted の `ubuntu-24.04` で実行する（旧 WSL ランナーと同じ
 
 - Chromium は Playwright 1.51.0 の `playwright install --with-deps chromium` で、OS 依存関係と一緒に導入する。
 - フォーク由来の PR も、読み取り専用トークンと隔離された hosted runner でテストする。シークレットは渡らない。
-- 差分監査には Git 履歴全体が必要なので、checkout で `fetch-depth: 0` を指定する。
+- 差分監査とパッケージの試験には Git 履歴全体が必要なので、checkout で `fetch-depth: 0` を指定する。
 - 旧 `lojban-peg-ci` セルフホストランナーは使わない。公開リポジトリでは任意コード実行の経路になるため、
   Settings → Actions → Runners から登録を解除してよい。
 
@@ -68,6 +68,8 @@ Publish playground の公開は従来通り main への push または main の�
 ビルド・ブラウザ検証成功後に既存の公開先限定トークンを使用する。
 
 ## ビルド・テスト
+
+開発の手順は [CONTRIBUTING.md](CONTRIBUTING.md)、構成は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) にあります。
 
 ```bash
 cargo test --release --locked
@@ -102,6 +104,20 @@ let root = parser.ast_events().next().unwrap();
 assert_eq!(root.rule_name(), Some("text"));
 assert!(!root.is_exit);
 assert_eq!(lojban_peg_rs::ast_rule_id("gismu"), Some(137));
+```
+
+結果を型で区別するには `parse_outcome`・`parse_ast_outcome` を使います（未リリース。v1.1.0 にはありません）。
+
+```rust
+use lojban_peg_rs::{Ast, LojbanParser, Outcome, StartRule};
+let mut parser = Box::new(LojbanParser::new());
+match parser.parse_ast_outcome("mi klama", StartRule::LojbanText) {
+    Outcome::Accepted { ast: Ast::Events(events) } => println!("受理: {} イベント", events.len()),
+    Outcome::Accepted { ast: Ast::Truncated } => println!("受理。構文木は固定容量を超えた"),
+    Outcome::Partial { end, .. } => println!("先頭の {end} バイトだけ受理"),
+    Outcome::Rejected => println!("文法上受理されない"),
+    Outcome::ResourceLimit(limit) => println!("資源の上限（受理・拒否は不明）: {limit:?}"),
+}
 ```
 
 - `parse` / `parse_bytes` / `parse_bytes_ast` は消費したバイト位置を返し、失敗時は -1 です。部分一致が許される開始規則もあるため、完全一致は `end >= 0 && end as usize == input.len()` で確認してください。
