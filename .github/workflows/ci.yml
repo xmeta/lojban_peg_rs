@@ -32,6 +32,8 @@ jobs:
       - name: Recursive PEG AOT AST events against the AST oracle and production (#41)
         run: python3 scripts/test_peg_aot_ast.py
   tests:
+    # Rust and Wasm tests, lints, packaging and generated files. The package
+    # smoke test builds the v1.1.0 source from the Git history.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -39,8 +41,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # The deeply recursive PEG interpreter spends much of its time mapping
-      # and unmapping frame memory on the image's Python 3.12, not on 3.13 (#119).
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -91,19 +91,29 @@ jobs:
         run: |
           node scripts/test_conformance_wasm.mjs
           node scripts/test_conformance_wasm.mjs target/wasm32-unknown-unknown/wasm-size/lojban_peg_rs.wasm
+      - name: Mutation result classifier negative controls
+        run: python3 scripts/mutation_controls.py --self-test
+      - name: Recursion limit diagnostics
+        run: cargo +stable test --release --locked recursion_limits_preserve_parser_reusability_and_ast_integrity -- --nocapture
+  peg-audit:
+    # Verdicts and AST of the production parser against the independent PEG
+    # interpreter, in both modes, and the coverage ledger of the grammar.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # The deeply recursive PEG interpreter spends much of its time mapping
+      # and unmapping frame memory on the image's Python 3.12, not on 3.13 (#119).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: rustup toolchain install stable --profile minimal
       - name: Independent PEG interpreter semantics
         run: python3 scripts/test_peg_oracle.py
       - name: PEG preprocessing properties (#6)
         run: python3 scripts/test_peg_source_props.py
-      - name: Independent PEG classifier audit
-        timeout-minutes: 5
-        run: python3 scripts/audit_selmao_peg.py --report "$RUNNER_TEMP/selmao-peg-report.json"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: selmao-peg-report
-          path: ${{ runner.temp }}/selmao-peg-report.json
-          if-no-files-found: ignore
       - name: Whole-text audit against the independent PEG interpreter
         timeout-minutes: 5
         run: |
@@ -123,13 +133,35 @@ jobs:
         run: |
           python3 scripts/rule_coverage.py --check
           python3 scripts/rule_coverage.py --self-test
-      - name: Mutation result classifier negative controls
-        run: python3 scripts/mutation_controls.py --self-test
       - name: Arbitrary-input audit of all start rules against the independent PEG interpreter
         timeout-minutes: 5
         run: |
           python3 scripts/audit_arbitrary_peg.py
           python3 scripts/audit_arbitrary_peg.py --self-test --cases 1000
+  differential:
+    # Comparison with earlier versions of the parser, whose sources come from
+    # the Git history. The classifier audit is here because the unpruned
+    # comparison reads its report.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - name: Independent PEG classifier audit
+        timeout-minutes: 5
+        run: python3 scripts/audit_selmao_peg.py --report "$RUNNER_TEMP/selmao-peg-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selmao-peg-report
+          path: ${{ runner.temp }}/selmao-peg-report.json
+          if-no-files-found: ignore
       - name: Compare gate optimization across eight recursion limits
         run: python3 scripts/differential_audit.py --mode gate-limits
       - name: Differential audit (legacy)
@@ -140,15 +172,29 @@ jobs:
         run: python3 scripts/differential_audit.py --mode pr10-base --snapshot "$RUNNER_TEMP/vy-public-reference.json"
       - name: Differential audit (unpruned)
         run: python3 scripts/differential_audit.py --mode unpruned --lexical-report "$RUNNER_TEMP/selmao-peg-report.json"
-      - name: Worker protocol regression
-        run: node scripts/test_worker.mjs
-      - name: Recursion limit diagnostics
-        run: cargo +stable test --release --locked recursion_limits_preserve_parser_reusability_and_ast_integrity -- --nocapture
       - name: Deterministic vowel work (Wasm diagnostic build)
         timeout-minutes: 5
         run: |
           cargo +stable build --release --lib --target wasm32-unknown-unknown --locked --features audit-work --target-dir target/audit-work
           node scripts/test_vy_work.mjs target/audit-work/wasm32-unknown-unknown/release/lojban_peg_rs.wasm "$RUNNER_TEMP/vy-public-reference.json"
+      - name: Baseline/current suffix-DP benchmark (timings informational)
+        timeout-minutes: 5
+        run: python3 scripts/bench_vy_cache.py
+  playground:
+    # The Playground and its worker, in Node and in Chromium.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - run: cargo +stable build --release --lib --target wasm32-unknown-unknown --locked
+      - name: Worker protocol regression
+        run: node scripts/test_worker.mjs
       - name: Install browser test dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/lojban-browser-venv"
@@ -165,9 +211,6 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/pw-node/node_modules"
           node scripts/test_playground_props.mjs
           python3 scripts/playground_mutation_controls.py
-      - name: Baseline/current suffix-DP benchmark (timings informational)
-        timeout-minutes: 5
-        run: python3 scripts/bench_vy_cache.py
   fuzz:
     # Coverage-guided fuzzing (#44). Development only: fuzz/ is its own Cargo
     # workspace, so libfuzzer-sys never enters the parser's dependency graph.

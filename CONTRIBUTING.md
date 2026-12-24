@@ -60,7 +60,10 @@ cargo +stable test --release --locked
 
 | ジョブ | 確かめること |
 |---|---|
-| `tests` | 書式、clippy、テスト、生成物、Wasm、独立参照器との監査、文書の記載、Playground |
+| `tests` | 書式、clippy、Rust と Wasm のテスト、パッケージ、生成物、ライセンスの記載 |
+| `peg-audit` | 判定と AST が独立参照器と一致すること（両方のモード）、文法のカバレッジ |
+| `differential` | 以前の版との差分監査、selma'o の分類の監査、母音の計算の作業量 |
+| `playground` | Playground と Web Worker（Node と Chromium） |
 | `debug-tests` | debug ビルドのテスト |
 | `fuzz` | 不変条件のファジング（60 秒） |
 | `mutation-controls` | わざと入れた誤りを、テストが検出すること |
