@@ -100,21 +100,6 @@
    "category": "unreached"
   },
   {
-   "rule": "operator_1",
-   "outcomes": [
-    "0:2",
-    "1:0",
-    "1:1",
-    "1:none",
-    "2:taken",
-    "2:skipped",
-    "3:taken",
-    "3:skipped"
-   ],
-   "category": "context_impossible",
-   "reason": "The third alternative `operator_2 (jek / joik) stag? BO_clause free* operator_1` is tried only when the first, `operator_2`, fails, and then its own first element fails at the same position. So it never succeeds (0:2) and the elements after operator_2 (1, 2, 3) are never evaluated. The same dead alternative is in the camxes grammar this one follows. Argument by inspection, not machine-checked (#86)."
-  },
-  {
    "rule": "paragraph",
    "outcomes": [
     "4:unsatisfied"

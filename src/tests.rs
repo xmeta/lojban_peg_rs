@@ -1577,3 +1577,30 @@ fn nested_tei_does_not_stack_run_tables() {
             .unwrap();
     }
 }
+
+/// 演算子どうしの BO による接続（CLL 21 章の BNF の operator-1、#109）。
+#[test]
+fn operators_are_joined_by_bo() {
+    let accepts = |text: &str| {
+        let mut parser = LojbanParser::new();
+        parser.parse_bytes(text.as_bytes(), StartRule::LojbanText) == text.len() as i32
+    };
+    for text in [
+        "li ci su'i je bo pi'i vo",
+        "li ci su'i joi ba bo pi'i vo",
+        "li ci su'i je bo to coi toi pi'i vo",
+        "li ci su'i je bo pi'i ja bo vu'u vo",
+        "li ci su'i je bo gu'e pi'i gi vu'u vo",
+        "li ci su'i je bo pi'i ja vu'u vo",
+    ] {
+        assert!(accepts(text), "{text}");
+    }
+    for text in [
+        "li ci su'i je bo vo",
+        "li ci su'i bo pi'i vo",
+        "li ci su'i .e bo pi'i vo",
+        "li ci gu'e su'i gi pi'i je bo vu'u vo",
+    ] {
+        assert!(!accepts(text), "{text}");
+    }
+}
