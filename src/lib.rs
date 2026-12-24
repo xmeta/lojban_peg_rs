@@ -132,6 +132,19 @@ impl StartRule {
             _ => None,
         }
     }
+
+    /// 規則名（文法での綴り）を返す。`from_name` で元に戻せる。
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::LojbanText => "lojban_text",
+            Self::Lujvo => "lujvo",
+            Self::Fuhivla => "fuhivla",
+            Self::Gismu => "gismu",
+            Self::Brivla => "BRIVLA",
+            Self::Cmevla => "CMEVLA",
+            Self::Cmavo => "CMAVO",
+        }
+    }
 }
 
 /// 文法のモード（[`LojbanParser::set_mode`]）。
@@ -162,6 +175,14 @@ impl Mode {
             0 => Some(Self::Peg),
             1 => Some(Self::Camxes),
             _ => None,
+        }
+    }
+
+    /// 名前（`peg`・`camxes`）を返す。`from_name` で元に戻せる。
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Peg => "peg",
+            Self::Camxes => "camxes",
         }
     }
 }
@@ -212,7 +233,10 @@ impl AstEvent {
 pub const MAX_INPUT_LEN: usize = i32::MAX as usize - 64;
 
 /// 文法拒否ではなくリソース上限による解析中断の種別。
+///
+/// 種別は後の版で増えることがあるので、`match` には `_ =>` が要る。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ParseLimit {
     /// 入力が [`MAX_INPUT_LEN`] バイトを超える。
     InputTooLong,
@@ -220,6 +244,17 @@ pub enum ParseLimit {
     RecursionLimit,
     /// 作業量が [`LojbanParser::set_work_budget`] の予算を超えた。
     WorkBudget,
+}
+
+impl ParseLimit {
+    /// JSON 出力で使う名前（`docs/PUBLIC_CONTRACT.md`）。
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::InputTooLong => "input_too_long",
+            Self::RecursionLimit => "recursion_limit",
+            Self::WorkBudget => "work_budget",
+        }
+    }
 }
 
 /// 固定容量メモ化キャッシュと AST バッファを備えたロジバン PEG パーサー。

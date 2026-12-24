@@ -177,3 +177,15 @@ fn boundaries() {
         Outcome::Partial { end: 5, ast: () }
     );
 }
+
+#[test]
+fn names_round_trip() {
+    for id in 0..7 {
+        let rule = StartRule::from_id(id).unwrap();
+        assert_eq!(StartRule::from_name(rule.name()), Some(rule));
+        assert_eq!(rule.name(), conformance::RULE_NAMES[id as usize]);
+    }
+    for mode in [Mode::Peg, Mode::Camxes] {
+        assert_eq!(Mode::from_name(mode.name()), Some(mode));
+    }
+}
