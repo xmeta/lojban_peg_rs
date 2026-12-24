@@ -2455,10 +2455,33 @@ impl LojbanParser {
     pub(crate) fn r_operator_1_impl(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 209);
         let mut res: i32 = -1;
-        let sv1809 = self.ast_checkpoint();
-        let a1808 = self.r_operator_2(s, pos);
-        restore_if_failed!(self, a1808, sv1809);
-        res = a1808;
+        seq_start!(self, q1808 = pos, sv1809);
+        q1808 = self.r_operator_2(s, q1808);
+        if q1808 >= 0 {
+            seq_start!(self, q1820 = q1808, sv1821);
+            let mut t1823: i32 = -1;
+            let sv1825 = self.ast_checkpoint();
+            let a1824 = self.r_jek(s, q1820);
+            restore_if_failed!(self, a1824, sv1825);
+            t1823 = a1824;
+            if t1823 < 0 {
+                let sv1827 = self.ast_checkpoint();
+                let a1826 = self.r_joik(s, q1820);
+                restore_if_failed!(self, a1826, sv1827);
+                t1823 = a1826;
+            }
+            q1820 = t1823;
+            step!(q1820 = optional!(self, s, q1820, r_stag));
+            step!(q1820 = self.r_BO_clause(s, q1820));
+            step!(q1820 = self.repeat(s, q1820, Self::r_free).0);
+            step!(q1820 = self.r_operator_1(s, q1820));
+            restore_if_failed!(self, q1820, sv1821);
+            if q1820 >= 0 {
+                q1808 = q1820;
+            }
+        }
+        restore_if_failed!(self, q1808, sv1809);
+        res = q1808;
         if res < 0 {
             seq_start!(self, q1812 = pos, sv1813);
             q1812 = self.r_guhek(s, q1812);
@@ -2467,30 +2490,6 @@ impl LojbanParser {
             step!(q1812 = self.r_operator_2(s, q1812));
             restore_if_failed!(self, q1812, sv1813);
             res = q1812;
-        }
-        if res < 0 {
-            seq_start!(self, q1820 = pos, sv1821);
-            q1820 = self.r_operator_2(s, q1820);
-            if q1820 >= 0 {
-                let mut t1823: i32 = -1;
-                let sv1825 = self.ast_checkpoint();
-                let a1824 = self.r_jek(s, q1820);
-                restore_if_failed!(self, a1824, sv1825);
-                t1823 = a1824;
-                if t1823 < 0 {
-                    let sv1827 = self.ast_checkpoint();
-                    let a1826 = self.r_joik(s, q1820);
-                    restore_if_failed!(self, a1826, sv1827);
-                    t1823 = a1826;
-                }
-                q1820 = t1823;
-            }
-            step!(q1820 = optional!(self, s, q1820, r_stag));
-            step!(q1820 = self.r_BO_clause(s, q1820));
-            step!(q1820 = self.repeat(s, q1820, Self::r_free).0);
-            step!(q1820 = self.r_operator_1(s, q1820));
-            restore_if_failed!(self, q1820, sv1821);
-            res = q1820;
         }
         self.memo_finish(memo_idx, memo_key, res)
     }

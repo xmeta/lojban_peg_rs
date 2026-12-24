@@ -35,6 +35,11 @@ PATCHES = {
           "terms_gik_terms <- term (gik / terms_gik_terms) term\n"
           "termset         <- gek terms_gik_terms\n"
           "                 / NUhI_clause free* gek terms")]),
+    "operator_bo": (
+        "BO never joins mekso operators (upstream operator_1 tries operator_2 "
+        "alone before the alternative with BO, so that one never succeeds).",
+        [("operator_1      <- operator_2 ((jek / joik) stag? BO_clause free* operator_1)?",
+          "operator_1      <- operator_2")]),
 }
 
 
