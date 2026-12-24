@@ -22,6 +22,7 @@ TARGETS = ("x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc",
 RUST_TOOLCHAIN = "1.97.0"
 # Target directory of the second build (`--target-dir` in the workflow).
 REBUILD_DIR = "target-rebuild"
+DIFF_GAP, DIFF_RANGES, DIFF_BYTES = 8, 32, 64
 TAG_RE = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 
@@ -141,6 +142,29 @@ def check_rebuild_paths(artifact, rebuilt):
             f"rebuilt copy is not the {REBUILD_DIR} counterpart of {artifact}: {rebuilt}")
 
 
+def byte_difference(first, second):
+    """Where two builds differ, or None when they are the same bytes.
+
+    Differing bytes at most DIFF_GAP equal bytes apart share a range. Only the
+    first DIFF_RANGES ranges, with DIFF_BYTES bytes of each, are listed;
+    `differing_bytes` and `range_count` cover the common length of the builds."""
+    if first == second:
+        return None
+    count, ranges = 0, []
+    for i, (a, b) in enumerate(zip(first, second)):
+        if a != b:
+            count += 1
+            if ranges and i - ranges[-1][1] <= DIFF_GAP:
+                ranges[-1][1] = i + 1
+            else:
+                ranges.append([i, i + 1])
+    return {"sizes": [len(first), len(second)], "differing_bytes": count, "range_count": len(ranges),
+            "ranges": [{"offset": start, "length": end - start,
+                        "first": first[start:min(end, start + DIFF_BYTES)].hex(),
+                        "rebuilt": second[start:min(end, start + DIFF_BYTES)].hex()}
+                       for start, end in ranges[:DIFF_RANGES]]}
+
+
 def released_bytes(path, member):
     """The bytes built for a released file: the file, or one archive member."""
     path = Path(path)
@@ -178,6 +202,8 @@ def check_rebuilds(tag, group, info, directory):
                 f"rebuilt hash is malformed: {group}: {name}")
         require(record.get("identical") is (first == second),
                 f"rebuild comparison is inconsistent: {group}: {name}")
+        require("difference" in record and (record["difference"] is None) is record["identical"],
+                f"rebuild difference is not recorded: {group}: {name}")
     tools = info.get("tools")
     rustc = tools.get("rustc", "") if isinstance(tools, dict) else ""
     require(f"release: {RUST_TOOLCHAIN}" in str(rustc).splitlines(),
@@ -312,7 +338,9 @@ def buildinfo(group, directory, pairs):
         rebuilds.append({"released": released_name, "member": targets[released_name],
                          "artifact": str(artifact), "sha256": first,
                          "rebuilt": str(rebuilt), "rebuilt_sha256": second,
-                         "identical": first == second})
+                         "identical": first == second,
+                         "difference": byte_difference(Path(artifact).read_bytes(),
+                                                       Path(rebuilt).read_bytes())})
     info = {
         "group": group,
         "tag": tag,
