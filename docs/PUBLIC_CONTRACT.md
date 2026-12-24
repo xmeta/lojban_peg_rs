@@ -5,7 +5,7 @@
 
 契約のうち機械で確かめられる部分は、CI で確かめる（下の「検証」）。
 
-最新のリリース v1.1.0 にないもの（次のリリースから使える）: `parse_outcome`・`parse_ast_outcome`、CLI の `--json`・`--mode`・`--work-budget`、Wasm の `set_mode`・`set_work_budget`・`work_used` と、`parse_error()` の 4。リリースするときに、この段落を消す。
+最新のリリース v1.1.0 にないもの（次のリリースから使える）: Rust の `parse_outcome`・`parse_ast_outcome`・作業予算・モード（全体は [CHANGELOG.md](../CHANGELOG.md)）、CLI の `--json`・`--mode`・`--work-budget`、Wasm の `set_mode`・`set_work_budget`・`work_used` と、`parse_error()` の 4。リリースするときに、この段落を消す。
 
 ## AST のイベント列
 
@@ -65,7 +65,7 @@
 - **入力の文字列は含まない**: 入力は UTF-8 とは限らないため。語を取り出すには、入力のバイト列を `start` と `end` で切る。JavaScript では `TextEncoder` でバイト列にしてから切る。
 - **終了コード**: `accepted` は 0、`partial` と `rejected` は 1、`limit` と `ast_truncated` が `true` のときは 2。`--stdin` では、入出力の失敗がなければ 0。入出力の失敗は 2。引数の誤りは 2 で、標準出力には何も書かない。
 - **入力**: 引数は UTF-8 に限る。UTF-8 でない引数は、引数の誤りになる。`--stdin` は任意のバイト列を行ごとに読み、行末の `\n` と、その直前の `\r` を 1 つずつ取り除く。`input_bytes` と位置は、取り除いた後の行で数える。改行を含む入力は `--stdin` では渡せない。
-- Playground の「AST JSON」の書き出しは、まだこの形式ではない。
+- Playground の「AST JSON」は、受理した入力について同じ JSON を書き出す（読みやすいように改行を入れる）。拒否や上限のときは書き出さない。
 
 ## CLI のその他の出力
 

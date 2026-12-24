@@ -294,6 +294,7 @@ mi dlama</textarea>
       let wasmRawBytes = null;
       let currentTab = "ast";
       let currentAst = null;
+      let currentDocument = null; // JSON の書き出し（受理して構文木がそろったときだけ）
       let currentBracketAst = null;
       let currentText = "";
       let currentValid = false;
@@ -901,26 +902,35 @@ mi dlama</textarea>
         }
       }
 
-      function toPlainJson(node) {
-        if (!node) return null;
-        const obj = {
-          rule: node.rule,
-          start: node.start,
-          end: node.end,
-          text: currentText.slice(node.start, node.end).trim()
-        };
-        if (node.children.length > 0) obj.children = node.children.map(toPlainJson);
-        return obj;
+      // 公開契約（docs/PUBLIC_CONTRACT.md）の JSON 版 1。CLI の --json と同じ内容で、位置はバイト単位。
+      const START_RULES = ["lojban_text", "lujvo", "fuhivla", "gismu", "BRIVLA", "CMEVLA", "CMAVO"];
+
+      function acceptedDocument(tape, ruleId, byteLen) {
+        const nodes = [];
+        const stack = [];
+        for (let i = 0; i < tape.length; i += 2) {
+          if (tape[i] & 1) {
+            nodes[stack.pop()].end = tape[i + 1];
+          } else {
+            const parent = stack.length ? stack[stack.length - 1] : null;
+            stack.push(nodes.length);
+            nodes.push({ rule: AST_RULE_NAMES[tape[i] >>> 1], start: tape[i + 1], end: tape[i + 1], parent });
+          }
+        }
+        return { format: "lojban-peg-parse", version: 1, mode: "peg", start_rule: START_RULES[ruleId],
+          input_bytes: byteLen, result: "accepted", end: byteLen, limit: null, ast_truncated: false, nodes };
       }
 
-      function renderJson(node) {
-        if (!node) {
+      function renderJson() {
+        if (!currentDocument) {
           currentJsonText = "";
           elJsonView.textContent = "// 有効な構文木がありません";
           return;
         }
-        const tree = elChkCompact.checked ? compactAst(node) : node;
-        currentJsonText = JSON.stringify(toPlainJson(tree), null, 2);
+        // 1 行に 1 節を書く（空白に意味はない）。
+        const { nodes, ...head } = currentDocument;
+        currentJsonText = JSON.stringify(head).slice(0, -1) + ',"nodes":['
+          + nodes.map((n) => "\n  " + JSON.stringify(n)).join(",") + "\n]}\n";
         elJsonView.textContent = currentJsonText;
       }
 
@@ -937,7 +947,7 @@ mi dlama</textarea>
         document.getElementById("panelTokens").classList.toggle("hidden", tab !== "tokens");
         document.getElementById("panelJson").classList.toggle("hidden", tab !== "json");
         document.getElementById("panelBatch").classList.toggle("hidden", tab !== "batch");
-        elAstControls.classList.toggle("hidden", tab !== "ast" && tab !== "json");
+        elAstControls.classList.toggle("hidden", tab !== "ast");
       }
 
       function renderAll(ast) {
@@ -945,7 +955,7 @@ mi dlama</textarea>
         renderAstTree(ast);
         renderBrackets(currentBracketAst);
         renderTokens(ast);
-        renderJson(ast);
+        renderJson();
       }
 
       function showVerdict(text, cls) {
@@ -956,6 +966,7 @@ mi dlama</textarea>
       function resetResult() {
         currentPending = false;
         currentAst = null;
+        currentDocument = null;
         currentBracketAst = null;
         currentAstTruncated = false;
         currentAstNote = "";
@@ -1056,6 +1067,7 @@ mi dlama</textarea>
           } else if (currentAstTruncated) {
             currentAstNote = "構文木が固定 AST バッファ容量を超えたため表示できません（入力を短くしてください）。";
           } else if (r.astEnd === byteLen) {
+            currentDocument = acceptedDocument(r.tape, ruleId, byteLen);
             const rawAst = buildAstFromTape(r.tape, text, b2c);
             ast = pruneEmpty(rawAst);
             currentBracketAst = pruneEmpty(rawAst, true);
@@ -1148,7 +1160,6 @@ mi dlama</textarea>
         if (!currentAst) return;
         elAstNodes.textContent = `${countNodes(elChkCompact.checked ? compactAst(currentAst) : currentAst)} nodes`;
         renderAstTree(currentAst);
-        renderJson(currentAst);
       });
 
       document.getElementById("btnExpandAll").addEventListener("click", () => {
