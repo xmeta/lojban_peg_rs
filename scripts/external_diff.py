@@ -5,12 +5,15 @@ See docs/EXTERNAL_CORPUS.md for the revisions, licenses and results.
 
   python3 scripts/external_diff.py --ilmentufa DIR [--camxes-py DIR] [--cll DIR]
       [--cli target/release/lojban-parse] [--details OUT.tsv] [--oracle-all]
+      [--mode peg|camxes]
 
 Steps for each corpus:
  1. Verdicts from our CLI (`--stdin`) and from ilmentufa camxes.js (Node).
  2. For the disagreements, verdicts from peg_oracle.py on grammar/lojban.peg
     (implementation conformance) and on grammar/camxes.peg (whether camxes.js
     follows its own PEG). `--oracle-all` evaluates every sentence instead.
+    With `--mode camxes`, the parser runs in its camxes mode and is checked
+    against camxes_mode_source() of grammar_variants.py.
  3. Each disagreement is reduced by deleting words while both verdicts stay.
  4. The reduced witness is classified: first by the grammar patches of
     grammar_variants.py (the patched grammar gives camxes's verdict on the
@@ -32,7 +35,11 @@ from concurrent.futures import ProcessPoolExecutor
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from peg_oracle import Grammar, Parser  # noqa: E402
-from grammar_variants import PATCHES, UpstreamParser, accepts, patched_source, upstream_grammar  # noqa: E402
+from grammar_variants import (  # noqa: E402
+    CAMXES_MODE, PATCHES, UpstreamParser, accepts, camxes_mode_source, patched_source,
+    upstream_grammar)
+
+_MODE = "peg"  # the parser mode of run_cli; set by --mode
 
 JS_RUNNER = r"""
 const camxes = require(process.argv[1]);
@@ -45,7 +52,7 @@ process.stdout.write(lines.map(t => { try { camxes.parse(t); return 'OK'; }
 def run_cli(cli, texts):
     if not texts:
         return []
-    out = subprocess.run([cli, "--stdin"], input="".join(t + "\n" for t in texts),
+    out = subprocess.run([cli, "--mode", _MODE, "--stdin"], input="".join(t + "\n" for t in texts),
                          capture_output=True, text=True, check=False).stdout.splitlines()
     if len(out) != len(texts):
         raise RuntimeError("CLI output count mismatch")
@@ -112,12 +119,15 @@ def cll_corpus(directory):
 _G = {}
 
 
-def _init():
+def _init(mode="peg"):
     sys.setrecursionlimit(200000)
     source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
+    names = set(PATCHES)
+    if mode == "camxes":
+        source, names = camxes_mode_source(), names - set(CAMXES_MODE)
     _G["own"] = Grammar(source)
     _G["up"] = upstream_grammar()
-    _G["patched"] = {name: Grammar(patched_source(source, [name])) for name in PATCHES}
+    _G["patched"] = {name: Grammar(patched_source(source, [name])) for name in sorted(names)}
 
 
 def _safe(fn):
@@ -295,7 +305,10 @@ def main():
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     ap.add_argument("--check-corpus", action="store_true",
                     help="check the camxes column of tests/corpus/external/differences.tsv")
+    ap.add_argument("--mode", choices=("peg", "camxes"), default="peg")
     args = ap.parse_args()
+    global _MODE
+    _MODE = args.mode
     if args.check_corpus:
         rows = load_corpus()
         got = run_js(args.ilmentufa, [r[3] for r in rows])
@@ -313,7 +326,7 @@ def main():
         ap.error("give --camxes-py and/or --cll, or --check-corpus")
     failed = False
     all_rows = []
-    with ProcessPoolExecutor(args.jobs, initializer=_init) as pool:
+    with ProcessPoolExecutor(args.jobs, initializer=_init, initargs=(args.mode,)) as pool:
         for name, texts in corpora:
             rows, bad = analyse(name, texts, args, pool)
             all_rows += rows

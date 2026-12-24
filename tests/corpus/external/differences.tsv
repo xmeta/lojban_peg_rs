@@ -16,8 +16,8 @@ grammar:gek_termset	0	1	ge le gerku le mlatu gi le mlatu le gerku
 grammar:gek_termset	0	1	ganai la .djan. le zarci ginai la .alis. le zdani
 grammar:operator_bo	1	0	li ci su'i je bo pi'i vo
 grammar:operator_bo	1	0	li ci su'i joi ba bo pi'i vo
-morph:digit_pa	0	1	li 2
-morph:digit_pa	0	1	3
+grammar:digit_pa	0	1	li 2
+grammar:digit_pa	0	1	3
 morph:consonant_glide	1	0	la pier.
 morph:consonant_glide	1	0	coi .juel.
 agree	1	1	also
@@ -60,3 +60,5 @@ agree	1	1	la nu,iork.
 agree	1	1	ki,uis
 agree	1	1	,i
 agree	1	1	,oi
+agree	1	1	zoi gy foo gy
+agree	0	0	zoi gy foo da

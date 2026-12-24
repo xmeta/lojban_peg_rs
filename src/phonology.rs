@@ -7,7 +7,7 @@ use crate::tables::{
     is_vy_run_byte, pair_mask, selmao::*, skip_commas, FORBIDDEN_PAIR_MASK, F_CONS, F_H, F_SPACE,
     F_STRESSED, F_SYLLABIC, F_VOWEL, F_VY, INITIAL_PAIR_MASK, TRIE_NODES, TRIE_ROOT, TRIE_SYM,
 };
-use crate::LojbanParser;
+use crate::{LojbanParser, Mode};
 
 impl LojbanParser {
     /// 位置 `pos` の語が 121 selma'o のどれに属するかを一括判定し、直近 1 位置キャッシュに保持する。
@@ -130,6 +130,8 @@ impl LojbanParser {
                     self.ast_mode = saved_ast;
                 }
             }
+        } else if self.mode == Mode::Camxes {
+            return self.classify_digit(s, pos);
         }
 
         // GOhA の例外 5 語: &gismu (broda / brode / brodi / brodo / brodu) &post_word
@@ -157,6 +159,20 @@ impl LojbanParser {
 
         self.tok_store(pos, res_sid, res_end);
         (res_sid, res_end)
+    }
+
+    /// camxes モードで、どの綴りの表にも入らない文字から始まる語の分類。
+    /// `PA <- &cmavo (… / digit) &post_word`（#80）。
+    #[inline(never)]
+    fn classify_digit(&mut self, s: &[u8], pos: i32) -> (u8, i32) {
+        let saved_ast = self.ast_mode;
+        self.ast_mode = false;
+        let end = self.r_digit(s, pos);
+        let ok = end >= 0 && self.r_post_word(s, end) >= 0 && self.r_cmavo(s, pos) >= 0;
+        self.ast_mode = saved_ast;
+        let res = if ok { (SELMAO_PA, end) } else { (0, -1) };
+        self.tok_store(pos, res.0, res.1);
+        res
     }
 
     /// トークン分類キャッシュの `pos` のスロットに結果を書く。
@@ -366,7 +382,31 @@ impl LojbanParser {
         if c >= 0 && self.r_pause(s, c) < 0 && self.r_h(s, c) < 0 {
             return c;
         }
-        -1
+        self.r_digit(s, pos)
+    }
+    /// camxes モードの `digit <- comma* [0-9] !h !nucleus`（#80）。peg モードでは失敗する。
+    #[inline(always)]
+    pub(crate) fn r_digit(&mut self, s: &[u8], pos: i32) -> i32 {
+        if self.mode == Mode::Peg {
+            return -1;
+        }
+        self.camxes_digit(s, pos)
+    }
+    #[inline(never)]
+    fn camxes_digit(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos < 0 {
+            return -1;
+        }
+        let p = skip_commas(s, pos as usize);
+        if !at(s, p).is_ascii_digit() {
+            return -1;
+        }
+        let end = p as i32 + 1;
+        if self.r_h(s, end) < 0 && self.r_nucleus(s, end) < 0 {
+            end
+        } else {
+            -1
+        }
     }
     #[inline(always)]
     pub(crate) fn r_cmevla_forbidden(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -606,7 +646,7 @@ impl LojbanParser {
         if cnt >= 1 {
             cur
         } else {
-            -1
+            self.r_digit(s, pos)
         }
     }
     #[inline(always)]

@@ -150,7 +150,7 @@ Playground は専用の公開リポジトリ `xmeta/lojban-playground` から配
 
 main への push または Actions の **Publish playground** の main での手動実行により、release Wasm の ABI テスト、既存の Chromium Playground テストを実行し、合格した自己完結 HTML のみを公開先の `docs/index.html` と `docs/web/playground.html` に転送する。PR ではビルド・テストのみ行い、公開用トークンは使用しない。公開側の Pages は更新コミットから配信される。Rust ソース・Git 履歴・文法ファイル・認証情報は転送しない。公開 Wasm は解析・逆コンパイル可能であることに注意する。ローカル版およびオフライン版の手順は従来どおり。
 
-既存のWasmエクスポート `input_ptr`, `input_cap`, `memo_bytes`, `max_pos`, `ast_ptr`, `ast_len`, `ast_truncated`, `parse`, `parse_ast` を維持しました。新しい `parse_error()` は 0=なし、1=入力長不正、2=再帰上限、3=不明な開始規則、4=作業予算切れを返します。`set_work_budget(u64)`（0 は無制限、既定）と `work_used()` で作業予算を扱えます。予算を設定しない限り 4 は返りません。`ast_rule_count()`・`ast_rule_name_ptr(id)`・`ast_rule_name_len(id)` で規則名（ASCII）を読めます（範囲外の ID では 0 / -1）。文法拒否は `parse_error()==0` かつ解析結果が不一致です。`ast_len` の単位は `u32` 要素数、`input_cap` と位置の単位はバイトです。
+既存のWasmエクスポート `input_ptr`, `input_cap`, `memo_bytes`, `max_pos`, `ast_ptr`, `ast_len`, `ast_truncated`, `parse`, `parse_ast` を維持しました。新しい `parse_error()` は 0=なし、1=入力長不正、2=再帰上限、3=不明な開始規則、4=作業予算切れを返します。`set_work_budget(u64)`（0 は無制限、既定）と `work_used()` で作業予算を扱えます。予算を設定しない限り 4 は返りません。`set_mode(0|1)` で文法のモード（0=peg（既定）、1=camxes（開発中））を選べます（不明な値では何も変えずに 0 を返します）。`ast_rule_count()`・`ast_rule_name_ptr(id)`・`ast_rule_name_len(id)` で規則名（ASCII）を読めます（範囲外の ID では 0 / -1）。文法拒否は `parse_error()==0` かつ解析結果が不一致です。`ast_len` の単位は `u32` 要素数、`input_cap` と位置の単位はバイトです。
 
 入力コピー前に必ず `input_cap()`（256 KiB）を確認してください。Wasm側は単一インスタンス・同期呼び出しを前提とし、解析中の入力書き換えや並行実行は非対応です。
 

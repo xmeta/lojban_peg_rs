@@ -12,7 +12,7 @@
 
 | 材料 | revision | 利用条件 | 本リポジトリへの複製 |
 |---|---|---|---|
-| [lojban/ilmentufa](https://github.com/lojban/ilmentufa) `camxes.js`・`camxes.peg` | `778ea138f7d150121ca722db7536ce3b123943ac`（2026-01-10） | MIT | `camxes.js` はしない。実行時に手元の checkout を読む。`camxes.peg` は camxes モード（#96、パーサーは未実装）の正本として、変更せずに `grammar/camxes.peg` に置く。通知は [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) にある（`2534c3b` 以降は変わっていない） |
+| [lojban/ilmentufa](https://github.com/lojban/ilmentufa) `camxes.js`・`camxes.peg` | `778ea138f7d150121ca722db7536ce3b123943ac`（2026-01-10） | MIT | `camxes.js` はしない。実行時に手元の checkout を読む。`camxes.peg` は camxes モード（#96、開発中）の正本として、変更せずに `grammar/camxes.peg` に置く。通知は [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) にある（`2534c3b` 以降は変わっていない） |
 | [teleological/camxes-py](https://github.com/teleological/camxes-py) `test/camxes_ilmen_js.json` | `c1f65e01eb5bcfcfc9d30c3804479f46a6042636`（2015-04-25） | MIT（パーサーのコード。試験文の出典と権利は文ごとに異なり得る） | しない。22,569 文と、記録当時の ilmentufa（`6d1c5e5 + PR#109`）の出力を使う |
 | [lojban/cll](https://github.com/lojban/cll) `chapters/*.xml` の `<jbo>` | `c685400d2a0b7b4497400910f5354bc2f3fc01c3`（2022-08-05） | CLL 本文の条件（リポジトリの `LICENSE` によれば、本文は `chapters/01.xml` の条件で CC-BY-SA とほぼ同じ） | しない。MIT のリポジトリに入れると条件が混ざるため、件数と分類だけを記録する |
 
@@ -64,7 +64,7 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 
 記録当時の ilmentufa（2015 年）と現在の `camxes.js` とでも、55 文の判定が違う（当時拒否で現在受理が 46 文、その逆が 9 文）。上流の文法自体も変わってきている。
 
-不一致 402 文の分類は次のとおりで、未分類は 0 件である。ただし、差し替えで裏付けたのは 31 文（`grammar:*`）だけで、残りの 371 文は語の形による分類である。1 文に複数の原因がある場合は、最小化で残った1つの原因で数えている。
+不一致 402 文の分類は次のとおりで、未分類は 0 件である。ただし、差し替えで裏付けたのは 101 文（`grammar:*`）で、残りの 301 文は語の形による分類である。1 文に複数の原因がある場合は、最小化で残った1つの原因で数えている。
 
 | 分類 | 内容 | 本パーサーだけ拒否 | 本パーサーだけ受理 |
 |---|---|---:|---:|
@@ -74,7 +74,7 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 | `grammar:operator_bo` | mekso の演算子どうしを BO でつなぐ（`li ci su'i je bo pi'i vo`）。本パーサーだけが受理する（#109、下の「決めた方針」）。camxes-py と CLL の例文にはない | 0 | 0 |
 | `grammar:tag_selbri` | selbri の直前の tag を項にしない。上流は `tag !(!tag selbri)`。残す（下の「決めた方針」） | 1 | 6 |
 | `morph:consonant_glide` | 子音の直後のわたり音（`pier`・`juel`）。上流は各子音に `!glide` がある | | 247 |
-| `morph:digit_pa` | 数字を PA として使う（`li 2`、`3`）。上流は PA と cmavo の形に数字を含める。本文法は CLL に沿って拒否する（下の「決めた方針」） | 70 | |
+| `grammar:digit_pa` | 数字を PA として使う（`li 2`、`3`）。上流は PA と cmavo・cmevla の形に数字を含める。本文法は CLL に沿って拒否する（下の「決めた方針」）。camxes モードは受理する（下の「camxes モード」） | 70 | |
 | `morph:comma_in_word` | 語の中のコンマ（`nu,iork`・`ki,uis`）。#81 で上流に合わせ、差はなくなった（下の「決めた方針」） | 0 | |
 | `morph:vowel_glide` | 母音・わたり音・母音の並び（`kouan`、`.ouikis.`）。#81 で上流に合わせ、差はなくなった（下の「決めた方針」） | 0 | |
 | `morph:brivla_form` | brivla の形の判定（`clause`・`bisyjoijau`・`also`）。#81 で上流に合わせ、差はなくなった（下の「決めた方針」） | 0 | |
@@ -286,7 +286,7 @@ CLL 4.7 によると、slinku'i の判定は「CV の cmavo を前に付けた�
 
 ### 数字を PA として使う文（#80）
 
-**拒否のまま残す（camxes に合わせない）。** CLL 18.2 は、数を「10 個の数字それぞれの cmavo と、それを並べた複合 cmavo」として定めている（`li re`、`pa no`）。アラビア数字（`2`）を PA として使う規定はない。CLL の例文 2,155 件にも、数字を PA として使う文はない（数字を含むのは 12 章の `b1 balsoi s2 b2 b3` のような項の位置の表記だけで、これはロジバンの文ではない）。上流 camxes の数字は、CLL の外にある拡張である。受理すると、cmavo の形（上流の `zifcme` の `digit`）と PA の両方に数字を加えることになり、語の形の規則が広がる。`differences.tsv` の `morph:digit_pa` の行（`li 2`、`3`）は、この判断を CI で守る。数字を受理する必要があれば、利用者の需要を示したうえで別の Issue で扱う。
+**拒否のまま残す（camxes に合わせない）。** CLL 18.2 は、数を「10 個の数字それぞれの cmavo と、それを並べた複合 cmavo」として定めている（`li re`、`pa no`）。アラビア数字（`2`）を PA として使う規定はない。CLL の例文 2,155 件にも、数字を PA として使う文はない（数字を含むのは 12 章の `b1 balsoi s2 b2 b3` のような項の位置の表記だけで、これはロジバンの文ではない）。上流 camxes の数字は、CLL の外にある拡張である。受理すると、cmavo の形（上流の `zifcme` の `digit`）と PA の両方に数字を加えることになり、語の形の規則が広がる。`differences.tsv` の `grammar:digit_pa` の行（`li 2`、`3`）は、この判断を CI で守る。数字を受理する必要があれば、利用者の需要を示したうえで別の Issue で扱う。
 
 ### 引用・ZEI・BU の結合順（#82）
 
@@ -333,6 +333,19 @@ CLL 21 章の前処理の順序に合わせた。第 2 段階で `zo`・`zoi`・
 
 **BAhE（`erasure:bahe`）: 上流に合わせた（#82）。** CLL 19 章によれば、BAhE は次の語を印づける。本文法の `BAhE_clause <- BAhE post_clause` は、BAhE 自身が後ろの指標語を取り込んでいた。そのため `ba'e .ui` では `.ui` が `ba'e` の指標語になり、印づける語がなくなって拒否していた。上流の `BAhE_post <- si_clause? !ZEI_clause !BU_clause` と同じく、BAhE は指標語を持たず、直後に SI による消去を挟めるようにした（`BAhE_clause <- BAhE spaces? si_clause? !ZEI_clause !(pre_clause BU)`）。camxes-py の `ba'e .ui` と固定コーパスの `ba'e da si da` は受理に変わり、上流と一致する。互換性の差：BAhE の後に指標語が続く文は、判定が変わらなくても AST が変わる。例えば `mi ba'e .ui klama` では、前は `ba'e` が `klama` の前置きで `.ui` がその指標語だった。今は `ba'e .ui` が 1 つの指標語として `mi` に付く（BAhE が `.ui` を印づける）。拒否から受理に変わった文は差分台帳（`legacy_grammar_changes.tsv`）の `#82` に記録した（`ba'e e'e`）。
 
+## camxes モード（#96、開発中）
+
+`LojbanParser::set_mode(Mode::Camxes)`（CLI は `--mode camxes`、Wasm は `set_mode(1)`）で、camxes に合わせて判定する。既定は peg モードで、上の「決めた方針」は peg モードの仕様である。
+
+- **正本**: `grammar/camxes.peg`（上流の写し）。目標は、受理・拒否がこの文法と一致することである。AST の形（ノード名・木の形）は合わせず、peg モードと同じ規則名を使う。
+- **途中の仕様**: 差は分類ごとに順に合わせる。合わせ終わるまで、camxes モードの仕様は `grammar/lojban.peg` に、合わせた差の差し替え（`scripts/grammar_variants.py` の `CAMXES_MODE`）を当てた文法である。
+- **検証**: `audit_text_peg.py`・`audit_arbitrary_peg.py` の `--grammar camxes` が、その文法を解いた独立参照器と、判定と AST を CI で照合する。`external_diff.py --mode camxes` は、外部コーパスでの camxes との差を測る。
+
+| 合わせた差 | camxes-py 22,569 文で残る差 | CLL 2,155 件で残る差 |
+|---|---:|---:|
+| なし（peg モード） | 402 | 16 |
+| `digit_pa`（数字） | 332 | 16 |
+
 ## 再現手順
 
 ```bash
@@ -341,7 +354,7 @@ git clone https://github.com/teleological/camxes-py  # c1f65e01…
 git clone https://github.com/lojban/cll              # c685400d…
 cargo build --release --locked
 python3 scripts/external_diff.py --ilmentufa ilmentufa --camxes-py camxes-py --cll cll \
-    --details external-diff.tsv          # 4 コアで約 3.5 分
+    --details external-diff.tsv          # 4 コアで約 3.5 分。camxes モードは --mode camxes
 python3 scripts/external_diff.py --oracle-all --ilmentufa ilmentufa --camxes-py camxes-py
                                           # 全文を参照器で照合（実装適合性。時間がかかる）
 python3 scripts/external_diff.py --ilmentufa ilmentufa --check-corpus

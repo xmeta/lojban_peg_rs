@@ -26,3 +26,5 @@ grammar/lojban.peg and the parser code generated from it are derived from
 camxes.peg in ilmentufa (https://github.com/lojban/ilmentufa). Those portions
 are also subject to the third-party MIT notices reproduced in
 THIRD_PARTY_NOTICES.md, which must be distributed together with this file.
+grammar/camxes.peg is an unmodified copy of that camxes.peg and is subject to
+the same notices.

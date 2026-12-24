@@ -15,6 +15,7 @@ is given. This is a sampled check, not a proof of equivalence.
 
   python3 scripts/audit_arbitrary_peg.py
   python3 scripts/audit_arbitrary_peg.py --self-test   # negative control
+  python3 scripts/audit_arbitrary_peg.py --grammar camxes   # the camxes mode (#96)
 """
 import argparse
 import json
@@ -23,7 +24,7 @@ import random
 import sys
 import threading
 
-from audit_text_peg import AstSpec, decode, run_rust_rules
+from audit_text_peg import AstSpec, add_pieces, decode, grammar_mode, run_rust_rules
 from peg_oracle import AstParser, Grammar, Unsupported, ast_events
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -150,12 +151,16 @@ def main():
     ap.add_argument("--allow-unsupported", action="store_true")
     ap.add_argument("--self-test", action="store_true",
                     help="mutate the PEG; require differences")
+    ap.add_argument("--grammar", choices=("peg", "camxes"), default="peg",
+                    help="the parser mode and its grammar")
     args = ap.parse_args()
-    source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
+    source, mode = grammar_mode(args.grammar)
     grammar = Grammar(source)
     spec = AstSpec(grammar, source)
     cases = corpus(args.cases, args.seed)
-    lines = run_rust_rules([(rule_id, case) for case in cases for rule_id, _ in RULES])
+    if args.grammar == "camxes":
+        cases = add_pieces(cases, args.seed)
+    lines = run_rust_rules([(rule_id, case) for case in cases for rule_id, _ in RULES], mode)
     outputs = {(rule_id, case): line
                for (rule_id, case), line in zip(
                    [(rule_id, case) for case in cases for rule_id, _ in RULES], lines)}
@@ -186,7 +191,7 @@ def main():
         print(f"{rule} {case!r} (hex {case.hex()})\n  rust: {actual}\n  peg: {expected}")
     for case, rule, error in stats["unsupported"][:10]:
         print(f"unsupported: {rule} {case!r}: {error}")
-    print(f"arbitrary input: {len(cases)} cases x {len(RULES)} rules; "
+    print(f"arbitrary input ({args.grammar}): {len(cases)} cases x {len(RULES)} rules; "
           f"{stats['compared']} compared, {stats['accepted']} accepted by PEG, "
           f"AST events compared for {stats['ast']}; {stats['limit']} skipped for Rust "
           f"resource limits; {len(stats['unsupported'])} unsupported; "

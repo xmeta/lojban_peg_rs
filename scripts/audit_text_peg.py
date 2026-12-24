@@ -13,6 +13,7 @@ of equivalence on all inputs.
 
   python3 scripts/audit_text_peg.py
   python3 scripts/audit_text_peg.py --self-test   # negative control
+  python3 scripts/audit_text_peg.py --grammar camxes   # the camxes mode (#96)
 """
 import argparse
 import json
@@ -26,6 +27,7 @@ import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from differential_audit import compile_runner
+from grammar_variants import camxes_mode_source
 from peg_oracle import (AstParser, Grammar, Unsupported, ast_atomic_rules, ast_events,
                         lexical_rules, lexical_words)
 
@@ -188,11 +190,11 @@ def corpus(grammar, count, seed):
     return sorted(cases)
 
 
-def run_rust_rules(requests):
+def run_rust_rules(requests, mode=None):
     """Run (StartRule id, bytes) requests through one long-lived Rust parser."""
     payload = "".join(f"{rule}\t{case.hex()}\n" for rule, case in requests)
     with tempfile.TemporaryDirectory() as tmp:
-        exe = compile_runner(ROOT / "src/lib.rs", pathlib.Path(tmp) / "current")
+        exe = compile_runner(ROOT / "src/lib.rs", pathlib.Path(tmp) / "current", mode)
         lines = subprocess.run([str(exe)], input=payload, stdout=subprocess.PIPE,
                                text=True, check=True, timeout=600).stdout.splitlines()
     if len(lines) != len(requests):
@@ -200,8 +202,43 @@ def run_rust_rules(requests):
     return [line.split("\t") for line in lines]
 
 
-def run_rust(cases):
-    return run_rust_rules([(0, case) for case in cases])
+def run_rust(cases, mode=None):
+    return run_rust_rules([(0, case) for case in cases], mode)
+
+
+# Material for the constructions that only the camxes mode accepts (#96), and
+# fixed examples of them: (text, accepted by the peg mode, by the camxes mode).
+CAMXES_PIECES = (b"2", b"10", b"0", b"3,4", b",7", b"pa2", b"2pa", b"re 3", b"b1", b"d3n", b"4j",
+                 b"2a", b"2'a", b"5h", b"2ka", b"2klama", b"li 2", b" 8 ", b"9si", b"6bu", b"1zei")
+CAMXES_CASES = (
+    ("li 2", False, True), ("3", False, True), ("li 1,0", False, True), ("li pa2", False, True),
+    ("li 2pa", False, True), ("mi klama 2 roi", False, True), ("la d3n. klama", False, True),
+    ("2 bu", False, True), ("li 2 si re", False, True), ("mi 2klama", False, True),
+    ("li 2a", False, False), ("li 2'a", False, False), ("li 2 lo", False, False),
+)
+
+
+def add_pieces(cases, seed):
+    """`cases`, with CAMXES_PIECES put at random places of about half of them."""
+    rng = random.Random(seed)
+    out = {text.encode() for text, _, _ in CAMXES_CASES}
+    for case in cases:
+        if rng.random() < 0.5:
+            data = bytearray(case)
+            for _ in range(rng.randint(1, 3)):
+                gaps = [i for i, b in enumerate(data) if b == 0x20] or [0, len(data)]
+                at = rng.choice(gaps) if rng.random() < 0.7 else rng.randint(0, len(data))
+                data[at:at] = rng.choice((b"", b" ")) + rng.choice(CAMXES_PIECES)
+            case = bytes(data)
+        out.add(case)
+    return sorted(out)
+
+
+def grammar_mode(name):
+    """(grammar source, `Mode` variant for the runner) of a --grammar value."""
+    if name == "camxes":
+        return camxes_mode_source(), "Camxes"
+    return (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8"), None
 
 
 def quote_kind(case):
@@ -305,13 +342,20 @@ def main():
     ap.add_argument("--seed", type=int, default=20261208)
     ap.add_argument("--self-test", action="store_true",
                     help="mutate the PEG and the AST rule set; require differences")
+    ap.add_argument("--grammar", choices=("peg", "camxes"), default="peg",
+                    help="the parser mode and its grammar")
     args = ap.parse_args()
     sys.setrecursionlimit(100000)
-    source = (ROOT / "grammar/lojban.peg").read_text(encoding="utf-8")
+    source, mode = grammar_mode(args.grammar)
     grammar = Grammar(source)
     spec = AstSpec(grammar, source)
-    cases = corpus(grammar, args.cases, args.seed)
-    outputs = run_rust(cases)
+    peg_source = grammar_mode("peg")[0]
+    cases = corpus(Grammar(peg_source), args.cases, args.seed)
+    fixed = list(FIXED_CASES)
+    if args.grammar == "camxes":
+        cases = sorted({*add_pieces(cases, args.seed), *(text.encode() for text, _ in FIXED_CASES)})
+        fixed += [(text, expected) for text, _, expected in CAMXES_CASES]
+    outputs = run_rust(cases, mode)
     if args.self_test:
         # Each mutation must be detected: a syntax rule, the ZOI delimiter
         # check (POP-EQ dropped, so any closing word ends the quotation), a
@@ -325,10 +369,12 @@ def main():
                 ("sumti not recorded in the AST",
                  lambda g, a: a.rules.discard("sumti")),
                 ("lujvo not atomic",
-                 lambda g, a: a.atomic.discard("lujvo"))):
-            mutated = Grammar(source)
-            mutated_spec = AstSpec(mutated, source)
-            mutate(mutated, mutated_spec)
+                 lambda g, a: a.atomic.discard("lujvo")),
+                *([("the grammar of the peg mode", None)] if args.grammar == "camxes" else [])):
+            mutated = Grammar(source if mutate else peg_source)
+            mutated_spec = AstSpec(mutated, source if mutate else peg_source)
+            if mutate:
+                mutate(mutated, mutated_spec)
             differences, accepted, _, _ = compare_parallel(mutated, cases, outputs, mutated_spec)
             for case, actual, expected in differences[:3]:
                 print(f"{case!r}\n  rust: {actual}\n  peg: {expected}")
@@ -344,18 +390,18 @@ def main():
     differences, accepted, verdicts, ast_checked = compare_parallel(grammar, cases, outputs, spec)
     for case, actual, expected in differences[:30]:
         print(f"{case!r}\n  rust (plain, limit, ast, limit, truncated): {actual}\n  peg: {expected}")
-    print(f"lojban_text: {len(cases)} cases; {accepted} accepted by PEG; "
+    print(f"lojban_text ({args.grammar}): {len(cases)} cases; {accepted} accepted by PEG; "
           f"{len(differences)} differences; AST events compared for {ast_checked}")
     for kind in ("zoi", "la'o"):
         subset = [case for case in cases if quote_kind(case) == kind]
         print(f"  containing {kind.upper()}: {len(subset)} cases; "
               f"{sum(verdicts[case] for case in subset)} accepted")
-    wrong = [(text, expected) for text, expected in FIXED_CASES
+    wrong = [(text, expected) for text, expected in fixed
              if verdicts[text.encode()] != expected]
     for text, expected in wrong:
         print(f"fixed case {text!r}: expected PEG accepted={expected}")
-    print(f"fixed cases: {len(FIXED_CASES)}; "
-          f"{sum(expected for _, expected in FIXED_CASES)} expected accepted; "
+    print(f"fixed cases: {len(fixed)}; "
+          f"{sum(expected for _, expected in fixed)} expected accepted; "
           f"{len(wrong)} unexpected PEG verdicts")
     if wrong:
         return 1

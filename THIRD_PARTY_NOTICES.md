@@ -9,7 +9,7 @@ is checked against its upstream git blob id by scripts/test_notices.py.
 ## ilmentufa / camxes.js grammar
 
 - Used in: `grammar/camxes.peg` (an unmodified copy, the normative grammar of
-  the camxes mode), `grammar/lojban.peg` (adapted from it, the normative
+  the camxes mode, which is in development), `grammar/lojban.peg` (adapted from it, the normative
   grammar of the peg mode) and the Rust parser code derived from
   `grammar/lojban.peg` under `src/`.
 - Upstream: https://github.com/lojban/ilmentufa

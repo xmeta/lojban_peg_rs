@@ -99,4 +99,12 @@ assert.deepEqual([names[0], names[16], names[147], names[180], names[186]],
                  ['A', 'CMEVLA', 'lujvo', 'text', 'zoi_word']);
 assert.equal(new Set(names).size, names.length);
 for (const id of [-1, 187, 0x7fffffff]) assert.equal(ruleName(id), null);
+// Grammar modes (#96): peg by default, kept across parses, unknown values refused.
+const rejects = text => { const [end, length] = parse(text); assert.notEqual(end, length, text); assert.equal(e.parse_error(), 0); };
+rejects('li 2');
+assert.equal(e.set_mode(1), 1);
+valid('li 2'); valid('li 2', 0, true); valid('mi klama');
+for (const mode of [-1, 2]) { assert.equal(e.set_mode(mode), 0); valid('li 2'); }
+assert.equal(e.set_mode(0), 1);
+rejects('li 2');
 console.log('Wasm ABI and atomic AST regression tests passed');
