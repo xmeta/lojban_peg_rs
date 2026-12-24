@@ -25,6 +25,7 @@ grammar/lojban.peg ──（生成器）──→ src/*_generated.rs ─┐
 | `src/phonology.rs` | 音韻の規則関数、selma'o の分類、句の共通処理 |
 | `src/selmao_generated.rs`・`src/phonology_generated.rs`・`src/first_generated.rs` | 文法から生成した表（語彙の Trie、文字の分類、先頭に来うる selma'o） |
 | `src/tables.rs` | 文字の判定に使う表と関数 |
+| `src/outcome.rs` | 結果を型で区別する公開 API（`parse_outcome`・`parse_ast_outcome`） |
 | `src/costly.rs`・`src/landmarks.rs`・`src/vy_cache.rs` | 同じ計算の繰り返しを防ぐ、固定長の補助の表 |
 | `src/ast_names.rs` | AST の番号と規則名の対応 |
 | `src/main.rs`・`src/wasm.rs` | CLI と Wasm の入り口 |
