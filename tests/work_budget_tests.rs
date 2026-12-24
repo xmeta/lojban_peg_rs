@@ -256,4 +256,11 @@ fn commas_after_faho_take_linear_time() {
             assert!(elapsed.as_secs() < 3, "{mode:?} {tail:?}: {elapsed:?}");
         }
     }
+    // The commas that end the input are read once, and that scan is charged.
+    let input = format!("mi fa'o {}", ",".repeat(10_000));
+    let mut parser = Box::new(LojbanParser::new());
+    parser.set_mode(Mode::Camxes);
+    parser.set_work_budget(Some(9_000));
+    assert_eq!(parser.parse(&input, StartRule::LojbanText), -1);
+    assert_eq!(parser.limit_error(), Some(ParseLimit::WorkBudget));
 }
