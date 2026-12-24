@@ -1,6 +1,7 @@
 # 語形検証の固定例（#53）。列: 語、種類、書き方、根拠。
 # 種類: gismu・lujvo・fuhivla・cmevla は、その開始規則だけが受理する語。none は 4 つとも受理しない文字列。
 # 書き方: canonical は CLL の作り方どおりの形。noncanonical は、受理するが、CLL の作り方では作らない形。
+# 書き方の列は利用者向けの注記で、パーサーは区別しないので、試験では値の種類だけを確かめる。
 # 期待値は CLL の規則と例から決めた。パーサーの出力から作ったものではない。
 klama	gismu	canonical	CCVCV
 gerku	gismu	canonical	CVCCV
@@ -25,6 +26,7 @@ djarspageti	fuhivla	canonical	CLL 4.7
 lojban	cmevla	canonical	子音で終わる
 babyzda	lujvo	noncanonical	babzda でよい。要らない y（CLL 4.11）
 bairtce	lujvo	noncanonical	baitce でよい。要らない r（CLL 4.11）
+gehuzda	lujvo	noncanonical	ge'uzda のアポストロフィの代わりに h を書いた形。CLL 3.3 は h を使わない
 mel,nau	lujvo	noncanonical	カンマは音節の区切りの表記（CLL 3.3）
 MELnau	lujvo	noncanonical	大文字は強勢の表記（CLL 3.9）
 tosmabru	none	-	to smabru の 2 語に分かれる（CLL 4.11）

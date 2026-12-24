@@ -35,7 +35,7 @@ fn kind_name(kind: StartRule) -> &'static str {
 
 /// (word, kind, form) of every row.
 fn words() -> Vec<(&'static str, &'static str, &'static str)> {
-    include_str!("integration/words.tsv")
+    let words: Vec<_> = include_str!("integration/words.tsv")
         .lines()
         .filter(|line| !line.starts_with('#'))
         .map(|line| {
@@ -45,7 +45,9 @@ fn words() -> Vec<(&'static str, &'static str, &'static str)> {
             };
             (word, kind, form)
         })
-        .collect()
+        .collect();
+    assert_eq!(words.len(), 36, "rows of words.tsv");
+    words
 }
 
 #[test]

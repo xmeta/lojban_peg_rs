@@ -41,13 +41,14 @@ match parser.parse_outcome(word, StartRule::Lujvo) {
 | 受理する形 | そろえた形 | 理由 |
 |---|---|---|
 | `babyzda`・`bairtce` | `babzda`・`baitce` | 要らないハイフン。CLL 4.11 では作らない形だが、文法は区別しない（上流の ilmentufa も受理する） |
+| `gehuzda` | `ge'uzda` | アポストロフィの代わりの `h`（大文字の `H` も） |
 | `mel,nau` | `melnau` | 音節の区切りのカンマ |
 | `MELnau` | `melnau` | 強勢を示す大文字 |
 
 ## 導入と制約
 
 - **呼び出し方**: Rust のプログラムからはライブラリを使う。ほかの言語からは CLI の `--json --stdin`（1 行に 1 語）か Wasm を使う。
-- **版の固定**: crates.io では公開していないので、Git の依存を `rev` か `tag` で固定する。`parse_outcome` と `--json` は最新のリリース v1.1.0 にない。v1.1.0 では、`parse` の戻り値を入力の長さと比べ、負のときに `limit_error()` を見る。
+- **版の固定**: crates.io では公開していないので、Git の依存を `rev` か `tag` で固定する。`parse_outcome`・`set_work_budget`・`--json` は最新のリリース v1.1.0 にない。v1.1.0 では、`parse` の戻り値を入力の長さと比べ、負のときに `limit_error()` を見る。
 - **版の更新**: 文法の修正で判定が変わることがある（マイナー版）。更新するときは、利用側の語の一覧で判定の差を調べる。
 - **依存**: 本番の外部クレートは 0。解析中にヒープを確保せず、ファイルもネットワークも使わない。
 - **資源**: `LojbanParser` は大きな値なので `Box` に置き、語ごとに作らず使い回す。外部から来た文字列には、長さの上限か `set_work_budget` を設定する。
@@ -55,14 +56,16 @@ match parser.parse_outcome(word, StartRule::Lujvo) {
 
 ## 確かめたこと
 
-- `tests/word_check_tests.rs` は、公開 API だけを使って `tests/integration/words.tsv` の 35 件を調べる。期待値は CLL の規則と例から決めた。CI で毎回実行する。
+- `tests/word_check_tests.rs` は、公開 API だけを使って `tests/integration/words.tsv` の 36 件を調べる。期待値は CLL の規則と例から決めた。CI で毎回実行する。
 - 1 回だけの比較（2026-12-24）: lojban-lexigen `4953d50` の lujvo の組み立て（`src/morph.rs` の `join_multi`）が作る語を、`lujvo` で判定した。本パーサーの判定は 12ffb54 のもの。相手のコードは CLL 4.11 を別に実装したもので、本パーサーの文法とは独立している。
 
 | 対象 | 件数 | 受理 | 拒否 |
 |---|---:|---:|---:|
 | 3 文字の rafsi と CV'V の 2 つの組（全件） | 1,596,474 | 1,594,774 | 1,700 |
-| 2〜6 個の rafsi の乱数の組（シード 20261224） | 4,000,000 | 3,994,539 | 5,461 |
+| 2〜6 個の rafsi の乱数の組 | 4,000,000 | 3,994,539 | 5,461 |
 
-拒否した 7,161 件は、すべて `ndj`・`ndz`・`ntc`・`nts` のどれかを含む。CLL 3.7 はこの 4 つを禁じているので、本パーサーの拒否が正しい。lojban-lexigen の組み立ては、この規則を調べていない（`ban` + `tcu` から、`banytcu` でなく `bantcu` を作る）。
+乱数の組は、シード 20261224 の xorshift64 で、個数、各位置の形の種類（最後以外の位置では CVC の重みを 2 倍）、その形の rafsi の順に選んだ。拒否の割合は選び方で変わる。
+
+拒否した 7,161 件は、すべて `ndj`・`ndz`・`ntc`・`nts` のどれかを含む。CLL 3.7 はこの 4 つを禁じているので、本パーサーの拒否が正しい。lojban-lexigen の組み立ては、この規則を調べていない（`ban` + `tcu` から `bantcu` を作る）。CLL 4.11 の手順には 3 連についての指示がない。この rafsi の組で 3.7 を守るには、`banytcu` のように y を入れる必要がある。
 
 この比較は形だけを調べたもので、辞書にある語だけの比較や、CLL の全規則の証明ではない。
