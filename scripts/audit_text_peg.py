@@ -206,7 +206,7 @@ def run_rust(cases, mode=None):
     return run_rust_rules([(0, case) for case in cases], mode)
 
 
-# Material for the constructions that only the camxes mode accepts (#96), and
+# Material for the constructions on which the two modes differ (#96), and
 # fixed examples of them: (text, accepted by the peg mode, by the camxes mode).
 CAMXES_PIECES = (b"2", b"10", b"0", b"3,4", b",7", b"pa2", b"2pa", b"re 3", b"b1", b"d3n", b"4j",
                  b"2a", b"2'a", b"5h", b"2ka", b"2klama", b"li 2", b" 8 ", b"9si", b"6bu", b"1zei",
