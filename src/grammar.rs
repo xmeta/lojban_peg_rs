@@ -1067,7 +1067,12 @@ impl LojbanParser {
     #[inline]
     pub(crate) fn r_terms_2(&mut self, s: &[u8], pos: i32) -> i32 {
         seq_start!(self, q605 = pos, sv606);
-        q605 = self.r_term(s, q605);
+        // camxes モード：selbri の直前の tag は項ではない（上流の `tag !(!tag selbri)`）。
+        if self.mode == Mode::Peg || !self.tag_of_selbri(s, pos) {
+            q605 = self.r_term(s, q605);
+        } else {
+            q605 = -1;
+        }
         if q605 >= 0 {
             let mut r609: i32 = q605;
             let sa613 = self.ast_checkpoint();
@@ -1093,6 +1098,21 @@ impl LojbanParser {
         let res = q605;
         self.note_max_pos(res);
         res
+    }
+    /// camxes モードの `!sumti !gek tag !tag selbri`（上流の `term_1` が tag の後に課す条件）。
+    #[inline(never)]
+    fn tag_of_selbri(&mut self, s: &[u8], pos: i32) -> bool {
+        if pos > self.last_guard && !mask128_has(FIRST_TAG, self.classify_selmao(s, pos).0) {
+            return false;
+        }
+        let mut q = self.lookahead(s, pos, Self::r_tag);
+        if q >= 0 {
+            q = self.not_ahead(s, q, Self::r_tag);
+        }
+        q >= 0
+            && self.lookahead(s, q, Self::r_selbri) >= 0
+            && self.lookahead(s, pos, Self::r_sumti) < 0
+            && self.lookahead(s, pos, Self::r_gek) < 0
     }
     #[inline(always)]
     pub(crate) fn r_term(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -1179,8 +1199,11 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_termset(&mut self, s: &[u8], pos: i32) -> i32 {
-        if pos > self.last_guard && self.classify_selmao(s, pos).0 != 82 {
-            return -1;
+        if pos > self.last_guard {
+            let sid = self.classify_selmao(s, pos).0;
+            if sid != 82 && (self.mode == Mode::Peg || !mask128_has(FIRST_GEK, sid)) {
+                return -1;
+            }
         }
         self.r_termset_fslow(s, pos)
     }
@@ -1190,19 +1213,29 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 283);
         let ast_mark = self.ast_begin(179, pos);
         let mut res: i32 = -1;
-        seq_start!(self, q682 = pos, sv683);
-        q682 = self.r_NUhI_clause(s, q682);
-        step!(q682 = self.repeat(s, q682, Self::r_free).0);
-        step!(q682 = self.r_gek(s, q682));
-        step!(q682 = self.r_terms(s, q682));
-        step!(q682 = optional!(self, s, q682, r_NUhU_elidable));
-        step!(q682 = self.repeat(s, q682, Self::r_free).0);
-        step!(q682 = self.r_gik(s, q682));
-        step!(q682 = self.r_terms(s, q682));
-        step!(q682 = optional!(self, s, q682, r_NUhU_elidable));
-        step!(q682 = self.repeat(s, q682, Self::r_free).0);
-        restore_if_failed!(self, q682, sv683);
-        res = q682;
+        if self.mode == Mode::Camxes {
+            // 上流の `gek_termset <- gek terms_gik_terms`。
+            seq_start!(self, q = pos, sv);
+            q = self.r_gek(s, q);
+            step!(q = self.r_terms_gik_terms(s, q));
+            restore_if_failed!(self, q, sv);
+            res = q;
+        }
+        if res < 0 {
+            seq_start!(self, q682 = pos, sv683);
+            q682 = self.r_NUhI_clause(s, q682);
+            step!(q682 = self.repeat(s, q682, Self::r_free).0);
+            step!(q682 = self.r_gek(s, q682));
+            step!(q682 = self.r_terms(s, q682));
+            step!(q682 = optional!(self, s, q682, r_NUhU_elidable));
+            step!(q682 = self.repeat(s, q682, Self::r_free).0);
+            step!(q682 = self.r_gik(s, q682));
+            step!(q682 = self.r_terms(s, q682));
+            step!(q682 = optional!(self, s, q682, r_NUhU_elidable));
+            step!(q682 = self.repeat(s, q682, Self::r_free).0);
+            restore_if_failed!(self, q682, sv683);
+            res = q682;
+        }
         if res < 0 {
             seq_start!(self, q719 = pos, sv720);
             q719 = self.r_NUhI_clause(s, q719);
@@ -1215,6 +1248,33 @@ impl LojbanParser {
         }
         self.ast_finish(179, res, ast_mark);
         self.memo_finish(memo_idx, memo_key, res)
+    }
+    /// camxes モードの `terms_gik_terms <- term (gik / terms_gik_terms) term`。gik の前後の項は同じ数になる。
+    pub(crate) fn r_terms_gik_terms(&mut self, s: &[u8], pos: i32) -> i32 {
+        if !self.enter_recursive_rule() {
+            return -1;
+        }
+        let res = self.r_terms_gik_terms_impl(s, pos);
+        self.recursion_depth -= 1;
+        res
+    }
+    pub(crate) fn r_terms_gik_terms_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        let (memo_idx, memo_key) = memo_lookup!(self, pos, 301);
+        seq_start!(self, q = pos, sv);
+        q = self.r_term(s, q);
+        if q >= 0 {
+            let mark = self.ast_checkpoint();
+            let gik = self.r_gik(s, q);
+            q = if gik >= 0 {
+                gik
+            } else {
+                self.ast_restore(mark);
+                self.r_terms_gik_terms(s, q)
+            };
+        }
+        step!(q = self.r_term(s, q));
+        restore_if_failed!(self, q, sv);
+        self.memo_finish(memo_idx, memo_key, q)
     }
     #[inline(always)]
     pub(crate) fn r_sumti(&mut self, s: &[u8], pos: i32) -> i32 {

@@ -497,6 +497,11 @@ pub(crate) const RULES: &[(&str, RuleFn)] = &[
     ("r_terms_1", LojbanParser::r_terms_1),
     ("r_terms_2", LojbanParser::r_terms_2),
     ("r_terms_fslow", LojbanParser::r_terms_fslow),
+    ("r_terms_gik_terms", LojbanParser::r_terms_gik_terms),
+    (
+        "r_terms_gik_terms_impl",
+        LojbanParser::r_terms_gik_terms_impl,
+    ),
     ("r_termset", LojbanParser::r_termset),
     ("r_termset_fslow", LojbanParser::r_termset_fslow),
     ("r_text", LojbanParser::r_text),

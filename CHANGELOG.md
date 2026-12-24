@@ -6,7 +6,7 @@
 
 ### 追加
 - 作業予算（#45）: `LojbanParser::set_work_budget`・`work_budget`・`work_used`、`ParseLimit::WorkBudget`。CLI の `--work-budget N`、Wasm の `set_work_budget(u64)`・`work_used()` と `parse_error()` の 4（予算切れ）。予算を設定しなければ動作は変わりません。
-- 文法のモード（#96、開発中）: `Mode`、`LojbanParser::set_mode`・`mode`、CLI の `--mode peg|camxes`、Wasm の `set_mode(i32)`。camxes モードは ilmentufa の camxes に合わせるもので、今は、数字を PA として受理する差（`li 2`）と、子音の直後のわたり音を拒否する差（`la pier.`）、文末のコンマ（`mi,`）と `si` で消える語で始まる文（`mi si si klama`）を受理する差を合わせています。既定は peg モードで、指定しなければ動作は変わりません。
+- 文法のモード（#96、開発中）: `Mode`、`LojbanParser::set_mode`・`mode`、CLI の `--mode peg|camxes`、Wasm の `set_mode(i32)`。camxes モードは ilmentufa の camxes に合わせるもので、今は、数字を PA として受理する差（`li 2`）と、子音の直後のわたり音を拒否する差（`la pier.`）、文末のコンマ（`mi,`）と `si` で消える語で始まる文（`mi si si klama`）を受理する差、selbri の直前の tag を項にしない差（`nu broda pu brode`）、`ge` で項の組を直接つなぐ差（`ge mi do gi do mi broda`）を合わせています。既定は peg モードで、指定しなければ動作は変わりません。
 - `LICENSE`（MIT）と `THIRD_PARTY_NOTICES.md`（ilmentufa・Tailwind CSS）。CLI アーカイブとリリースの Wasm 資産に同梱します（#38）。
 - 検証: Native・Wasm・CLI の共通適合性コーパス（#46）、ファジングと回帰コーパス（#44）、規則・分岐カバレッジ台帳（#42）、外部コーパスと camxes との差の記録（#43）、音韻・語境界の規則関数と独立 PEG 参照器の有界全数照合（#104）。
 - 文書: クイックスタート（日本語・英語）、配布の検討（`docs/DISTRIBUTION.md`）、この変更履歴。

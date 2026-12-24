@@ -348,6 +348,7 @@ CLL 21 章の前処理の順序に合わせた。第 2 段階で `zo`・`zoi`・
 | `digit_pa`（数字） | 332 | 16 |
 | `consonant_glide`（子音の直後のわたり音） | 85 | 1 |
 | `eof_comma`（文末のコンマ）・`intro_si_erasure`（`si` で消える語で始まる文） | 61 | 0 |
+| `tag_selbri`（selbri の直前の tag）・`gek_termset`（`ge` で直接つないだ項の組） | 52 | 0 |
 
 ## 再現手順
 
