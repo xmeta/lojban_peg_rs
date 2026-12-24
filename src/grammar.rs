@@ -23,7 +23,7 @@ fn letter_after_commas(s: &[u8], pos: i32, lower: u8) -> i32 {
 use crate::landmarks::{
     Landmarks, WordRun, MARKS, RUN_AFTER_SA, RUN_BAHE, RUN_LERFU, RUN_LOHU, RUN_SA,
 };
-use crate::{LojbanParser, ParseLimit};
+use crate::{LojbanParser, Mode, ParseLimit};
 
 /// `pre_clause` の印に使う番号。AST ノードを持たないので、ノードの番号と重ならない値にする。
 const PRE_CLAUSE: u32 = 1 << 16;
@@ -235,6 +235,10 @@ impl LojbanParser {
             q38 = self.repeat(s, n, Self::intro_space).0;
         }
         step!(q38 = self.repeat(s, q38, Self::r_su_clause).0);
+        // camxes モード：SI で消える語で始まってよい（上流の `intro_si_clause <- si_clause? SI_clause*`）。
+        if self.mode == Mode::Camxes && q38 >= 0 {
+            q38 = optional!(self, s, q38, r_si_clause);
+        }
         // SI は、走査で見つけた最後の SI（last_si）より後では一致しない。
         if q38 >= 0 && q38 <= self.last_si {
             q38 = self.repeat(s, q38, Self::intro_si_word).0;

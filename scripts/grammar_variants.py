@@ -63,7 +63,7 @@ PATCHES = {
 # The differences that the parser's camxes mode follows so far (#96). Until it
 # follows all of them, the mode is specified by `camxes_mode_source`, not by
 # grammar/camxes.peg.
-CAMXES_MODE = ("digit_pa", "consonant_glide")
+CAMXES_MODE = ("digit_pa", "consonant_glide", "eof_comma", "intro_si_erasure")
 
 
 def camxes_mode_source():

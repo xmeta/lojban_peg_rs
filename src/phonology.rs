@@ -335,7 +335,7 @@ impl LojbanParser {
             return -1;
         }
         let mut last = scan;
-        if scan < len {
+        if scan < len || self.mode == Mode::Camxes {
             while last > start && at(s, last - 1) == b',' {
                 last -= 1;
             }
@@ -1025,7 +1025,7 @@ impl LojbanParser {
                 }
                 if v < 2 {
                     let mut last = scan;
-                    if scan < len {
+                    if scan < len || self.mode == Mode::Camxes {
                         while last > p && at(s, last - 1) == b',' {
                             last -= 1;
                         }
@@ -1073,6 +1073,10 @@ impl LojbanParser {
             while p < len && (cf(at(s, p)) & F_SPACE) != 0 {
                 p += 1;
             }
+            return p as i32;
+        }
+        // camxes モード：`EOF <- comma* !.`。入力の終わりの前のコンマを読み飛ばす。
+        if p >= len && self.mode == Mode::Camxes {
             return p as i32;
         }
         -1
@@ -1127,10 +1131,12 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn r_EOF(&mut self, s: &[u8], pos: i32) -> i32 {
         if (pos as usize) >= s.len() {
-            pos
-        } else {
-            -1
+            return pos;
         }
+        if self.mode == Mode::Camxes && skip_commas(s, pos as usize) >= s.len() {
+            return s.len() as i32;
+        }
+        -1
     }
     #[inline(always)]
     pub(crate) fn r_BAhE_clause(&mut self, s: &[u8], pos: i32) -> i32 {
