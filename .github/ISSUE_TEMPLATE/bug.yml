@@ -1,0 +1,47 @@
+name: 誤りの報告
+description: 判定・構文木・異常終了・文書などの誤り
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        悪用できる問題は、ここに詳細を書かず [SECURITY.md](https://github.com/xmeta/lojban_peg_rs/blob/main/SECURITY.md) の手順で連絡してください。
+  - type: input
+    id: version
+    attributes:
+      label: 版またはコミット
+      placeholder: v1.1.0、または main のコミット SHA
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: 使い方
+      options:
+        - Rust ライブラリ
+        - CLI
+        - Wasm
+        - Playground
+        - 文書・その他
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: 再現する入力と手順
+      description: 入力は省略せずに書いてください。モード・開始規則・上限を変えた場合は、その値も書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 起きたこと
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待することと、その根拠
+      description: 判定の誤りなら、grammar/lojban.peg の規則、CLL の章、camxes の結果などを書いてください。
+    validations:
+      required: true
