@@ -48,7 +48,9 @@ pub(crate) const RUN_LOHU: usize = 1;
 pub(crate) const RUN_AFTER_SA: usize = 2;
 /// `pre_clause` の `BAhE_clause*` の並び（#126）。
 pub(crate) const RUN_BAHE: usize = 3;
-pub(crate) const RUNS: usize = 4;
+/// `number`・`lerfu_string` の 2 語目以降（`(PA_clause / lerfu_word)*`）の並び（#127）。
+pub(crate) const RUN_LERFU: usize = 4;
+pub(crate) const RUNS: usize = 5;
 
 /// 走査中に、通った（SI の走査では、開いたままの）語を外側から順に覚える。
 ///

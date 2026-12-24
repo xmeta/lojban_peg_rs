@@ -205,6 +205,8 @@ pub struct LojbanParser {
     pub(crate) runs: [WordRun; RUNS],
     /// 次の `si_clause` は、範囲が決まった `si_clause` の内側にある（`si_record`）。
     pub(crate) si_inner: bool,
+    /// `lerfu_end` の走査中（#127）。
+    pub(crate) lerfu_inner: bool,
     pub(crate) last_su: i32,
     pub(crate) last_bahe: i32,
     pub(crate) last_pre: i32,
@@ -258,6 +260,7 @@ impl LojbanParser {
             si_unclosed: Marks::EMPTY,
             runs: [WordRun::EMPTY; RUNS],
             si_inner: false,
+            lerfu_inner: false,
             last_su: -1,
             last_bahe: -1,
             last_pre: -1,
@@ -890,6 +893,7 @@ impl LojbanParser {
         self.si_unclosed = Marks::EMPTY;
         self.runs = [WordRun::EMPTY; RUNS];
         self.si_inner = false;
+        self.lerfu_inner = false;
         self.last_su = -1;
         self.last_bahe = -1;
         self.last_pre = -1;
