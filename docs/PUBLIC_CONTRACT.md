@@ -5,7 +5,7 @@
 
 契約のうち機械で確かめられる部分は、CI で確かめる（下の「検証」）。
 
-最新のリリース v1.1.0 にないもの（次のリリースから使える）: `parse_outcome`・`parse_ast_outcome`、CLI の `--json`・`--mode`・`--work-budget`、Wasm の `set_mode`・`set_work_budget`・`work_used` と、`parse_error()` の 4。リリースするときに、この段落を消す。
+最新のリリース v1.1.0 にないもの（次のリリースから使える）: `parse_outcome`・`parse_ast_outcome`、CLI の `--json`・`--diagnose`・`--mode`・`--work-budget`、Wasm の `diagnose`・`diagnosis_ptr`・`set_mode`・`set_work_budget`・`work_used` と、`parse_error()` の 4。リリースするときに、この段落を消す。
 
 ## AST のイベント列
 
@@ -57,6 +57,7 @@
 | `limit` | `result` が `"limit"` のときだけ、`"input_too_long"`・`"recursion_limit"`・`"work_budget"`。それ以外は `null` |
 | `ast_truncated` | 受理したが、構文木が容量を超えたら `true` |
 | `nodes` | 構文木の節を前順に並べた配列。受理していないか、容量を超えたら `null` |
+| `diagnosis` | `--diagnose` を付けたときだけある。拒否の原因と位置（[DIAGNOSTICS.md](DIAGNOSTICS.md)）。拒否でないか、資源の上限で調べきれなければ `null` |
 
 節は `rule`（規則名）・`start`・`end`（バイト位置）・`parent`（親の番号。根は `null`）を持つ。前順なので、親の番号は必ず自分より小さい。
 
@@ -70,7 +71,7 @@
 ## CLI のその他の出力
 
 次のものは契約に含む: オプションの意味、終了コード（受理は 0、部分一致と拒否は 1、資源の上限・構文木の容量超過・引数の誤り・入出力の失敗は 2）、`--stdin` の 1 行ごとの `OK`・`FAIL`・`LIMIT`。
-`VALID`・`INVALID` の行と `--ast` の木は、人が読むためのもので、書式は契約に含めない。プログラムから読むときは `--json` を使う。標準エラー出力の文言も含めない。
+`VALID`・`INVALID`・`DIAGNOSIS` の行と `--ast` の木は、人が読むためのもので、書式は契約に含めない。プログラムから読むときは `--json` を使う。標準エラー出力の文言も含めない。
 
 ## Wasm ABI
 
@@ -86,6 +87,7 @@
 | `ast_rule_count() -> i32`、`ast_rule_name_ptr(id: i32) -> i32`、`ast_rule_name_len(id: i32) -> i32` | 規則の数と名前（ASCII）。範囲外の ID では 0 と -1 |
 | `set_mode(mode: i32) -> i32` | モード（0 = peg、1 = camxes）。設定できれば 1、不明な値なら何も変えずに 0 |
 | `set_work_budget(units: i64)`、`work_used() -> i64` | 作業予算（0 = 無制限）と、直前の解析の作業量。値は符号なし 64 ビット |
+| `diagnose(len: i32) -> i32`、`diagnosis_ptr() -> i32` | 拒否の原因の番号と、位置 3 つの場所（[DIAGNOSTICS.md](DIAGNOSTICS.md)） |
 | `memo_bytes() -> i32` | メモ化の表の大きさ。診断用で、値は契約に含めない |
 
 - 開始規則の番号は、0 = `lojban_text`、1 = `lujvo`、2 = `fuhivla`、3 = `gismu`、4 = `BRIVLA`、5 = `CMEVLA`、6 = `CMAVO`。
@@ -103,7 +105,7 @@
 | Rust の公開 API・CLI のオプション・終了コードを壊す変更 | メジャー版 |
 | JSON の項目の削除・改名・意味の変更、`mode`・`start_rule`・`result` の値の追加 | JSON の `version` を上げ、メジャー版にする |
 | Rust の `StartRule`・`Mode`・`Outcome`・`Ast` の種別の追加 | メジャー版 |
-| 規則 ID・Wasm の関数・エラー番号・JSON の項目・`limit` の名前・`ParseLimit` の種別の追加 | マイナー版 |
+| 規則 ID・Wasm の関数・エラー番号・JSON の項目・`limit` と `cause` の名前・`ParseLimit` と `Cause` の種別の追加 | マイナー版 |
 | 文法の修正による判定や AST の変化 | マイナー版。`CHANGELOG.md` に書く |
 
 - 利用者は、知らない規則 ID と規則名を読めるようにし、知らない JSON の項目を無視し、知らない `limit` の名前、`ParseLimit` の種別、`parse_error()` の番号を、資源の上限か引数の誤りとして扱う。

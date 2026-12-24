@@ -3,7 +3,7 @@
 //! ホストは並行呼び出しおよび解析中の入力バッファ書き換えを行わない前提です。
 //! すべての長さ・位置の単位はバイト、`ast_len` の単位は `u32` 要素数です。
 
-use crate::{ast_rule_name, LojbanParser, Mode, ParseLimit, StartRule, AST_RULE_COUNT};
+use crate::{ast_rule_name, Cause, LojbanParser, Mode, ParseLimit, StartRule, AST_RULE_COUNT};
 use core::ptr::{addr_of, addr_of_mut};
 
 const INPUT_CAP: usize = 256 * 1024;
@@ -11,6 +11,17 @@ static mut INPUT_BUF: [u8; INPUT_CAP] = [0u8; INPUT_CAP];
 static mut PARSER: LojbanParser = LojbanParser::new();
 // 0 = エラーなし; 1 = 入力長不正; 2 = 再帰上限; 3 = 不明な開始規則; 4 = 作業予算切れ
 static mut ABI_ERROR: i32 = 0;
+static mut DIAGNOSIS: [i32; 3] = [0; 3];
+
+/// 直前の解析の上限を `parse_error()` の番号にする。
+fn error_id() -> i32 {
+    match unsafe { (*addr_of!(PARSER)).limit_error() } {
+        None => 0,
+        Some(ParseLimit::InputTooLong) => 1,
+        Some(ParseLimit::RecursionLimit) => 2,
+        Some(ParseLimit::WorkBudget) => 4,
+    }
+}
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
@@ -105,12 +116,7 @@ fn run(len: i32, start_id: i32, ast: bool) -> i32 {
         } else {
             parser.parse_bytes(input, rule)
         };
-        *addr_of_mut!(ABI_ERROR) = match parser.limit_error() {
-            None => 0,
-            Some(ParseLimit::InputTooLong) => 1,
-            Some(ParseLimit::RecursionLimit) => 2,
-            Some(ParseLimit::WorkBudget) => 4,
-        };
+        *addr_of_mut!(ABI_ERROR) = error_id();
         result
     }
 }
@@ -140,6 +146,39 @@ pub extern "C" fn set_work_budget(budget: u64) {
 #[no_mangle]
 pub extern "C" fn work_used() -> u64 {
     unsafe { (*addr_of!(PARSER)).work_used() }
+}
+
+/// `lojban_text` を診断する（docs/DIAGNOSTICS.md）。戻り値は 0 = 受理、1 = 語でない、
+/// 2 = 引用が完成しない、3 = 続きとして読めない、-1 = `parse_error()` のとおり調べられない。
+#[no_mangle]
+pub extern "C" fn diagnose(len: i32) -> i32 {
+    unsafe {
+        *addr_of_mut!(DIAGNOSIS) = [0; 3];
+        if len < 0 || len as usize > INPUT_CAP {
+            *addr_of_mut!(ABI_ERROR) = 1;
+            return -1;
+        }
+        let input = core::slice::from_raw_parts(addr_of!(INPUT_BUF).cast::<u8>(), len as usize);
+        let result = (*addr_of_mut!(PARSER)).diagnose(input);
+        *addr_of_mut!(ABI_ERROR) = error_id();
+        let found = match result {
+            Err(_) => return -1,
+            Ok(None) => return 0,
+            Ok(Some(found)) => found,
+        };
+        *addr_of_mut!(DIAGNOSIS) = [found.start as i32, found.end as i32, found.read_to as i32];
+        match found.cause {
+            Cause::NotAWord => 1,
+            Cause::OpenQuote => 2,
+            Cause::Unexpected => 3,
+        }
+    }
+}
+
+/// 直前の `diagnose` の位置 3 つ（`start`・`end`・`read_to`、`i32`）の場所。
+#[no_mangle]
+pub extern "C" fn diagnosis_ptr() -> *const i32 {
+    addr_of!(DIAGNOSIS).cast::<i32>()
 }
 
 #[no_mangle]

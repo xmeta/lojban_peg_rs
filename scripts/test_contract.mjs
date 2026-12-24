@@ -20,7 +20,7 @@ const e = instance.exports;
 
 // --- Wasm exports: name to parameter count -----------------------------------------------
 const EXPORTS = { ast_len: 0, ast_ptr: 0, ast_rule_count: 0, ast_rule_name_len: 1, ast_rule_name_ptr: 1,
-  ast_truncated: 0, input_cap: 0, input_ptr: 0, max_pos: 0, memo_bytes: 0, parse: 2, parse_ast: 2,
+  ast_truncated: 0, diagnose: 1, diagnosis_ptr: 0, input_cap: 0, input_ptr: 0, max_pos: 0, memo_bytes: 0, parse: 2, parse_ast: 2,
   parse_error: 0, set_mode: 1, set_work_budget: 1, work_used: 0 };
 const functions = WebAssembly.Module.exports(module).filter((x) => x.kind === 'function').map((x) => x.name);
 assert.deepEqual(Object.fromEntries(functions.sort().map((name) => [name, e[name].length])), EXPORTS);
@@ -99,6 +99,9 @@ function documentErrors(doc) {
     check((lastChildEnd.get(n.parent) ?? 0) <= n.start, `node ${i}: overlaps its sibling`);
     lastChildEnd.set(n.parent, n.end);
   });
+  const d = doc.diagnosis ?? null;
+  check(d === null || doc.result === 'rejected', 'diagnosis only with a rejected text');
+  check(d === null || (d.read_to <= d.start && d.start < d.end && d.end <= doc.input_bytes), 'diagnosis range');
   return errors;
 }
 
@@ -134,6 +137,17 @@ function fromWasm(bytes, id, mode) {
     end: end < 0 ? null : end, limit, ast_truncated: truncated, nodes };
 }
 
+// --- Diagnosis (docs/DIAGNOSTICS.md): the CLI member from the Wasm ABI -------------------------
+const CAUSES = { 1: 'not_a_word', 2: 'open_quote', 3: 'unexpected' };
+function diagnosisFromWasm(bytes, mode) {
+  assert.equal(e.set_mode(mode === 'camxes' ? 1 : 0), 1);
+  new Uint8Array(e.memory.buffer, e.input_ptr(), bytes.length).set(bytes);
+  const cause = CAUSES[e.diagnose(bytes.length)];
+  const [start, end, read_to] = new Int32Array(e.memory.buffer, e.diagnosis_ptr(), 3);
+  return cause ? { cause, start, end, read_to } : null;
+}
+assert.deepEqual([e.diagnose(-1), e.parse_error()], [-1, 1]);
+
 // --- Recorded documents ------------------------------------------------------------------
 const cliCases = JSON.parse(read('tests/contract/json_cases.json'));
 const EXIT = { accepted: 0, partial: 1, rejected: 1, limit: 2 };
@@ -157,12 +171,14 @@ assert.deepEqual([...results].sort(), Object.keys(EXIT).sort(), 'the recorded do
 // --- Shared corpus: CLI and Wasm give the same documents -----------------------------------
 let compared = 0;
 let nodeCount = 0;
+let diagnosed = 0;
 const corpus = cases().filter(({ bytes }) =>
   bytes.length <= e.input_cap() && !bytes.includes(10) && bytes.at(-1) !== 13);
 for (const mode of ['peg', 'camxes']) {
   RULES.forEach((rule, id) => {
     const selected = corpus.filter((c) => c.id === id);
-    const run = spawnSync(CLI, ['--mode', mode, '--json', '--stdin', rule], {
+    const explain = rule === 'lojban_text' ? ['--diagnose'] : [];
+    const run = spawnSync(CLI, ['--mode', mode, ...explain, '--json', '--stdin', rule], {
       input: Buffer.concat(selected.flatMap(({ bytes }) => [bytes, Buffer.from('\n')])),
       encoding: 'utf8', maxBuffer: 1 << 30 });
     assert.equal(run.status, 0, run.stderr);
@@ -171,7 +187,10 @@ for (const mode of ['peg', 'camxes']) {
     assert.equal(lines.length, selected.length);
     selected.forEach(({ bytes, line }, i) => {
       const label = `cases.txt:${line} ${rule} ${mode}`;
-      assert.equal(lines[i], JSON.stringify(fromWasm(bytes, id, mode)), label);
+      const want = fromWasm(bytes, id, mode);
+      if (explain.length) want.diagnosis = want.result === 'rejected' ? diagnosisFromWasm(bytes, mode) : null;
+      assert.equal(lines[i], JSON.stringify(want), label);
+      if (want.diagnosis) diagnosed++;
       const doc = JSON.parse(lines[i]);
       assert.deepEqual(documentErrors(doc), [], label);
       compared++;
@@ -187,6 +206,7 @@ const BREAK = [
   (d) => { d.result = 'rejected'; }, (d) => { d.limit = 'work_budget'; }, (d) => { d.ast_truncated = true; },
   (d) => { d.nodes = null; }, (d) => { d.nodes[1].rule = 'no_such_rule'; }, (d) => { d.nodes[1].parent = 5; },
   (d) => { d.nodes[d.nodes.at(-1).parent].rule = 'gismu'; }, (d) => { d.nodes.at(-1).end = 99; }, (d) => { d.nodes.at(-1).start = 0; }, (d) => { d.nodes[0].parent = '0'; },
+  (d) => { d.diagnosis = { cause: 'unexpected', start: 0, end: 1, read_to: 0 }; },
 ];
 BREAK.forEach((change, i) => {
   const bad = structuredClone(good);
@@ -194,4 +214,4 @@ BREAK.forEach((change, i) => {
   assert.notDeepEqual(documentErrors(bad), [], `negative control ${i}`);
 });
 console.log(`public contract: ${names.length} rule ids, ${functions.length} exports, ${outputs.length} recorded documents, `
-  + `${compared} corpus documents (${nodeCount} nodes) equal in CLI and Wasm, ${BREAK.length} negative controls (${wasmPath})`);
+  + `${compared} corpus documents (${nodeCount} nodes, ${diagnosed} diagnoses) equal in CLI and Wasm, ${BREAK.length} negative controls (${wasmPath})`);

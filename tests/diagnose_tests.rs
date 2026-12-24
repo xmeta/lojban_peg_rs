@@ -1,0 +1,163 @@
+//! Diagnosis of rejected texts (#50, docs/DIAGNOSTICS.md).
+use lojban_peg_rs::{Cause, LojbanParser, Mode, Outcome, ParseLimit, StartRule};
+
+/// `[` and `]` mark the diagnosed part, `|` the end of what was read as text.
+const CASES: &[(Cause, &str)] = &[
+    // Morphology.
+    (Cause::NotAWord, "mi klama |le [bantcu]"),
+    (Cause::NotAWord, "mi klama |[lebantcu]"),
+    (Cause::NotAWord, "|[klama3] mi"),
+    (Cause::NotAWord, "mi |[hqw] klama"),
+    (Cause::NotAWord, "mi klama |[日本語] do"),
+    (Cause::NotAWord, "mi klama |le [bantcu] le [bandji]"),
+    // Syntax.
+    (Cause::Unexpected, "mi klama |[le]"),
+    (Cause::Unexpected, "|[le] cu klama"),
+    (Cause::Unexpected, "mi |[cu] cu klama"),
+    (Cause::Unexpected, "mi klama .i do |[cu]"),
+    (Cause::Unexpected, "mi klama |[tu'u]"),
+    (Cause::Unexpected, "klama be mi do |[ku'o]"),
+    (Cause::Unexpected, "mi klama |[ku]  ku"),
+    // Quotations: foreign text inside is not a wrong word, and positions are bytes.
+    (Cause::OpenQuote, "mi cusku |[zo]"),
+    (Cause::OpenQuote, "|[zoi] gy. hello world"),
+    (Cause::OpenQuote, "|[lo'u] mi klama"),
+    (Cause::Unexpected, "zoi gy. 日本語 .gy. |[cu] cu"),
+    (Cause::Unexpected, "mi klama |[cu] zoi gy. hqw 3 .gy."),
+    (Cause::Unexpected, "mi klama |[cu] lo'u cu cu le'u"),
+    // Erasures.
+    (Cause::Unexpected, "mi klama si si |[si]"),
+    (Cause::Unexpected, "mi klama |[sa] cu"),
+    (Cause::Unexpected, "mi klama si |[cu]"),
+];
+
+fn unmark(marked: &str) -> (String, usize, usize, usize) {
+    let mut text = String::new();
+    let (mut read_to, mut start, mut end) = (None, None, None);
+    for c in marked.chars() {
+        match c {
+            '|' => read_to = Some(text.len()),
+            '[' => start = start.or(Some(text.len())),
+            ']' => end = end.or(Some(text.len())),
+            _ => text.push(c),
+        }
+    }
+    (text, read_to.unwrap(), start.unwrap(), end.unwrap())
+}
+
+#[test]
+fn fixed_cases_in_both_modes() {
+    let mut parser = Box::new(LojbanParser::new());
+    for mode in [Mode::Peg, Mode::Camxes] {
+        parser.set_mode(mode);
+        for &(cause, marked) in CASES {
+            let (text, read_to, start, end) = unmark(marked);
+            // Digits are words of the camxes mode.
+            if mode == Mode::Camxes && text.contains('3') {
+                continue;
+            }
+            let found = parser.diagnose(&text).unwrap().expect(marked);
+            assert_eq!(
+                (found.cause, found.read_to, found.start, found.end),
+                (cause, read_to, start, end),
+                "{marked} {mode:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn accepted_texts_have_no_diagnosis() {
+    let mut parser = Box::new(LojbanParser::new());
+    for text in [
+        "",
+        "mi klama",
+        "lu mi klama",
+        "li vei pa su'i re",
+        "zoi gy. hqw .gy.",
+    ] {
+        assert_eq!(parser.diagnose(text), Ok(None), "{text}");
+    }
+}
+
+#[test]
+fn bytes_that_are_not_utf8() {
+    let mut parser = Box::new(LojbanParser::new());
+    let found = parser.diagnose(b"mi klama \xff\xfe do").unwrap().unwrap();
+    assert_eq!(
+        (found.cause, found.start, found.end),
+        (Cause::NotAWord, 9, 11)
+    );
+}
+
+#[test]
+fn a_limit_is_not_a_diagnosis() {
+    let mut parser = Box::new(LojbanParser::new());
+    assert_eq!(
+        parser.diagnose("lu ".repeat(400)),
+        Err(ParseLimit::RecursionLimit)
+    );
+    // Whatever the budget, the answer is the one without a budget or the limit.
+    let text = "mi klama .i do nelci le bantcu";
+    let free = parser.diagnose(text).unwrap().unwrap();
+    let work = parser.work_used();
+    for budget in 0..=work {
+        parser.set_work_budget(Some(budget));
+        let want = if budget < work {
+            Err(ParseLimit::WorkBudget)
+        } else {
+            Ok(Some(free))
+        };
+        assert_eq!(parser.diagnose(text), want, "{budget}");
+    }
+    parser.set_work_budget(None);
+    assert!(parser.accepts("mi klama"));
+}
+
+#[test]
+fn random_texts_have_true_diagnoses() {
+    const WORDS: &[&str] = &[
+        "mi", "do", "le", "lo", "cu", "klama", "ku", "ku'o", "poi", "be", "be'o", "nu", "kei",
+        "vau", ".i", "ni'o", "ganai", "gi", "ja", ".e", "zo", "zoi", "gy.", "lo'u", "le'u", "lu",
+        "li'u", "si", "sa", "su", "bu", "zei", "la", ".alis.", "to", "toi", "tu'e", "fa'o", "sai",
+        "pa", "li", "vei", "ve'o", "su'i", "ui", "y.", "xi", "ke", "co", "bantcu", "3", "日本",
+    ];
+    let mut parser = Box::new(LojbanParser::new());
+    let mut state = 20_261_225_u64;
+    let mut random = move |n: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state % n as u64) as usize
+    };
+    let mut causes = [0; 3];
+    for mode in [Mode::Peg, Mode::Camxes] {
+        parser.set_mode(mode);
+        for _ in 0..20_000 {
+            let mut text = String::new();
+            for _ in 0..=random(8) {
+                text.push_str(WORDS[random(WORDS.len())]);
+                text.push_str(if random(12) > 0 { " " } else { "" });
+            }
+            let outcome = parser.parse_outcome(&text, StartRule::LojbanText);
+            let found = parser.diagnose(&text);
+            if outcome != Outcome::Rejected {
+                assert_eq!(found, Ok(None), "{text:?}");
+                continue;
+            }
+            let found = found.unwrap().expect(&text);
+            assert!(found.read_to <= found.start && found.start < found.end);
+            assert!(found.end <= text.len());
+            assert!(parser.accepts(&text[..found.read_to]), "{text:?}");
+            let part = &text[found.start..found.end];
+            assert!(!part.ends_with(' '), "{text:?}");
+            match found.cause {
+                Cause::NotAWord => assert!(!parser.accepts(part), "{text:?}"),
+                Cause::OpenQuote => assert!(["zo", "zoi", "lo'u"].contains(&part), "{text:?}"),
+                _ => {}
+            }
+            causes[found.cause as usize] += 1;
+        }
+    }
+    assert!(causes.iter().all(|&n| n > 1000), "{causes:?}");
+}
