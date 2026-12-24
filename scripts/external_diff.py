@@ -222,8 +222,6 @@ def classify(direction, witness):
         return "erasure:su_scope"
     if norm and norm[0] in ("ba'e", "za'e"):
         return "erasure:bahe"
-    if len(norm) >= 2 and norm[0] == "zo" and re.fullmatch(r"y+", norm[1]):
-        return "quote:zo_y"
     if "zei" in norm or "bu" in norm or any(w.endswith("bu") for w in norm):
         return "quote:zei_bu"
     if direction == "ours_rejects" and len(norm) <= 2:
@@ -258,7 +256,7 @@ def analyse(name, texts, args, pool):
         flipped = ([p for p, r in pr.items() if r == target]
                    or [p for p, r in whole.items() if r == target])
         word_cls = classify(direction, w)
-        if word_cls == "quote:zo_y" or not flipped:
+        if not flipped:
             cls = word_cls
         else:
             cls = "grammar:" + "+".join(flipped)

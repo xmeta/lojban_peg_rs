@@ -213,7 +213,9 @@ CAMXES_PIECES = (b"2", b"10", b"0", b"3,4", b",7", b"pa2", b"2pa", b"re 3", b"b1
                  b"pier", b"juel", b"n,ia", b"bliu", b"klua", b"iu", b"ua", b"tniar", b"r'ia", b"dji,a",
                  b"mi si ", b"broda si si ", b" si", b",", b",,", b" ,",
                  b" pu broda", b" ca klama", b" bai pu mi", b" ge mi do gi do mi", b" ge le broda gi",
-                 b" ce'e pu brode ", b" be pu broda ", b" ne ca klama ", b" ganai mi ginai do ")
+                 b" ce'e pu brode ", b" be pu broda ", b" ne ca klama ", b" ganai mi ginai do ",
+                 b" zo y ", b" zo .y. co", b" zo", b" y bu", b" zei zei", b" zei zo cu", b" zei zoi gy. x .gy.",
+                 b" zei lo'u", b" fa'o zei da", b" fa'o bu", b" si bu", b" su zei da", b" sa bu")
 CAMXES_CASES = (
     ("li 2", False, True), ("3", False, True), ("li 1,0", False, True), ("li pa2", False, True),
     ("li 2pa", False, True), ("mi klama 2 roi", False, True), ("la d3n. klama", False, True),
@@ -223,7 +225,12 @@ CAMXES_CASES = (
     ("la uan. klama", True, True), ("mi ue klama", True, True),
     ("mi,", False, True), ("la djan,", False, True), ("mi klama ,,", False, True), (",", False, True),
     ("mi si si klama", False, True), ("mi si si", False, True), ("mi si nai", False, True),
-    ("nu broda pu brode", True, False), ("mi pu broda", True, True),
+    ("zo y", True, False), ("zo y co", False, True), ("zo y bu", False, True),
+    ("broda zei lo'u da le'u", True, False), ("zo bu zei lo'u bu le'u", True, False),
+    ("broda zei zo", False, True), ("broda zei lo'u da", False, True), ("broda zei zoi gy da", False, True),
+    ("y bu", True, True), (".y. bu bu", False, True), ("klama .y. bu klama", True, False),
+    ("da zei zei", False, True), ("klama zei zo cu", True, False),
+    ("mi fa'o zei da co", False, True), ("nu broda pu brode", True, False), ("mi pu broda", True, True),
     ("ge mi do gi do mi broda", False, True), ("ge mi do gi do broda", False, False),
 )
 

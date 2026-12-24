@@ -234,6 +234,7 @@ pub(crate) const RULES: &[(&str, RuleFn)] = &[
     ("r_bridi_tail_impl", LojbanParser::r_bridi_tail_impl),
     ("r_brivla_core", LojbanParser::r_brivla_core),
     ("r_brivla_head", LojbanParser::r_brivla_head),
+    ("r_bu_after_y", LojbanParser::r_bu_after_y),
     ("r_bu_clause", LojbanParser::r_bu_clause),
     ("r_bu_clause_slow", LojbanParser::r_bu_clause_slow),
     ("r_bu_tail", LojbanParser::r_bu_tail),

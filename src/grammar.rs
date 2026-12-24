@@ -4634,11 +4634,18 @@ impl LojbanParser {
     }
     /// quote_word <- ZO initial_spaces? any_word / ZOI spaces? zoi_open zoi_word* zoi_close
     ///             / LOhU spaces? (!LEhU any_word)* LEhU spaces?
+    /// ZO と引用する語の間。peg モードは `y` を引用し、camxes モードは空白と同じに読み飛ばす。
+    fn zo_spaces(&mut self, s: &[u8], pos: i32) -> i32 {
+        match self.mode {
+            Mode::Peg => self.r_initial_spaces(s, pos),
+            Mode::Camxes => self.r_spaces(s, pos),
+        }
+    }
     pub(crate) fn r_quote_word(&mut self, s: &[u8], pos: i32) -> i32 {
         let mut t4113: i32 = -1;
         seq_start!(self, q4116 = pos, sv4117);
         q4116 = self.r_ZO(s, q4116);
-        step!(q4116 = optional!(self, s, q4116, r_initial_spaces));
+        step!(q4116 = optional!(self, s, q4116, zo_spaces));
         step!(q4116 = self.r_any_word(s, q4116));
         restore_if_failed!(self, q4116, sv4117);
         t4113 = q4116;
@@ -4698,6 +4705,15 @@ impl LojbanParser {
         step!(q2 = self.not_ahead(s, q2, Self::r_ZO));
         step!(q2 = self.not_ahead(s, q2, Self::r_ZOI));
         step!(q2 = self.not_ahead(s, q2, Self::r_LOhU));
+        if q2 >= 0 && self.mode == Mode::Camxes {
+            // 上流の `pre_zei_bu` は、消去の語と FAhO を除く。
+            q2 = self.not_ahead(s, q2, Self::r_SI);
+            step!(q2 = self.not_ahead(s, q2, Self::r_SA));
+            step!(q2 = self.not_ahead(s, q2, Self::r_SU));
+            if q2 >= 0 && self.classify_selmao(s, q2).0 == SELMAO_FAhO {
+                q2 = -1;
+            }
+        }
         step!(q2 = self.r_any_word(s, q2));
         restore_if_failed!(self, q2, sv2);
         q2
@@ -4875,7 +4891,10 @@ impl LojbanParser {
             seq_start!(self, q4318 = r4313, sv4319);
             q4318 = self.r_ZEI(s, q4318);
             step!(q4318 = optional!(self, s, q4318, r_spaces));
-            if q4318 >= 0 {
+            if q4318 >= 0 && self.mode == Mode::Camxes {
+                // 上流の `zei_tail <- (ZEI_clause any_word)+`。引用の語も 1 語だけを取る。
+                q4318 = self.r_any_word(s, q4318);
+            } else if q4318 >= 0 {
                 // 右側の語も引用なら引用全体を 1 語とする（CLL 21 章 第 2 段階）。
                 let sv4329 = self.ast_checkpoint();
                 let q4330 = self.r_quote_word(s, q4318);
@@ -6043,7 +6062,20 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_FAhO_clause(&mut self, s: &[u8], pos: i32) -> i32 {
+        if self.mode == Mode::Camxes {
+            return self.faho_word(s, pos);
+        }
         self.eval_selmao_clause(s, pos, SELMAO_FAhO, 26, 37)
+    }
+    /// camxes モードの `FAhO_clause <- pre_clause FAhO spaces?`。後ろの ZEI・BU より先に文を終える。
+    #[inline(never)]
+    fn faho_word(&mut self, s: &[u8], pos: i32) -> i32 {
+        seq_start!(self, q = pos, sv);
+        q = self.r_pre_clause(s, q);
+        step!(q = self.eval_selmao(s, q, SELMAO_FAhO, 26));
+        step!(q = optional!(self, s, q, r_spaces));
+        restore_if_failed!(self, q, sv);
+        q
     }
     #[inline(always)]
     pub(crate) fn r_FEhE_clause(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -6438,7 +6470,7 @@ impl LojbanParser {
         }
         q6578 = if k6582 >= 1 { r6581 } else { -1 };
         step!(q6578 = self.not_ahead(s, q6578, Self::r_h));
-        step!(q6578 = self.not_ahead(s, q6578, Self::r_BU));
+        step!(q6578 = self.not_ahead(s, q6578, Self::r_bu_after_y));
         step!(q6578 = self.and_ahead(s, q6578, Self::r_pause));
         step!(q6578 = optional!(self, s, q6578, r_initial_spaces));
         restore_if_failed!(self, q6578, sv6579);
@@ -6492,7 +6524,7 @@ impl LojbanParser {
         seq_start!(self, q6628 = pos, sv6629);
         q6628 = self.r_pre_clause(s, q6628);
         step!(q6628 = self.r_ZO(s, q6628));
-        step!(q6628 = optional!(self, s, q6628, r_initial_spaces));
+        step!(q6628 = optional!(self, s, q6628, zo_spaces));
         step!(q6628 = self.r_any_word(s, q6628));
         step!(q6628 = self.r_post_clause(s, q6628));
         restore_if_failed!(self, q6628, sv6629);
@@ -7089,11 +7121,32 @@ impl LojbanParser {
         let res = self.r_CMAVO(s, pos);
         self.memo_finish(memo_idx, memo_key, res)
     }
+    /// `y` の後ろの BU。peg モードは直後だけ、camxes モードは空白を挟んでもよい（上流の `ybu`）。
+    pub(crate) fn r_bu_after_y(&mut self, s: &[u8], pos: i32) -> i32 {
+        if self.mode == Mode::Peg {
+            return self.r_BU(s, pos);
+        }
+        if pos > self.last_bu {
+            return -1;
+        }
+        let q = self.repeat(s, pos, Self::r_space_char).0;
+        if q < 0 {
+            return -1;
+        }
+        self.r_BU(s, q)
+    }
     pub(crate) fn r_ybu(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 298);
         seq_start!(self, q7712 = pos, sv7713);
-        q7712 = self.r_Y_clause(s, q7712);
-        step!(q7712 = self.r_BU_clause(s, q7712));
+        if self.mode == Mode::Camxes {
+            let (end, count) = self.repeat(s, q7712, Self::r_y);
+            q7712 = if count >= 1 { end } else { -1 };
+            step!(q7712 = self.not_ahead(s, q7712, Self::r_h));
+            step!(q7712 = self.r_bu_after_y(s, q7712));
+        } else {
+            q7712 = self.r_Y_clause(s, q7712);
+            step!(q7712 = self.r_BU_clause(s, q7712));
+        }
         restore_if_failed!(self, q7712, sv7713);
         let res = q7712;
         self.memo_finish(memo_idx, memo_key, res)
