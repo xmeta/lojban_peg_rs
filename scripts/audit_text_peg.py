@@ -211,7 +211,9 @@ def run_rust(cases, mode=None):
 CAMXES_PIECES = (b"2", b"10", b"0", b"3,4", b",7", b"pa2", b"2pa", b"re 3", b"b1", b"d3n", b"4j",
                  b"2a", b"2'a", b"5h", b"2ka", b"2klama", b"li 2", b" 8 ", b"9si", b"6bu", b"1zei",
                  b"pier", b"juel", b"n,ia", b"bliu", b"klua", b"iu", b"ua", b"tniar", b"r'ia", b"dji,a",
-                 b"mi si ", b"broda si si ", b" si", b",", b",,", b" ,")
+                 b"mi si ", b"broda si si ", b" si", b",", b",,", b" ,",
+                 b" pu broda", b" ca klama", b" bai pu mi", b" ge mi do gi do mi", b" ge le broda gi",
+                 b" ce'e pu brode ", b" be pu broda ", b" ne ca klama ", b" ganai mi ginai do ")
 CAMXES_CASES = (
     ("li 2", False, True), ("3", False, True), ("li 1,0", False, True), ("li pa2", False, True),
     ("li 2pa", False, True), ("mi klama 2 roi", False, True), ("la d3n. klama", False, True),
@@ -221,6 +223,8 @@ CAMXES_CASES = (
     ("la uan. klama", True, True), ("mi ue klama", True, True),
     ("mi,", False, True), ("la djan,", False, True), ("mi klama ,,", False, True), (",", False, True),
     ("mi si si klama", False, True), ("mi si si", False, True), ("mi si nai", False, True),
+    ("nu broda pu brode", True, False), ("mi pu broda", True, True),
+    ("ge mi do gi do mi broda", False, True), ("ge mi do gi do broda", False, False),
 )
 
 

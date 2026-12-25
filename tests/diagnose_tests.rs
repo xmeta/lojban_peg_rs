@@ -31,10 +31,15 @@ const CASES: &[(Cause, &str)] = &[
     (Cause::Unexpected, "mi klama |[ku'o] y. y y"),
     (Cause::Unexpected, "sai|,[cu] klama"),
     (Cause::OpenQuote, "mi klama |ku'o [zo] ,"),
+    (Cause::Unexpected, "|[yyy]bu cu"),
     // Anything may follow fa'o, unless it is quoted or part of a compound.
     (Cause::Unexpected, "mi |[cu] fa'o bantcu"),
     (Cause::Unexpected, "mi klama |[ku'o] fa'o zoi hello"),
     (Cause::NotAWord, "mi klama |ku'o zo fa'o [bantcu]"),
+    (Cause::NotAWord, "mi klama |ku'o fa'o si [bantcu]"),
+    (Cause::NotAWord, "mi klama |ku'o fa'o mi si si [bantcu]"),
+    (Cause::Unexpected, "mi klama |[ku'o] fa'o si fa'o bantcu"),
+    (Cause::Unexpected, "mi klama |[ku'o] fa'o mi sa fa'o bantcu"),
     (Cause::NotAWord, "mi klama |ku'o da zei fa'o [bantcu]"),
     (Cause::NotAWord, "mi klama |ku'o fa'o bu [bantcu]"),
     (Cause::NotAWord, "mi klama |ku'o lo'u fa'o le'u [bantcu]"),
@@ -79,6 +84,43 @@ fn fixed_cases_in_both_modes() {
                 (found.cause, found.read_to, found.start, found.end),
                 (cause, read_to, start, end),
                 "{marked} {mode:?}"
+            );
+        }
+    }
+}
+
+/// The work grows in proportion to the length, also when erasures reach far ahead.
+#[test]
+fn work_grows_linearly() {
+    let mut parser = Box::new(LojbanParser::new());
+    for mode in [Mode::Peg, Mode::Camxes] {
+        parser.set_mode(mode);
+        for (words, last) in [
+            ("mi si ", ""),
+            ("mi mi si ", ""),
+            ("le mi sa ", "le mi"),
+            ("fi da sa ", "bu"),
+            ("le le le sa ", "bu si"),
+            ("fa'o si ", ""),
+            ("fa'o fa'o si si ", ""),
+            ("fa'o fa'o si ", ""),
+            ("fa'o mi sa ", "bu"),
+            ("fa'o mi sa si ", ""),
+            ("mi fa'o sa si ", ""),
+            ("fa'o bu ", ""),
+            ("fa'o zei ", ""),
+            ("mi klama ", ""),
+        ] {
+            let mut work = [0, 0];
+            for (work, len) in work.iter_mut().zip([4_000, 32_000]) {
+                let text = format!("mi cu cu {}{last}", words.repeat(len / words.len()));
+                // A chain of erasures can end at the recursion limit; its work still counts.
+                let _ = parser.diagnose(&text);
+                *work = parser.work_used();
+            }
+            assert!(
+                work[1] <= 12 * work[0] && work[1] < 3_000_000,
+                "{words:?} {mode:?}: {work:?}"
             );
         }
     }

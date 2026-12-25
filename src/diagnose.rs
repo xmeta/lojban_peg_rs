@@ -2,6 +2,7 @@
 //!
 //! 通常の解析には何も足さない。拒否された入力を `diagnose` に渡したときだけ、解析し直して調べる。
 
+use crate::tables::selmao::SELMAO_FAhO;
 use crate::tables::{at, cf, skip_commas, F_SPACE};
 use crate::{LojbanParser, ParseLimit, StartRule};
 
@@ -80,17 +81,23 @@ impl LojbanParser {
         let mut pos = read_to;
         let (cause, start, end) = loop {
             pos = self.r_spaces(s, pos).max(pos);
+            // 消去の範囲を調べるのは `fa'o` の位置だけにする（語ごとに調べると 2 乗の時間がかかる）。
+            let faho = self.classify_selmao(s, pos).0 == SELMAO_FAhO;
             // `fa'o` の後ろには何を書いてもよいので、調べない。
-            if self.r_EOF(s, pos) >= 0 || self.r_FAhO_clause(s, pos) > pos {
+            if self.r_EOF(s, pos) >= 0 || (faho && self.r_FAhO_clause(s, pos) > pos) {
                 // ここまでの語はすべて読める。最初の語から先が、文の続きにならない。
                 let start = first.unwrap_or(pos);
                 break (Cause::Unexpected, start, self.word_end(s, start));
             }
             // 引用と、`zei`・`bu` でつないだ語は、中を調べずに飛ばす。
-            let unit = self
+            let mut unit = self
                 .r_zei_clause(s, pos)
                 .max(self.r_bu_clause(s, pos))
                 .max(self.r_quote_word(s, pos));
+            // 消された `fa'o` は、一緒に消された語（どれも読める）ごと飛ばす。
+            if faho && unit <= pos {
+                unit = self.r_sa_clause(s, pos).max(self.r_si_clause(s, pos));
+            }
             let next = if unit > pos {
                 unit
             } else {
@@ -123,14 +130,12 @@ impl LojbanParser {
 
     /// `pos` で始まる 1 語の終わり。後ろの空白・コンマ・ためらいの `y` を含まない。
     fn word_end(&mut self, s: &[u8], pos: i32) -> i32 {
-        let word = self.r_lojban_word(s, pos);
+        // `y` だけの語（`yy bu` など）は、`lojban_word` では最初の `y` までしか読めない。
+        let word = self
+            .r_lojban_word(s, pos)
+            .max(self.repeat(s, pos, Self::r_y).0);
         if word > pos {
-            return word;
-        }
-        // `y` だけの語（`y bu` など）。
-        let y = self.r_y(s, pos);
-        if y > pos {
-            y
+            word
         } else {
             chunk_end(s, pos)
         }
