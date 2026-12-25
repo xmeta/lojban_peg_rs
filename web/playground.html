@@ -120,7 +120,7 @@
           <span id="inspectorNote" class="mono text-slate-500">リアルタイム更新</span>
         </div>
         <div id="spanView" class="mono text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-200"></div>
-        <div id="diagnosis" class="hidden mt-2.5 text-xs text-rose-200 bg-rose-500/30 rounded-lg px-3 py-2"></div>
+        <div id="diagnosis" role="status" class="hidden mt-2.5 text-xs break-words text-rose-200 bg-rose-500/30 rounded-lg px-3 py-2"></div>
         <div id="errorHint" class="hidden mt-2.5 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2"></div>
       </div>
 
@@ -301,7 +301,8 @@ mi dlama</textarea>
       let currentValid = false;
       let currentMaxPos = 0;
       let currentMaxCharPos = 0;
-      let currentDiagnosis = null; // 拒否の原因（文だけ）。位置は文字単位の chars にも持つ
+      // 拒否の原因（文だけ）。位置は文字単位の chars にも持つ。null は、文の診断が資源の上限に達したことを表す。
+      let currentDiagnosis;
       let currentByteLen = 0;
       let currentAstTruncated = false;
       let currentLimit = "";
@@ -590,7 +591,8 @@ mi dlama</textarea>
         if (/\b(lu)\b/i.test(text) && !/\b(li'u)\b/i.test(text)) return "候補: 引用 lu に対応する終止詞 li'u が不足している可能性があります。";
         if (/\b(vei)\b/i.test(text) && !/\b(ve'o)\b/i.test(text)) return "候補: 数式括弧 vei に対応する終止詞 ve'o が不足している可能性があります。";
         if (/\b(sa)\b/i.test(text)) return "候補: sa の直後に続く語の品詞 (selma'o) が、それ以前の文脈に存在しない可能性があります。";
-        if (!text.slice(endPos).trim()) return "候補: 文の途中で入力が終わっている可能性があります（selbri・sumti などの不足）。";
+        // 最遠到達位置が末尾に達しなければ、最後の語の後ろに何を足しても読めないことが多い（`mi klama ku'o`）。
+        if (!text.slice(endPos).trim() && currentMaxCharPos >= text.length) return "候補: 文の途中で入力が終わっている可能性があります（selbri・sumti などの不足）。";
         return "";
       }
 
@@ -606,6 +608,8 @@ mi dlama</textarea>
         if (cause === "not_a_word") return diagnoseWord(text, chars.start);
         // `la .balan.` のように、次の語が短い語に分かれて読まれたために続かないこともある。
         if (cause === "unexpected") return diagnoseWord(text, chars.start) || diagnoseWord(text, chars.end) || diagnoseContext(text, chars.end);
+        // open_quote: 閉じる語が決まっているのは lo'u だけ。
+        if (/^lo['h]u$/i.test(text.slice(chars.start, chars.end))) return "候補: 誤り引用 lo'u に対応する終止詞 le'u が不足しているか、引用の中に語として読めない部分がある可能性があります。";
         return "";
       }
 
@@ -660,7 +664,8 @@ mi dlama</textarea>
             `<span class="text-emerald-300/80">${escapeHtml(okPart)}</span>` +
             `<span class="bg-rose-500/30 text-rose-200 border-b-2 border-rose-400 px-0.5 rounded-sm caret-pulse">${escapeHtml(badChar)}</span>` +
             `<span class="text-slate-500">${escapeHtml(restPart)}</span>`;
-          elInspectorNote.textContent = `最遠到達位置: byte ${currentMaxPos} / ${currentByteLen}`;
+          elInspectorNote.textContent = `最遠到達位置: byte ${currentMaxPos} / ${currentByteLen}` +
+            (currentDiagnosis === null ? "・原因は資源の上限のため調べられません" : "");
           showHint(diagnoseWord(currentText, 0));
         }
       }
@@ -985,7 +990,7 @@ mi dlama</textarea>
         currentPending = false;
         currentAst = null;
         currentDocument = null;
-        currentDiagnosis = null;
+        currentDiagnosis = undefined;
         currentBracketAst = null;
         currentAstTruncated = false;
         currentAstNote = "";
@@ -1077,6 +1082,7 @@ mi dlama</textarea>
         currentMaxPos = r.maxPos;
         currentMaxCharPos = b2c[Math.min(Math.max(0, r.maxPos), byteLen)];
 
+        currentDiagnosis = r.diagnosis;
         if (r.diagnosis) {
           const [start, end, readTo] = [r.diagnosis.start, r.diagnosis.end, r.diagnosis.read_to].map((byte) => b2c[byte]);
           currentDiagnosis = { ...r.diagnosis, chars: { start, end, readTo } };
@@ -1376,7 +1382,7 @@ mi dlama</textarea>
           // リソース上限は文法拒否と区別する（LIMIT）
           const status = w.error !== 0 ? "limit" : w.end === w.length ? "valid" : "invalid";
           totalUs += w.us;
-          const note = status === "valid" ? "OK" : status === "limit" ? (PARSE_ERRORS[w.error] || `error ${w.error}`) : `err @byte ${w.maxPos}`;
+          const note = status === "valid" ? "OK" : status === "limit" ? (PARSE_ERRORS[w.error] || `error ${w.error}`) : `最遠 byte ${w.maxPos}`;
           return { idx: i + 1, status, us: w.us, bytes: w.length, maxPos: w.maxPos, line, note };
         });
         for (const r of rows) counts[r.status]++;

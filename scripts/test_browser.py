@@ -184,7 +184,13 @@ def check_playground(browser, url):
         assert got == {"cause": diagnosis["cause"], "start": str(diagnosis["start"]),
                        "end": str(diagnosis["end"]), "readTo": str(diagnosis["read_to"])}, (args, got)
         part = args[0].encode()[diagnosis["start"]:diagnosis["end"]].decode()
-        expect(cause).to_contain_text(f'"{part}"')
+        expect(cause).to_have_text(f'原因: "{part}" ' + {
+            "not_a_word": "は、ロジバンの語として読めません（形態）。",
+            "open_quote": "が始める引用が完成していません（引用）。",
+            "unexpected": "から先を、前の文の続きとして読めません（構文）。",
+        }[diagnosis["cause"]])
+        readable = args[0].encode()[:diagnosis["read_to"]].decode()
+        assert page.locator("#spanView span").first.text_content() == readable, args
         expect(page.locator("#spanView .caret-pulse")).to_have_text(part)
         diagnosed += 1
     assert (exported, diagnosed) == (5, 3), (exported, diagnosed)
@@ -195,10 +201,15 @@ def check_playground(browser, url):
         ("mi klama le", "le", "候補: 文の途中で"),
         ("la .balan. cu prenu", "la", '候補: 名称語 (cmevla) "balan"'),
         ("mi klama ku'o do", "ku'o", None),
+        # Nothing is missing after a surplus word, even at the end of the text.
+        ("mi klama ku'o", "ku'o", None),
         ("mi cusku zo", "zo", None),
+        ("mi cusku lo'u mi", "lo'u", "候補: 誤り引用 lo'u"),
+        ("mi klama <img/src=x/onerror=alert(1)>", "<img/src=x/onerror=alert(1)>", "候補: "),
     ]:
         inp.fill(text)
         expect(page.locator("#diagnosis")).to_contain_text(f'原因: "{part}"')
+        expect(page.locator("#spanView img")).to_have_count(0)
         if candidate:
             expect(hint).to_contain_text(candidate)
         else:

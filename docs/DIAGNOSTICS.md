@@ -35,7 +35,7 @@
 - **Rust**: `LojbanParser::diagnose(input) -> Result<Option<Diagnosis>, ParseLimit>`。`Cause` と `Diagnosis` には、後の版で種別や項目が加わることがある。
 - **CLI**: `lojban-parse --diagnose <文>` は、`INVALID` の次の行に `DIAGNOSIS` を書く（人が読むためのもので、書式は契約に含めない）。`--diagnose --json` は、JSON に `diagnosis` を加える。`--diagnose --json --stdin` も使える。終了コードは変わらない。
 - **Wasm**: `diagnose(len)` が番号（受理は 0、調べられなければ -1）を返す。位置は `diagnosis_ptr()` の `i32` 3 つに、`start`・`end`・`read_to` の順に入る。
-- **Playground**: 文を拒否すると、Wasm の診断をそのまま「原因」として示し、文として読めた範囲と原因の部分を色で分ける。直し方の推測は、別の欄に「候補」と書いて示す。
+- **Playground**: 文を拒否すると、Wasm の診断をそのまま「原因」として示し、文として読めた範囲と原因の部分を色で分ける。直し方の推測は、別の欄に「候補」と書いて示す。一括検証は原因を調べず、最遠到達位置だけを示す。
 - モードと作業予算は、通常の解析と同じ設定に従う。
 
 ## 費用
