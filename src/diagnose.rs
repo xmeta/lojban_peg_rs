@@ -81,22 +81,23 @@ impl LojbanParser {
         let mut pos = read_to;
         let (cause, start, end) = loop {
             pos = self.r_spaces(s, pos).max(pos);
-            // 消去の範囲を調べるのは `fa'o` の位置だけにする（語ごとに調べると 2 乗の時間がかかる）。
-            let faho = self.classify_selmao(s, pos).0 == SELMAO_FAhO;
-            // `fa'o` の後ろには何を書いてもよいので、調べない。
-            if self.r_EOF(s, pos) >= 0 || (faho && self.r_FAhO_clause(s, pos) > pos) {
-                // ここまでの語はすべて読める。最初の語から先が、文の続きにならない。
-                let start = first.unwrap_or(pos);
-                break (Cause::Unexpected, start, self.word_end(s, start));
-            }
             // 引用と、`zei`・`bu` でつないだ語は、中を調べずに飛ばす。
             let mut unit = self
                 .r_zei_clause(s, pos)
                 .max(self.r_bu_clause(s, pos))
                 .max(self.r_quote_word(s, pos));
-            // 消された `fa'o` は、一緒に消された語（どれも読める）ごと飛ばす。
-            if faho && unit <= pos {
+            let mut stop = self.r_EOF(s, pos) >= 0;
+            // 消去の範囲を調べるのは `fa'o` の位置だけにする（語ごとに調べると 2 乗の時間がかかる）。
+            if unit <= pos && self.classify_selmao(s, pos).0 == SELMAO_FAhO {
+                // 消された `fa'o` は、一緒に消された語（どれも読める）ごと飛ばす。
+                // 消されていない `fa'o` の後ろには何を書いてもよいので、調べない。
                 unit = self.r_sa_clause(s, pos).max(self.r_si_clause(s, pos));
+                stop |= unit <= pos;
+            }
+            if stop {
+                // ここまでの語はすべて読める。最初の語から先が、文の続きにならない。
+                let start = first.unwrap_or(pos);
+                break (Cause::Unexpected, start, self.word_end(s, start));
             }
             let next = if unit > pos {
                 unit

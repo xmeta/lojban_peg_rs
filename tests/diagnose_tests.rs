@@ -42,6 +42,8 @@ const CASES: &[(Cause, &str)] = &[
     (Cause::Unexpected, "mi klama |[ku'o] fa'o mi sa fa'o bantcu"),
     (Cause::NotAWord, "mi klama |ku'o da zei fa'o [bantcu]"),
     (Cause::NotAWord, "mi klama |ku'o fa'o bu [bantcu]"),
+    (Cause::NotAWord, "|cu fa'o zei si [bantcu]"),
+    (Cause::OpenQuote, "|cu fa'o zei si [zo]"),
     (Cause::NotAWord, "mi klama |ku'o lo'u fa'o le'u [bantcu]"),
     // Erasures.
     (Cause::Unexpected, "mi klama si si |[si]"),
@@ -109,6 +111,9 @@ fn work_grows_linearly() {
             ("mi fa'o sa si ", ""),
             ("fa'o bu ", ""),
             ("fa'o zei ", ""),
+            ("fa'o bu si ", ""),
+            ("fa'o zei mi si ", ""),
+            ("fa'o si fa'o zei su ", "si"),
             ("mi klama ", ""),
         ] {
             let mut work = [0, 0];
@@ -118,8 +123,10 @@ fn work_grows_linearly() {
                 let _ = parser.diagnose(&text);
                 *work = parser.work_used();
             }
+            // The length grows 8 times. Lost memo entries cost a little more than
+            // that; quadratic work would grow 64 times.
             assert!(
-                work[1] <= 12 * work[0] && work[1] < 3_000_000,
+                work[1] <= 16 * work[0] && work[1] < 3_000_000,
                 "{words:?} {mode:?}: {work:?}"
             );
         }
