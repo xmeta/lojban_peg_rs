@@ -186,3 +186,31 @@ fn arguments_that_are_not_utf8_are_a_usage_error() {
         assert!(out.stdout.is_empty(), "{flags:?}");
     }
 }
+
+#[test]
+fn diagnose_flag_explains_a_rejected_text() {
+    let cli = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_lojban-parse"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let output = cli(&["--diagnose", "mi klama le bantcu"]);
+    assert_eq!(output.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.starts_with("INVALID "), "{text}");
+    assert!(text.contains("DIAGNOSIS not_a_word: [12..18]"), "{text}");
+    let output = cli(&["--diagnose", "mi klama"]);
+    assert_eq!(output.status.code(), Some(0));
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("DIAGNOSIS"));
+    for args in [
+        &["--diagnose"][..],
+        &["--diagnose", "--bench"],
+        &["--diagnose", "--stdin"],
+        &["--diagnose", "klama", "gismu"],
+    ] {
+        let output = cli(args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(output.stdout.is_empty(), "{args:?}");
+    }
+}

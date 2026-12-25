@@ -23,7 +23,7 @@ fn letter_after_commas(s: &[u8], pos: i32, lower: u8) -> i32 {
 use crate::landmarks::{
     Landmarks, WordRun, MARKS, RUN_AFTER_SA, RUN_BAHE, RUN_LERFU, RUN_LOHU, RUN_SA,
 };
-use crate::{LojbanParser, ParseLimit};
+use crate::{LojbanParser, Mode, ParseLimit};
 
 /// `pre_clause` の印に使う番号。AST ノードを持たないので、ノードの番号と重ならない値にする。
 const PRE_CLAUSE: u32 = 1 << 16;
@@ -235,6 +235,10 @@ impl LojbanParser {
             q38 = self.repeat(s, n, Self::intro_space).0;
         }
         step!(q38 = self.repeat(s, q38, Self::r_su_clause).0);
+        // camxes モード：SI で消える語で始まってよい（上流の `intro_si_clause <- si_clause? SI_clause*`）。
+        if self.mode == Mode::Camxes && q38 >= 0 {
+            q38 = optional!(self, s, q38, r_si_clause);
+        }
         // SI は、走査で見つけた最後の SI（last_si）より後では一致しない。
         if q38 >= 0 && q38 <= self.last_si {
             q38 = self.repeat(s, q38, Self::intro_si_word).0;
@@ -1063,7 +1067,12 @@ impl LojbanParser {
     #[inline]
     pub(crate) fn r_terms_2(&mut self, s: &[u8], pos: i32) -> i32 {
         seq_start!(self, q605 = pos, sv606);
-        q605 = self.r_term(s, q605);
+        // camxes モード：selbri の直前の tag は項ではない（上流の `tag !(!tag selbri)`）。
+        if self.mode == Mode::Peg || !self.tag_of_selbri(s, pos) {
+            q605 = self.r_term(s, q605);
+        } else {
+            q605 = -1;
+        }
         if q605 >= 0 {
             let mut r609: i32 = q605;
             let sa613 = self.ast_checkpoint();
@@ -1089,6 +1098,18 @@ impl LojbanParser {
         let res = q605;
         self.note_max_pos(res);
         res
+    }
+    /// camxes モードの `!sumti !gek tag !tag selbri`（上流の `term_1` が tag の後に課す条件）。
+    #[inline(never)]
+    fn tag_of_selbri(&mut self, s: &[u8], pos: i32) -> bool {
+        let mut q = self.lookahead(s, pos, Self::r_tag);
+        if q >= 0 {
+            q = self.not_ahead(s, q, Self::r_tag);
+        }
+        q >= 0
+            && self.lookahead(s, q, Self::r_selbri) >= 0
+            && self.lookahead(s, pos, Self::r_sumti) < 0
+            && self.lookahead(s, pos, Self::r_gek) < 0
     }
     #[inline(always)]
     pub(crate) fn r_term(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -1175,8 +1196,11 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_termset(&mut self, s: &[u8], pos: i32) -> i32 {
-        if pos > self.last_guard && self.classify_selmao(s, pos).0 != 82 {
-            return -1;
+        if pos > self.last_guard {
+            // camxes モードでは gek でも始まる（枝刈りは `r_gek` が行う）。
+            if self.mode == Mode::Peg && self.classify_selmao(s, pos).0 != 82 {
+                return -1;
+            }
         }
         self.r_termset_fslow(s, pos)
     }
@@ -1186,19 +1210,29 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 283);
         let ast_mark = self.ast_begin(179, pos);
         let mut res: i32 = -1;
-        seq_start!(self, q682 = pos, sv683);
-        q682 = self.r_NUhI_clause(s, q682);
-        step!(q682 = self.repeat(s, q682, Self::r_free).0);
-        step!(q682 = self.r_gek(s, q682));
-        step!(q682 = self.r_terms(s, q682));
-        step!(q682 = optional!(self, s, q682, r_NUhU_elidable));
-        step!(q682 = self.repeat(s, q682, Self::r_free).0);
-        step!(q682 = self.r_gik(s, q682));
-        step!(q682 = self.r_terms(s, q682));
-        step!(q682 = optional!(self, s, q682, r_NUhU_elidable));
-        step!(q682 = self.repeat(s, q682, Self::r_free).0);
-        restore_if_failed!(self, q682, sv683);
-        res = q682;
+        if self.mode == Mode::Camxes {
+            // 上流の `gek_termset <- gek terms_gik_terms`。
+            seq_start!(self, q = pos, sv);
+            q = self.r_gek(s, q);
+            step!(q = self.r_terms_gik_terms(s, q));
+            restore_if_failed!(self, q, sv);
+            res = q;
+        }
+        if res < 0 {
+            seq_start!(self, q682 = pos, sv683);
+            q682 = self.r_NUhI_clause(s, q682);
+            step!(q682 = self.repeat(s, q682, Self::r_free).0);
+            step!(q682 = self.r_gek(s, q682));
+            step!(q682 = self.r_terms(s, q682));
+            step!(q682 = optional!(self, s, q682, r_NUhU_elidable));
+            step!(q682 = self.repeat(s, q682, Self::r_free).0);
+            step!(q682 = self.r_gik(s, q682));
+            step!(q682 = self.r_terms(s, q682));
+            step!(q682 = optional!(self, s, q682, r_NUhU_elidable));
+            step!(q682 = self.repeat(s, q682, Self::r_free).0);
+            restore_if_failed!(self, q682, sv683);
+            res = q682;
+        }
         if res < 0 {
             seq_start!(self, q719 = pos, sv720);
             q719 = self.r_NUhI_clause(s, q719);
@@ -1211,6 +1245,33 @@ impl LojbanParser {
         }
         self.ast_finish(179, res, ast_mark);
         self.memo_finish(memo_idx, memo_key, res)
+    }
+    /// camxes モードの `terms_gik_terms <- term (gik / terms_gik_terms) term`。gik の前後の項は同じ数になる。
+    pub(crate) fn r_terms_gik_terms(&mut self, s: &[u8], pos: i32) -> i32 {
+        if !self.enter_recursive_rule() {
+            return -1;
+        }
+        let res = self.r_terms_gik_terms_impl(s, pos);
+        self.recursion_depth -= 1;
+        res
+    }
+    pub(crate) fn r_terms_gik_terms_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        let (memo_idx, memo_key) = memo_lookup!(self, pos, 301);
+        seq_start!(self, q = pos, sv);
+        q = self.r_term(s, q);
+        if q >= 0 {
+            let mark = self.ast_checkpoint();
+            let gik = self.r_gik(s, q);
+            q = if gik >= 0 {
+                gik
+            } else {
+                self.ast_restore(mark);
+                self.r_terms_gik_terms(s, q)
+            };
+        }
+        step!(q = self.r_term(s, q));
+        restore_if_failed!(self, q, sv);
+        self.memo_finish(memo_idx, memo_key, q)
     }
     #[inline(always)]
     pub(crate) fn r_sumti(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -4671,31 +4732,18 @@ impl LojbanParser {
         seq_start!(self, q4197 = r4193, sv4198);
         q4197 = self.r_FAhO_clause(s, q4197);
         if q4197 >= 0 {
-            let mut r4201: i32 = q4197;
-            let sa4205 = self.ast_checkpoint();
-            let mut k4202: i32 = 0;
-            loop {
-                let sv4204 = self.ast_checkpoint();
-                seq_start!(self, q4206 = r4201, sv4207);
-                q4206 = self.not_ahead(s, q4206, Self::r_EOF);
-                if q4206 >= 0 {
-                    let t4212: i32 = if (q4206 as usize) < s.len() {
-                        q4206 + 1
-                    } else {
-                        -1
-                    };
-                    q4206 = t4212;
+            // `(!EOF .)*` は EOF の直前まで進む。camxes モードの EOF は前にコンマを取れるので、入力の末尾の
+            // コンマ列の手前で止まる。1 文字ごとに EOF を調べるとコンマ列を読み直すため、末尾から 1 回だけ読む。
+            let mut end = s.len();
+            if self.mode == Mode::Camxes {
+                while end > q4197 as usize && at(s, end - 1) == b',' {
+                    end -= 1;
                 }
-                restore_if_failed!(self, q4206, sv4207);
-                let n4203 = q4206;
-                if n4203 < 0 || n4203 == r4201 {
-                    self.ast_restore(sv4204);
-                    break;
+                if !self.charge_scan(s.len() - end) {
+                    return -1;
                 }
-                r4201 = n4203;
-                k4202 += 1;
             }
-            q4197 = r4201;
+            q4197 = end as i32;
         }
         restore_if_failed!(self, q4197, sv4198);
         let n4195 = q4197;

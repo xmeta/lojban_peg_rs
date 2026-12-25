@@ -339,7 +339,9 @@ CLL 21 章の前処理の順序に合わせた。第 2 段階で `zo`・`zoi`・
 
 - **正本**: `grammar/camxes.peg`（上流の写し）。目標は、受理・拒否がこの文法と一致することである。AST の形（ノード名・木の形）は合わせず、peg モードと同じ規則名を使う。
 - **途中の仕様**: 差は分類ごとに順に合わせる。合わせ終わるまで、camxes モードの仕様は `grammar/lojban.peg` に、合わせた差の差し替え（`scripts/grammar_variants.py` の `CAMXES_MODE`）を当てた文法である。
-- **分類に現れない差**: cmevla の中の `la`・`lai`・`doi`（`la .alan. klama`、上流は受理）は、外部コーパスに該当する文がなく、下の表の件数に含まれない。これも合わせる対象である。
+- **分類に現れない差**: cmevla の中の `la`・`lai`・`doi`（`la .alan. klama`、上流は受理）は、外部コーパスに該当する文がなく、下の表の件数に含まれない。次の差も同じである。どれも合わせる対象である。
+  - ZOI・LA'O の閉じ語の直後のコンマ（`zoi gy x gy,`）。上流は、コンマも含めて区切り語と比べるので拒否する。
+  - FAhO を ZEI でつなぐ語（`mi fa'o zei`、`mi fa'o zei,`）。上流は FAhO で終わる文として受理する。
 - **検証**: `audit_text_peg.py`・`audit_arbitrary_peg.py` の `--grammar camxes` が、その文法を解いた独立参照器と、判定と AST を CI で照合する。`external_diff.py --mode camxes` は、外部コーパスでの camxes との差を測る。
 
 | 合わせた差 | camxes-py 22,569 文で残る差 | CLL 2,155 件で残る差 |
@@ -347,6 +349,8 @@ CLL 21 章の前処理の順序に合わせた。第 2 段階で `zo`・`zoi`・
 | なし（peg モード） | 402 | 16 |
 | `digit_pa`（数字） | 332 | 16 |
 | `consonant_glide`（子音の直後のわたり音） | 85 | 1 |
+| `eof_comma`（文末のコンマ）・`intro_si_erasure`（`si` で消える語で始まる文） | 61 | 0 |
+| `tag_selbri`（selbri の直前の tag）・`gek_termset`（`ge` で直接つないだ項の組） | 52 | 0 |
 
 ## 再現手順
 

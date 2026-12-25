@@ -43,6 +43,7 @@
 
 mod ast_names;
 mod costly;
+mod diagnose;
 mod grammar;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod invariant_tests;
@@ -65,6 +66,7 @@ mod vy_cache;
 mod wasm;
 
 pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
+pub use crate::diagnose::{Cause, Diagnosis};
 use crate::landmarks::{Marks, WordRun, RUNS};
 pub use crate::outcome::{Ast, AstEvents, Outcome};
 use crate::tables::{at, cf, skip_commas, F_CONS, F_H, F_SPACE, F_VOWEL};
