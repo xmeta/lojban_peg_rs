@@ -44,6 +44,9 @@ const CASES: &[(Cause, &str)] = &[
     (Cause::NotAWord, "mi klama |ku'o fa'o bu [bantcu]"),
     (Cause::NotAWord, "|cu fa'o zei si [bantcu]"),
     (Cause::OpenQuote, "|cu fa'o zei si [zo]"),
+    (Cause::NotAWord, "|fa'o zei [bantcu]"),
+    (Cause::OpenQuote, "|fa'o zei [zo]"),
+    (Cause::NotAWord, "|fa'o mi si bu [bantcu]"),
     (Cause::NotAWord, "mi klama |ku'o lo'u fa'o le'u [bantcu]"),
     // Erasures.
     (Cause::Unexpected, "mi klama si si |[si]"),

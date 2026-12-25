@@ -90,9 +90,10 @@ impl LojbanParser {
             // 消去の範囲を調べるのは `fa'o` の位置だけにする（語ごとに調べると 2 乗の時間がかかる）。
             if unit <= pos && self.classify_selmao(s, pos).0 == SELMAO_FAhO {
                 // 消された `fa'o` は、一緒に消された語（どれも読める）ごと飛ばす。
-                // 消されていない `fa'o` の後ろには何を書いてもよいので、調べない。
+                // 文を終える `fa'o` の後ろには何を書いてもよいので、調べない。
+                // 直後に ZEI や BU が続く `fa'o` は、複合語が完成しなくても文を終えない。
                 unit = self.r_sa_clause(s, pos).max(self.r_si_clause(s, pos));
-                stop |= unit <= pos;
+                stop |= unit <= pos && self.r_FAhO_clause(s, pos) > pos;
             }
             if stop {
                 // ここまでの語はすべて読める。最初の語から先が、文の続きにならない。
