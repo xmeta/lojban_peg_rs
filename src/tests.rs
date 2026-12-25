@@ -1638,6 +1638,7 @@ fn camxes_mode_is_opt_in_and_independent_of_pruning_and_memo() {
         (".y. bu bu", false, true),
         ("nu broda pu brode", true, false),
         ("mi pu broda", true, true),
+        ("mi pu bai broda", true, true),
         ("broda be pu brode", true, true),
         ("ge mi do gi do mi broda", false, true),
         ("ge mi do gi do broda", false, false),

@@ -4629,8 +4629,6 @@ impl LojbanParser {
         let res = q4103;
         self.memo_finish(memo_idx, memo_key, res)
     }
-    /// quote_word <- ZO initial_spaces? any_word / ZOI spaces? zoi_open zoi_word* zoi_close
-    ///             / LOhU spaces? (!LEhU any_word)* LEhU spaces?
     /// ZO と引用する語の間。peg モードは `y` を引用し、camxes モードは空白と同じに読み飛ばす。
     fn zo_spaces(&mut self, s: &[u8], pos: i32) -> i32 {
         match self.mode {
@@ -4638,6 +4636,8 @@ impl LojbanParser {
             Mode::Camxes => self.r_spaces(s, pos),
         }
     }
+    /// quote_word <- ZO initial_spaces? any_word / ZOI spaces? zoi_open zoi_word* zoi_close
+    ///             / LOhU spaces? (!LEhU any_word)* LEhU spaces?
     pub(crate) fn r_quote_word(&mut self, s: &[u8], pos: i32) -> i32 {
         let mut t4113: i32 = -1;
         seq_start!(self, q4116 = pos, sv4117);

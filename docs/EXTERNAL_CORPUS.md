@@ -70,9 +70,9 @@ CLL の 2,155 件でも、本パーサーと参照器 3 は全件で一致した
 |---|---|---:|---:|
 | `grammar:intro_si_erasure` | 文頭から語を消し尽くしたあとの、何も消さない SI（`mi si si`）。上流は `intro_si_clause <- si_clause? SI_clause*` で許す。残す理由は下の「決めた方針」 | 20 | |
 | `grammar:eof_comma` | 入力末尾の直前のコンマ（`mi klama,`）。上流は `EOF <- comma* !.`。残す理由は下の「決めた方針」 | 2 | |
-| `grammar:gek_termset` | gek で項を直接つなぐ（`ge le gerku le mlatu gi …`）。上流の `gek_termset`。残す（下の「決めた方針」） | 2 | |
+| `grammar:gek_termset` | gek で項を直接つなぐ（`ge le gerku le mlatu gi …`）。上流の `gek_termset`。peg モードでは残す（下の「決めた方針」）。camxes モードは受理する（下の「camxes モード」） | 2 | |
 | `grammar:operator_bo` | mekso の演算子どうしを BO でつなぐ（`li ci su'i je bo pi'i vo`）。本パーサーだけが受理する（#109、下の「決めた方針」）。camxes-py と CLL の例文にはない | 0 | 0 |
-| `grammar:tag_selbri` | selbri の直前の tag を項にしない。上流は `tag !(!tag selbri)`。残す（下の「決めた方針」） | 1 | 6 |
+| `grammar:tag_selbri` | selbri の直前の tag を項にしない。上流は `tag !(!tag selbri)`。peg モードでは残す（下の「決めた方針」）。camxes モードは上流に合わせる（下の「camxes モード」） | 1 | 6 |
 | `grammar:consonant_glide` | 子音の直後のわたり音（`pier`・`juel`）。上流は各子音に `!glide` がある | | 247 |
 | `grammar:digit_pa` | 数字を PA として使う（`li 2`、`3`）。上流は PA と cmavo・cmevla の形に数字を含める。本文法は CLL に沿って拒否する（下の「決めた方針」）。camxes モードは受理する（下の「camxes モード」） | 70 | |
 | `morph:comma_in_word` | 語の中のコンマ（`nu,iork`・`ki,uis`）。#81 で上流に合わせ、差はなくなった（下の「決めた方針」） | 0 | |
@@ -344,6 +344,7 @@ CLL 21 章の前処理の順序に合わせた。第 2 段階で `zo`・`zoi`・
 - **分類に現れない差**: cmevla の中の `la`・`lai`・`doi`（`la .alan. klama`、上流は受理）は、外部コーパスに該当する文がなく、下の表の件数に含まれない。次の差も同じである。どれも合わせる対象である。
   - ZOI・LA'O の閉じ語の直後のコンマ（`zoi gy x gy,`）。上流は、コンマも含めて区切り語と比べるので拒否する。
   - 消去の範囲に BU・ZEI・閉じていない LOhU が入る形（`bu si`・`lo'u si`）。`sa` の差と一緒に合わせる。
+- **再帰の深さ**: `ge` で直接つなぐ項は 1 つごとに再帰が 1 段深くなる。`ge` の後に項が 118 個以上続くと、既定の上限（128）に達し、拒否ではなく資源の上限として報告する。
 - **検証**: `audit_text_peg.py`・`audit_arbitrary_peg.py` の `--grammar camxes` が、その文法を解いた独立参照器と、判定と AST を CI で照合する。`external_diff.py --mode camxes` は、外部コーパスでの camxes との差を測る。
 
 | 合わせた差 | camxes-py 22,569 文で残る差 | CLL 2,155 件で残る差 |
