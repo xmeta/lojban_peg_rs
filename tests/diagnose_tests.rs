@@ -31,7 +31,6 @@ const CASES: &[(Cause, &str)] = &[
     (Cause::Unexpected, "mi klama |[ku'o] y. y y"),
     (Cause::Unexpected, "sai|,[cu] klama"),
     (Cause::OpenQuote, "mi klama |ku'o [zo] ,"),
-    (Cause::Unexpected, "|[yyy]bu cu"),
     // Anything may follow fa'o, unless it is quoted or part of a compound.
     (Cause::Unexpected, "mi |[cu] fa'o bantcu"),
     (Cause::Unexpected, "mi klama |[ku'o] fa'o zoi hello"),
@@ -41,17 +40,42 @@ const CASES: &[(Cause, &str)] = &[
     (Cause::Unexpected, "mi klama |[ku'o] fa'o si fa'o bantcu"),
     (Cause::Unexpected, "mi klama |[ku'o] fa'o mi sa fa'o bantcu"),
     (Cause::NotAWord, "mi klama |ku'o da zei fa'o [bantcu]"),
-    (Cause::NotAWord, "mi klama |ku'o fa'o bu [bantcu]"),
-    (Cause::NotAWord, "|cu fa'o zei si [bantcu]"),
-    (Cause::OpenQuote, "|cu fa'o zei si [zo]"),
-    (Cause::NotAWord, "|fa'o zei [bantcu]"),
-    (Cause::OpenQuote, "|fa'o zei [zo]"),
-    (Cause::NotAWord, "|fa'o mi si bu [bantcu]"),
     (Cause::NotAWord, "mi klama |ku'o lo'u fa'o le'u [bantcu]"),
     // Erasures.
-    (Cause::Unexpected, "mi klama si si |[si]"),
     (Cause::Unexpected, "mi klama |[sa] cu"),
     (Cause::Unexpected, "mi klama si |[cu]"),
+];
+
+/// Texts that the two modes read differently: the marked text in the peg mode, then in the
+/// camxes mode, where FAhO ends the text before ZEI and BU, ZO skips `y`, and `y` before BU
+/// is a letter name. `None` means that the mode accepts the text.
+type Expected = Option<(Cause, &'static str)>;
+const CASES_BY_MODE: &[(Expected, Expected)] = &[
+    (Some((Cause::Unexpected, "mi klama si si |[si]")), None),
+    (
+        Some((Cause::Unexpected, "|[yyy]bu cu")),
+        Some((Cause::Unexpected, "yyybu |[cu]")),
+    ),
+    (None, Some((Cause::OpenQuote, "|[zo] y"))),
+    (
+        Some((Cause::NotAWord, "mi klama |ku'o fa'o bu [bantcu]")),
+        Some((Cause::Unexpected, "mi klama |[ku'o] fa'o bu bantcu")),
+    ),
+    (
+        Some((Cause::NotAWord, "|cu fa'o zei si [bantcu]")),
+        Some((Cause::Unexpected, "|[cu] fa'o zei si bantcu")),
+    ),
+    (
+        Some((Cause::OpenQuote, "|cu fa'o zei si [zo]")),
+        Some((Cause::Unexpected, "|[cu] fa'o zei si zo")),
+    ),
+    (Some((Cause::NotAWord, "|fa'o zei [bantcu]")), None),
+    (Some((Cause::OpenQuote, "|fa'o zei [zo]")), None),
+    (Some((Cause::NotAWord, "|fa'o mi si bu [bantcu]")), None),
+    (
+        Some((Cause::OpenQuote, "|da zei [zoi] cu")),
+        Some((Cause::Unexpected, "da zei zoi |[cu]")),
+    ),
 ];
 
 fn unmark(marked: &str) -> (String, usize, usize, usize) {
@@ -79,16 +103,33 @@ fn fixed_cases_in_both_modes() {
             if mode == Mode::Camxes && text.contains('3') {
                 continue;
             }
-            // The camxes mode accepts a text whose first words are all erased.
-            if mode == Mode::Camxes && text == "mi klama si si si" {
-                assert_eq!(parser.diagnose(&text), Ok(None));
-                continue;
-            }
             let found = parser.diagnose(&text).unwrap().expect(marked);
             assert_eq!(
                 (found.cause, found.read_to, found.start, found.end),
                 (cause, read_to, start, end),
                 "{marked} {mode:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn fixed_cases_that_differ_between_the_modes() {
+    let mut parser = Box::new(LojbanParser::new());
+    for &(peg, camxes) in CASES_BY_MODE {
+        let text = unmark(peg.or(camxes).unwrap().1).0;
+        for (mode, expected) in [(Mode::Peg, peg), (Mode::Camxes, camxes)] {
+            parser.set_mode(mode);
+            let found = parser.diagnose(&text).unwrap();
+            let expected = expected.map(|(cause, marked)| {
+                let (same, read_to, start, end) = unmark(marked);
+                assert_eq!(same, text);
+                (cause, read_to, start, end)
+            });
+            assert_eq!(
+                found.map(|d| (d.cause, d.read_to, d.start, d.end)),
+                expected,
+                "{text} {mode:?}"
             );
         }
     }
