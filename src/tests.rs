@@ -1341,8 +1341,8 @@ fn ast_rule_names_match_generated_code() {
         .map(|id| AST_RULE_NAMES[id as usize])
         .collect();
     assert!(missing.is_empty(), "unreferenced AST names: {missing:?}");
-    // 生成器は ASCII 順で ID を割り当てるため、表は厳密昇順でなければならない。
-    assert!(AST_RULE_NAMES.windows(2).all(|w| w[0] < w[1]));
+    // v1.1.0 の 187 件は ASCII 順。後から加える規則は末尾に置く（docs/PUBLIC_CONTRACT.md）。
+    assert!(AST_RULE_NAMES[..187].windows(2).all(|w| w[0] < w[1]));
     for (id, name) in AST_RULE_NAMES.iter().enumerate() {
         assert_eq!(ast_rule_id(name), Some(id as u32));
     }

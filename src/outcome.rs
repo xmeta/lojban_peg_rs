@@ -32,7 +32,7 @@ pub enum Outcome<A = ()> {
 }
 
 impl<A> Outcome<A> {
-    /// 入力全体が受理されたか。
+    /// 入力全体が受理されたか。部分一致と資源の上限も `false` なので、`false` は拒否とは限らない。
     #[inline]
     pub const fn is_accepted(&self) -> bool {
         matches!(self, Self::Accepted { .. })
@@ -42,7 +42,7 @@ impl<A> Outcome<A> {
 /// 受理された範囲の構文木。
 #[derive(Clone, Debug)]
 pub enum Ast<'a> {
-    /// すべてのイベント。
+    /// すべてのイベント。開始規則によっては、受理しても空のことがある（`CMAVO` など）。
     Events(AstEvents<'a>),
     /// 受理されたが、イベントが固定容量 [`AST_CAP`](crate::AST_CAP) に収まらなかった。
     Truncated,

@@ -178,6 +178,7 @@ fn limit_name(limit: Option<ParseLimit>) -> &'static str {
         Some(ParseLimit::InputTooLong) => "InputTooLong",
         Some(ParseLimit::RecursionLimit) => "RecursionLimit",
         Some(ParseLimit::WorkBudget) => "WorkBudget",
+        Some(other) => panic!("no name for {other:?}"),
     }
 }
 

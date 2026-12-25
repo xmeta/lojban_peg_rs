@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lojban-peg-parse, version 1",
+  "description": "One parse result of lojban-parse --json. Positions are byte offsets into the input. Readers must ignore unknown members (docs/PUBLIC_CONTRACT.md).",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "mode",
+    "start_rule",
+    "input_bytes",
+    "result",
+    "end",
+    "limit",
+    "ast_truncated",
+    "nodes"
+  ],
+  "properties": {
+    "format": {
+      "const": "lojban-peg-parse"
+    },
+    "version": {
+      "const": 1
+    },
+    "mode": {
+      "enum": [
+        "peg",
+        "camxes"
+      ]
+    },
+    "start_rule": {
+      "enum": [
+        "lojban_text",
+        "lujvo",
+        "fuhivla",
+        "gismu",
+        "BRIVLA",
+        "CMEVLA",
+        "CMAVO"
+      ]
+    },
+    "input_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "result": {
+      "enum": [
+        "accepted",
+        "partial",
+        "rejected",
+        "limit"
+      ]
+    },
+    "end": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "End of the accepted prefix; null when nothing was accepted."
+    },
+    "limit": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Set only when result is limit: input_too_long, recursion_limit, work_budget, or a name added later."
+    },
+    "ast_truncated": {
+      "type": "boolean",
+      "description": "True when the input was accepted but its tree exceeds the fixed capacity."
+    },
+    "nodes": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Tree nodes in pre-order; null when there is no complete tree.",
+      "items": {
+        "type": "object",
+        "required": [
+          "rule",
+          "start",
+          "end",
+          "parent"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "parent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Index of the parent in nodes, always smaller than the node's own; null for a root."
+          }
+        }
+      }
+    }
+  }
+}
