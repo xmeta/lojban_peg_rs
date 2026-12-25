@@ -1,4 +1,4 @@
-use lojban_peg_rs::{Ast, AstEvent, LojbanParser, Mode, Outcome, StartRule, AST_CAP};
+use lojban_peg_rs::{Ast, AstEvent, Cause, LojbanParser, Mode, Outcome, StartRule, AST_CAP};
 use std::env;
 use std::hint::black_box;
 use std::io::{self, BufRead, Write};
@@ -7,9 +7,11 @@ use std::time::Instant;
 
 const NARRATIVE: &str = "ca lo pu zi nicte lo nixli poi se cmene zoi gy. Alice .gy. cu sanli vi lo rirxe .i lo ractu poi blabi cu bajra klama .i ri cusku lu .oi mi lerci li'u .i la .alis. cu jundi lo nu lo ractu cu nenri lo kevna kei .ije ri klama lo kevna mu'i lo nu facki lo du'u ma fasnu";
 const USAGE: &str = "Usage: lojban-parse [--mode M] [--work-budget N] [--ast | --json] <lojban_text> [rule] | [--mode M] [--work-budget N] [--json] --stdin [rule] | --bench
+  (put --diagnose before --json, --stdin or the text to explain a rejected lojban_text)
   rule: lojban_text (default) | lujvo | fuhivla | gismu | brivla | cmevla | cmavo
   --ast: print the parse tree (rule name, byte span, source text) on success
   --json: print the result and the parse tree as one line of JSON (docs/PUBLIC_CONTRACT.md)
+  --diagnose: say where and why a text is rejected (docs/DIAGNOSTICS.md)
   --mode M: peg (default) or camxes (follow ilmentufa camxes; in development)
   --work-budget N: stop with a resource limit after N work units (default: unlimited)";
 
@@ -77,6 +79,7 @@ fn write_json(
     parser: &mut LojbanParser,
     input: &[u8],
     rule: StartRule,
+    diagnose: bool,
 ) -> io::Result<i32> {
     let mode = parser.mode().name();
     let outcome = parser.parse_ast_outcome(input, rule);
@@ -121,8 +124,51 @@ fn write_json(
     } else {
         write!(out, "null")?;
     }
+    if diagnose {
+        write!(out, r#","diagnosis":"#)?;
+        let found = match result {
+            "rejected" => parser.diagnose(input).ok().flatten(),
+            _ => None,
+        };
+        match found {
+            Some(found) => write!(
+                out,
+                r#"{{"cause":"{}","start":{},"end":{},"read_to":{}}}"#,
+                found.cause.name(),
+                found.start,
+                found.end,
+                found.read_to
+            )?,
+            None => write!(out, "null")?,
+        }
+    }
     writeln!(out, "}}")?;
     Ok(if truncated { 2 } else { code })
+}
+
+/// 診断を人が読む形で 1 行に書く。
+fn print_diagnosis(parser: &mut LojbanParser, input: &str) {
+    let found = match parser.diagnose(input) {
+        Ok(Some(found)) => found,
+        Ok(None) => return,
+        Err(limit) => {
+            println!("DIAGNOSIS unavailable: {}", limit.name());
+            return;
+        }
+    };
+    let text = String::from_utf8_lossy(&input.as_bytes()[found.start..found.end]);
+    let reason = match found.cause {
+        Cause::NotAWord => "not a Lojban word",
+        Cause::OpenQuote => "this quotation is not complete",
+        _ => "cannot continue the text from this word on",
+    };
+    println!(
+        "DIAGNOSIS {}: [{}..{}] {text:?}: {reason} (read as text: 0..{})",
+        found.cause.name(),
+        found.start,
+        found.end,
+        found.read_to
+    );
 }
 
 fn run_benchmark(parser: &mut LojbanParser) {
@@ -165,7 +211,7 @@ fn run_benchmark(parser: &mut LojbanParser) {
     );
 }
 
-fn run_stdin(parser: &mut LojbanParser, rule: StartRule, json: bool) {
+fn run_stdin(parser: &mut LojbanParser, rule: StartRule, json: bool, diagnose: bool) {
     let stdin = io::stdin();
     let mut input = stdin.lock();
     let stdout = io::stdout();
@@ -188,7 +234,7 @@ fn run_stdin(parser: &mut LojbanParser, rule: StartRule, json: bool) {
             }
         }
         let written = if json {
-            write_json(&mut output, parser, &line, rule).map(|_| ())
+            write_json(&mut output, parser, &line, rule, diagnose).map(|_| ())
         } else {
             let status = match parser.parse_outcome(&line, rule) {
                 Outcome::ResourceLimit(_) => "LIMIT",
@@ -239,6 +285,11 @@ fn main() {
         args.drain(1..3);
         options = true;
     }
+    let diagnose = args.get(1).map(String::as_str) == Some("--diagnose");
+    if diagnose {
+        args.remove(1);
+        options = true;
+    }
     if options && (args.len() == 1 || args[1] == "--bench") {
         eprintln!("{USAGE}");
         process::exit(2);
@@ -270,14 +321,19 @@ fn main() {
         eprintln!("Unknown start rule: {name}");
         process::exit(2);
     };
+    // `--stdin` の OK・FAIL・LIMIT の行には、診断を書く場所がない。
+    if diagnose && (rule != StartRule::LojbanText || (positional[0] == "--stdin" && !json)) {
+        eprintln!("--diagnose needs lojban_text, and --json with --stdin");
+        process::exit(2);
+    }
     if positional[0] == "--stdin" {
-        run_stdin(&mut parser, rule, json);
+        run_stdin(&mut parser, rule, json, diagnose);
         return;
     }
     let input = &positional[0];
     if json {
         let mut output = io::BufWriter::new(io::stdout().lock());
-        let written = write_json(&mut output, &mut parser, input.as_bytes(), rule);
+        let written = write_json(&mut output, &mut parser, input.as_bytes(), rule, diagnose);
         match written.and_then(|code| output.flush().map(|()| code)) {
             Ok(code) => process::exit(code),
             Err(e) => {
@@ -300,6 +356,9 @@ fn main() {
         println!("VALID ({end}/{})", input.len());
     } else {
         println!("INVALID (max_pos={}/{})", parser.max_pos(), input.len());
+        if diagnose {
+            print_diagnosis(&mut parser, input);
+        }
     }
     if ok && ast {
         if parser.ast_truncated() {
