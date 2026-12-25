@@ -1,0 +1,41 @@
+# 語形検証の固定例（#53）。列: 語、種類、書き方、根拠。
+# 種類: gismu・lujvo・fuhivla・cmevla は、その開始規則だけが受理する語。none は 4 つとも受理しない文字列。
+# 書き方: canonical は CLL の作り方どおりの形。noncanonical は、受理するが、CLL の作り方では作らない形。
+# 書き方の列は利用者向けの注記で、パーサーは区別しないので、試験では値の種類だけを確かめる。
+# 期待値は CLL の規則と例から決めた。パーサーの出力から作ったものではない。
+klama	gismu	canonical	CCVCV
+gerku	gismu	canonical	CVCCV
+zbasai	lujvo	canonical	CLL 4.12
+nunynau	lujvo	canonical	CLL 4.12。同じ子音の間に y を入れる
+sairzbata'u	lujvo	canonical	CLL 4.12。3 語以上で語頭が CVV なら r を入れる
+zbazbasysarji	lujvo	canonical	CLL 4.12。4 文字の rafsi の後に y を入れる
+saicli	lujvo	canonical	CLL 4.11。CVV + CCV の 2 語なら r は要らない
+ge'uzda	lujvo	canonical	CLL 4.13。CV'V + CCV の 2 語なら r は要らない
+ro'inre'o	lujvo	canonical	CLL 4.6。次が r で始まるので n を入れる
+melnau	lujvo	canonical	mel + nau。lojban-lexigen の README の例
+toskarbu	lujvo	canonical	tos + karbu の形。rb は語頭に立てないので分かれない（CLL 4.11）
+tosymabru	lujvo	canonical	tosmabru の検査で y を入れた形（CLL 4.11）
+lojbangri	lujvo	canonical	CLL 4.13
+lojbaugri	lujvo	canonical	CLL 4.13
+lojbangygri	lujvo	canonical	CLL 4.13
+logjybangri	lujvo	canonical	CLL 4.13
+logjybangygirzu	lujvo	canonical	CLL 4.13
+spageti	fuhivla	canonical	CLL 4.7
+cidjrspageti	fuhivla	canonical	CLL 4.7
+djarspageti	fuhivla	canonical	CLL 4.7
+lojban	cmevla	canonical	子音で終わる
+babyzda	lujvo	noncanonical	babzda でよい。要らない y（CLL 4.11）
+bairtce	lujvo	noncanonical	baitce でよい。要らない r（CLL 4.11）
+gehuzda	lujvo	noncanonical	ge'uzda のアポストロフィの代わりに h を書いた形。CLL 3.3 は h を使わない
+mel,nau	lujvo	noncanonical	カンマは音節の区切りの表記（CLL 3.3）
+MELnau	lujvo	noncanonical	大文字は強勢の表記（CLL 3.9）
+tosmabru	none	-	to smabru の 2 語に分かれる（CLL 4.11）
+nunnau	none	-	同じ子音が続く（CLL 3.6）
+ro'irre'o	none	-	同じ子音が続く（CLL 4.6）
+babfau	none	-	有声と無声の子音が続く（CLL 3.6）
+bantcu	none	-	ntc は禁止（CLL 3.7）
+bantsi	none	-	nts は禁止（CLL 3.7）
+bandji	none	-	ndj は禁止（CLL 3.7）
+bandzu	none	-	ndz は禁止（CLL 3.7）
+xulujvo	none	-	xu lujvo の 2 語に分かれる
+sai	none	-	cmavo
