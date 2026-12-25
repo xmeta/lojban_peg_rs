@@ -8,7 +8,7 @@
 - JSON 出力（#49）: CLI の `--json`（`--stdin` と組み合わせると 1 行ごとに 1 件）。形式は `docs/PUBLIC_CONTRACT.md` の版 1 と `docs/parse-result-v1.schema.json` です。
 - `StartRule::name`・`Mode::name`・`ParseLimit::name`（#49）。
 - 公開契約（#49）: AST のイベント列、JSON、Wasm ABI、版の上げ方を `docs/PUBLIC_CONTRACT.md` に定めました。
-- 拒否された文の診断（#50）: `LojbanParser::diagnose`・`Diagnosis`・`Cause`、CLI の `--diagnose`（`--json` とも使える）、Wasm の `diagnose`・`diagnosis_ptr`。原因（語でない・引用が完成しない・続きとして読めない）とバイト位置を返します。通常の解析の動作と速さは変わりません。形式と意味は `docs/DIAGNOSTICS.md` にあります。
+- 拒否された文の診断（#50）: `LojbanParser::diagnose`・`Diagnosis`・`Cause`、CLI の `--diagnose`（`--json` とも使える）、Wasm の `diagnose`・`diagnosis_ptr`。Playground は同じ診断を「原因」として示し、直し方の推測は「候補」と分けます。原因（語でない・引用が完成しない・続きとして読めない）とバイト位置を返します。通常の解析の動作と速さは変わりません。形式と意味は `docs/DIAGNOSTICS.md` にあります。
 - 解析の結果を型で区別する API（#48）: `LojbanParser::parse_outcome`・`parse_ast_outcome`、`Outcome`（`Accepted`・`Partial`・`Rejected`・`ResourceLimit`）、`Ast`・`AstEvents`。構文木が容量を超えた受理は `Ast::Truncated` で、拒否と区別します。既存の API は変わりません。
 - 作業予算（#45）: `LojbanParser::set_work_budget`・`work_budget`・`work_used`、`ParseLimit::WorkBudget`。CLI の `--work-budget N`、Wasm の `set_work_budget(u64)`・`work_used()` と `parse_error()` の 4（予算切れ）。予算を設定しなければ動作は変わりません。
 - 文法のモード（#96、開発中）: `Mode`、`LojbanParser::set_mode`・`mode`、CLI の `--mode peg|camxes`、Wasm の `set_mode(i32)`。camxes モードは ilmentufa の camxes に合わせるもので、今は、数字を PA として受理する差（`li 2`）と、子音の直後のわたり音を拒否する差（`la pier.`）、文末のコンマ（`mi,`）と `si` で消える語で始まる文（`mi si si klama`）を受理する差、selbri の直前の tag を項にしない差（`nu broda pu brode`）、`ge` で項の組を直接つなぐ差（`ge mi do gi do mi broda`）を合わせています。既定は peg モードで、指定しなければ動作は変わりません。
