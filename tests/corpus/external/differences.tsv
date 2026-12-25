@@ -29,11 +29,14 @@ agree	0	0	co ni'o su
 erasure:sa	0	1	lo sa by
 erasure:sa	0	1	mi sa sa da
 erasure:sa	1	0	le brodi sa brodo
-quote:zei_bu	0	1	da zei zei
+grammar:zei_word	0	1	da zei zei
+grammar:zei_word	0	1	mi fa'o zei da co
 quote:zei_bu	0	1	broda brode si bu
-quote:zei_bu	1	0	klama zei zo cu
-quote:zo_y	1	0	zo y
-quote:zo_y	0	1	zo y co
+grammar:zei_word	1	0	klama zei zo cu
+grammar:y_bu	0	1	.y. bu bu
+grammar:y_bu	1	0	klama .y. bu klama
+grammar:zo_y	1	0	zo y
+grammar:zo_y	0	1	zo y co
 agree	1	1	mi klama le zarci
 agree	0	0	klama klama klama le
 agree	1	1	ni'o

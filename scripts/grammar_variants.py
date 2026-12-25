@@ -55,6 +55,37 @@ PATCHES = {
         "consonant letter; initial_pair needs none, since a vowel or !glide "
         "follows it everywhere).",
         [("(voiced / unvoiced / syllabic)\n", "(voiced / unvoiced / syllabic) !glide\n")]),
+    "zo_y": (
+        "ZO skips hesitation (y) like a space, so it quotes the word after it "
+        "(upstream ZO_pre <- pre_clause ZO spaces? any_word spaces?). Spaces "
+        "never start with y (upstream spaces <- !Y initial_spaces): `zoyy` "
+        "quotes yy.",
+        [("spaces          <- (initial_spaces / Y_clause)+",
+          "spaces          <- initial_spaces (initial_spaces / Y_clause)*"),
+         ("ZO_clause       <- pre_clause ZO initial_spaces? any_word",
+          "ZO_clause       <- pre_clause ZO spaces? any_word"),
+         ("quote_word      <- ZO initial_spaces? any_word",
+          "quote_word      <- ZO spaces? any_word")]),
+    "zei_word": (
+        "ZEI takes any single word on its right, even ZEI or a quoting word "
+        "(upstream zei_tail <- (ZEI_clause any_word)+). SI, SA and FAhO "
+        "never start a ZEI or BU compound (upstream pre_zei_bu), and FAhO ends "
+        "the text before ZEI and BU (upstream FAhO_clause has no post_clause). "
+        "SU before ZEI or BU is an ordinary word (upstream !SU_clause, whose "
+        "post_clause rejects ZEI and BU).",
+        [("(ZEI spaces? (quote_word / !ZEI !ZO !ZOI !LOhU any_word))+", "(ZEI spaces? any_word)+"),
+         ("zei_base        <- quote_word / !ZEI !BU ",
+          "zei_base        <- quote_word / !ZEI !BU !SI !SA !FAhO "),
+         ("erasable_clause <- !SI !SU (", "erasable_clause <- !SI !(SU post_clause) ("),
+         ("FAhO_clause     <- pre_clause FAhO post_clause",
+          "FAhO_clause     <- pre_clause FAhO spaces?")]),
+    "y_bu": (
+        "Hesitation (y) before BU is the letter name y, never a space (upstream "
+        "initial_spaces has !ybu Y, ybu <- Y space_char* BU). The letter name is "
+        "one word, BU included (upstream BY <- &cmavo (ybu / ...)).",
+        [("Y_clause        <- y+ !h !BU &pause", "Y_clause        <- y+ !h !(space_char* BU) &pause"),
+         ("any_word        <- (lojban_word ", "any_word        <- (ybu / lojban_word "),
+         ("ybu             <- Y_clause BU_clause", "ybu             <- y+ !h space_char* BU")]),
     "operator_bo": (
         "BO never joins mekso operators (upstream operator_1 tries operator_2 "
         "alone before the alternative with BO, so that one never succeeds).",
@@ -66,7 +97,8 @@ PATCHES = {
 # follows all of them, the mode is specified by `camxes_mode_source`, not by
 # grammar/camxes.peg.
 CAMXES_MODE = ("digit_pa", "consonant_glide", "eof_comma", "intro_si_erasure",
-               "tag_selbri", "gek_termset")
+               "tag_selbri", "gek_termset", "zo_y", "zei_word",
+               "y_bu")
 
 
 def camxes_mode_source():
