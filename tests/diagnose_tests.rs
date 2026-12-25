@@ -25,6 +25,19 @@ const CASES: &[(Cause, &str)] = &[
     (Cause::Unexpected, "zoi gy. 日本語 .gy. |[cu] cu"),
     (Cause::Unexpected, "mi klama |[cu] zoi gy. hqw 3 .gy."),
     (Cause::Unexpected, "mi klama |[cu] lo'u cu cu le'u"),
+    // The range is one word, without pauses, commas and hesitations.
+    (Cause::Unexpected, "mi klama |[ku'o] y do"),
+    (Cause::Unexpected, "mi klama |[ku'o] , do"),
+    (Cause::Unexpected, "mi klama |[ku'o] y. y y"),
+    (Cause::Unexpected, "sai|,[cu] klama"),
+    (Cause::OpenQuote, "mi klama |ku'o [zo] ,"),
+    // Anything may follow fa'o, unless it is quoted or part of a compound.
+    (Cause::Unexpected, "mi |[cu] fa'o bantcu"),
+    (Cause::Unexpected, "mi klama |[ku'o] fa'o zoi hello"),
+    (Cause::NotAWord, "mi klama |ku'o zo fa'o [bantcu]"),
+    (Cause::NotAWord, "mi klama |ku'o da zei fa'o [bantcu]"),
+    (Cause::NotAWord, "mi klama |ku'o fa'o bu [bantcu]"),
+    (Cause::NotAWord, "mi klama |ku'o lo'u fa'o le'u [bantcu]"),
     // Erasures.
     (Cause::Unexpected, "mi klama si si |[si]"),
     (Cause::Unexpected, "mi klama |[sa] cu"),
@@ -54,6 +67,11 @@ fn fixed_cases_in_both_modes() {
             let (text, read_to, start, end) = unmark(marked);
             // Digits are words of the camxes mode.
             if mode == Mode::Camxes && text.contains('3') {
+                continue;
+            }
+            // The camxes mode accepts a text whose first words are all erased.
+            if mode == Mode::Camxes && text == "mi klama si si si" {
+                assert_eq!(parser.diagnose(&text), Ok(None));
                 continue;
             }
             let found = parser.diagnose(&text).unwrap().expect(marked);
@@ -150,7 +168,7 @@ fn random_texts_have_true_diagnoses() {
             assert!(found.end <= text.len());
             assert!(parser.accepts(&text[..found.read_to]), "{text:?}");
             let part = &text[found.start..found.end];
-            assert!(!part.ends_with(' '), "{text:?}");
+            assert!(!part.contains([' ', ',']), "{text:?}");
             match found.cause {
                 Cause::NotAWord => assert!(!parser.accepts(part), "{text:?}"),
                 Cause::OpenQuote => assert!(["zo", "zoi", "lo'u"].contains(&part), "{text:?}"),

@@ -1624,6 +1624,11 @@ fn camxes_mode_is_opt_in_and_independent_of_pruning_and_memo() {
         ("la pi,er. klama", true, false),
         ("mi abniena", true, false),
         ("la uan. klama", true, true),
+        ("mi,", false, true),
+        (",", false, true),
+        ("mi si si klama", false, true),
+        ("mi si si", false, true),
+        ("mi si klama si si si", false, true),
         ("mi klama", true, true),
     ];
     let mut shared = Box::new(LojbanParser::new());

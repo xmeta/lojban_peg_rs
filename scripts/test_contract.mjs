@@ -146,7 +146,21 @@ function diagnosisFromWasm(bytes, mode) {
   const [start, end, read_to] = new Int32Array(e.memory.buffer, e.diagnosis_ptr(), 3);
   return cause ? { cause, start, end, read_to } : null;
 }
-assert.deepEqual([e.diagnose(-1), e.parse_error()], [-1, 1]);
+// Failures report their reason and clear the positions of the previous call.
+const diagnoseText = (text) => {
+  const bytes = new TextEncoder().encode(text);
+  new Uint8Array(e.memory.buffer, e.input_ptr(), bytes.length).set(bytes);
+  return e.diagnose(bytes.length);
+};
+const positions = () => [...new Int32Array(e.memory.buffer, e.diagnosis_ptr(), 3)];
+e.set_mode(0);
+for (const [fail, error] of [[() => e.diagnose(-1), 1], [() => e.diagnose(e.input_cap() + 1), 1],
+  [() => diagnoseText('lu '.repeat(400)), 2],
+  [() => { e.set_work_budget(5n); const r = diagnoseText('mi klama le'); e.set_work_budget(0n); return r; }, 4]]) {
+  assert.deepEqual([diagnoseText('mi klama le'), e.parse_error(), positions()], [3, 0, [9, 11, 9]]);
+  assert.deepEqual([fail(), e.parse_error(), positions()], [-1, error, [0, 0, 0]]);
+}
+assert.deepEqual([diagnoseText('mi klama'), e.parse_error()], [0, 0]);
 
 // --- Recorded documents ------------------------------------------------------------------
 const cliCases = JSON.parse(read('tests/contract/json_cases.json'));

@@ -2,7 +2,7 @@
 //!
 //! 通常の解析には何も足さない。拒否された入力を `diagnose` に渡したときだけ、解析し直して調べる。
 
-use crate::tables::{at, cf, F_SPACE};
+use crate::tables::{at, cf, skip_commas, F_SPACE};
 use crate::{LojbanParser, ParseLimit, StartRule};
 
 /// 文が拒否された原因。どれも、文法の規則で確かめた事実で、直し方の推測ではない。
@@ -36,7 +36,7 @@ pub struct Diagnosis {
     pub cause: Cause,
     /// 原因の部分の始まり。
     pub start: usize,
-    /// 原因の部分の終わり（後ろの空白を含まない）。
+    /// 原因の部分の終わり（後ろの空白・コンマ・ためらいの `y` を含まない）。
     pub end: usize,
     /// 入力の先頭から、文（規則 `text`）として読めた範囲の終わり。`start` より後ろにはならない。
     pub read_to: usize,
@@ -63,7 +63,7 @@ impl LojbanParser {
         let found = if end >= 0 || self.limit_error().is_some() {
             None
         } else {
-            self.locate(input)
+            Some(self.locate(input))
         };
         match self.limit_error() {
             Some(limit) => Err(limit),
@@ -72,47 +72,68 @@ impl LojbanParser {
     }
 
     /// 直前に拒否した入力について、読めた範囲の後ろから、最初の原因を探す。
-    fn locate(&mut self, s: &[u8]) -> Option<Diagnosis> {
+    fn locate(&mut self, s: &[u8]) -> Diagnosis {
         // `text` は、文として読めるところまで読んで成功する。後ろの EOF だけが失敗している。
         let read_to = self.r_text(s, 0).max(0);
+        // 走査で最初に読めた語。
         let mut first = None;
         let mut pos = read_to;
         let (cause, start, end) = loop {
             pos = self.r_spaces(s, pos).max(pos);
-            if pos as usize >= s.len() {
-                // 語はすべて読める。最初の語から先が、文の続きにならない。
-                let (start, end) = first?;
-                break (Cause::Unexpected, start, end);
+            // `fa'o` の後ろには何を書いてもよいので、調べない。
+            if self.r_EOF(s, pos) >= 0 || self.r_FAhO_clause(s, pos) > pos {
+                // ここまでの語はすべて読める。最初の語から先が、文の続きにならない。
+                let start = first.unwrap_or(pos);
+                break (Cause::Unexpected, start, self.word_end(s, start));
             }
-            let quote = self.r_quote_word(s, pos);
-            let word = if quote > pos {
-                quote
+            // 引用と、`zei`・`bu` でつないだ語は、中を調べずに飛ばす。
+            let unit = self
+                .r_zei_clause(s, pos)
+                .max(self.r_bu_clause(s, pos))
+                .max(self.r_quote_word(s, pos));
+            let next = if unit > pos {
+                unit
             } else {
-                self.r_any_word(s, pos)
-            };
-            if word <= pos {
-                break (Cause::NotAWord, pos, chunk_end(s, pos));
-            }
-            if quote <= pos {
                 let opener = self
                     .r_ZO(s, pos)
                     .max(self.r_ZOI(s, pos))
                     .max(self.r_LOhU(s, pos));
+                let word = self.r_any_word(s, pos);
+                if word <= pos {
+                    break (Cause::NotAWord, pos, chunk_end(s, pos));
+                }
                 if opener > pos {
                     break (Cause::OpenQuote, pos, opener);
                 }
-            }
-            first.get_or_insert((pos, word));
-            pos = word;
+                word
+            };
+            first.get_or_insert(pos);
+            pos = next;
         };
-        let bytes = s.get(start as usize..end as usize)?;
-        let blank = bytes.iter().rev().take_while(|&&b| cf(b) & F_SPACE != 0);
-        Some(Diagnosis {
+        // 語の前のコンマは語に含めない。
+        let end = end as usize;
+        let word = skip_commas(s, start as usize);
+        Diagnosis {
             cause,
-            start: start as usize,
-            end: end as usize - blank.count(),
+            start: if word < end { word } else { start as usize },
+            end,
             read_to: read_to as usize,
-        })
+        }
+    }
+
+    /// `pos` で始まる 1 語の終わり。後ろの空白・コンマ・ためらいの `y` を含まない。
+    fn word_end(&mut self, s: &[u8], pos: i32) -> i32 {
+        let word = self.r_lojban_word(s, pos);
+        if word > pos {
+            return word;
+        }
+        // `y` だけの語（`y bu` など）。
+        let y = self.r_y(s, pos);
+        if y > pos {
+            y
+        } else {
+            chunk_end(s, pos)
+        }
     }
 }
 
