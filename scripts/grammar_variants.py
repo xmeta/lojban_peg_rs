@@ -30,9 +30,11 @@ PATCHES = {
         "Commas may precede the end of input (upstream EOF <- comma* !.).",
         [("EOF             <- !.", "EOF             <- comma* !.")]),
     "tag_selbri": (
-        "A tag followed by a selbri is not a term (upstream tag !(!tag selbri)).",
-        [("                 / !gek (tag / FA_clause free*) (sumti / KU_elidable? free*)",
-          "                 / !gek (tag !(!tag selbri) / FA_clause free*) (sumti / KU_elidable? free*)")]),
+        "A tag followed by a selbri is not a term, except after CEhE, GOI, BE, "
+        "BEI and in a gek_termset (upstream term_1 has tag !(!tag selbri), "
+        "nonabs_term does not). Nothing else in term can match at a tag, so the "
+        "first term of terms_2 fails as a whole.",
+        [("terms_2         <- term (", "terms_2         <- !(!sumti !gek tag !tag selbri) term (")]),
     "gek_termset": (
         "gek may connect terms directly (upstream gek_termset).",
         [("termset         <- NUhI_clause free* gek terms",
@@ -63,7 +65,8 @@ PATCHES = {
 # The differences that the parser's camxes mode follows so far (#96). Until it
 # follows all of them, the mode is specified by `camxes_mode_source`, not by
 # grammar/camxes.peg.
-CAMXES_MODE = ("digit_pa", "consonant_glide", "eof_comma", "intro_si_erasure")
+CAMXES_MODE = ("digit_pa", "consonant_glide", "eof_comma", "intro_si_erasure",
+               "tag_selbri", "gek_termset")
 
 
 def camxes_mode_source():

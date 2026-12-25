@@ -125,7 +125,7 @@ fn inv3_trie_is_a_tree_and_candidate_buffer_cannot_overflow() {
     );
 }
 
-/// INV-4: 再帰深さは解析ごとに 0 へ戻る。全 40 箇所の再帰ガードが
+/// INV-4: 再帰深さは解析ごとに 0 へ戻る。全 41 箇所の再帰ガードが
 /// `if !enter { return -1; } let res = f(s, pos); depth -= 1; res` の形で、ガード通過後に
 /// 早期 return がないことを生成コードの走査で証明する（関数は panic しない前提）。
 #[test]
@@ -156,7 +156,7 @@ fn inv4_every_recursion_guard_is_balanced() {
         .map(|s| s.matches("enter_recursive_rule()").count())
         .sum::<usize>();
     assert_eq!(sites, enters, "a recursion guard has an unexpected shape");
-    assert_eq!(sites, 40);
+    assert_eq!(sites, 41);
 }
 
 /// INV-5: 同一位置で成立する selma'o は高々 1 つで、Trie 分類はその唯一の解と一致する。
