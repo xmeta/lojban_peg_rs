@@ -85,6 +85,39 @@ fn ast_flag_reports_capacity_overflow_as_resource_error() {
 }
 
 #[test]
+fn json_flag_prints_one_document_per_input() {
+    let bin = env!("CARGO_BIN_EXE_lojban-parse");
+    let run = |args: &[&str]| Command::new(bin).args(args).output().unwrap();
+    // The format is checked by scripts/test_contract.mjs; here, the exit codes.
+    for (args, code, result) in [
+        (&["--json", "klama", "gismu"][..], 0, "accepted"),
+        (&["--json", "klama mi", "gismu"], 1, "partial"),
+        (&["--json", "lo gerku cu"], 1, "rejected"),
+        (&["--work-budget", "5", "--json", "mi klama"], 2, "limit"),
+    ] {
+        let out = run(args);
+        assert_eq!(out.status.code(), Some(code), "{args:?}");
+        assert!(out.stderr.is_empty(), "{args:?}");
+        let stdout = String::from_utf8(out.stdout).unwrap();
+        assert_eq!(stdout.lines().count(), 1, "{args:?}");
+        assert!(
+            stdout.contains(&format!(r#""result":"{result}""#)),
+            "{stdout}"
+        );
+    }
+    for bad in [
+        &["--json"][..],
+        &["--json", "mi", "typo"],
+        &["--json", "--bench"],
+        &["--json", "--ast", "mi"],
+    ] {
+        let out = run(bad);
+        assert_eq!(out.status.code(), Some(2), "{bad:?}");
+        assert!(out.stdout.is_empty(), "{bad:?}");
+    }
+}
+
+#[test]
 fn ast_flag_requires_text() {
     for args in [&["--ast"][..], &["--ast", "--stdin"]] {
         let output = Command::new(env!("CARGO_BIN_EXE_lojban-parse"))
@@ -135,5 +168,21 @@ fn mode_flag_selects_the_grammar() {
         let out = Command::new(bin).args(bad).output().unwrap();
         assert_eq!(out.status.code(), Some(2), "{bad:?}");
         assert!(out.stdout.is_empty(), "{bad:?}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn arguments_that_are_not_utf8_are_a_usage_error() {
+    use std::os::unix::ffi::OsStrExt;
+    let bad = std::ffi::OsStr::from_bytes(b"\xff");
+    for flags in [&[][..], &["--json"], &["--ast"]] {
+        let out = Command::new(env!("CARGO_BIN_EXE_lojban-parse"))
+            .args(flags)
+            .arg(bad)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2), "{flags:?}");
+        assert!(out.stdout.is_empty(), "{flags:?}");
     }
 }

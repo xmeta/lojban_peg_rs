@@ -4,16 +4,16 @@
 //! `no_std` WebAssembly 対応で、固定 32 KiB メモ化キャッシュと 128 KiB AST バッファを使用します。
 //!
 //! ```
-//! use lojban_peg_rs::{LojbanParser, StartRule};
+//! use lojban_peg_rs::{LojbanParser, Outcome, StartRule};
 //!
 //! // パーサーは固定容量のキャッシュと AST バッファを持つ大きな値なので、ヒープに置く。
 //! let mut parser = Box::new(LojbanParser::new());
 //! assert!(parser.accepts("mi klama le zarci"));
 //! assert!(!parser.accepts("lo gerku cu"));
 //!
-//! // 開始規則を選び、消費したバイト数で完全一致を確かめる（失敗は -1）。
-//! assert_eq!(parser.parse("klama", StartRule::Gismu), 5);
-//! assert_eq!(parser.limit_error(), None); // 文法拒否とリソース上限を区別する
+//! // 開始規則を選び、全体の受理・部分一致・拒否・資源の上限を型で区別する。
+//! assert!(parser.parse_outcome("klama", StartRule::Gismu).is_accepted());
+//! assert_eq!(parser.parse_outcome("mi", StartRule::Gismu), Outcome::Rejected);
 //!
 //! // 構文木は開始・終了イベントの列として読む。
 //! let input = "mi klama";
@@ -49,6 +49,7 @@ mod invariant_tests;
 #[cfg(kani)]
 mod kani_proofs;
 mod landmarks;
+mod outcome;
 mod phonology;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod phonology_oracle_tests;
@@ -65,6 +66,7 @@ mod wasm;
 
 pub use crate::ast_names::{ast_rule_id, ast_rule_name, AST_RULE_COUNT, AST_RULE_NAMES};
 use crate::landmarks::{Marks, WordRun, RUNS};
+pub use crate::outcome::{Ast, AstEvents, Outcome};
 use crate::tables::{at, cf, skip_commas, F_CONS, F_H, F_SPACE, F_VOWEL};
 
 /// 字句分類キャッシュの 1 スロット：(世代, 位置, selma'o, 終了位置)。
@@ -130,6 +132,19 @@ impl StartRule {
             _ => None,
         }
     }
+
+    /// 規則名（文法での綴り）を返す。`from_name` で元に戻せる。
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::LojbanText => "lojban_text",
+            Self::Lujvo => "lujvo",
+            Self::Fuhivla => "fuhivla",
+            Self::Gismu => "gismu",
+            Self::Brivla => "BRIVLA",
+            Self::Cmevla => "CMEVLA",
+            Self::Cmavo => "CMAVO",
+        }
+    }
 }
 
 /// 文法のモード（[`LojbanParser::set_mode`]）。
@@ -160,6 +175,14 @@ impl Mode {
             0 => Some(Self::Peg),
             1 => Some(Self::Camxes),
             _ => None,
+        }
+    }
+
+    /// 名前（`peg`・`camxes`）を返す。`from_name` で元に戻せる。
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Peg => "peg",
+            Self::Camxes => "camxes",
         }
     }
 }
@@ -210,7 +233,10 @@ impl AstEvent {
 pub const MAX_INPUT_LEN: usize = i32::MAX as usize - 64;
 
 /// 文法拒否ではなくリソース上限による解析中断の種別。
+///
+/// 種別は後の版で増えることがあるので、`match` には `_ =>` が要る。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ParseLimit {
     /// 入力が [`MAX_INPUT_LEN`] バイトを超える。
     InputTooLong,
@@ -218,6 +244,17 @@ pub enum ParseLimit {
     RecursionLimit,
     /// 作業量が [`LojbanParser::set_work_budget`] の予算を超えた。
     WorkBudget,
+}
+
+impl ParseLimit {
+    /// JSON 出力で使う名前（`docs/PUBLIC_CONTRACT.md`）。
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::InputTooLong => "input_too_long",
+            Self::RecursionLimit => "recursion_limit",
+            Self::WorkBudget => "work_budget",
+        }
+    }
 }
 
 /// 固定容量メモ化キャッシュと AST バッファを備えたロジバン PEG パーサー。

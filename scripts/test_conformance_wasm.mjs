@@ -6,75 +6,12 @@
 //   node scripts/test_conformance_wasm.mjs [path/to/lojban_peg_rs.wasm]
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-
-// Corpus paths are relative to the repository root, wherever this runs from.
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
+import { ROOT, RULES, cases } from './conformance_corpus.mjs';
 
 const path = process.argv[2] ?? 'target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm';
 const { instance } = await WebAssembly.instantiate(readFileSync(path));
 const e = instance.exports;
-const RULES = ['lojban_text', 'lujvo', 'fuhivla', 'gismu', 'BRIVLA', 'CMEVLA', 'CMAVO'];
 const ERRORS = { '-': 0, InputTooLong: 1, RecursionLimit: 2, WorkBudget: 4 };
-
-// Same reader as tests/support/conformance.rs.
-function unescape(text, line) {
-  const src = Buffer.from(text, 'utf8');
-  const out = [];
-  let group = null;
-  for (let i = 0; i < src.length;) {
-    if (src[i] !== 0x5c) { out.push(src[i++]); continue; }
-    const next = String.fromCharCode(src[i + 1]);
-    i += 2;
-    if (next === '\\') out.push(0x5c);
-    else if (next === 't') out.push(9);
-    else if (next === 'n') out.push(10);
-    else if (next === 'r') out.push(13);
-    else if (next === 'x') { out.push(parseInt(src.subarray(i, i + 2).toString(), 16)); i += 2; }
-    else if (next === '(') { assert.equal(group, null, `line ${line}: nested \\(`); group = out.length; }
-    else if (next === ')') {
-      assert.notEqual(group, null, `line ${line}: \\) without \\(`);
-      assert.equal(src[i], 0x2a, `line ${line}: \\) must be followed by *N`);
-      const digits = /^\d+/.exec(src.subarray(i + 1, i + 12).toString())[0];
-      i += 1 + digits.length;
-      const unit = out.splice(group);
-      for (let k = 0; k < Number(digits); k++) for (const b of unit) out.push(b);
-      group = null;
-    } else throw new Error(`line ${line}: unknown escape \\${next}`);
-  }
-  assert.equal(group, null, `line ${line}: unclosed \\(`);
-  return Uint8Array.from(out);
-}
-
-function cases() {
-  const result = [];
-  readFileSync(ROOT + 'tests/conformance/cases.txt', 'utf8').split('\n').forEach((line0, index) => {
-    // Like Rust's str::lines(): a CR before the newline is not part of the line.
-    const raw = line0.endsWith('\r') ? line0.slice(0, -1) : line0;
-    const line = index + 1;
-    if (raw === '' || raw.startsWith('#')) return;
-    const tab = raw.indexOf('\t');
-    assert.ok(tab >= 0, `line ${line}: expected RULES<TAB>INPUT`);
-    const names = raw.slice(0, tab) === '*' ? RULES : raw.slice(0, tab).split(',');
-    const ids = names.map((n) => {
-      const id = RULES.findIndex((r) => r.toLowerCase() === n.toLowerCase());
-      assert.ok(id >= 0, `line ${line}: rule ${n}`);
-      return id;
-    });
-    const input = raw.slice(tab + 1);
-    let inputs;
-    if (input.startsWith('@file:')) {
-      const data = readFileSync(ROOT + input.slice(6));
-      inputs = [];
-      let start = 0;
-      for (let i = 0; i <= data.length; i++) {
-        if (i === data.length || data[i] === 0x1e) { inputs.push(data.subarray(start, i)); start = i + 1; }
-      }
-    } else inputs = [unescape(input, line)];
-    for (const bytes of inputs) for (const id of ids) result.push({ line, id, bytes });
-  });
-  return result;
-}
 
 function fnv1a64(words) {
   let hash = 0xcbf29ce484222325n;

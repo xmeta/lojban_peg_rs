@@ -1,12 +1,14 @@
 """Real Chromium/HTTP/Worker/Wasm test; fault injection confined to test server."""
 import functools
 import http.server
+import json
 import pathlib
 import threading
 import time
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+START_RULES = ["lojban_text", "lujvo", "fuhivla", "gismu", "BRIVLA", "CMEVLA", "CMAVO"]
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     fail_wasm = False
@@ -149,11 +151,36 @@ def check_playground(browser, url):
     assert state == ["解析中...", "// 有効な構文木がありません", False], state
     expect(verdict).to_have_text("INVALID (構文エラー)")
     expect(page.locator("#errorHint")).to_contain_text("dlama")
+    # The JSON export is the document that `lojban-parse --json` prints for the same input.
+    rules = page.locator("#startRule")
+    recorded = (ROOT / "tests/contract/json_expected.jsonl").read_text(encoding="utf-8").splitlines()
+    exported = 0
+    # Not here: options, inputs beyond the AST capacity (checked below) and the empty input,
+    # for which the page exports nothing.
+    for case, line in zip(json.loads((ROOT / "tests/contract/json_cases.json").read_text(encoding="utf-8")), recorded):
+        want, args = json.loads(line), case["args"]
+        if args[0].startswith("--") or "repeat" in case or want["input_bytes"] == 0:
+            continue
+        rules.select_option(str(START_RULES.index(want["start_rule"])))
+        inp.fill(args[0])
+        page.wait_for_function("document.body.dataset.uiRendered === document.body.dataset.uiRequested")
+        shown = page.locator("#jsonView").text_content()
+        if want["result"] == "accepted":
+            assert json.loads(shown) == want, (args, shown)
+            exported += 1
+        else:
+            assert shown == "// 有効な構文木がありません", (args, shown)
+    assert exported == 4, exported
+    rules.select_option("0")
+    inp.fill("")
+    expect(verdict).to_have_text("VALID (文法適合)")
+    expect(page.locator("#jsonView")).to_have_text("// 有効な構文木がありません")
     inp.fill("lu " * 200 + "mi klama" + " li'u" * 200)
     expect(verdict).to_have_text("LIMIT (リソース上限)")
     expect(page.locator("#errorHint")).to_contain_text("再帰上限超過")
     inp.fill("mi klama" + " .i mi klama" * 600)
     expect(page.locator("#metricAstNodes")).to_have_text("AST容量超過")
+    expect(page.locator("#jsonView")).to_have_text("// 有効な構文木がありません")
     # Batch validation keeps three states and counts them separately.
     page.click("#tabBatch")
     deep = "lu " * 80 + "mi" + " li'u" * 80

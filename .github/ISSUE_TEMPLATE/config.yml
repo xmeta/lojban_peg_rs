@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: セキュリティの方針
+    url: https://github.com/xmeta/lojban_peg_rs/blob/main/SECURITY.md
+    about: 脆弱性として扱うものと、報告のしかた。詳細は公開の Issue に書かないでください。

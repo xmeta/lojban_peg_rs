@@ -5,6 +5,10 @@
 ## [未リリース]
 
 ### 追加
+- JSON 出力（#49）: CLI の `--json`（`--stdin` と組み合わせると 1 行ごとに 1 件）。形式は `docs/PUBLIC_CONTRACT.md` の版 1 と `docs/parse-result-v1.schema.json` です。
+- `StartRule::name`・`Mode::name`・`ParseLimit::name`（#49）。
+- 公開契約（#49）: AST のイベント列、JSON、Wasm ABI、版の上げ方を `docs/PUBLIC_CONTRACT.md` に定めました。
+- 解析の結果を型で区別する API（#48）: `LojbanParser::parse_outcome`・`parse_ast_outcome`、`Outcome`（`Accepted`・`Partial`・`Rejected`・`ResourceLimit`）、`Ast`・`AstEvents`。構文木が容量を超えた受理は `Ast::Truncated` で、拒否と区別します。既存の API は変わりません。
 - 作業予算（#45）: `LojbanParser::set_work_budget`・`work_budget`・`work_used`、`ParseLimit::WorkBudget`。CLI の `--work-budget N`、Wasm の `set_work_budget(u64)`・`work_used()` と `parse_error()` の 4（予算切れ）。予算を設定しなければ動作は変わりません。
 - 文法のモード（#96、開発中）: `Mode`、`LojbanParser::set_mode`・`mode`、CLI の `--mode peg|camxes`、Wasm の `set_mode(i32)`。camxes モードは ilmentufa の camxes に合わせるもので、今は、数字を PA として受理する差（`li 2`）と、子音の直後のわたり音を拒否する差（`la pier.`）、文末のコンマ（`mi,`）と `si` で消える語で始まる文（`mi si si klama`）を受理する差、selbri の直前の tag を項にしない差（`nu broda pu brode`）、`ge` で項の組を直接つなぐ差（`ge mi do gi do mi broda`）、引用と ZEI・BU の差（`zo y co`、`da zei zei`、`.y. bu bu`）を合わせています。既定は peg モードで、指定しなければ動作は変わりません。
 - `LICENSE`（MIT）と `THIRD_PARTY_NOTICES.md`（ilmentufa・Tailwind CSS）。CLI アーカイブとリリースの Wasm 資産に同梱します（#38）。
@@ -12,6 +16,10 @@
 - 文書: クイックスタート（日本語・英語）、配布の検討（`docs/DISTRIBUTION.md`）、この変更履歴。
 
 ### 変更
+- **互換性を壊す変更**: `ParseLimit` に `WorkBudget` を加え、`#[non_exhaustive]` を付けました（#45・#49）。移行: `ParseLimit` の全種別を並べた `match` には、`_ =>` の腕を加えてください。今後の種別の追加では、コードを変えずに済みます。
+- CLI の引数に入力として `--json` という文字列を渡すと、オプションとして扱います（#49）。
+- CLI の引数が UTF-8 でないとき、パニック（終了コード 101）ではなく、引数の誤り（終了コード 2）にします（#49）。
+- プレイグラウンドの「AST JSON」を、CLI の `--json` と同じ形式にします（#49）。以前の入れ子の形式とは互換性がなく、位置は文字の番号ではなくバイト位置です。語の文字列は含みません。「簡約AST」は JSON には効かず、常にすべての節を書き出します。
 - プレイグラウンドの解析をすべて Web Worker で行い、時間上限と取り消しを付けました（#57）。
 
 ### 修正

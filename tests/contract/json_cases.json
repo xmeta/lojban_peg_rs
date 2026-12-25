@@ -1,0 +1,13 @@
+[
+  { "args": ["mi klama"] },
+  { "args": [""] },
+  { "args": ["blanygerku", "lujvo"] },
+  { "args": ["mi", "cmavo"] },
+  { "args": ["klama mi", "gismu"] },
+  { "args": ["lo gerku cu"] },
+  { "args": ["zoi gy 日本語\"\\ gy"] },
+  { "args": ["--mode", "camxes", "li 2"] },
+  { "args": ["--work-budget", "5", "mi klama le zarci"] },
+  { "args": ["mi klama"], "repeat": [" .i mi klama", 600] },
+  { "args": [""], "repeat": ["lu ", 400] }
+]

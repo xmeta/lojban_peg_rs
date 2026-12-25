@@ -1102,9 +1102,6 @@ impl LojbanParser {
     /// camxes モードの `!sumti !gek tag !tag selbri`（上流の `term_1` が tag の後に課す条件）。
     #[inline(never)]
     fn tag_of_selbri(&mut self, s: &[u8], pos: i32) -> bool {
-        if pos > self.last_guard && !mask128_has(FIRST_TAG, self.classify_selmao(s, pos).0) {
-            return false;
-        }
         let mut q = self.lookahead(s, pos, Self::r_tag);
         if q >= 0 {
             q = self.not_ahead(s, q, Self::r_tag);
@@ -1200,8 +1197,8 @@ impl LojbanParser {
     #[inline(always)]
     pub(crate) fn r_termset(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_guard {
-            let sid = self.classify_selmao(s, pos).0;
-            if sid != 82 && (self.mode == Mode::Peg || !mask128_has(FIRST_GEK, sid)) {
+            // camxes モードでは gek でも始まる（枝刈りは `r_gek` が行う）。
+            if self.mode == Mode::Peg && self.classify_selmao(s, pos).0 != 82 {
                 return -1;
             }
         }

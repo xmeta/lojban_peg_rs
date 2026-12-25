@@ -1,6 +1,7 @@
 //! AST イベントの規則 ID と規則名の対応表。
 //!
-//! 生成器は AST を記録する 187 規則に、規則名のバイト順（ASCII 順）で 0 から ID を割り当てています。
+//! v1.1.0 の 187 規則には、規則名のバイト順（ASCII 順）で 0 から ID を割り当てています。
+//! ID は公開契約（`docs/PUBLIC_CONTRACT.md`）なので、規則を加えるときは末尾に置き、番号を変えません。
 //! ID 0〜125 は大文字始まりの規則（selma'o 字句・`CMEVLA`・`*_clause` 等）、
 //! 126〜186 は小文字始まりの構文・形態素規則です。selma'o の ID は対応する
 //! `X_clause` が記録する cmavo 語のリーフ（`X` 自体の範囲）を表します。
@@ -8,10 +9,10 @@
 //! 生成済みコード中の ID リテラルとこの表の整合性は `tests.rs` の
 //! `ast_rule_names_match_generated_code` が生成済みソースを走査して検査します。
 
-/// AST に現れる規則 ID の個数（有効な ID は `0..AST_RULE_COUNT`）。
+/// AST に現れる規則 ID の個数（有効な ID は `0..AST_RULE_COUNT`）。後の版で増えることがある。
 pub const AST_RULE_COUNT: usize = 187;
 
-/// 規則 ID を添字とする規則名表（ASCII 昇順）。
+/// 規則 ID を添字とする規則名表。長さは後の版で増えることがあるので、スライスとして使うこと。
 pub const AST_RULE_NAMES: [&str; AST_RULE_COUNT] = [
     "A",
     "BAI",
@@ -214,10 +215,12 @@ pub const fn ast_rule_name(rule_id: u32) -> Option<&'static str> {
     }
 }
 
-/// 規則名から AST 規則 ID を返す（二分探索。名前は大文字・小文字を区別する）。
+/// 規則名から AST 規則 ID を返す（名前は大文字・小文字を区別する）。
+///
+/// 後から加える規則は表の末尾に置くので、表の並び順には頼らない。
 pub fn ast_rule_id(name: &str) -> Option<u32> {
     AST_RULE_NAMES
-        .binary_search_by(|probe| probe.as_bytes().cmp(name.as_bytes()))
-        .ok()
+        .iter()
+        .position(|&known| known == name)
         .map(|i| i as u32)
 }
