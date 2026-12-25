@@ -126,6 +126,7 @@ match parser.parse_ast_outcome("mi klama", StartRule::LojbanText) {
 - `max_pos()` は投機的な規則を含む最遠成功位置であり、厳密なエラー箇所とは限りません。拒否の原因と位置は `diagnose()`（CLI は `--diagnose`）で調べます（[docs/DIAGNOSTICS.md](docs/DIAGNOSTICS.md)）。
 - ASTは `(rule_id << 1 | exit_bit, byte_position)` の `u32` ペア列です。`exit_bit=0` が開始、`1` が終了です。`ast_events()` は同じ列を `AstEvent` として返し、`ast_rule_name(id)` で規則名（0〜186）を得られます。大文字の selma'o 名（`KOhA` など）は該当 cmavo 語のリーフです。`ast_truncated()` が真なら構文解析自体は成功していても `ast_slice()` は空です。次の解析で状態はリセットされます。
 - イベント列、JSON 出力、Wasm ABI の仕様と互換性の方針は [docs/PUBLIC_CONTRACT.md](docs/PUBLIC_CONTRACT.md) にあります。
+- 他のプログラムから語形の検証に使うときの約束は [docs/INTEGRATION.md](docs/INTEGRATION.md) にあります。
 
 ## WebAssembly (`wasm32-unknown-unknown`)
 

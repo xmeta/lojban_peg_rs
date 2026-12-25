@@ -154,13 +154,16 @@ def check_playground(browser, url):
     # The JSON export is the document that `lojban-parse --json` prints for the same input.
     rules = page.locator("#startRule")
     recorded = (ROOT / "tests/contract/json_expected.jsonl").read_text(encoding="utf-8").splitlines()
-    exported = 0
+    exported = diagnosed = 0
     # Not here: options, inputs beyond the AST capacity (checked below) and the empty input,
     # for which the page exports nothing.
     for case, line in zip(json.loads((ROOT / "tests/contract/json_cases.json").read_text(encoding="utf-8")), recorded):
         want, args = json.loads(line), case["args"]
+        diagnose = args[0] == "--diagnose"
+        args = args[diagnose:]
         if args[0].startswith("--") or "repeat" in case or want["input_bytes"] == 0:
             continue
+        diagnosis = want.pop("diagnosis", None)
         rules.select_option(str(START_RULES.index(want["start_rule"])))
         inp.fill(args[0])
         page.wait_for_function("document.body.dataset.uiRendered === document.body.dataset.uiRequested")
@@ -170,7 +173,57 @@ def check_playground(browser, url):
             exported += 1
         else:
             assert shown == "// 有効な構文木がありません", (args, shown)
-    assert exported == 4, exported
+        # The cause of a rejection is the one that `lojban-parse --diagnose --json` prints.
+        cause = page.locator("#diagnosis")
+        if diagnosis is None:
+            if diagnose or want["result"] == "accepted":
+                expect(cause).to_be_hidden()
+            continue
+        expect(cause).to_be_visible()
+        got = cause.evaluate("e => ({...e.dataset})")
+        assert got == {"cause": diagnosis["cause"], "start": str(diagnosis["start"]),
+                       "end": str(diagnosis["end"]), "readTo": str(diagnosis["read_to"])}, (args, got)
+        part = args[0].encode()[diagnosis["start"]:diagnosis["end"]].decode()
+        expect(cause).to_have_text(f'原因: "{part}" ' + {
+            "not_a_word": "は、ロジバンの語として読めません（形態）。",
+            "open_quote": "が始める引用が完成していません（引用）。",
+            "unexpected": "から先を、前の文の続きとして読めません（構文）。",
+        }[diagnosis["cause"]])
+        readable = args[0].encode()[:diagnosis["read_to"]].decode()
+        assert page.locator("#spanView span").first.text_content() == readable, args
+        expect(page.locator("#spanView .caret-pulse")).to_have_text(part)
+        diagnosed += 1
+    assert (exported, diagnosed) == (5, 3), (exported, diagnosed)
+    # The cause is a fact; how to fix it is only a candidate, shown apart from it.
+    hint = page.locator("#errorHint")
+    rules.select_option("0")
+    for text, part, candidate in [
+        ("mi klama le", "le", "候補: 文の途中で"),
+        ("la .balan. cu prenu", "la", '候補: 名称語 (cmevla) "balan"'),
+        ("mi klama ku'o do", "ku'o", None),
+        # Nothing is missing after a surplus word, even at the end of the text.
+        ("mi klama ku'o", "ku'o", None),
+        ("mi cusku zo", "zo", None),
+        ("mi cusku lo'u mi", "lo'u", "候補: 誤り引用 lo'u"),
+        ("mi klama <img/src=x/onerror=alert(1)>", "<img/src=x/onerror=alert(1)>", "候補: "),
+    ]:
+        inp.fill(text)
+        expect(page.locator("#diagnosis")).to_contain_text(f'原因: "{part}"')
+        expect(page.locator("#spanView img")).to_have_count(0)
+        if candidate:
+            expect(hint).to_contain_text(candidate)
+        else:
+            expect(hint).to_be_hidden()
+    inp.fill("mi klama")
+    expect(verdict).to_have_text("VALID (文法適合)")
+    expect(page.locator("#diagnosis")).to_be_hidden()
+    # Word rules have no diagnosis, only the farthest position and a candidate.
+    rules.select_option("1")
+    inp.fill("dlama")
+    expect(verdict).to_have_text("INVALID (構文エラー)")
+    expect(page.locator("#diagnosis")).to_be_hidden()
+    expect(page.locator("#inspectorNote")).to_contain_text("最遠到達位置")
+    expect(hint).to_contain_text("候補: ")
     rules.select_option("0")
     inp.fill("")
     expect(verdict).to_have_text("VALID (文法適合)")

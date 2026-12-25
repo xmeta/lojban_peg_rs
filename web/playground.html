@@ -120,6 +120,7 @@
           <span id="inspectorNote" class="mono text-slate-500">リアルタイム更新</span>
         </div>
         <div id="spanView" class="mono text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-200"></div>
+        <div id="diagnosis" role="status" class="hidden mt-2.5 text-xs break-words text-rose-200 bg-rose-500/30 rounded-lg px-3 py-2"></div>
         <div id="errorHint" class="hidden mt-2.5 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2"></div>
       </div>
 
@@ -261,7 +262,7 @@ mi dlama</textarea>
       const WASM_B64 = "__LOJBAN_WASM_B64__";
       const WASM_URL = "../target/wasm32-unknown-unknown/release/lojban_peg_rs.wasm";
       const REQUIRED_EXPORTS = ["memory", "input_ptr", "input_cap", "parse", "parse_ast", "parse_error", "max_pos", "memo_bytes",
-        "ast_ptr", "ast_len", "ast_truncated", "ast_rule_count", "ast_rule_name_ptr", "ast_rule_name_len"];
+        "ast_ptr", "ast_len", "ast_truncated", "ast_rule_count", "ast_rule_name_ptr", "ast_rule_name_len", "diagnose", "diagnosis_ptr"];
       // 単一ファイル版では build_playground.py が web/parser-worker.js をそのまま埋め込み、Blob Worker で起動する。
       const WORKER_SRC = "__LOJBAN_WORKER_SRC__";
       // 解析は UI スレッドから隔離した Worker で実行し、上限時間を超えたら Worker ごと破棄する。
@@ -300,6 +301,8 @@ mi dlama</textarea>
       let currentValid = false;
       let currentMaxPos = 0;
       let currentMaxCharPos = 0;
+      // 拒否の原因（文だけ）。位置は文字単位の chars にも持つ。null は、文の診断が資源の上限に達したことを表す。
+      let currentDiagnosis;
       let currentByteLen = 0;
       let currentAstTruncated = false;
       let currentLimit = "";
@@ -334,6 +337,7 @@ mi dlama</textarea>
       const elChkElided = document.getElementById("chkElided");
       const elBracketStatus = document.getElementById("bracketStatus");
       const elErrorHint = document.getElementById("errorHint");
+      const elDiagnosis = document.getElementById("diagnosis");
       let pinnedBracketEl = null;
       const elAstControls = document.getElementById("astControls");
 
@@ -564,52 +568,73 @@ mi dlama</textarea>
         elInspectorNote.textContent = `${ruleLabel} [${s}..${e}]`;
       }
 
-      function diagnoseError(text, charPos) {
-        // max_pos は投機的な先読みを含む最遠成功位置で、末尾に達することもある。
-        // その場合は各語の形態チェックを先に試し、該当がなければ末尾の診断に進む。
-        if (charPos >= text.length) {
-          let offset = 0;
-          for (const word of text.split(/(\s+)/)) {
-            if (word.trim()) {
-              const hint = diagnoseWord(text, offset);
-              if (hint) return hint;
-            }
-            offset += word.length;
-          }
-        }
-        return diagnoseWord(text, charPos) || diagnoseContext(text, charPos);
-      }
-
       function diagnoseWord(text, charPos) {
         const rest = text.slice(charPos).trim();
         const tok = (rest.split(/\s+/)[0] || "").replace(/^[.,]+|[.,]+$/g, "");
         const lower = tok.toLowerCase();
-        if (/[0-9]/.test(tok)) return `ヒント: ロジバン文中にアラビア数字 ("${tok}") は使えません。数詞（pa, re, ci...）を使用してください。`;
-        if (/[hqwHQW]/.test(tok)) return `ヒント: "${tok}" にロジバンで使われない文字（h / q / w）が含まれています。`;
-        if (/[^a-zA-Z'.,\s]/.test(tok)) return `ヒント: "${tok}" に非ロジバン記号が含まれています（引用する場合は zoi 構文を使用してください）。`;
+        if (/[0-9]/.test(tok)) return `候補: ロジバン文中にアラビア数字 ("${tok}") は使えません。数詞（pa, re, ci...）を使用してください。`;
+        if (/[hqwHQW]/.test(tok)) return `候補: "${tok}" にロジバンで使われない文字（h / q / w）が含まれています。`;
+        if (/[^a-zA-Z'.,\s]/.test(tok)) return `候補: "${tok}" に非ロジバン記号が含まれています（引用する場合は zoi 構文を使用してください）。`;
         if (/(cx|kx|xc|xk|mz|cs|sc|jz|zj|pb|bp|td|dt|kg|gk|fv|vf|sz|zs|cj|jc|([bcdfgjklmnprstvxz])\2)/i.test(lower)) {
-          return `ヒント: "${tok}" にロジバン形態素で禁止されている子音連続が含まれています。`;
+          return `候補: "${tok}" にロジバン形態素で禁止されている子音連続が含まれています。`;
         }
         if (/^(dl|tl|zl|jr|nl|bm|bn|dm|dn|gm|gn|km|kn|pm|pn|tm|tn|vm|vn)/i.test(lower)) {
-          return `ヒント: "${tok}" の初頭子音対は CLL §3.6 で許容されていません。`;
+          return `候補: "${tok}" の初頭子音対は CLL §3.6 で許容されていません。`;
         }
         if (tok.length > 0 && /[bcdfgjklmnprstvxz]$/.test(lower) && /(^|[aeiouy'])(la|lai|doi)/i.test(lower)) {
-          return `ヒント: 名称語 (cmevla) "${tok}" の内部に禁止音節 la / lai / doi が含まれています。`;
+          return `候補: 名称語 (cmevla) "${tok}" の内部に禁止音節 la / lai / doi が含まれています。`;
         }
         return "";
       }
 
-      function diagnoseContext(text, charPos) {
-        const tok = ((text.slice(charPos).trim().split(/\s+/)[0]) || "").replace(/^[.,]+|[.,]+$/g, "");
-        if (/\b(lu)\b/i.test(text) && !/\b(li'u)\b/i.test(text)) return "ヒント: 引用 lu に対応する終止詞 li'u が不足している可能性があります。";
-        if (/\b(lo'u)\b/i.test(text) && !/\b(le'u)\b/i.test(text)) return "ヒント: 誤り引用 lo'u に対応する終止詞 le'u が不足している可能性があります。";
-        if (/\b(vei)\b/i.test(text) && !/\b(ve'o)\b/i.test(text)) return "ヒント: 数式括弧 vei に対応する終止詞 ve'o が不足している可能性があります。";
-        if (/\b(sa)\b/i.test(text)) return "ヒント: sa の直後に続く語の品詞 (selma'o) が、それ以前の文脈に存在しない可能性があります。";
-        if (charPos >= text.length) return "ヒント: 文の途中で入力が終了しています（selbri・sumti・終止詞などが不足しています）。";
-        return tok ? `ヒント: "${tok}" 付近で文法または形態素規則に違反しています。` : "";
+      function diagnoseContext(text, endPos) {
+        if (/\b(lu)\b/i.test(text) && !/\b(li'u)\b/i.test(text)) return "候補: 引用 lu に対応する終止詞 li'u が不足している可能性があります。";
+        if (/\b(vei)\b/i.test(text) && !/\b(ve'o)\b/i.test(text)) return "候補: 数式括弧 vei に対応する終止詞 ve'o が不足している可能性があります。";
+        if (/\b(sa)\b/i.test(text)) return "候補: sa の直後に続く語の品詞 (selma'o) が、それ以前の文脈に存在しない可能性があります。";
+        // 最遠到達位置が末尾に達しなければ、最後の語の後ろに何を足しても読めないことが多い（`mi klama ku'o`）。
+        if (!text.slice(endPos).trim() && currentMaxCharPos >= text.length) return "候補: 文の途中で入力が終わっている可能性があります（selbri・sumti などの不足）。";
+        return "";
+      }
+
+      // パーサーが確かめた拒否の原因（docs/DIAGNOSTICS.md）。直し方の推測は含めない。
+      const CAUSE_TEXT = {
+        not_a_word: "は、ロジバンの語として読めません（形態）。",
+        open_quote: "が始める引用が完成していません（引用）。",
+        unexpected: "から先を、前の文の続きとして読めません（構文）。"
+      };
+
+      // 直し方の候補。語や文の形からの推測で、パーサーの判定ではない。
+      function suggestFix(text, { cause, chars }) {
+        if (cause === "not_a_word") return diagnoseWord(text, chars.start);
+        // `la .balan.` のように、次の語が短い語に分かれて読まれたために続かないこともある。
+        if (cause === "unexpected") return diagnoseWord(text, chars.start) || diagnoseWord(text, chars.end) || diagnoseContext(text, chars.end);
+        // open_quote: 閉じる語が決まっているのは lo'u だけ。
+        if (/^lo['h]u$/i.test(text.slice(chars.start, chars.end))) return "候補: 誤り引用 lo'u に対応する終止詞 le'u が不足しているか、引用の中に語として読めない部分がある可能性があります。";
+        return "";
+      }
+
+      function showHint(hint) {
+        elErrorHint.textContent = hint;
+        elErrorHint.classList.toggle("hidden", !hint);
+      }
+
+      function renderDiagnosis() {
+        const { cause, start, end, read_to: readTo, chars } = currentDiagnosis;
+        const part = currentText.slice(chars.start, chars.end);
+        elSpanView.innerHTML =
+          `<span class="text-emerald-300/80">${escapeHtml(currentText.slice(0, chars.readTo))}</span>` +
+          `<span class="text-slate-300">${escapeHtml(currentText.slice(chars.readTo, chars.start))}</span>` +
+          `<span class="bg-rose-500/30 text-rose-200 border-b-2 border-rose-400 px-0.5 rounded-sm caret-pulse">${escapeHtml(part)}</span>` +
+          `<span class="text-slate-500">${escapeHtml(currentText.slice(chars.end))}</span>`;
+        elInspectorNote.textContent = `原因: byte ${start}..${end}・文として読めた範囲: byte 0..${readTo}`;
+        elDiagnosis.textContent = `原因: "${part}" ${CAUSE_TEXT[cause]}`;
+        Object.assign(elDiagnosis.dataset, { cause, start, end, readTo });
+        elDiagnosis.classList.remove("hidden");
+        showHint(suggestFix(currentText, currentDiagnosis));
       }
 
       function renderDefaultSpan() {
+        elDiagnosis.classList.add("hidden");
         if (currentText.length === 0) {
           elSpanView.innerHTML = '<span class="text-slate-500">(空テキスト — ロジバンでは空文も妥当です)</span>';
           elInspectorNote.textContent = "0 bytes";
@@ -627,7 +652,10 @@ mi dlama</textarea>
           elSpanView.innerHTML = `<span class="text-emerald-300 bg-emerald-500/10 rounded px-0.5">${escapeHtml(currentText)}</span>`;
           elInspectorNote.textContent = "末尾まで完全に受理されました";
           elErrorHint.classList.add("hidden");
+        } else if (currentDiagnosis) {
+          renderDiagnosis();
         } else {
+          // 診断がないとき（語の開始規則、または診断だけが資源の上限に達した文）。
           const cut = Math.min(currentText.length, Math.max(0, currentMaxCharPos));
           const okPart = currentText.slice(0, cut);
           const badChar = currentText.slice(cut, cut + 1) || "EOF";
@@ -636,14 +664,9 @@ mi dlama</textarea>
             `<span class="text-emerald-300/80">${escapeHtml(okPart)}</span>` +
             `<span class="bg-rose-500/30 text-rose-200 border-b-2 border-rose-400 px-0.5 rounded-sm caret-pulse">${escapeHtml(badChar)}</span>` +
             `<span class="text-slate-500">${escapeHtml(restPart)}</span>`;
-          elInspectorNote.textContent = `最遠到達位置: byte ${currentMaxPos} / ${currentByteLen}`;
-          const hint = diagnoseError(currentText, cut);
-          if (hint) {
-            elErrorHint.textContent = hint;
-            elErrorHint.classList.remove("hidden");
-          } else {
-            elErrorHint.classList.add("hidden");
-          }
+          elInspectorNote.textContent = `最遠到達位置: byte ${currentMaxPos} / ${currentByteLen}` +
+            (currentDiagnosis === null ? "・原因は資源の上限のため調べられません" : "");
+          showHint(diagnoseWord(currentText, 0));
         }
       }
 
@@ -967,6 +990,7 @@ mi dlama</textarea>
         currentPending = false;
         currentAst = null;
         currentDocument = null;
+        currentDiagnosis = undefined;
         currentBracketAst = null;
         currentAstTruncated = false;
         currentAstNote = "";
@@ -1057,6 +1081,12 @@ mi dlama</textarea>
         currentLimit = r.error !== 0 ? (PARSE_ERRORS[r.error] || `解析エラー ${r.error}`) : "";
         currentMaxPos = r.maxPos;
         currentMaxCharPos = b2c[Math.min(Math.max(0, r.maxPos), byteLen)];
+
+        currentDiagnosis = r.diagnosis;
+        if (r.diagnosis) {
+          const [start, end, readTo] = [r.diagnosis.start, r.diagnosis.end, r.diagnosis.read_to].map((byte) => b2c[byte]);
+          currentDiagnosis = { ...r.diagnosis, chars: { start, end, readTo } };
+        }
 
         let ast = null;
         if (r.tape) {
@@ -1352,7 +1382,7 @@ mi dlama</textarea>
           // リソース上限は文法拒否と区別する（LIMIT）
           const status = w.error !== 0 ? "limit" : w.end === w.length ? "valid" : "invalid";
           totalUs += w.us;
-          const note = status === "valid" ? "OK" : status === "limit" ? (PARSE_ERRORS[w.error] || `error ${w.error}`) : `err @byte ${w.maxPos}`;
+          const note = status === "valid" ? "OK" : status === "limit" ? (PARSE_ERRORS[w.error] || `error ${w.error}`) : `最遠 byte ${w.maxPos}`;
           return { idx: i + 1, status, us: w.us, bytes: w.length, maxPos: w.maxPos, line, note };
         });
         for (const r of rows) counts[r.status]++;

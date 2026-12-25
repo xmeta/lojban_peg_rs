@@ -46,8 +46,19 @@ function renderTree(exp, bytes) {
   }).join("\n");
 }
 
+// `cause` names of the public contract (docs/DIAGNOSTICS.md), by the number that `diagnose` returns.
+const CAUSES = [null, "not_a_word", "open_quote", "unexpected"];
+
 function copyInput(exp, bytes) {
   new Uint8Array(exp.memory.buffer, exp.input_ptr(), bytes.length).set(bytes);
+}
+
+// Why `lojban_text` rejected the input in the input buffer, or null (accepted, or a resource limit).
+function diagnosis(exp, length) {
+  const cause = CAUSES[exp.diagnose(length)];
+  if (!cause) return null;
+  const [start, end, readTo] = new Int32Array(exp.memory.buffer, exp.diagnosis_ptr(), 3);
+  return { cause, start, end, read_to: readTo };
 }
 
 // Playground operations. Each returns [message, transferList].
@@ -70,6 +81,8 @@ const OPS = {
       message.astTruncated = exp.ast_truncated() !== 0;
       // Copy out of Wasm memory so the buffer can be transferred, not cloned.
       message.tape = new Uint32Array(exp.memory.buffer, exp.ast_ptr(), exp.ast_len()).slice();
+    } else if (message.error === 0 && end !== bytes.length && rule === 0) {
+      message.diagnosis = diagnosis(exp, bytes.length);
     }
     return [message, message.tape ? [message.tape.buffer] : []];
   },
