@@ -4589,7 +4589,7 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 156);
         seq_start!(self, q4103 = pos, sv4104);
         q4103 = self.not_ahead(s, q4103, Self::r_SI);
-        step!(q4103 = self.not_ahead(s, q4103, Self::r_SU));
+        step!(q4103 = self.not_ahead(s, q4103, Self::su_erases));
         if q4103 >= 0 {
             let mut t4113: i32 = -1;
             {
@@ -4628,6 +4628,19 @@ impl LojbanParser {
         restore_if_failed!(self, q4103, sv4104);
         let res = q4103;
         self.memo_finish(memo_idx, memo_key, res)
+    }
+    /// 前を消す SU。camxes モードでは、ZEI・BU の前の SU はふつうの語である。
+    fn su_erases(&mut self, s: &[u8], pos: i32) -> i32 {
+        match self.mode {
+            Mode::Peg => self.r_SU(s, pos),
+            Mode::Camxes => {
+                let q = self.r_SU(s, pos);
+                if q < 0 {
+                    return -1;
+                }
+                self.r_post_clause(s, q)
+            }
+        }
     }
     /// ZO と引用する語の間。peg モードは `y` を引用し、camxes モードは空白と同じに読み飛ばす。
     fn zo_spaces(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -4703,10 +4716,10 @@ impl LojbanParser {
         step!(q2 = self.not_ahead(s, q2, Self::r_ZOI));
         step!(q2 = self.not_ahead(s, q2, Self::r_LOhU));
         if q2 >= 0 && self.mode == Mode::Camxes {
-            // 上流の `pre_zei_bu` は、消去の語と FAhO を除く。
+            // 上流の `pre_zei_bu` は、SI・SA・FAhO を除く。SU は、ZEI・BU の前ではふつうの語である
+            // （上流の `!SU_clause` は、`post_clause` が ZEI・BU の前で失敗するので除かない）。
             q2 = self.not_ahead(s, q2, Self::r_SI);
             step!(q2 = self.not_ahead(s, q2, Self::r_SA));
-            step!(q2 = self.not_ahead(s, q2, Self::r_SU));
             if q2 >= 0 && self.classify_selmao(s, q2).0 == SELMAO_FAhO {
                 q2 = -1;
             }
@@ -4803,7 +4816,14 @@ impl LojbanParser {
     pub(crate) fn r_any_word_recognize(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 135);
         seq_start!(self, q4219 = pos, sv4220);
-        let mut t4221 = self.r_lojban_word(s, q4219);
+        // camxes モードでは、BU の前の `y` は BU と合わせて 1 語である（上流の `BY <- &cmavo (ybu / …)`）。
+        let mut t4221 = -1;
+        if self.mode == Mode::Camxes && (at(s, skip_commas(s, pos as usize)) | 32) == b'y' {
+            t4221 = self.r_ybu(s, q4219);
+        }
+        if t4221 < 0 {
+            t4221 = self.r_lojban_word(s, q4219);
+        }
         if t4221 < 0 {
             self.ast_restore(sv4220);
             // any_word <- (lojban_word / y+ &pause) spaces?

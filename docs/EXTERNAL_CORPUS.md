@@ -343,7 +343,8 @@ CLL 21 章の前処理の順序に合わせた。第 2 段階で `zo`・`zoi`・
 - **途中の仕様**: 差は分類ごとに順に合わせる。合わせ終わるまで、camxes モードの仕様は `grammar/lojban.peg` に、合わせた差の差し替え（`scripts/grammar_variants.py` の `CAMXES_MODE`）を当てた文法である。
 - **分類に現れない差**: cmevla の中の `la`・`lai`・`doi`（`la .alan. klama`、上流は受理）は、外部コーパスに該当する文がなく、下の表の件数に含まれない。次の差も同じである。どれも合わせる対象である。
   - ZOI・LA'O の閉じ語の直後のコンマ（`zoi gy x gy,`）。上流は、コンマも含めて区切り語と比べるので拒否する。
-  - 消去の範囲に BU・ZEI・閉じていない LOhU が入る形（`bu si`・`lo'u si`）。`sa` の差と一緒に合わせる。
+    開く語の `y` も BU と合わせて 1 語と読むので、上流は `zoi y bu y` も拒否する。
+  - 消去の範囲に BU・ZEI・FAhO・閉じていない LOhU が入る形（`bu si`・`zei si`・`lo'u si`・`fa'o si bu`）。上流では、`fa'o` は `si` で消えない。`sa` の差と一緒に合わせる。
 - **再帰の深さ**: `ge` で直接つなぐ項は 1 つごとに再帰が 1 段深くなる。`ge` の後に項が 118 個以上続くと、既定の上限（128）に達し、拒否ではなく資源の上限として報告する。
 - **検証**: `audit_text_peg.py`・`audit_arbitrary_peg.py` の `--grammar camxes` が、その文法を解いた独立参照器と、判定と AST を CI で照合する。`external_diff.py --mode camxes` は、外部コーパスでの camxes との差を測る。
 

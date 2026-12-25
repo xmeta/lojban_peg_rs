@@ -91,7 +91,7 @@ impl LojbanParser {
             if unit <= pos && self.classify_selmao(s, pos).0 == SELMAO_FAhO {
                 // 消された `fa'o` は、一緒に消された語（どれも読める）ごと飛ばす。
                 // 文を終える `fa'o` の後ろには何を書いてもよいので、調べない。
-                // 直後に ZEI や BU が続く `fa'o` は、複合語が完成しなくても文を終えない。
+                // peg モードでは、直後に ZEI や BU が続く `fa'o` は、複合語が完成しなくても文を終えない。
                 unit = self.r_sa_clause(s, pos).max(self.r_si_clause(s, pos));
                 stop |= unit <= pos && self.r_FAhO_clause(s, pos) > pos;
             }

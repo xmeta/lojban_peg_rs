@@ -1114,7 +1114,8 @@ impl LojbanParser {
             if !y_follows(s, n as usize) {
                 return n;
             }
-        } else if !y_follows(s, pos as usize) {
+        } else if self.mode == Mode::Camxes || !y_follows(s, pos as usize) {
+            // camxes モードの空白は `y` で始まらない（上流の `spaces <- !Y initial_spaces`）。
             return -1;
         }
         self.r_spaces_slow(s, pos)
