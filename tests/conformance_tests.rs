@@ -93,7 +93,7 @@ fn native_matches_expected_with_fresh_and_reused_parsers() {
 /// in one argument, and not be one of the CLI's own flags.
 fn argv_text(case: &Case) -> Option<&str> {
     let text = std::str::from_utf8(&case.input).ok()?;
-    let flag = matches!(text, "--ast" | "--stdin" | "--bench");
+    let flag = matches!(text, "--ast" | "--json" | "--stdin" | "--bench");
     (!flag && !text.contains('\0') && text.len() <= 100_000).then_some(text)
 }
 

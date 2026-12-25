@@ -59,7 +59,7 @@ GitHub-hosted の `ubuntu-24.04` で実行する（旧 WSL ランナーと同じ
 
 - Chromium は Playwright 1.51.0 の `playwright install --with-deps chromium` で、OS 依存関係と一緒に導入する。
 - フォーク由来の PR も、読み取り専用トークンと隔離された hosted runner でテストする。シークレットは渡らない。
-- 差分監査には Git 履歴全体が必要なので、checkout で `fetch-depth: 0` を指定する。
+- 差分監査とパッケージの試験には Git 履歴全体が必要なので、checkout で `fetch-depth: 0` を指定する。
 - 旧 `lojban-peg-ci` セルフホストランナーは使わない。公開リポジトリでは任意コード実行の経路になるため、
   Settings → Actions → Runners から登録を解除してよい。
 
@@ -69,19 +69,22 @@ Publish playground の公開は従来通り main への push または main の�
 
 ## ビルド・テスト
 
+開発の手順は [CONTRIBUTING.md](CONTRIBUTING.md)、構成は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) にあります。
+
 ```bash
 cargo test --release --locked
 cargo run --release -- --bench
 cargo run --release -- "mi klama le zarci"
 cargo run --release -- "klama" gismu
 cargo run --release -- --ast "mi klama le zarci"
+cargo run --release -- --json "mi klama le zarci"  # 1行のJSON（docs/PUBLIC_CONTRACT.md）
 printf 'mi klama le zarci\nmi dlama\n' | cargo run --release -- --stdin
 printf 'klama\nmi\n' | cargo run --release -- --stdin gismu
 ```
 
 既存の283入力ケース、108,394バイトの400段落テスト、既存の回帰テストを維持しています。ライブラリ単体テスト（プロパティベーステストと不変条件・規則契約テストを含む）、統合テスト、CLIテスト、Wasm ABIテストを収録しています。
 
-CLI単文モードの終了コードは受理=0、文法拒否=1、引数・リソースエラー=2です。`--ast` で構文木が固定AST容量を超えた場合も 2 です。標準入力モードは行ごとに `OK` / `FAIL` / `LIMIT` を返します。先頭に `--work-budget N` を付けると作業予算を設定でき、予算切れはリソースエラー（終了コード 2、`--stdin` では `LIMIT`）になります（[docs/RESOURCES.md](docs/RESOURCES.md)）。`--stdin [rule]` で開始規則を指定できます。文法拒否とリソース制限を区別してください。
+CLI単文モードの終了コードは受理=0、文法拒否=1、引数・リソースエラー=2です。`--ast`・`--json` で構文木が固定AST容量を超えた場合も 2 です。標準入力モードは行ごとに `OK` / `FAIL` / `LIMIT` を返します。先頭に `--work-budget N` を付けると作業予算を設定でき、予算切れはリソースエラー（終了コード 2、`--stdin` では `LIMIT`）になります（[docs/RESOURCES.md](docs/RESOURCES.md)）。`--stdin [rule]` で開始規則を指定できます。文法拒否とリソース制限を区別してください。
 
 ## ライブラリAPI
 
@@ -104,10 +107,25 @@ assert!(!root.is_exit);
 assert_eq!(lojban_peg_rs::ast_rule_id("gismu"), Some(137));
 ```
 
+結果を型で区別するには `parse_outcome`・`parse_ast_outcome` を使います（未リリース。v1.1.0 にはありません）。
+
+```rust
+use lojban_peg_rs::{Ast, LojbanParser, Outcome, StartRule};
+let mut parser = Box::new(LojbanParser::new());
+match parser.parse_ast_outcome("mi klama", StartRule::LojbanText) {
+    Outcome::Accepted { ast: Ast::Events(events) } => println!("受理: {} イベント", events.len()),
+    Outcome::Accepted { ast: Ast::Truncated } => println!("受理。構文木は固定容量を超えた"),
+    Outcome::Partial { end, .. } => println!("先頭の {end} バイトだけ受理"),
+    Outcome::Rejected => println!("文法上受理されない"),
+    Outcome::ResourceLimit(limit) => println!("資源の上限（受理・拒否は不明）: {limit:?}"),
+}
+```
+
 - `parse` / `parse_bytes` / `parse_bytes_ast` は消費したバイト位置を返し、失敗時は -1 です。部分一致が許される開始規則もあるため、完全一致は `end >= 0 && end as usize == input.len()` で確認してください。
 - `limit_error()` が `Some` の場合は文法拒否ではなくリソース制限です。`set_recursion_limit()` は十分なスタックを確保した呼び出し側でのみ変更してください。深い入力では正しい文でも制限に達し得ます。
 - `max_pos()` は投機的な規則を含む最遠成功位置であり、厳密なエラー箇所とは限りません。
 - ASTは `(rule_id << 1 | exit_bit, byte_position)` の `u32` ペア列です。`exit_bit=0` が開始、`1` が終了です。`ast_events()` は同じ列を `AstEvent` として返し、`ast_rule_name(id)` で規則名（0〜186）を得られます。大文字の selma'o 名（`KOhA` など）は該当 cmavo 語のリーフです。`ast_truncated()` が真なら構文解析自体は成功していても `ast_slice()` は空です。次の解析で状態はリセットされます。
+- イベント列、JSON 出力、Wasm ABI の仕様と互換性の方針は [docs/PUBLIC_CONTRACT.md](docs/PUBLIC_CONTRACT.md) にあります。
 
 ## WebAssembly (`wasm32-unknown-unknown`)
 

@@ -9,6 +9,7 @@
 - Wasm（`scripts/test_conformance_wasm.mjs`）：release と wasm-size の両プロファイルで、1つのインスタンスを全ケースで使い回す。
 - CLI（`tests/conformance_tests.rs`）：引数モード、`--ast` モード、`--stdin` モード（開始規則ごとに1プロセス）。
 - これは標本による照合で、全入力についての等価性の証明ではない。
+- JSON 出力と Wasm のイベント列の一致は、`scripts/test_contract.mjs` が同じコーパスで確かめる（[PUBLIC_CONTRACT.md](PUBLIC_CONTRACT.md)）。
 
 ## コーパスの書式
 
@@ -38,8 +39,8 @@ AST なしの解析では AST の列は常に空で、`ast_truncated` は偽に�
 ## 経路ごとに扱えない入力（仕様）
 
 - **Wasm**：入力バッファは 256 KiB（`input_cap()`）。これを超える長さは解析前に `-1` を返し、`parse_error() == 1` とし、AST・最遠位置を消去する。Native の `InputTooLong` は `MAX_INPUT_LEN`（約 2 GiB）を超える場合だけなので、256 KiB を超え 2 GiB 以下の入力では Native は解析し、Wasm は拒否する。コーパスは境界の前後（262,144 / 262,145 バイト）を含む。
-- **CLI の引数モード**：入力は1つのコマンドライン引数なので、UTF-8 で NUL を含まないこと（NUL は OS の引数に入らず、不正な UTF-8 は `std::env::args` が受け付けない）。OS の引数長の上限があるため、試験は 100,000 バイト以下に限る。入力が `--mode` `--work-budget` `--ast` `--stdin` `--bench` に等しい場合は CLI のオプションとして解釈される（開始規則を明示すれば `-h` と `--help` は入力として扱う）。
-- **CLI の `--stdin`**：入力は行単位で、改行を含めない。行末の `\n` と、その直前の `\r` は1つずつ取り除く。不正な UTF-8 は扱える。AST は出力しない。
+- **CLI の引数モード**：入力は1つのコマンドライン引数なので、UTF-8 で NUL を含まないこと（NUL は OS の引数に入らず、UTF-8 でない引数は、引数の誤りになる）。OS の引数長の上限があるため、試験は 100,000 バイト以下に限る。入力が `--mode` `--work-budget` `--ast` `--json` `--stdin` `--bench` に等しい場合は CLI のオプションとして解釈される（開始規則を明示すれば `-h` と `--help` は入力として扱う）。
+- **CLI の `--stdin`**：入力は行単位で、改行を含めない。行末の `\n` と、その直前の `\r` は1つずつ取り除く。不正な UTF-8 は扱える。AST は `--json` を付けたときだけ出力する。
 
 ## 変更の扱い
 

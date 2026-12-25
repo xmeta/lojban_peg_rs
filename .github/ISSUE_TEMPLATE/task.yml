@@ -1,0 +1,44 @@
+name: 作業・機能
+description: 目的と受入条件を決めてから始める作業
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 背景・目的
+      description: 誰の、どんな問題を解決するか。
+    validations:
+      required: true
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: 非対象
+      description: この Issue では行わないこと。なければ「なし」。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 受入条件
+      description: 終わったことを確かめられる形で書く。
+      placeholder: "- [ ] 〜できる（確かめ方: 〜）"
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: 検証の方法と証跡
+      description: 実行するテスト・測定と、結果を残す場所。結果には対象のコミット SHA を付ける。
+    validations:
+      required: true
+  - type: input
+    id: base
+    attributes:
+      label: 起点のコミット SHA
+      description: 現状を確かめた main のコミット。
+    validations:
+      required: true
+  - type: textarea
+    id: related
+    attributes:
+      label: 関連・優先順位
+      description: 関連する Issue・PR、依存関係、所有者の判断が必要なこと。

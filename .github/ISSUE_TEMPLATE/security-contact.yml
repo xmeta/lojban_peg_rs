@@ -1,0 +1,15 @@
+name: セキュリティの連絡
+description: 悪用できる問題を見つけたときに、詳細を書かずに連絡方法を尋ねる
+title: "[Security] 連絡方法の問い合わせ"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        この Issue は誰でも読めます。問題の内容、再現する入力、影響は**書かないでください**。所有者が連絡方法を返します。
+  - type: checkboxes
+    id: no-details
+    attributes:
+      label: 確認
+      options:
+        - label: 問題の詳細を、題名にも本文にも書いていません
+          required: true
