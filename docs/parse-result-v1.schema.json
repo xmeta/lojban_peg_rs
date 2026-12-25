@@ -107,6 +107,38 @@
           }
         }
       }
+    },
+    "diagnosis": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Present only with --diagnose (docs/DIAGNOSTICS.md); null unless the text was rejected and the cause was found.",
+      "required": [
+        "cause",
+        "start",
+        "end",
+        "read_to"
+      ],
+      "properties": {
+        "cause": {
+          "type": "string",
+          "minLength": 1,
+          "description": "not_a_word, open_quote, unexpected, or a name added later."
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "read_to": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
   }
 }

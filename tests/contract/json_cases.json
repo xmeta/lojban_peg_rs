@@ -9,5 +9,10 @@
   { "args": ["--mode", "camxes", "li 2"] },
   { "args": ["--work-budget", "5", "mi klama le zarci"] },
   { "args": ["mi klama"], "repeat": [" .i mi klama", 600] },
-  { "args": [""], "repeat": ["lu ", 400] }
+  { "args": [""], "repeat": ["lu ", 400] },
+  { "args": ["--diagnose", "mi klama"] },
+  { "args": ["--diagnose", "mi klama le bantcu"] },
+  { "args": ["--diagnose", "zoi gy. あ .gy. cu ku"] },
+  { "args": ["--diagnose", "mi cusku lo'u klama"] },
+  { "args": ["--diagnose", ""], "repeat": ["lu ", 400] }
 ]
