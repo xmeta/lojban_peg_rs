@@ -36,7 +36,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from peg_oracle import Grammar, Parser  # noqa: E402
 from grammar_variants import (  # noqa: E402
-    CAMXES_MODE, PATCHES, UpstreamParser, accepts, camxes_mode_source, patched_source,
+    CAMXES_MODE, PATCHES, REQUIRES, UpstreamParser, accepts, camxes_mode_source, patched_source,
     upstream_grammar)
 
 _MODE = "peg"  # the parser mode of run_cli; set by --mode
@@ -209,8 +209,8 @@ def classify(direction, witness):
     These classes rest on the form of the words, not on a
     grammar patch; the last two (FALLBACK_CLASSES) are confirmed by analyse()."""
     norm = [w.replace(",", "").replace("h", "'").strip(".") for w in witness.lower().split()]
-    # The two comma classes no longer occur after #81 (a comma may precede any
-    # letter, as upstream); they are kept to classify a regression.
+    # The comma, SA and zei/bu classes no longer occur after #81 (a comma may precede any
+    # letter, as upstream) and the `erasure` patch (#96); they are kept to classify a regression.
     if re.search(r"[a-z],[a-z]", witness.lower()):
         return "morph:comma_in_word"
     if any(w.startswith(",") for w in witness.split()):
@@ -255,6 +255,8 @@ def analyse(name, texts, args, pool):
         target = js[i]
         flipped = ([p for p, r in pr.items() if r == target]
                    or [p for p, r in whole.items() if r == target])
+        # A patch that includes one that is enough by itself adds nothing.
+        flipped = [p for p in flipped if not set(REQUIRES.get(p, ())) & set(flipped)]
         word_cls = classify(direction, w)
         if not flipped:
             cls = word_cls

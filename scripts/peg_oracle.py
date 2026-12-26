@@ -252,11 +252,13 @@ class AstParser(Parser):
     rules in `atomic` yield leaves without children. Predicates and the
     bodies of PUSH/POP-EQ rules record nothing, failed alternatives discard
     their nodes, and memo entries keep the nodes with the result.
+    `names` gives the node name of rules recorded under another name.
     """
-    def __init__(self, grammar, value, ast_rules, atomic, stateful=True):
+    def __init__(self, grammar, value, ast_rules, atomic, stateful=True, names=None):
         super().__init__(grammar, value, stateful)
         self.ast_rules = ast_rules
         self.atomic = atomic
+        self.names = names or {}
 
     def rule(self, name, pos=0):
         """End position only, as Parser.rule; see ast() for the nodes."""
@@ -284,8 +286,9 @@ class AstParser(Parser):
                 kids = ()
             else:
                 end, st, kids = self.eval3(node, pos, stack)
-            if end != FAIL and name in self.ast_rules:
-                kids = ((name, pos, end, () if name in self.atomic else kids),)
+            node_name = self.names.get(name, name)
+            if end != FAIL and node_name in self.ast_rules:
+                kids = ((node_name, pos, end, () if node_name in self.atomic else kids),)
             result = (end, st, kids if end != FAIL else ())
             self.memo[key] = result
             return result
