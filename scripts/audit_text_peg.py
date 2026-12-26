@@ -27,7 +27,7 @@ import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from differential_audit import compile_runner
-from grammar_variants import camxes_mode_source
+from grammar_variants import CAMXES_AST_NAMES, camxes_mode_source
 from peg_oracle import (AstParser, Grammar, Unsupported, ast_atomic_rules, ast_events,
                         lexical_rules, lexical_words)
 
@@ -221,11 +221,11 @@ CAMXES_CASES = (
     ("li 2pa", False, True), ("mi klama 2 roi", False, True), ("la d3n. klama", False, True),
     ("2 bu", False, True), ("li 2 si re", False, True), ("mi 2klama", False, True),
     ("li 2a", False, False), ("li 2'a", False, False), ("li 2 lo", False, False),
-    ("la pier. klama", True, False), ("mi tatpiu", True, False), ("la pi,er. klama", True, False),
+    ("la pier. klama", True, False), ("mi tatpiu", False, False), ("la pi,er. klama", True, False),
     ("la uan. klama", True, True), ("mi ue klama", True, True),
     ("mi,", False, True), ("la djan,", False, True), ("mi klama ,,", False, True), (",", False, True),
-    ("mi si si klama", False, True), ("mi si si", False, True), ("mi si nai", False, True),
-    ("zo y", True, False), ("zo y co", False, True), ("zo y bu", False, True),
+    ("mi si si klama", False, True), ("mi si si", False, True), ("mi si nai", True, True),
+    ("zo y", True, False), ("zo y co", False, True), ("zo y bu", True, True),
     ("broda zei lo'u da le'u", True, False), ("zo bu zei lo'u bu le'u", True, False),
     ("broda zei zo", False, True), ("broda zei lo'u da", False, True), ("broda zei zoi gy da", False, True),
     ("y bu", True, True), (".y. bu bu", False, True), ("klama .y. bu klama", True, False),
@@ -237,6 +237,17 @@ CAMXES_CASES = (
     ("si bu si si bu", True, False), ("da zei zei", False, True), ("klama zei zo cu", True, False),
     ("mi fa'o zei da co", False, True), ("nu broda pu brode", True, False), ("mi pu broda", True, True),
     ("ge mi do gi do mi broda", False, True), ("ge mi do gi do broda", False, False),
+    # SA, SI and SU.
+    ("lo'u zei da", False, True), ("da ni'o to su toi", False, True),
+    ("bu si", True, False), ("zei si", True, False), ("fa'o si bu", False, True), ("lo'u si", False, True),
+    ("broda brode si bu", False, True), ("da ni'o", False, True), ("broda .i bo", False, True),
+    ("tu'e", False, True), ("lo sa by", False, True), ("le brodi sa brodo", True, False),
+    ("li pa su'i sa vu'u re", False, True), ("mi klama sa do sa ti", True, True),
+    ("meris i te zau nai ki ja'a ve jo je'a ja'i ki xe je'i cu'e bo to'i jei pe'o sa "
+     "to'i nai nai .alis. mi'i nai", True, False),
+    ("nai nai la. .alis. to fe sa to'i nai meris ke'i xe mi'i ga'o", True, False),
+    ("nainai na ja nai bei ja'a ku ke'o zarci sa ki'e meris", True, False),
+    ("nai djan. i na je nai bo no'i na i i ja'a e to pe'o sa to nai bi'i", True, False),
 )
 
 
@@ -279,7 +290,11 @@ class AstSpec:
         self.ids = {name: i for i, name in enumerate(names)}
         self.rules = set(names)
         self.atomic = set(ast_atomic_rules(source)) | (set(lexical_rules(grammar)) & self.rules)
-        if not self.atomic <= self.rules or self.rules - set(grammar.rules):
+        # Rules recorded under another node name (`term_sa` as sa_clause, camxes mode).
+        self.names = {rule: node for rule, node in CAMXES_AST_NAMES.items()
+                      if rule in grammar.rules}
+        known = set(grammar.rules) | set(self.names.values())
+        if not self.atomic <= self.rules or self.rules - known:
             raise RuntimeError("AST rules missing from the grammar")
 
 
@@ -293,7 +308,7 @@ def compare(grammar, cases, outputs, spec):
     names = sorted(spec.ids, key=spec.ids.get)
     for case, (plain, plain_limit, ast, ast_limit, truncated, events) in zip(cases, outputs):
         try:
-            parser = AstParser(grammar, case, spec.rules, spec.atomic)
+            parser = AstParser(grammar, case, spec.rules, spec.atomic, names=spec.names)
             peg, _stack, nodes = parser.rule_state("lojban_text", 0, ())
         except Unsupported as error:
             raise RuntimeError(f"PEG interpreter cannot evaluate {case!r}: {error}") from error

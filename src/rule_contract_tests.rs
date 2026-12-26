@@ -232,6 +232,11 @@ pub(crate) const RULES: &[(&str, RuleFn)] = &[
     ("r_bridi_tail_2_impl", LojbanParser::r_bridi_tail_2_impl),
     ("r_bridi_tail_3", LojbanParser::r_bridi_tail_3),
     ("r_bridi_tail_impl", LojbanParser::r_bridi_tail_impl),
+    ("r_bridi_tail_start", LojbanParser::r_bridi_tail_start),
+    (
+        "r_bridi_tail_start_impl",
+        LojbanParser::r_bridi_tail_start_impl,
+    ),
     ("r_brivla_core", LojbanParser::r_brivla_core),
     ("r_brivla_head", LojbanParser::r_brivla_head),
     ("r_bu_after_y", LojbanParser::r_bu_after_y),
@@ -494,6 +499,10 @@ pub(crate) const RULES: &[(&str, RuleFn)] = &[
     ("r_term", LojbanParser::r_term),
     ("r_term_1", LojbanParser::r_term_1),
     ("r_term_impl", LojbanParser::r_term_impl),
+    ("r_term_start", LojbanParser::r_term_start),
+    ("r_term_start_impl", LojbanParser::r_term_start_impl),
+    ("r_term_stop", LojbanParser::r_term_stop),
+    ("r_term_stop_impl", LojbanParser::r_term_stop_impl),
     ("r_terms", LojbanParser::r_terms),
     ("r_terms_1", LojbanParser::r_terms_1),
     ("r_terms_2", LojbanParser::r_terms_2),
@@ -508,6 +517,8 @@ pub(crate) const RULES: &[(&str, RuleFn)] = &[
     ("r_text", LojbanParser::r_text),
     ("r_text_1", LojbanParser::r_text_1),
     ("r_text_1_impl", LojbanParser::r_text_1_impl),
+    ("r_text_1_start", LojbanParser::r_text_1_start),
+    ("r_text_1_start_impl", LojbanParser::r_text_1_start_impl),
     ("r_text_part_2", LojbanParser::r_text_part_2),
     ("r_time", LojbanParser::r_time),
     ("r_time_fslow", LojbanParser::r_time_fslow),
@@ -772,6 +783,7 @@ fn rule_table_lists_every_rule_function() {
     let mut found = Vec::new();
     let mut other = Vec::new();
     for file in [
+        "erasure.rs",
         "grammar.rs",
         "lib.rs",
         "phonology.rs",

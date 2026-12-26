@@ -1298,7 +1298,11 @@ fn ast_rule_names_match_generated_code() {
         s[..end].parse().ok()
     }
     let mut seen = [false; AST_RULE_COUNT];
-    for source in [include_str!("grammar.rs"), include_str!("phonology.rs")] {
+    for source in [
+        include_str!("grammar.rs"),
+        include_str!("erasure.rs"),
+        include_str!("phonology.rs"),
+    ] {
         let mut current_fn = "";
         for line in source.lines() {
             if let Some(i) = line.find("fn r_") {
@@ -1649,6 +1653,19 @@ fn camxes_mode_is_opt_in_and_independent_of_pruning_and_memo() {
         ("broda be pu brode", true, true),
         ("ge mi do gi do mi broda", false, true),
         ("ge mi do gi do broda", false, false),
+        ("lo sa by", false, true),
+        ("le brodi sa brodo", true, false),
+        ("li pa su'i sa vu'u re", false, true),
+        ("mi klama sa do sa ti", true, true),
+        ("broda brode si bu", false, true),
+        ("fa'o si bu", false, true),
+        ("fa'o cu", true, true),
+        ("bu si", true, false),
+        ("su da zei bu", true, true),
+        ("da su mi si bu klama", false, true),
+        ("da ni'o", false, true),
+        ("broda .i bo", false, true),
+        ("tu'e", false, true),
         ("mi klama", true, true),
     ];
     let mut shared = Box::new(LojbanParser::new());
@@ -1671,5 +1688,109 @@ fn camxes_mode_is_opt_in_and_independent_of_pruning_and_memo() {
                 assert_eq!(fresh.ast_slice(), shared.ast_slice(), "{text} {mode:?}");
             }
         }
+    }
+}
+
+/// 消去の語（SI・SA・SU）を含む短い文のすべてで、枝刈りと表は結果も AST も変えない（#96、#152）。
+#[test]
+fn erasures_do_not_depend_on_pruning_or_memo() {
+    let mut parsers: Vec<Box<LojbanParser>> = [(false, 0), (true, 0), (false, 1)]
+        .into_iter()
+        .map(|(no_pruning, no_memo)| {
+            let mut parser = Box::new(LojbanParser::new());
+            parser.no_pruning = no_pruning;
+            parser.no_memo = no_memo;
+            parser
+        })
+        .collect();
+    let words = [
+        "mi", "klama", "si", "sa", "su", ".i", "ni'o", "bu", "zei", "ba'e",
+    ];
+    let mut accepted = 0;
+    for n in 0..words.len().pow(4) {
+        let text = [1000, 100, 10, 1].map(|d| words[n / d % 10]).join(" ");
+        for mode in [Mode::Peg, Mode::Camxes] {
+            let results: Vec<_> = parsers
+                .iter_mut()
+                .map(|parser| {
+                    parser.set_mode(mode);
+                    let end = parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+                    (end, parser.limit_error(), parser.ast_slice().to_vec())
+                })
+                .collect();
+            assert_eq!(results[0], results[1], "{text} {mode:?}");
+            assert_eq!(results[0], results[2], "{text} {mode:?}");
+            accepted += i32::from(results[0].0 >= 0);
+        }
+    }
+    assert!(accepted > 1000);
+}
+
+/// camxes モードの SA は、直前の同じ構文からやり直す。消えた範囲は、中身のない節 1 つになる。
+#[test]
+fn camxes_erasures_are_childless_nodes() {
+    let mut parser = Box::new(LojbanParser::new());
+    parser.set_mode(Mode::Camxes);
+    for (text, node, erased) in [
+        ("mi klama le zarci sa le briju", "sa_clause", "le zarci sa "),
+        (".i mi klama sa .i do citka", "sa_clause", "i mi klama sa ."),
+        ("mi broda sa brode", "sa_clause", "broda sa "),
+        ("li pa su'i sa vu'u re", "sa_clause", "su'i sa "),
+        ("mi klama le zarci si si do", "si_clause", "le zarci si si "),
+        ("mi da zei de si klama", "si_clause", "da zei de si "),
+        ("mi klama .i do su da", "su_clause", "mi klama .i do su "),
+    ] {
+        let end = parser.parse_bytes_ast(text.as_bytes(), StartRule::LojbanText);
+        assert_eq!(end, text.len() as i32, "{text}");
+        let events: Vec<_> = parser.ast_events().collect();
+        let at = events
+            .iter()
+            .position(|e| e.rule_name() == Some(node))
+            .unwrap_or_else(|| panic!("no {node}: {text}"));
+        let (open, close) = (events[at], events[at + 1]);
+        assert!(
+            !open.is_exit && close.is_exit && close.rule_name() == Some(node),
+            "{text}"
+        );
+        assert_eq!(
+            &text[open.pos as usize..close.pos as usize],
+            erased,
+            "{text}"
+        );
+    }
+}
+
+/// camxes モードの消去の走査は、入力長に比例する（#96、#152）。
+#[test]
+fn camxes_erasure_work_is_linear() {
+    let mut parser = Box::new(LojbanParser::new());
+    parser.set_mode(Mode::Camxes);
+    for (head, unit, tail) in [
+        ("", "mi sa ", "mi"),
+        ("", ".i mi sa ", ".i mi"),
+        ("", ".i mi klama sa .i do klama .i da broda ", ""),
+        ("zo ", "sa .a le ", "be gi ui"),
+        ("li ", "pa su'i sa ", "pa"),
+        ("mi klama ", "be mi sa ", "be do"),
+        ("", "si ui zei su da ", ""),
+        ("", "si ui zei su y bu ", ""),
+        ("", "a bu ui ", "si"),
+        ("", "su ", "si"),
+        ("mi ", "klama ", "si"),
+        ("", "ni'o broda ", "su"),
+        ("", "y ", "y bu si"),
+    ] {
+        let works = [100, 800].map(|n| {
+            parser.parse(
+                &format!("{head}{}{tail}", unit.repeat(n)),
+                StartRule::LojbanText,
+            );
+            assert_eq!(parser.limit_error(), None, "{head}({unit})*{tail}");
+            parser.work_used()
+        });
+        assert!(
+            works[1] <= 12 * works[0],
+            "{head}({unit})*{tail}: {works:?}"
+        );
     }
 }

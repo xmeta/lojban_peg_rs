@@ -101,7 +101,7 @@ def corpus(count, seed):
 
 
 def oracle(grammar, spec, case, rule):
-    parser = AstParser(grammar, case, spec.rules, spec.atomic)
+    parser = AstParser(grammar, case, spec.rules, spec.atomic, names=spec.names)
     end, _stack, nodes = parser.rule_state(rule, 0, ())
     return end, nodes
 

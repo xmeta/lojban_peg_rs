@@ -26,12 +26,20 @@ agree	1	1	clause
 agree	1	1	doi .maindlis.
 agree	1	1	to su toi
 agree	0	0	co ni'o su
-erasure:sa	0	1	lo sa by
-erasure:sa	0	1	mi sa sa da
-erasure:sa	1	0	le brodi sa brodo
+grammar:erasure	0	1	lo sa by
+grammar:erasure	0	1	mi sa sa da
+grammar:erasure	1	0	le brodi sa brodo
+grammar:erasure	0	1	da ni'o
+grammar:erasure	0	1	broda .i bo
+grammar:erasure	0	1	tu'e
+grammar:erasure	0	1	fa'o si bu
+grammar:erasure	0	1	lo'u si
+grammar:erasure	0	1	li pa su'i sa vu'u re
+grammar:erasure	1	0	bu si
+grammar:erasure	1	0	zei si
 grammar:zei_word	0	1	da zei zei
 grammar:zei_word	0	1	mi fa'o zei da co
-quote:zei_bu	0	1	broda brode si bu
+grammar:erasure	0	1	broda brode si bu
 grammar:zei_word	1	0	klama zei zo cu
 grammar:y_bu	0	1	.y. bu bu
 grammar:y_bu	1	0	klama .y. bu klama

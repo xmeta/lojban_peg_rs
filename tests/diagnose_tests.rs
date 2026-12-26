@@ -35,8 +35,6 @@ const CASES: &[(Cause, &str)] = &[
     (Cause::Unexpected, "mi |[cu] fa'o bantcu"),
     (Cause::Unexpected, "mi klama |[ku'o] fa'o zoi hello"),
     (Cause::NotAWord, "mi klama |ku'o zo fa'o [bantcu]"),
-    (Cause::NotAWord, "mi klama |ku'o fa'o si [bantcu]"),
-    (Cause::NotAWord, "mi klama |ku'o fa'o mi si si [bantcu]"),
     (Cause::Unexpected, "mi klama |[ku'o] fa'o si fa'o bantcu"),
     (Cause::Unexpected, "mi klama |[ku'o] fa'o mi sa fa'o bantcu"),
     (Cause::NotAWord, "mi klama |ku'o da zei fa'o [bantcu]"),
@@ -47,7 +45,7 @@ const CASES: &[(Cause, &str)] = &[
 ];
 
 /// Texts that the two modes read differently: the marked text in the peg mode, then in the
-/// camxes mode, where FAhO ends the text before ZEI and BU, ZO skips `y`, and `y` before BU
+/// camxes mode, where FAhO always ends the text, even before ZEI, BU and SI, ZO skips `y`, and `y` before BU
 /// is a letter name. `None` means that the mode accepts the text.
 type Expected = Option<(Cause, &'static str)>;
 const CASES_BY_MODE: &[(Expected, Expected)] = &[
@@ -68,6 +66,14 @@ const CASES_BY_MODE: &[(Expected, Expected)] = &[
     (
         Some((Cause::OpenQuote, "|cu fa'o zei si [zo]")),
         Some((Cause::Unexpected, "|[cu] fa'o zei si zo")),
+    ),
+    (
+        Some((Cause::NotAWord, "mi klama |ku'o fa'o si [bantcu]")),
+        Some((Cause::Unexpected, "mi klama |[ku'o] fa'o si bantcu")),
+    ),
+    (
+        Some((Cause::NotAWord, "mi klama |ku'o fa'o mi si si [bantcu]")),
+        Some((Cause::Unexpected, "mi klama |[ku'o] fa'o mi si si bantcu")),
     ),
     (Some((Cause::NotAWord, "|fa'o zei [bantcu]")), None),
     (Some((Cause::OpenQuote, "|fa'o zei [zo]")), None),
