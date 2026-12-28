@@ -27,6 +27,9 @@ gencmu の Rust 実装を同一ホスト・同一入力で比較しました。�
 パイロット結果であり、独立査読・全283ケース比較は未完了です。既存の内部回帰測定とは別です。
 [全結果・生データ・再現手順](benchmarks/external-parsers.md) / [測定CI](https://github.com/xmeta/lojban_peg_rs/actions/runs/48249878983)。
 
+内部の回帰測定は別に、固定コーパスの Native/Wasm・通常/AST を継続して測ります
+（[benchmarks/regression.md](benchmarks/regression.md)、#51）。時間では CI を落としません。
+
 ## 設計と変更点
 
 - 2,048 × 16バイトの固定32 KiBダイレクトマップ・メモ化キャッシュ。キャッシュ容量は定数ですが、実行時間の線形性やL1常駐を保証するものではありません。

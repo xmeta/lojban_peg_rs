@@ -1,0 +1,33 @@
+name: Regression benchmark (manual)
+# Full run of the internal regression benchmark (#51): 200 timed calls per
+# case after a warmup, and Callgrind instruction counts. Timings depend on the
+# hosted runner and are never a pass/fail criterion.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTUP_TOOLCHAIN: stable
+jobs:
+  full:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - name: Install Callgrind
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind
+      - name: Regression benchmark self-test
+        run: python3 scripts/regression_bench.py --self-test
+      - name: Full regression benchmark with instruction counts
+        run: python3 scripts/regression_bench.py --instructions --report "$RUNNER_TEMP/regression-bench.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression-bench-full
+          path: ${{ runner.temp }}/regression-bench.json
+          if-no-files-found: ignore

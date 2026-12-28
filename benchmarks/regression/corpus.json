@@ -1,0 +1,436 @@
+{
+  "version": 1,
+  "description": "Fixed corpus of the internal regression benchmark (#51). Inputs are built from the recipes; bytes and sha256 pin them, expected pins the production verdict per mode (accept, reject or limit:NAME) and changes only with --update-corpus after review.",
+  "cases": [
+    {
+      "name": "simple",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "simple",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 17,
+      "sha256": "cd81295deb02755525e7d9cf4ec61077a69725b427574cdf4bead3e4f9f065d1",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "relative",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "relative",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 27,
+      "sha256": "d8efefc967e8752c0d72cd28547b9415951fb629ef82420f56c82c74988afa54",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "abstract",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "abstract",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 27,
+      "sha256": "21c705aa42553dd6265c25a0ebcd2da6fdceb6744d1420a3a407ac3a8e0207e2",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "elision",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "elision",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 17,
+      "sha256": "6c552415789c5d0afba207701125d0dd04dbe2d1389874fb09286d8c71c87886",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "connective",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "connective",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 20,
+      "sha256": "bd5769fedd896ae5b8082266e58cd5acd893f1473ebbfef77c61fac199ad071e",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "zo",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "zo",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 17,
+      "sha256": "a4bdbe55c55667ac9ec42ad2c5caa117f163c92ac9de4e4896153f539315c21f",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "zoi",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "zoi",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 34,
+      "sha256": "85de4c83539d6dcc1a635e15e545fd5542b30123bd79ee802c9c48d34bd031bf",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "lu",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "lu",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 16,
+      "sha256": "5080d8c4f2e0469550c9f1501bfd807d7b0d9431cde8016d1c75d55b0026029d",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "si",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "si",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 17,
+      "sha256": "2a84ebfabbad5cad557afae167e3c5f45b6a790e92f560f987f357dbc32e785a",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "su",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "su",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 20,
+      "sha256": "43ddc806044715d9a32a35767e79d62c1ba88273f367b5858f2d0712cf70b9ea",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "sa",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "sa",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 29,
+      "sha256": "ebc749d7c45577e356ed287433902a8f3bd767dc32904cd5e637fe4c89a5fc6d",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "bad-cluster",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "bad-cluster",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 9,
+      "sha256": "b78173e3495ee3fc04aa71f6d2bda99d2c6ac51df5975844cadc391173cbda81",
+      "expected": {
+        "parse": "reject",
+        "ast": "reject"
+      }
+    },
+    {
+      "name": "bad-cu",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "bad-cu",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 14,
+      "sha256": "53c15b1efc63b2865ada8ef9c865328b10cbf5f121bb9938f4ca9e385b80b555",
+      "expected": {
+        "parse": "reject",
+        "ast": "reject"
+      }
+    },
+    {
+      "name": "unclosed-zoi",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "unclosed-zoi",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 19,
+      "sha256": "2df5da5ff8d2be601bf2101c9bd58ba19702f4813e348afa9d2e74b1594d68e5",
+      "expected": {
+        "parse": "reject",
+        "ast": "reject"
+      }
+    },
+    {
+      "name": "symbols",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "symbols",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 12,
+      "sha256": "bfac9f1de974bc2298c6cf9bb7f769aa184336811786201d4bf96669983b4bb2",
+      "expected": {
+        "parse": "reject",
+        "ast": "reject"
+      }
+    },
+    {
+      "name": "nul",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "nul",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 9,
+      "sha256": "2130e232ed78faf6eb78e195e459e8355d353407fec1d0401fd35f54bc63bada",
+      "expected": {
+        "parse": "reject",
+        "ast": "reject"
+      }
+    },
+    {
+      "name": "text-8",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "text-8",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 164,
+      "sha256": "8999da38161ca99a2e50001963a0dda73164ea4c3932a7569339477fda39fc26",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "text-32",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "text-32",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 668,
+      "sha256": "da240f4db9fb7fb144d64e6f2c45be6ad916ecc30d21ff49dca76daab0b89a49",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "text-128",
+      "layer": "representative",
+      "recipe": "external",
+      "id": "text-128",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 2684,
+      "sha256": "4312f4e062de1dd2a5c3e2e56ff36418adff0992fca9bfafa71683750353e5af",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "empty",
+      "layer": "representative",
+      "recipe": "text",
+      "text": "",
+      "note": "empty input",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "long-text",
+      "layer": "representative",
+      "recipe": "repeat",
+      "unit": "mi klama le zarci",
+      "separator": " .i ",
+      "count": 1024,
+      "note": "1,024 sentences, as in scripts/bench_parser.py",
+      "bytes": 21500,
+      "sha256": "42e8e6258bb5f2c988f95d2ae593d53b3fba0b8fd37a1b2cea4100f24c014c84",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "nested",
+      "layer": "adversarial",
+      "recipe": "external",
+      "id": "nested",
+      "note": "scripts/external_bench/corpus.json",
+      "bytes": 236,
+      "sha256": "760d0c50076def37ef2c5115be4b9f5e97e5d3193f30823ec6c2010bf3ef43cb",
+      "expected": {
+        "parse": "limit:recursion_limit",
+        "ast": "limit:recursion_limit"
+      }
+    },
+    {
+      "name": "y-1024",
+      "layer": "adversarial",
+      "recipe": "external",
+      "id": "y-1024",
+      "note": "long y run",
+      "bytes": 1024,
+      "sha256": "ca30eccdb3356862b733e4079c918cea6f243a07933c66f3093fc53986c81ddc",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "vowels-1024",
+      "layer": "adversarial",
+      "recipe": "external",
+      "id": "vowels-1024",
+      "note": "long vowel run",
+      "bytes": 1024,
+      "sha256": "c921a4b014d734715210dda975c022897375e525722773530209b1f3fa584f0c",
+      "expected": {
+        "parse": "limit:recursion_limit",
+        "ast": "limit:recursion_limit"
+      }
+    },
+    {
+      "name": "saiy",
+      "layer": "adversarial",
+      "recipe": "text",
+      "text": "mi saiy klama",
+      "note": "gate candidate sa that matches (whole-parser.md)",
+      "bytes": 13,
+      "sha256": "6478a5419607f36531bd1cbae0548f6cb7b4cc4a8b9e5c1a30c7ccf13542cccf",
+      "expected": {
+        "parse": "reject",
+        "ast": "reject"
+      }
+    },
+    {
+      "name": "near-misses-64",
+      "layer": "adversarial",
+      "recipe": "repeat",
+      "unit": "sai siu bui ",
+      "count": 64,
+      "suffix": "mi klama",
+      "note": "dense lexical gate candidates (whole-parser.md)",
+      "bytes": 776,
+      "sha256": "57acb98d774955617275a8b2acc6efcd245e1623a46a6c31106a19a46d9881aa",
+      "expected": {
+        "parse": "reject",
+        "ast": "reject"
+      }
+    },
+    {
+      "name": "to-toi-300",
+      "layer": "adversarial",
+      "recipe": "repeat",
+      "unit": "to ",
+      "count": 300,
+      "suffix": "mi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi toi",
+      "note": "deep parentheses, accepted",
+      "bytes": 2102,
+      "sha256": "8a9156992bd65a38cfc1725dc3f67fc88d83729836eaf59a1d5272aec4561e8b",
+      "expected": {
+        "parse": "limit:recursion_limit",
+        "ast": "limit:recursion_limit"
+      }
+    },
+    {
+      "name": "zoi-closed-200",
+      "layer": "adversarial",
+      "recipe": "repeat",
+      "unit": "zoi gy x gy",
+      "separator": " ",
+      "count": 200,
+      "note": "many closed ZOI quotations",
+      "bytes": 2399,
+      "sha256": "86c369c457f636b12c113bb1b4abff63c0ad7d7551b12a9f02d7c5c5a637bd61",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "zoi-unclosed",
+      "layer": "adversarial",
+      "recipe": "repeat",
+      "unit": "x ",
+      "count": 2000,
+      "prefix": "zoi gy ",
+      "note": "one quotation that never closes",
+      "bytes": 4007,
+      "sha256": "21075479794d342047b98578e77cfd872ab7a162c41eb9ac542216d8d528b606",
+      "expected": {
+        "parse": "reject",
+        "ast": "reject"
+      }
+    },
+    {
+      "name": "si-ui-zei-su-64",
+      "layer": "adversarial",
+      "recipe": "repeat",
+      "unit": "si ui zei su da ",
+      "count": 64,
+      "note": "#152: work grows with the square of the length",
+      "bytes": 1024,
+      "sha256": "2a4145663b68669ea5d9fce3c2bf62a632f0682c46ca44d37cbbe3435711eb48",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "y-bu-si-2000",
+      "layer": "adversarial",
+      "recipe": "repeat",
+      "unit": "y ",
+      "count": 2000,
+      "suffix": "y bu si",
+      "note": "#152: long y run before y bu si",
+      "bytes": 4007,
+      "sha256": "f6036ccb87bb99c622f9ce7cb9f43f085b4b5688cf9cd24964ce9e131c3e271d",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    },
+    {
+      "name": "sa-su-erasure",
+      "layer": "adversarial",
+      "recipe": "repeat",
+      "unit": "mi klama sa mi su ",
+      "count": 64,
+      "note": "repeated SA and SU erasure",
+      "bytes": 1152,
+      "sha256": "8f5de42b707375273a23ff474c7e920628a453b1fd2aa8530d046aec028f13b6",
+      "expected": {
+        "parse": "accept",
+        "ast": "accept"
+      }
+    }
+  ]
+}
