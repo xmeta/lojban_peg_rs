@@ -25,12 +25,16 @@ jobs:
           python3 scripts/analyze_peg_recursion.py
       - name: Recursive PEG AOT differential and resource-limit tests (#40)
         run: python3 scripts/test_peg_aot_recursive.py
-      - name: Recursive PEG AOT verdicts against the production word rules (#40)
+      - name: Recursive PEG AOT verdicts against all production start rules (#40, #41)
         run: python3 scripts/compare_peg_aot_production.py
       - name: Recursive PEG AOT with ZOI scopes against the stateful oracle and production (#41)
         run: python3 scripts/test_peg_aot_zoi.py
       - name: Recursive PEG AOT AST events against the AST oracle and production (#41)
         run: python3 scripts/test_peg_aot_ast.py
+      - name: PEG AOT clean regeneration and drift against the lock (#41)
+        run: |
+          python3 scripts/check_peg_aot_drift.py --self-test
+          python3 scripts/check_peg_aot_drift.py
   tests:
     # Rust and Wasm tests, lints, packaging and generated files. The package
     # smoke test builds the v1.1.0 source from the Git history.

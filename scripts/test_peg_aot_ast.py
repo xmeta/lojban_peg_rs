@@ -27,7 +27,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from audit_text_peg import AstSpec, run_rust  # noqa: E402
 from generate_peg_aot import ROOT, render_recursive  # noqa: E402
 from peg_oracle import AstParser, Grammar, ast_events  # noqa: E402
-from test_peg_aot_recursive import COMMON, U64_MAX  # noqa: E402
+from test_peg_aot_recursive import COMMON, U64_MAX, Runner  # noqa: E402
 import test_peg_aot_zoi as zoi  # noqa: E402
 
 UNLIMITED_DEPTH = 1_000_000
@@ -125,6 +125,37 @@ pub extern "C" fn parse(pos: usize, len: usize, depth: u32, budget: u64, cap: us
 }
 '''
 
+# One memo table, one Ctx and one event buffer for every line (fixed memo size
+# and capacity from the command line), to check that nothing leaks between
+# parses: after a match, a non-match, a truncation or a stop.
+REUSE_HARNESS = r'''
+mod generated;
+use std::io::{self, BufRead};
+COMMON
+fn main() {
+    std::thread::Builder::new().stack_size(256 << 20).spawn(run).unwrap().join().unwrap();
+}
+
+fn run() {
+    let args: Vec<usize> = std::env::args().skip(1).map(|a| a.parse().unwrap()).collect();
+    let mut memo = vec![0u32; generated::memo_len(args[0]).unwrap()];
+    let mut buf = vec![u32::MAX; args[1]];
+    let mut c = generated::Ctx::new(1_000_000, u64::MAX, &mut memo);
+    let mut a = generated::Ast::new(&mut buf);
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        let (pos, hex) = line.split_once('\t').unwrap();
+        let input: Vec<u8> = hex.as_bytes().chunks_exact(2).map(|pair|
+            u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()
+        ).collect();
+        let r = generated::parse_ast_0(&mut c, &input, pos.parse().unwrap(), &mut a);
+        let events: Vec<String> = a.events().iter().map(|e| e.to_string()).collect();
+        println!("{} {} {} {} [{}]", code(r), c.work(), c.peak_depth(), a.truncated() as u8,
+                 events.join(","));
+    }
+}
+'''
+
 # Events are at the start of BUF (Ast writes from 0), so the driver reads them there.
 WASM_AST_DRIVER = r'''
 import { readFileSync } from "node:fs";
@@ -166,13 +197,15 @@ class AstRunner:
         self.driver.write_text(WASM_AST_DRIVER, encoding="utf-8")
 
     def run(self, cases, wasm=True):
-        """cases: (input, depth, budget, capacity) -> [(code, work, peak, truncated, events)]."""
-        payload = "".join(f"{d}\t{b}\t{cap}\t0\t{v.hex()}\n" for v, d, b, cap in cases)
+        """cases: (input, depth, budget, capacity[, pos]) -> [(code, work, peak, truncated, events)]."""
+        payload = "".join(f"{d}\t{b}\t{cap}\t{pos[0] if pos else 0}\t{v.hex()}\n"
+                          for v, d, b, cap, *pos in cases)
         native = subprocess.run([str(self.exe)], input=payload, text=True, capture_output=True,
                                 check=True, timeout=1200).stdout.splitlines()
         assert len(native) == len(cases)
         if wasm and self.wasm is not None:
-            small = [i for i, (v, _, _, cap) in enumerate(cases) if len(v) <= 4096 and cap <= 65_536]
+            small = [i for i, (v, _, _, cap, *_) in enumerate(cases)
+                     if len(v) <= 4096 and cap <= 65_536]
             wasm_out = subprocess.run(
                 ["node", str(self.driver), str(self.wasm)],
                 input="".join(payload.splitlines(keepends=True)[i] for i in small),
@@ -187,14 +220,14 @@ class AstRunner:
         return out
 
 
-def oracle_events(grammar, spec, values):
+def oracle_events(grammar, spec, values, positions=None):
     """(end, events) from the oracle's AstParser, on a big stack."""
     results = []
 
     def run():
-        for value in values:
+        for value, pos in zip(values, positions or [0] * len(values)):
             end, _stack, nodes = AstParser(grammar, value, spec.rules, spec.atomic).rule_state(
-                "lojban_text", 0, ())
+                "lojban_text", pos, ())
             results.append((end if end >= 0 else -1, ast_events(nodes, spec.ids) if end >= 0 else []))
 
     old = sys.getrecursionlimit()
@@ -259,9 +292,10 @@ class AstAotTests(unittest.TestCase):
             if code < 0 or not events:
                 continue
             n = len(events)
-            cases += [(value, UNLIMITED_DEPTH, U64_MAX, n), (value, UNLIMITED_DEPTH, U64_MAX, n - 2),
-                      (value, UNLIMITED_DEPTH, U64_MAX, 0)]
-            expect += [(code, False, events), (code, True, []), (code, True, [])]
+            # Odd capacities: events come in pairs, so n - 1 truncates and n + 1 fits.
+            cases += [(value, UNLIMITED_DEPTH, U64_MAX, cap) for cap in (n + 1, n, n - 1, n - 2, 0)]
+            expect += [(code, False, events), (code, False, events),
+                       (code, True, []), (code, True, []), (code, True, [])]
         got = [(c, t, e) for c, _, _, t, e in self.runner.run(cases)]
         bad = [(case[0], case[3], g[:2], w[:2]) for case, g, w in zip(cases, got, expect) if g != w]
         self.assertEqual(bad[:5], [], f"{len(bad)} capacity differences")
@@ -292,6 +326,92 @@ class AstAotTests(unittest.TestCase):
         got = [(g[0], g[3], g[4]) for g in self.runner.run(cases)]
         bad = [(case[0], case[1:3], g[0], w[0]) for case, g, w in zip(cases, got, expect) if g != w]
         self.assertEqual(bad[:5], [], f"{len(bad)} limit differences")
+
+    def test_start_positions(self):
+        # A parse may start after the first word (as parse_ast_N allows):
+        # events and verdict match the oracle there. Past the end: no match.
+        values, positions = [], []
+        for value in self.inputs:
+            if b" " in value.strip():
+                values.append(value)
+                positions.append(value.index(b" ") + 1)
+        values, positions = values[:400], positions[:400]
+        got = self.runner.run([(v, UNLIMITED_DEPTH, U64_MAX, PRODUCTION_AST_CAP, p)
+                               for v, p in zip(values, positions)])
+        want = oracle_events(self.grammar, self.spec, values, positions)
+        bad = [(v, p, g[0], w[0]) for v, p, g, w in zip(values, positions, got, want)
+               if (g[0], g[3], g[4]) != (w[0], False, w[1])]
+        self.assertEqual(bad[:5], [], f"{len(bad)} differences at non-zero positions")
+        self.assertGreater(sum(g[0] >= 0 for g in got), 50)
+        ends = self.runner.run([(v, UNLIMITED_DEPTH, U64_MAX, 64, p) for v in values[:50]
+                                for p in (len(v) + 1, len(v) + 7)])
+        self.assertEqual({(g[0], g[3], tuple(g[4])) for g in ends}, {(-1, False, ())})
+
+    def test_reuse_of_ctx_and_buffer(self):
+        # One Ctx, memo and event buffer across matches, non-matches,
+        # truncations, MemoCapacity stops and non-zero positions: each result
+        # equals a fresh parse, so nothing leaks between parses.
+        cap, memo_bytes = 4096, 2048
+        normal = [v for v in self.inputs if len(v) <= memo_bytes][:300]
+        long_text = b"mi klama .i " * 100  # 1,200 bytes, about 5,600 slots: truncated
+        too_long = b"mi " * 1000  # 3,000 bytes: beyond the memo table
+        sequence = []
+        for k, value in enumerate(normal):
+            sequence.append((value, 0))
+            if k % 50 == 10:
+                sequence += [(too_long, 0), (long_text, 0)]
+            if k % 50 == 30 and b" " in value.strip():
+                sequence.append((value, value.index(b" ") + 1))
+        source = self.source
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            (tmp / "generated.rs").write_text(source, encoding="utf-8")
+            (tmp / "reuse.rs").write_text(REUSE_HARNESS.replace("COMMON", COMMON), encoding="utf-8")
+            exe = tmp / ("reuse.exe" if os.name == "nt" else "reuse")
+            subprocess.run(["rustc", "--edition=2021", "-D", "warnings", "-O",
+                            str(tmp / "reuse.rs"), "-o", str(exe)], check=True, timeout=600)
+            out = subprocess.run([str(exe), str(memo_bytes), str(cap)], text=True,
+                                 input="".join(f"{p}\t{v.hex()}\n" for v, p in sequence),
+                                 capture_output=True, check=True, timeout=1200).stdout.splitlines()
+        reused = []
+        for line in out:
+            code, work, peak, truncated, events = line.split(" ", 4)
+            reused.append((int(code), int(work), int(peak), truncated == "1", json.loads(events)))
+        fresh = self.runner.run([(v, UNLIMITED_DEPTH, U64_MAX, cap, p) for v, p in sequence],
+                                wasm=False)
+        # Every parse must be compared: a harness that stops early must fail.
+        self.assertEqual((len(reused), len(fresh)), (len(sequence), len(sequence)))
+        kinds = set()
+        for k, ((value, pos), r, f) in enumerate(zip(sequence, reused, fresh)):
+            if value is too_long:
+                self.assertEqual(r, (-4, 0, 0, False, []))  # MemoCapacity, nothing left over
+                kind = "stop"
+            else:
+                self.assertEqual(r, f, (value[:40], pos))
+                kind = ("truncated" if r[3] else "match" if r[0] >= 0 else "no match")
+            # Count each kind only when another parse follows it on the same Ctx.
+            if k + 1 < len(sequence):
+                kinds.add(kind)
+            if pos:
+                kinds.add("position")
+        self.assertEqual(kinds, {"stop", "truncated", "match", "no match", "position"})
+        print(f"  reuse: {len(sequence)} parses with one Ctx and buffer equal fresh parses")
+
+    def test_walk_depth_measured(self):
+        # The second pass is not proven to nest no deeper than the recognizer
+        # (a memo hit can sit deeper than the rule's first evaluation), so the
+        # depth check of ast_rule is a real limit. Measure the difference.
+        with tempfile.TemporaryDirectory() as tmp:
+            plain = Runner(self.grammar, ("lojban_text",), pathlib.Path(tmp), wasm=False)
+            recognizer = plain.run([(0, v, 0, UNLIMITED_DEPTH, U64_MAX) for v in self.inputs],
+                                   wasm=False)
+        deeper = 0
+        for value, (code, work, peak), ast in zip(self.inputs, recognizer, self.unlimited):
+            self.assertEqual(code, ast[0], value)
+            self.assertGreaterEqual(ast[2], peak, value)  # both passes vs the recognizer
+            self.assertGreaterEqual(ast[1], work, value)
+            deeper += ast[2] > peak
+        print(f"  walk depth: deeper than the recognizer on {deeper} of {len(self.inputs)} inputs")
 
     def test_small_grammar_by_hand(self):
         # From test_peg_oracle: `b` fails after `w` matched, so its leaf must
@@ -368,10 +488,17 @@ class AstAotTests(unittest.TestCase):
                                   for line in block.split("\n"))
             return block
 
+        def edit_recorded_choice(block):  # take the first recorded alternative unchecked
+            if block.endswith("    Err(Stop::NoProgress)\n}"):
+                return block.replace(".is_some() {\n        return Ok(",
+                                     ".is_some() || true {\n        return Ok(", 1)
+            return block
+
         walkers = {
             "repetition walked once": in_walkers(lambda b: b.replace("    while ", "    if ")),
             "optional always walked": in_walkers(edit_optional),
             "matching unrecorded alternative skipped": in_walkers(edit_choice),
+            "first recorded alternative taken unchecked": in_walkers(edit_recorded_choice),
             "walker delimiter spans the whole PUSH match": in_walkers(
                 lambda b: b.replace("let d: &[u8] = &s[open..word];", "let d: &[u8] = &s[open..pos.max(word)];")),
         }
@@ -402,10 +529,11 @@ class AstAotTests(unittest.TestCase):
 
     def test_refuses_bad_ast_specs(self):
         grammar = Grammar("root <- x\nx <- [x]\n")
-        for ids, atomic in [({"nope": 0}, set()), ({"root": 0}, {"x"}),
-                            ({"root": -1}, set()), ({"root": 0, "x": 0}, set())]:
-            with self.subTest(ids=ids, atomic=atomic), self.assertRaisesRegex(
-                    ValueError, "not in the grammar|without an id|out of range|duplicate"):
+        for ids, atomic, message in [({"nope": 0}, set(), "not in the grammar"),
+                                     ({"root": 0}, {"x"}, "atomic AST rules without an id"),
+                                     ({"root": -1}, set(), "out of range"),
+                                     ({"root": 0, "x": 0}, set(), "duplicate")]:
+            with self.subTest(ids=ids, atomic=atomic), self.assertRaisesRegex(ValueError, message):
                 render_recursive(grammar, ("root",), ast=(ids, atomic))
 
 
