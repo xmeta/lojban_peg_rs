@@ -94,12 +94,14 @@ def quantile(values, q):
     return ordered[rank - 1]
 
 
-def timing_summary(samples_ns, size):
+def timing_summary(samples_ns, size, accepted):
+    """Quantiles of single calls; throughput only for an accepted input, since a
+    reject or a limit stop may not read the whole input."""
     p50 = quantile(samples_ns, 0.50)
     return {"calls": len(samples_ns), "p50_ns": p50, "p95_ns": quantile(samples_ns, 0.95),
             "p99_ns": quantile(samples_ns, 0.99), "min_ns": min(samples_ns),
             "max_ns": max(samples_ns),
-            "bytes_per_s_at_p50": (size * 1e9 / p50) if p50 else None}
+            "bytes_per_s_at_p50": (size * 1e9 / p50) if accepted and size and p50 else None}
 
 
 def semantics(result):
@@ -138,7 +140,9 @@ def build(tmp):
     (project / "Cargo.toml").write_text(
         '[package]\nname = "regression_bench"\nversion = "0.0.0"\nedition = "2021"\n'
         f'[dependencies]\nlojban_peg_rs = {{ path = "{dep}" }}\n'
-        '[profile.release]\ncodegen-units = 1\n[workspace]\n', encoding="utf-8")
+        # The repository's release profile (a path dependency's profile is not used).
+        '[profile.release]\nopt-level = 3\nlto = "fat"\ncodegen-units = 1\nstrip = true\n'
+        '[workspace]\n', encoding="utf-8")
     shutil.copyfile(RUNNERS / "native.rs", project / "src/main.rs")
     target = tmp / "target"
     subprocess.run(["cargo", "build", "--release", "-q", "--target-dir", str(target)],
@@ -190,6 +194,7 @@ def environment():
             "dirty": bool(output("git", "-C", str(ROOT), "status", "--porcelain")),
             "platform": platform.platform(), "machine": platform.machine(), "cpu": cpu,
             "cpus": os.cpu_count(), "rustc": output("rustc", "-vV"), "node": output("node", "--version"),
+            "valgrind": output("valgrind", "--version"),
             "python": platform.python_version()}
 
 
@@ -210,9 +215,11 @@ def measure(data, settings, with_instructions, update):
                 for target in (("native", "wasm") if i % 2 == 0 else ("wasm", "native")):
                     cmd = native_cmd if target == "native" else wasm_cmd
                     result = run(cmd, mode, value, settings["calls"], settings["warmup"])
-                    entry = {**timing_summary(result["elapsed_ns"], len(value)),
+                    sem = semantics(result)
+                    accepted = verdict(sem, len(value)) == "accept"
+                    entry = {**timing_summary(result["elapsed_ns"], len(value), accepted),
                              "samples_ns": result["elapsed_ns"], "memo_bytes": result["memo_bytes"],
-                             "semantics": semantics(result)}
+                             "semantics": sem}
                     if target == "native":
                         entry["peak_rss_kib"] = result["peak_rss_kib"]
                     else:
@@ -265,11 +272,12 @@ def self_test():
     except ValueError:
         pass
     # A single slow call shows in p99 but not in p50 (quantiles over single calls).
-    t = timing_summary([100] * 99 + [10_000], 1000)
+    t = timing_summary([100] * 99 + [10_000], 1000, True)
     assert (t["p50_ns"], t["p99_ns"], t["max_ns"]) == (100, 100, 10_000)
-    t = timing_summary([100] * 98 + [10_000] * 2, 1000)
+    t = timing_summary([100] * 98 + [10_000] * 2, 1000, True)
     assert t["p99_ns"] == 10_000 and t["bytes_per_s_at_p50"] == 1e10
-    checks += 3
+    assert timing_summary([100], 1000, False)["bytes_per_s_at_p50"] is None
+    checks += 4
     # Verdicts: a limit is never counted as a fast accept or reject.
     base = {"end": 5, "error": "none", "work": 9, "max_pos": 5, "truncated": False,
             "ast_words": 0, "ast_sha256_le": "x"}
