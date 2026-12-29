@@ -21,7 +21,8 @@ grammar/lojban.peg ──（生成器）──→ src/*_generated.rs ─┐
 | ファイル | 役割 |
 |---|---|
 | `src/lib.rs` | 公開 API、パーサーの状態、メモ表、AST の記録、作業予算、事前走査 |
-| `src/grammar.rs` | 構文と形態素の規則関数、消去（SI・SA・SU）、引用 |
+| `src/grammar.rs` | 構文と形態素の規則関数、peg モードの消去（SI・SA・SU）、引用 |
+| `src/erasure.rs` | camxes モードの消去（SI・SA・SU） |
 | `src/phonology.rs` | 音韻の規則関数、selma'o の分類、句の共通処理 |
 | `src/selmao_generated.rs`・`src/phonology_generated.rs`・`src/first_generated.rs` | 文法から生成した表（語彙の Trie、文字の分類、先頭に来うる selma'o） |
 | `src/tables.rs` | 文字の判定に使う表と関数 |

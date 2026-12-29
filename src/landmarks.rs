@@ -15,6 +15,9 @@ impl Marks {
         at: [0; MARKS],
         len: 0,
     };
+    pub(crate) fn clear(&mut self) {
+        self.len = 0;
+    }
     fn known(&self) -> &[i32] {
         self.at.get(..self.len).unwrap_or(&[])
     }

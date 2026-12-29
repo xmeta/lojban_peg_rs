@@ -20,6 +20,7 @@ fn letter_after_commas(s: &[u8], pos: i32, lower: u8) -> i32 {
         -1
     }
 }
+use crate::erasure::Sa;
 use crate::landmarks::{
     Landmarks, WordRun, MARKS, RUN_AFTER_SA, RUN_BAHE, RUN_LERFU, RUN_LOHU, RUN_SA,
 };
@@ -126,7 +127,7 @@ macro_rules! memo_lookup_pure {
 }
 
 /// 規則関数。
-type Rule = fn(&mut LojbanParser, &[u8], i32) -> i32;
+pub(crate) type Rule = fn(&mut LojbanParser, &[u8], i32) -> i32;
 
 impl LojbanParser {
     /// 印を置いた規則（`defer_known!` を使う規則）の本体を、AST ノードの番号から呼ぶ。
@@ -219,7 +220,9 @@ impl LojbanParser {
             q5 = if n18 >= 0 { n18 } else { r16 };
         }
         step!(q5 = optional!(self, s, q5, r_text_1));
-        step!(q5 = optional!(self, s, q5, r_si_clause));
+        if self.mode == Mode::Peg {
+            step!(q5 = optional!(self, s, q5, r_si_clause));
+        }
         step!(q5 = self.r_faho_clause(s, q5));
         restore_if_failed!(self, q5, sv6);
         let res = q5;
@@ -400,6 +403,9 @@ impl LojbanParser {
     // Flatten only the direct tail recursion. Embedded texts still use the
     // normal cycle guard; AST events retain the original nested rule shape.
     pub(crate) fn r_paragraphs_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        if self.mode == Mode::Camxes {
+            return self.paragraphs_camxes(s, pos);
+        }
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 212);
         let initial = self.ast_checkpoint();
         if self.ast_mode {
@@ -444,6 +450,49 @@ impl LojbanParser {
         self.note_max_pos(end);
         self.memo_set(memo_idx, memo_key, end);
         end
+    }
+    /// camxes モードの `paragraphs`。段落は NIhO だけで始まっても終わってもよい。
+    ///
+    /// `paragraphs <- paragraph (NIhO_clause+ free* after_su* paragraphs?)?`
+    /// `/ NIhO_clause+ free* after_su* paragraphs?`
+    fn paragraphs_camxes(&mut self, s: &[u8], pos: i32) -> i32 {
+        let (memo_idx, memo_key) = memo_lookup!(self, pos, 315);
+        let mut end = pos;
+        let mut open_count = 0usize;
+        loop {
+            let mark = self.ast_checkpoint();
+            if self.ast_mode {
+                self.ast_push_enter(154, end);
+            }
+            let body = self.ast_checkpoint();
+            let paragraph = self.r_paragraph(s, end);
+            if paragraph < 0 {
+                self.ast_restore(body);
+            }
+            let head = self.niho_free(s, paragraph.max(end));
+            if head < 0 && paragraph < 0 {
+                self.ast_restore(mark);
+                break;
+            }
+            open_count += 1;
+            if head < 0 {
+                end = paragraph;
+                break;
+            }
+            end = self.repeat(s, head, Self::r_after_su).0;
+            if end < 0 {
+                break;
+            }
+        }
+        if open_count == 0 {
+            end = -1;
+        }
+        if self.ast_mode && !self.ast_truncated && end >= 0 {
+            for _ in 0..open_count {
+                self.ast_push_exit(154, end);
+            }
+        }
+        self.memo_finish(memo_idx, memo_key, end)
     }
     pub(crate) fn r_paragraph(&mut self, s: &[u8], pos: i32) -> i32 {
         defer_known!(self, pos, 211, 153);
@@ -602,7 +651,11 @@ impl LojbanParser {
             step!(q242 = optional!(self, s, q242, r_stag));
             step!(q242 = self.r_BO_clause(s, q242));
             step!(q242 = self.repeat(s, q242, Self::r_free).0);
-            step!(q242 = self.r_statement_2(s, q242));
+            if q242 >= 0 && self.mode == Mode::Camxes {
+                q242 = optional!(self, s, q242, r_statement_2);
+            } else {
+                step!(q242 = self.r_statement_2(s, q242));
+            }
             restore_if_failed!(self, q242, sv243);
             let n240 = q242;
             q234 = if n240 >= 0 { n240 } else { r238 };
@@ -623,11 +676,11 @@ impl LojbanParser {
             seq_start!(self, q271 = pos, sv272);
             q271 = optional!(self, s, q271, r_tag);
             step!(q271 = self.r_TUhE_clause(s, q271));
-            // (su_clause+ free* text_1? / free* text_1)
+            // (su_clause+ free* text_1? / free* text_1)。camxes モードでは text_1 を省ける。
             if q271 >= 0 {
                 let (su_end, su_count) = self.repeat(s, q271, Self::r_su_clause);
                 q271 = self.repeat(s, su_end, Self::r_free).0;
-                q271 = if su_count > 0 {
+                q271 = if su_count > 0 || self.mode == Mode::Camxes {
                     optional!(self, s, q271, r_text_1)
                 } else {
                     self.r_text_1(s, q271)
@@ -753,12 +806,14 @@ impl LojbanParser {
         let sv376 = self.ast_checkpoint();
         seq_start!(self, q377 = r373, sv378);
         q377 = self.r_terms(s, q377);
+        step!(q377 = self.sa_star(s, q377, Sa::BridiTail));
         step!(q377 = optional!(self, s, q377, r_CU_elidable));
         step!(q377 = self.repeat(s, q377, Self::r_free).0);
         restore_if_failed!(self, q377, sv378);
         let n375 = q377;
         restore_if_failed!(self, n375, sv376);
         q370 = if n375 >= 0 { n375 } else { r373 };
+        step!(q370 = self.sa_star(s, q370, Sa::BridiTail));
         step!(q370 = self.r_bridi_tail(s, q370));
         restore_if_failed!(self, q370, sv371);
         let res = q370;
@@ -1044,7 +1099,8 @@ impl LojbanParser {
             loop {
                 let sv592 = self.ast_checkpoint();
                 seq_start!(self, q594 = r589, sv595);
-                q594 = self.r_PEhE_clause(s, q594);
+                q594 = self.sa_star(s, q594, Sa::Pehe);
+                step!(q594 = self.r_PEhE_clause(s, q594));
                 step!(q594 = self.repeat(s, q594, Self::r_free).0);
                 step!(q594 = self.r_joik_jek(s, q594));
                 step!(q594 = self.r_terms_2(s, q594));
@@ -1068,7 +1124,15 @@ impl LojbanParser {
     pub(crate) fn r_terms_2(&mut self, s: &[u8], pos: i32) -> i32 {
         seq_start!(self, q605 = pos, sv606);
         // camxes モード：selbri の直前の tag は項ではない（上流の `tag !(!tag selbri)`）。
-        if self.mode == Mode::Peg || !self.tag_of_selbri(s, pos) {
+        // SA で消えた項があれば、その後ろの項について調べる。
+        let tag_ok = self.mode == Mode::Peg
+            || if pos > self.last_sa {
+                !self.tag_of_selbri(s, pos)
+            } else {
+                let from = self.lookahead(s, pos, |p, s, q| p.sa_star(s, q, Sa::Term));
+                from >= 0 && self.lookahead(s, from, Self::term_abs) >= 0
+            };
+        if tag_ok {
             q605 = self.r_term(s, q605);
         } else {
             q605 = -1;
@@ -1080,7 +1144,8 @@ impl LojbanParser {
             loop {
                 let sv612 = self.ast_checkpoint();
                 seq_start!(self, q614 = r609, sv615);
-                q614 = self.r_CEhE_clause(s, q614);
+                q614 = self.sa_star(s, q614, Sa::Cehe);
+                step!(q614 = self.r_CEhE_clause(s, q614));
                 step!(q614 = self.repeat(s, q614, Self::r_free).0);
                 step!(q614 = self.r_term(s, q614));
                 restore_if_failed!(self, q614, sv615);
@@ -1101,7 +1166,7 @@ impl LojbanParser {
     }
     /// camxes モードの `!sumti !gek tag !tag selbri`（上流の `term_1` が tag の後に課す条件）。
     #[inline(never)]
-    fn tag_of_selbri(&mut self, s: &[u8], pos: i32) -> bool {
+    pub(crate) fn tag_of_selbri(&mut self, s: &[u8], pos: i32) -> bool {
         let mut q = self.lookahead(s, pos, Self::r_tag);
         if q >= 0 {
             q = self.not_ahead(s, q, Self::r_tag);
@@ -1130,11 +1195,12 @@ impl LojbanParser {
         defer_known!(self, pos, 278, 177);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 278);
         let ast_mark = self.ast_begin(177, pos);
-        let res = self.r_term_1(s, pos);
+        let mut res = self.sa_star(s, pos, Sa::Term);
+        step!(res = self.r_term_1(s, res));
         self.ast_finish(177, res, ast_mark);
         self.memo_finish(memo_idx, memo_key, res)
     }
-    #[inline]
+    #[inline(always)] // r_term_impl の一部。camxes モードの `term_abs` からも使う
     pub(crate) fn r_term_1(&mut self, s: &[u8], pos: i32) -> i32 {
         let mut res: i32 = -1;
         let sv625 = self.ast_checkpoint();
@@ -1705,6 +1771,12 @@ impl LojbanParser {
         defer_known!(self, pos, 221, 157);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 221);
         let ast_mark = self.ast_begin(157, pos);
+        let mut res = self.sa_star(s, pos, Sa::RelativeClause);
+        step!(res = self.relative_clause_1(s, res));
+        self.ast_finish(157, res, ast_mark);
+        self.memo_finish(memo_idx, memo_key, res)
+    }
+    pub(crate) fn relative_clause_1(&mut self, s: &[u8], pos: i32) -> i32 {
         let mut res: i32 = -1;
         seq_start!(self, q1153 = pos, sv1154);
         q1153 = self.r_GOI_clause(s, q1153);
@@ -1724,8 +1796,7 @@ impl LojbanParser {
             restore_if_failed!(self, q1176, sv1177);
             res = q1176;
         }
-        self.ast_finish(157, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        res
     }
     #[inline(always)]
     pub(crate) fn r_selbri(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -2178,6 +2249,12 @@ impl LojbanParser {
         defer_known!(self, pos, 191, 145);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 191);
         let ast_mark = self.ast_begin(145, pos);
+        let mut res = self.sa_star(s, pos, Sa::Linkargs);
+        step!(res = self.linkargs_1(s, res));
+        self.ast_finish(145, res, ast_mark);
+        self.memo_finish(memo_idx, memo_key, res)
+    }
+    pub(crate) fn linkargs_1(&mut self, s: &[u8], pos: i32) -> i32 {
         seq_start!(self, q1586 = pos, sv1587);
         q1586 = self.r_BE_clause(s, q1586);
         step!(q1586 = self.repeat(s, q1586, Self::r_free).0);
@@ -2186,9 +2263,7 @@ impl LojbanParser {
         step!(q1586 = optional!(self, s, q1586, r_BEhO_elidable));
         step!(q1586 = self.repeat(s, q1586, Self::r_free).0);
         restore_if_failed!(self, q1586, sv1587);
-        let res = q1586;
-        self.ast_finish(145, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        q1586
     }
     #[inline(always)]
     pub(crate) fn r_links(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -2206,15 +2281,19 @@ impl LojbanParser {
         defer_known!(self, pos, 192, 146);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 192);
         let ast_mark = self.ast_begin(146, pos);
+        let mut res = self.sa_star(s, pos, Sa::Links);
+        step!(res = self.links_1(s, res));
+        self.ast_finish(146, res, ast_mark);
+        self.memo_finish(memo_idx, memo_key, res)
+    }
+    pub(crate) fn links_1(&mut self, s: &[u8], pos: i32) -> i32 {
         seq_start!(self, q1612 = pos, sv1613);
         q1612 = self.r_BEI_clause(s, q1612);
         step!(q1612 = self.repeat(s, q1612, Self::r_free).0);
         step!(q1612 = self.r_term(s, q1612));
         step!(q1612 = optional!(self, s, q1612, r_links));
         restore_if_failed!(self, q1612, sv1613);
-        let res = q1612;
-        self.ast_finish(146, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        q1612
     }
     #[inline(always)]
     pub(crate) fn r_quantifier(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -2267,6 +2346,12 @@ impl LojbanParser {
         defer_known!(self, pos, 197, 148);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 197);
         let ast_mark = self.ast_begin(148, pos);
+        let mut res = self.sa_star(s, pos, Sa::Mex);
+        step!(res = self.mex_0(s, res));
+        self.ast_finish(148, res, ast_mark);
+        self.memo_finish(memo_idx, memo_key, res)
+    }
+    pub(crate) fn mex_0(&mut self, s: &[u8], pos: i32) -> i32 {
         let mut res: i32 = -1;
         seq_start!(self, q1672 = pos, sv1673);
         q1672 = self.r_mex_1(s, q1672);
@@ -2298,8 +2383,7 @@ impl LojbanParser {
             restore_if_failed!(self, a1685, sv1686);
             res = a1685;
         }
-        self.ast_finish(148, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        res
     }
     #[inline(always)]
     pub(crate) fn r_mex_1(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -2460,6 +2544,12 @@ impl LojbanParser {
         defer_known!(self, pos, 208, 152);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 208);
         let ast_mark = self.ast_begin(152, pos);
+        let mut res = self.sa_star(s, pos, Sa::Operator);
+        step!(res = self.operator_0(s, res));
+        self.ast_finish(152, res, ast_mark);
+        self.memo_finish(memo_idx, memo_key, res)
+    }
+    pub(crate) fn operator_0(&mut self, s: &[u8], pos: i32) -> i32 {
         seq_start!(self, q1764 = pos, sv1765);
         q1764 = self.r_operator_1(s, q1764);
         if q1764 >= 0 {
@@ -2496,9 +2586,7 @@ impl LojbanParser {
             q1764 = r1768;
         }
         restore_if_failed!(self, q1764, sv1765);
-        let res = q1764;
-        self.ast_finish(152, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        q1764
     }
     #[inline(always)]
     pub(crate) fn r_operator_1(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -2669,6 +2757,12 @@ impl LojbanParser {
         defer_known!(self, pos, 204, 151);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 204);
         let ast_mark = self.ast_begin(151, pos);
+        let mut res = self.sa_star(s, pos, Sa::Operand);
+        step!(res = self.operand_0(s, res));
+        self.ast_finish(151, res, ast_mark);
+        self.memo_finish(memo_idx, memo_key, res)
+    }
+    pub(crate) fn operand_0(&mut self, s: &[u8], pos: i32) -> i32 {
         seq_start!(self, q1947 = pos, sv1948);
         q1947 = self.r_operand_1(s, q1947);
         if q1947 >= 0 {
@@ -2686,9 +2780,7 @@ impl LojbanParser {
             q1947 = if n1953 >= 0 { n1953 } else { r1951 };
         }
         restore_if_failed!(self, q1947, sv1948);
-        let res = q1947;
-        self.ast_finish(151, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        q1947
     }
     #[inline(always)]
     pub(crate) fn r_operand_1(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -3078,15 +3170,19 @@ impl LojbanParser {
         defer_known!(self, pos, 168, 135);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 168);
         let ast_mark = self.ast_begin(135, pos);
+        let mut res = self.sa_star(s, pos, Sa::Gihek);
+        step!(res = self.gihek_1(s, res));
+        self.ast_finish(135, res, ast_mark);
+        self.memo_finish(memo_idx, memo_key, res)
+    }
+    pub(crate) fn gihek_1(&mut self, s: &[u8], pos: i32) -> i32 {
         seq_start!(self, q2222 = pos, sv2223);
         q2222 = optional!(self, s, q2222, r_NA_clause);
         step!(q2222 = optional!(self, s, q2222, r_SE_clause));
         step!(q2222 = self.r_GIhA_clause(s, q2222));
         step!(q2222 = optional!(self, s, q2222, r_NAI_clause));
         restore_if_failed!(self, q2222, sv2223);
-        let res = q2222;
-        self.ast_finish(135, res, ast_mark);
-        self.memo_finish(memo_idx, memo_key, res)
+        q2222
     }
     #[inline(always)]
     pub(crate) fn r_jek(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -3186,6 +3282,11 @@ impl LojbanParser {
     #[inline(never)]
     pub(crate) fn r_joik_ek_fslow(&mut self, s: &[u8], pos: i32) -> i32 {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 187);
+        let mut res = self.sa_star(s, pos, Sa::JoikEk);
+        step!(res = self.joik_ek_1(s, res));
+        self.memo_finish(memo_idx, memo_key, res)
+    }
+    pub(crate) fn joik_ek_1(&mut self, s: &[u8], pos: i32) -> i32 {
         let mut res: i32 = -1;
         seq_start!(self, q2297 = pos, sv2298);
         q2297 = self.r_joik(s, q2297);
@@ -3199,7 +3300,7 @@ impl LojbanParser {
             restore_if_failed!(self, q2308, sv2309);
             res = q2308;
         }
-        self.memo_finish(memo_idx, memo_key, res)
+        res
     }
     #[inline(always)]
     pub(crate) fn r_joik_jek(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -4231,8 +4332,11 @@ impl LojbanParser {
         bahe: impl Fn(&mut Self, &[u8], i32) -> i32,
     ) -> i32 {
         seq_start!(self, q3217 = pos, sv3218);
-        q3217 = optional!(self, s, q3217, r_sa_clause);
-        step!(q3217 = optional!(self, s, q3217, r_si_clause));
+        // camxes モードでは、SA は構文ごとの規則が、SI は前の語の `post_clause` が扱う。
+        if self.mode == Mode::Peg {
+            q3217 = optional!(self, s, q3217, r_sa_clause);
+            step!(q3217 = optional!(self, s, q3217, r_si_clause));
+        }
         step!(q3217 = bahe(self, s, q3217));
         restore_if_failed!(self, q3217, sv3218);
         q3217
@@ -4241,6 +4345,9 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 214);
         seq_start!(self, q3235 = pos, sv3236);
         q3235 = optional!(self, s, q3235, r_spaces);
+        if q3235 >= 0 && self.mode == Mode::Camxes {
+            q3235 = optional!(self, s, q3235, r_si_clause);
+        }
         step!(q3235 = self.not_ahead(s, q3235, Self::r_ZEI_clause));
         step!(q3235 = self.not_ahead(s, q3235, Self::bu_word_ahead));
         step!(q3235 = self.repeat(s, q3235, Self::r_indicators).0);
@@ -4262,6 +4369,13 @@ impl LojbanParser {
     pub(crate) fn r_su_clause(&mut self, s: &[u8], pos: i32) -> i32 {
         if pos > self.last_su {
             return -1;
+        }
+        if self.mode == Mode::Camxes {
+            let end = self.su_erased(s, pos);
+            if end >= 0 && self.ast_mode {
+                self.ast_push_leaf(167, pos, end);
+            }
+            return end;
         }
         defer_known!(self, pos, 260, 167);
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 260);
@@ -4327,13 +4441,27 @@ impl LojbanParser {
         word: impl Fn(&mut Self, &[u8], i32) -> i32,
     ) -> i32 {
         let old = self.runs.get(kind).copied().unwrap_or(WordRun::EMPTY);
+        let (end, run) = self.scan_run(s, pos, &old, word);
+        if let (Some(run), Some(slot)) = (run, self.runs.get_mut(kind)) {
+            *slot = run;
+        }
+        end
+    }
+    /// `run_end` の走査。`old` は直前の結果。終わり（作業予算が切れたら負）と、新しい結果を返す。
+    pub(crate) fn scan_run(
+        &mut self,
+        s: &[u8],
+        pos: i32,
+        old: &WordRun,
+        word: impl Fn(&mut Self, &[u8], i32) -> i32,
+    ) -> (i32, Option<WordRun>) {
         let mut found = Landmarks::new(old.marks.after(pos));
         let mut p = pos;
         let mut count = 0;
         let mut known = None;
         let end = loop {
             if !self.charge_work() {
-                return -1;
+                return (-1, None);
             }
             known = old.marks.find(p);
             if known.is_some() {
@@ -4341,7 +4469,7 @@ impl LojbanParser {
             }
             let next = word(self, s, p);
             if self.limit_error.is_some() {
-                return -1;
+                return (-1, None);
             }
             if next < 0 || next == p {
                 break p;
@@ -4350,13 +4478,11 @@ impl LojbanParser {
             count += 1;
             p = next;
         };
-        if count > 0 {
-            if let Some(run) = self.runs.get_mut(kind) {
-                run.marks = found.join(&old.marks, known);
-                run.end = end;
-            }
-        }
-        end
+        let run = (count > 0).then(|| WordRun {
+            marks: found.join(&old.marks, known),
+            end,
+        });
+        (end, run)
     }
     /// `(!LEhU any_word)*`。後ろに `close` がなければ、語を記録せずに失敗する。
     fn lohu_body(&mut self, s: &[u8], pos: i32, close: Rule) -> i32 {
@@ -4534,6 +4660,13 @@ impl LojbanParser {
         res
     }
     pub(crate) fn r_si_clause_impl(&mut self, s: &[u8], pos: i32) -> i32 {
+        if self.mode == Mode::Camxes {
+            let end = self.si_erased(s, pos);
+            if end >= 0 && self.ast_mode {
+                self.ast_push_leaf(163, pos, end);
+            }
+            return end;
+        }
         if core::mem::take(&mut self.si_inner) {
             return self.si_record(s, pos, -1);
         }
@@ -4589,7 +4722,7 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 156);
         seq_start!(self, q4103 = pos, sv4104);
         q4103 = self.not_ahead(s, q4103, Self::r_SI);
-        step!(q4103 = self.not_ahead(s, q4103, Self::su_erases));
+        step!(q4103 = self.not_ahead(s, q4103, Self::r_SU));
         if q4103 >= 0 {
             let mut t4113: i32 = -1;
             {
@@ -4628,19 +4761,6 @@ impl LojbanParser {
         restore_if_failed!(self, q4103, sv4104);
         let res = q4103;
         self.memo_finish(memo_idx, memo_key, res)
-    }
-    /// 前を消す SU。camxes モードでは、ZEI・BU の前の SU はふつうの語である。
-    fn su_erases(&mut self, s: &[u8], pos: i32) -> i32 {
-        match self.mode {
-            Mode::Peg => self.r_SU(s, pos),
-            Mode::Camxes => {
-                let q = self.r_SU(s, pos);
-                if q < 0 {
-                    return -1;
-                }
-                self.r_post_clause(s, q)
-            }
-        }
     }
     /// ZO と引用する語の間。peg モードは `y` を引用し、camxes モードは空白と同じに読み飛ばす。
     fn zo_spaces(&mut self, s: &[u8], pos: i32) -> i32 {
@@ -4715,15 +4835,6 @@ impl LojbanParser {
         step!(q2 = self.not_ahead(s, q2, Self::r_ZO));
         step!(q2 = self.not_ahead(s, q2, Self::r_ZOI));
         step!(q2 = self.not_ahead(s, q2, Self::r_LOhU));
-        if q2 >= 0 && self.mode == Mode::Camxes {
-            // 上流の `pre_zei_bu` は、SI・SA・FAhO を除く。SU は、ZEI・BU の前ではふつうの語である
-            // （上流の `!SU_clause` は、`post_clause` が ZEI・BU の前で失敗するので除かない）。
-            q2 = self.not_ahead(s, q2, Self::r_SI);
-            step!(q2 = self.not_ahead(s, q2, Self::r_SA));
-            if q2 >= 0 && self.classify_selmao(s, q2).0 == SELMAO_FAhO {
-                q2 = -1;
-            }
-        }
         step!(q2 = self.r_any_word(s, q2));
         restore_if_failed!(self, q2, sv2);
         q2
@@ -4975,8 +5086,12 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 299);
         let ast_mark = self.ast_begin(183, pos);
         seq_start!(self, q4351 = pos, sv4352);
-        q4351 = self.r_zei_base(s, q4351);
-        if q4351 >= 0 {
+        if self.mode == Mode::Camxes {
+            q4351 = self.zei_bu_word(s, q4351, false);
+        } else {
+            q4351 = self.r_zei_base(s, q4351);
+        }
+        if q4351 >= 0 && self.mode == Mode::Peg {
             let (end, count) = self.repeat(s, q4351, Self::zei_step);
             q4351 = if count >= 1 { end } else { -1 };
         }
@@ -6015,8 +6130,12 @@ impl LojbanParser {
         let (memo_idx, memo_key) = memo_lookup!(self, pos, 142);
         let ast_mark = self.ast_begin(128, pos);
         seq_start!(self, q6040 = pos, sv6041);
-        q6040 = self.r_zei_base(s, q6040);
-        if q6040 >= 0 {
+        if self.mode == Mode::Camxes {
+            q6040 = self.zei_bu_word(s, q6040, true);
+        } else {
+            q6040 = self.r_zei_base(s, q6040);
+        }
+        if q6040 >= 0 && self.mode == Mode::Peg {
             let (end, count) = self.repeat(s, q6040, Self::bu_step);
             q6040 = if count >= 1 { end } else { -1 };
         }
@@ -6173,6 +6292,14 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_I_clause(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos <= self.last_sa && self.mode == Mode::Camxes {
+            return self.after_sentence_sa(s, pos, Self::i_word);
+        }
+        self.i_word(s, pos)
+    }
+    /// SA で消えた文を含まない `I_clause`。
+    #[inline(always)]
+    pub(crate) fn i_word(&mut self, s: &[u8], pos: i32) -> i32 {
         self.eval_selmao_clause(s, pos, SELMAO_I, 42, 54)
     }
     #[inline(always)]
@@ -6340,6 +6467,11 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_NIhO_clause(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos <= self.last_sa.max(self.last_su) && self.mode == Mode::Camxes {
+            return self.after_sentence_sa(s, pos, |p, s, pos| {
+                p.clause_before_su(s, pos, SELMAO_NIhO, 79)
+            });
+        }
         self.eval_selmao_clause(s, pos, SELMAO_NIhO, 79, 90)
     }
     #[inline(always)]
@@ -6428,6 +6560,9 @@ impl LojbanParser {
     }
     #[inline(always)]
     pub(crate) fn r_TUhE_clause(&mut self, s: &[u8], pos: i32) -> i32 {
+        if pos <= self.last_su && self.mode == Mode::Camxes {
+            return self.clause_before_su(s, pos, SELMAO_TUhE, 103);
+        }
         self.eval_selmao_clause(s, pos, SELMAO_TUhE, 103, 112)
     }
     #[inline(always)]

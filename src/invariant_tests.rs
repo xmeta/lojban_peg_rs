@@ -15,13 +15,20 @@ fn digits(s: &str) -> u32 {
     s[..end].parse().unwrap()
 }
 
+/// 規則関数のソース。
+const SOURCES: [&str; 3] = [
+    include_str!("grammar.rs"),
+    include_str!("erasure.rs"),
+    include_str!("phonology.rs"),
+];
+
 /// INV-1: メモ化キーは (位置, 世代, 規則) について単射。
 /// キー = pos << 32 | (gen << 10 | rule_id)。gen ≤ GEN_MAX は const で証明済み。
 /// 残る前提「全メモ規則 ID が相異なり 1024 未満」を生成コード全体の走査で証明する。
 #[test]
 fn inv1_memo_rule_ids_are_unique_and_below_1024() {
     let mut ids: Vec<(u32, String)> = Vec::new();
-    for source in [include_str!("grammar.rs"), include_str!("phonology.rs")] {
+    for source in SOURCES {
         let mut current = String::new();
         for line in source.lines() {
             if let Some(i) = line.find("fn r_") {
@@ -46,6 +53,8 @@ fn inv1_memo_rule_ids_are_unique_and_below_1024() {
             }
         }
     }
+    // `X_sa` のメモの番号は `Sa` の種類から計算する。
+    ids.extend(crate::erasure::SA_MEMO_IDS.map(|id| (id, "sa_erased".to_string())));
     assert!(ids.len() > 200, "too few memo sites found: {}", ids.len());
     let mut sorted = ids.clone();
     sorted.sort();
@@ -131,7 +140,7 @@ fn inv3_trie_is_a_tree_and_candidate_buffer_cannot_overflow() {
 #[test]
 fn inv4_every_recursion_guard_is_balanced() {
     let mut sites = 0;
-    for source in [include_str!("grammar.rs"), include_str!("phonology.rs")] {
+    for source in SOURCES {
         let lines: Vec<&str> = source.lines().map(str::trim).collect();
         for (i, line) in lines.iter().enumerate() {
             if *line != "if !self.enter_recursive_rule() {" {
@@ -151,12 +160,12 @@ fn inv4_every_recursion_guard_is_balanced() {
             assert_eq!(lines[i + 6], "}", "line {i}");
         }
     }
-    let enters = [include_str!("grammar.rs"), include_str!("phonology.rs")]
+    let enters = SOURCES
         .iter()
         .map(|s| s.matches("enter_recursive_rule()").count())
         .sum::<usize>();
     assert_eq!(sites, enters, "a recursion guard has an unexpected shape");
-    assert_eq!(sites, 41);
+    assert_eq!(sites, 45);
 }
 
 /// INV-5: 同一位置で成立する selma'o は高々 1 つで、Trie 分類はその唯一の解と一致する。

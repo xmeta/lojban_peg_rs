@@ -44,7 +44,9 @@
 mod ast_names;
 mod costly;
 mod diagnose;
+#[macro_use]
 mod grammar;
+mod erasure;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod invariant_tests;
 #[cfg(kani)]
@@ -274,6 +276,8 @@ pub struct LojbanParser {
     pub(crate) si_unclosed: Marks,
     /// `sa_word`・`LOhU` の中の語の走査の、直前の結果（#122）。
     pub(crate) runs: [WordRun; RUNS],
+    /// camxes モードの、SA と SU で消える語の走査の、直前の結果（#96）。
+    pub(crate) erasure_runs: [WordRun; erasure::ERASURE_RUNS],
     /// 次の `si_clause` は、範囲が決まった `si_clause` の内側にある（`si_record`）。
     pub(crate) si_inner: bool,
     /// `lerfu_end` の走査中（#127）。
@@ -331,6 +335,7 @@ impl LojbanParser {
             si_count: 0,
             si_unclosed: Marks::EMPTY,
             runs: [WordRun::EMPTY; RUNS],
+            erasure_runs: [WordRun::EMPTY; erasure::ERASURE_RUNS],
             si_inner: false,
             lerfu_inner: false,
             last_su: -1,
@@ -975,6 +980,11 @@ impl LojbanParser {
         self.si_count = 0;
         self.si_unclosed = Marks::EMPTY;
         self.runs = [WordRun::EMPTY; RUNS];
+        if self.mode == Mode::Camxes {
+            for run in &mut self.erasure_runs {
+                run.marks.clear();
+            }
+        }
         self.si_inner = false;
         self.lerfu_inner = false;
         self.last_su = -1;
