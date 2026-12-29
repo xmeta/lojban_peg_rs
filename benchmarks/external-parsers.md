@@ -3,26 +3,43 @@
 Status: **measured pilot; artifact verified by the implementation side; independent
 review pending**. Not a full conformance or general performance claim.
 
-## Archived pilot: 2026-12-09
+## Latest run: 2026-12-29
 
-- [Run 48249878983](https://github.com/xmeta/lojban_peg_rs/actions/runs/48249878983), job 148117345763, attempt 1, successful build/measurement and artifact validation.
-- Measured checkout: `bda8f906c50441c35540a1131b7ae4b1116fcf4b` (not the later documentation commit).
-- [Artifact 16259336335](https://github.com/xmeta/lojban_peg_rs/actions/runs/48249878983/artifacts/16259336335), archive SHA-256 reported by Actions: `076d799ee25c957d811e8a66e97a1a9ba5d49f328bfd9eabfa4075579bb79877`.
-- Permanent copies: [raw observations](external-results/2026-12-09-run-48249878983/raw.json), [generated report](external-results/2026-12-09-run-48249878983/external-parsers.md), [aggregate JSON](external-results/2026-12-09-run-48249878983/aggregate.json), [file checksums](external-results/2026-12-09-run-48249878983/SHA256SUMS).
+- [Run 52506711098](https://github.com/xmeta/lojban_peg_rs/actions/runs/52506711098), attempt 1, manual dispatch, successful build, measurement and artifact validation.
+- Measured checkout: `998dcff097f1eb76e024decaf6354f44dfd4d661`. Same corpus, pinned external revisions, toolchain (1.100.0), settings and runner CPU model (AMD EPYC 9V74) as the 2026-12-09 pilot.
+- Artifact 18139631235, archive SHA-256 reported by Actions: `d752d5e3616be9e0834e7922f28a20a09c50444901ec5f6a00e0d6678995b2bc`.
+- Permanent copies: [raw observations](external-results/2026-12-29-run-52506711098/raw.json), [generated report](external-results/2026-12-29-run-52506711098/external-parsers.md), [aggregate JSON](external-results/2026-12-29-run-52506711098/aggregate.json), [file checksums](external-results/2026-12-29-run-52506711098/SHA256SUMS).
 
 The 22-case pilot has 10 common-success cases with 120 timed calls per engine
 per case. Across those cases, measured jbotci/PEG median latency ratios are
-2603.51–10171.30 and gencmu/PEG ratios are 3580.67–13802.39. These are
+2001.67–4741.86 and gencmu/PEG ratios are 2848.44–7954.42. These are
 workload-specific ratios, not equivalent-work speedup claims. For the simple
-17-byte sentence, peak whole-process RSS is 2900 / 24128 / 54740 KiB and
-stripped harness size is 886064 / 24821880 / 10297936 bytes (PEG / jbotci / gencmu).
+17-byte sentence, peak whole-process RSS is 3044 / 24184 / 54560 KiB and
+stripped harness size is 1005272 / 24821880 / 10297936 bytes (PEG / jbotci / gencmu).
 
-Important exclusions: `text-32` times out in gencmu; `text-128` in jbotci and
-gencmu (all three replicates; the 15 s ceiling is for the entire process,
-not an individual parse). PEG reports a resource limit on `nested` and
+Exclusions: `text-32` times out in gencmu; `text-128` in jbotci and gencmu;
+`y-1024` in gencmu; `vowels-1024` in gencmu ends in a process error (2
+replicates) or a timeout (1). PEG reports a resource limit on `nested` and
 `vowels-1024`. `bad-cu` is accepted with warnings by jbotci but rejected by the
 other two. `symbols` and `nul` are unadjudicated and accepted only by gencmu.
 Neither acceptance agreement nor disagreement establishes a reference verdict.
+
+### Change since 2026-12-09
+
+On the common-success cases the PEG AST median is about 1.25–1.9 times that of
+the pilot (simple: 1.081 → 1.833 µs), while the external parsers are close to
+their earlier values. Callgrind `Ir` of one warm AST parse of the simple and
+8-sentence inputs rose by about 58%; bisecting first-parent commits on the
+simple input attributes it to PR #129, which made AST work on short inputs stop
+growing exponentially (#126) and recorded the slower short-input AST path as a
+trade-off. `y-1024` changed from reject to accept (grammar changes since the
+pilot). Plain (non-AST) parsing is not measured here.
+
+## Archived pilot: 2026-12-09
+
+- [Run 48249878983](https://github.com/xmeta/lojban_peg_rs/actions/runs/48249878983), job 148117345763, attempt 1, measured checkout `bda8f906c50441c35540a1131b7ae4b1116fcf4b`.
+- [Artifact 16259336335](https://github.com/xmeta/lojban_peg_rs/actions/runs/48249878983/artifacts/16259336335), archive SHA-256 reported by Actions: `076d799ee25c957d811e8a66e97a1a9ba5d49f328bfd9eabfa4075579bb79877`.
+- Permanent copies: [raw observations](external-results/2026-12-09-run-48249878983/raw.json), [generated report](external-results/2026-12-09-run-48249878983/external-parsers.md), [aggregate JSON](external-results/2026-12-09-run-48249878983/aggregate.json), [file checksums](external-results/2026-12-09-run-48249878983/SHA256SUMS).
 
 The benchmark is separate from production dependencies and internal regression
 measurements. See Issue #51 and #43. The first comparison uses Native Rust
@@ -104,5 +121,5 @@ follow-up work. The README pilot table is provisional, regenerated from the
 archived samples; formal acceptance requires independent review. Recheck the
 archived artifact without executing parsers:
 
-    (cd benchmarks/external-results/2026-12-09-run-48249878983 && sha256sum -c SHA256SUMS)
-    python3 scripts/external_bench/archive_summary.py benchmarks/external-results/2026-12-09-run-48249878983 --check
+    (cd benchmarks/external-results/2026-12-29-run-52506711098 && sha256sum -c SHA256SUMS)
+    python3 scripts/external_bench/archive_summary.py benchmarks/external-results/2026-12-29-run-52506711098 --check
