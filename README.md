@@ -8,24 +8,25 @@
 
 ## 外部パーサーとの比較
 
-[外部比較ベンチマーク](benchmarks/external-parsers.md)の初回実測（2026-12-09、
+[外部比較ベンチマーク](benchmarks/external-parsers.md)の実測（2026-12-29、
 GitHub Actions、AMD EPYC 9V74、Rust 1.100.0、Native AST API）では、jbotci と
 gencmu の Rust 実装を同一ホスト・同一入力で比較しました。各ケースは3プロセス×40標本、
 初期化・入出力・直列化を除いた個別解析時間の中央値（p50）です。
 
 | ケース | lojban_peg_rs | jbotci | gencmu |
 |---|---:|---:|---:|
-| 単純文 | 1.081 µs | 8.303 ms | 12.607 ms |
-| 関係節 | 1.493 µs | 9.420 ms | 19.536 ms |
-| 抽象節 | 1.572 µs | 11.131 ms | 19.490 ms |
-| 接続表現 | 0.942 µs | 8.224 ms | 13.002 ms |
-| 8文連結 | 8.143 µs | 37.335 ms | 90.636 ms |
+| 単純文 | 1.833 µs | 8.119 ms | 12.228 ms |
+| 関係節 | 2.624 µs | 9.275 ms | 19.229 ms |
+| 抽象節 | 2.684 µs | 10.386 ms | 18.909 ms |
+| 接続表現 | 1.623 µs | 7.696 ms | 12.910 ms |
+| 8文連結 | 13.100 µs | 34.971 ms | 86.230 ms |
 
 22入力中、作業上の正例で全3実装が全反復に受理した10ケースのみを速度比較対象としました。
 32文・128文連結などでは外部実装にタイムアウト、深い入れ子では本実装に上限到達があり、
 異なる文法・構文木・診断処理を含むため等価な処理や一般的な優越性を保証しません。
 パイロット結果であり、独立査読・全283ケース比較は未完了です。既存の内部回帰測定とは別です。
-[全結果・生データ・再現手順](benchmarks/external-parsers.md) / [測定CI](https://github.com/xmeta/lojban_peg_rs/actions/runs/48249878983)。
+[全結果・生データ・再現手順](benchmarks/external-parsers.md) / [測定CI](https://github.com/xmeta/lojban_peg_rs/actions/runs/52506711098)。
+2026-12-09 の初回より本実装の AST 解析が遅いのは、主に AST 作業量の指数的な増加を止めた変更（#129）の影響です。
 
 内部の回帰測定は別に、固定コーパスの Native/Wasm・通常/AST を継続して測ります
 （[benchmarks/regression.md](benchmarks/regression.md)、#51）。時間では CI を落としません。
