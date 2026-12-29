@@ -12,8 +12,8 @@ Only deterministic metrics can fail:
     input alone);
   - the wasm-size profile Wasm grows by more than 1%.
 
---accepted (CI: the pull request label `perf-accepted`) reports the findings
-without failing. Needs valgrind. No timing is compared.
+--accepted (CI: the pull request label `perf-accepted`) reports budget findings
+without failing; a run that cannot measure always fails. Needs valgrind. No timing is compared.
 """
 
 import argparse
@@ -143,10 +143,16 @@ def self_test():
     assert len(evaluate(rows({"ir": 0}), size)) == 1
     assert len(evaluate(rows({}), {"base": 1000, "head": 1011})) == 1
     assert evaluate([], size) == ["nothing was measured"]
+    # A measurement that cannot run fails, with or without the label.
+    with tempfile.TemporaryDirectory() as tmp:
+        for extra in ([], ["--accepted"]):
+            out = pathlib.Path(tmp) / f"summary{len(extra)}.md"
+            assert main(["--base", "no-such-revision", "--summary", str(out), *extra]) == 1
+            assert "could not measure" in out.read_text(encoding="utf-8")
     print("performance gate negative controls passed")
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base", help="revision to compare the working tree with")
@@ -154,7 +160,7 @@ def main():
     parser.add_argument("--report", type=pathlib.Path)
     parser.add_argument("--summary", type=pathlib.Path, help="append a Markdown summary here")
     parser.add_argument("--self-test", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.self_test:
         self_test()
         return 0
@@ -163,9 +169,14 @@ def main():
     try:
         report = measure(args.base)
     except (RuntimeError, subprocess.CalledProcessError) as error:
-        # For example a base that does not build with the current runners.
-        print(f"performance gate could not measure: {error}", file=sys.stderr)
-        return 0 if args.accepted else 1
+        # For example a base that does not build with the current runners. The
+        # label accepts a measured regression, never a missing measurement.
+        message = f"performance gate could not measure: {error}"
+        print(message, file=sys.stderr)
+        if args.summary:
+            with args.summary.open("a", encoding="utf-8") as out:
+                out.write(f"## Performance gate\n\n{message}\n")
+        return 1
     report["failures"] = evaluate(report["rows"], report["wasm_bytes"])
     report["accepted"] = args.accepted
     text = summary(report, args.accepted)
