@@ -13,6 +13,7 @@ for (const index of [0, 8, 10, 12, text.indexOf('mi'), text.length]) {
 }
 assert.deepEqual(at.fromByte(Buffer.byteLength('zoi gy. 日本😀')), { line: 0, character: 12 });
 assert.deepEqual(at.fromByte(Buffer.byteLength(text)), { line: 1, character: 8 });
+assert.equal(at.toByte({ line: 0, character: 99 }), Buffer.byteLength(text.slice(0, text.indexOf('\r'))));
 assert.deepEqual(positions(text, 'utf-8').fromByte(Buffer.byteLength('zoi gy. 日本😀')), { line: 0, character: 18 });
 
 const server = spawn(process.execPath, [fileURLToPath(new URL('./server.mjs', import.meta.url))]);

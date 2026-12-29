@@ -74,7 +74,9 @@ export function positions(text, encoding = 'utf-16') {
     },
     toByte({ line, character }) {
       const start = starts[Math.min(line, starts.length - 1)];
-      const stop = line + 1 < starts.length ? starts[line + 1] : text.length;
+      // A character past the line end means the end of the line, before its terminator.
+      let stop = line + 1 < starts.length ? starts[line + 1] : text.length;
+      while (stop > start && (text[stop - 1] === '\n' || text[stop - 1] === '\r') && line + 1 < starts.length) stop -= 1;
       let index = start;
       while (index < stop && units(start, index) < character) index += text.codePointAt(index) > 0xffff ? 2 : 1;
       return Buffer.byteLength(text.slice(0, index));
