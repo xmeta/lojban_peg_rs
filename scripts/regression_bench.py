@@ -133,10 +133,12 @@ def compare(case, size, mode, native, wasm):
 
 # ------------------------------------------------------------------ build
 
-def build(tmp):
+def build(tmp, root=ROOT):
+    """Native and Wasm runners for the sources under `root`; the runner programs
+    are always those of the working tree."""
     project = tmp / "bench"
     (project / "src").mkdir(parents=True)
-    dep = str(ROOT).replace("\\", "/")
+    dep = str(root).replace("\\", "/")
     (project / "Cargo.toml").write_text(
         '[package]\nname = "regression_bench"\nversion = "0.0.0"\nedition = "2021"\n'
         f'[dependencies]\nlojban_peg_rs = {{ path = "{dep}" }}\n'
@@ -152,7 +154,7 @@ def build(tmp):
     for profile in ("release", "wasm-size"):
         subprocess.run(["cargo", "build", "--profile", profile, "--lib", "-q", "--locked",
                         "--target", "wasm32-unknown-unknown", "--target-dir", str(target)],
-                       cwd=ROOT, check=True, timeout=1800)
+                       cwd=root, check=True, timeout=1800)
         sizes[profile] = (target / "wasm32-unknown-unknown" / profile / "lojban_peg_rs.wasm").stat().st_size
     wasm = target / "wasm32-unknown-unknown/release/lojban_peg_rs.wasm"
     return ([str(native)], ["node", "--no-liftoff", str(RUNNERS / "wasm.mjs"), str(wasm)], sizes)

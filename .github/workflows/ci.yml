@@ -321,15 +321,21 @@ jobs:
         run: env -u RUSTUP_TOOLCHAIN cargo kani setup
       - name: Verify all Kani harnesses
         run: env -u RUSTUP_TOOLCHAIN cargo kani
-  performance-pr62:
-    # Issue #61 acceptance evidence; only run for PR #62 and its push branch.
-    if: (github.event_name == 'pull_request' && github.event.pull_request.number == 62) || github.ref == 'refs/heads/claude/funny-archimedes-ljfyl7'
+  performance-gate:
+    # Performance budget (#51): the pull request against its merge base, both
+    # built and measured in this run. Deterministic metrics only, never timings.
+    # The label `perf-accepted` (added by the owner, then re-run this job)
+    # records an intended regression without failing.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
@@ -338,12 +344,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y valgrind
       - name: Performance gate negative controls
-        run: python3 scripts/bench_pr62.py --self-test
-      - name: Fixed main baseline versus exact candidate
-        run: python3 scripts/bench_pr62.py --baseline 6216ef2866b59b3ac62e55192d3ac21d47bd3a22 --candidate HEAD --report "$RUNNER_TEMP/pr62-performance.json"
+        run: python3 scripts/regression_gate.py --self-test
+      - name: Read the exception label
+        id: label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -q '.[].name')
+          if grep -qx perf-accepted <<<"$labels"; then echo "flag=--accepted" >> "$GITHUB_OUTPUT"; fi
+      - name: Compare the merge base with the pull request
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          FLAG: ${{ steps.label.outputs.flag }}
+        run: |
+          python3 scripts/regression_gate.py --base "$(git merge-base "$BASE" HEAD)" $FLAG \
+            --report "$RUNNER_TEMP/performance-gate.json" --summary "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pr62-performance
-          path: ${{ runner.temp }}/pr62-performance.json
+          name: performance-gate
+          path: ${{ runner.temp }}/performance-gate.json
           if-no-files-found: ignore

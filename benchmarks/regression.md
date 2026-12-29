@@ -1,6 +1,6 @@
 # 内部回帰ベンチマーク（#51）
 
-本番の `StartRule::LojbanText` を、固定したコーパスで継続して測る仕組みである（第1単位: 測定の土台）。外部実装との比較は別で、[external-parsers.md](external-parsers.md) にある。性能予算と許容幅はまだ決めていない（第2単位で基準値を取ってから、所有者が決める）。そのため、この測定は時間では合否を出さない。
+本番の `StartRule::LojbanText` を、固定したコーパスで継続して測る仕組みである（第1単位: 測定の土台）。外部実装との比較は別で、[external-parsers.md](external-parsers.md) にある。性能予算は下の「性能予算」のとおりで、決定的な指標だけで合否を出す。時間では合否を出さない。
 
 ## 実行
 
@@ -12,6 +12,23 @@ python3 scripts/regression_bench.py --quick                           # CI と�
 ```
 
 手動の CI は「Regression benchmark (manual)」（`.github/workflows/regression-benchmark.yml`）である。通常の CI の `regression-bench` ジョブは、自己試験と短い実行だけを行い、JSON を成果物として残す。
+
+## 性能予算
+
+CI の `performance-gate` ジョブ（pull request だけ）は、分岐元（merge-base）と PR の HEAD を同じ実行でビルドして測り、`scripts/regression_gate.py` で比べる。コーパスと runner は PR 側のものを使う。次のどれかで失敗する（2026-12-29、所有者の決定）。
+
+| 指標 | 許容 |
+|---|---|
+| 作業量 `work_used`（事例・モードごと、Native と Wasm） | 増加不可 |
+| メモ表のバイト数、Wasm の線形メモリ（事例・モードごと） | 増加不可 |
+| Callgrind の Ir（事例・モードごと） | +3% まで |
+| Ir の「事例ごとの比」の平均 | +1% まで（合計は `y-bu-si-2000` でほぼ決まるので使わない） |
+| `wasm-size` の Wasm のサイズ | +1% まで |
+
+- 文法の修正などで意図して超える場合は、所有者が PR にラベル `perf-accepted` を付けて、このジョブを再実行する。超過は Step Summary に残り、失敗にはならない。
+- 時間（p50・p95・p99）と常駐量は記録だけである。
+- 手元では `python3 scripts/regression_gate.py --base origin/main`（valgrind が必要、約 4 分）。
+- 比較は毎回その場でするので、固定の基準値ファイルはない。小さな増加の積み重ねは、この判定では止まらない。
 
 ## コーパス
 
@@ -74,5 +91,5 @@ Intel Xeon 2.30 GHz（共有の仮想マシン）、Linux x86_64 での 1 回の
 ## 限界
 
 - `LojbanText` の peg モードだけを測る。語の開始規則と camxes モードは測らない。
-- 時間は単一の環境の観測値で、統計的な比較はしていない。予算と許容幅は第2単位で決める。
+- 時間は単一の環境の観測値で、統計的な比較はしていない。
 - Native の最大常駐量はプロセス全体の値で、パーサーだけのピークではない。

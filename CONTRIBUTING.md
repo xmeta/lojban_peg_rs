@@ -70,7 +70,7 @@ cargo +stable test --release --locked
 | `phonology-peg` | 音韻の規則関数と独立参照器の一致 |
 | `peg-aot` | 開発用の AOT 生成器 |
 | `kani` | Kani による証明 |
-| `performance-pr62` | PR #62 専用の性能比較。ほかの PR では飛ばされる |
+| `performance-gate` | 分岐元と比べた性能予算（[benchmarks/regression.md](benchmarks/regression.md)）。pull request だけ |
 
 `src/`・`Cargo.toml`・`Cargo.lock`・`README.md`・ライセンスの文書・リリース用のスクリプトなどを変えると、[release.yml](.github/workflows/release.yml) の検証（Linux・Windows・macOS の CLI と Wasm）も動く。動いたときは、その成功も統合に必要である。公開はしない（[docs/RELEASE_WORKFLOW.md](docs/RELEASE_WORKFLOW.md)）。
 
