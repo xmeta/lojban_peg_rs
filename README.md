@@ -3,6 +3,7 @@
 479規則のロジバンPEG文法（`grammar/lojban.peg`）を事前コンパイルした Rust パーサーです。外部クレートに依存せず、ネイティブ CLI・ライブラリと `no_std` WebAssembly ライブラリを提供します。
 
 - はじめての方: [クイックスタート](docs/QUICKSTART.md)（[English](docs/QUICKSTART.en.md)）
+- 目標と残りの作業: [ロードマップ](docs/ROADMAP.md)
 - 変更履歴: [CHANGELOG.md](CHANGELOG.md)
 - 配布物: [GitHub Releases](https://github.com/xmeta/lojban_peg_rs/releases)。crates.io には未公開です（[配布の検討](docs/DISTRIBUTION.md)）。
 
